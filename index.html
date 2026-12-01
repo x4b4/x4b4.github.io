@@ -13,7 +13,7 @@
 <link rel="preload" as="image" href="assets/bg/liquid.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&family=Bungee&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&family=Unbounded:wght@800&display=swap" rel="stylesheet">
 <style>
   :root {
     --soft: rgba(255,255,255,.74);
@@ -330,10 +330,10 @@
     const iv = setInterval(() => { if (!hover && !document.hidden) show((cur + 1) % shots.length); }, 3800);
     return () => clearInterval(iv);
   };
-  // X-Zombies logo: a Bungee "X" with forked lightning arcing out of it.
+  // X-Zombies logo: an Unbounded "X" with forked lightning arcing out of it.
   // The glowing X is pre-rendered once per size; bolts are cheap strokes regenerated
   // every ~70 ms, so each frame is one drawImage plus a few paths.
-  const fontReady = document.fonts ? document.fonts.load('400 100px Bungee').catch(() => {}) : Promise.resolve();
+  const fontReady = document.fonts ? document.fonts.load('800 100px Unbounded').catch(() => {}) : Promise.resolve();
   const xlogo = cv => {
     const ctx = cv.getContext('2d');
     let S = 0, X = null, raf = 0, bolts = [], nextBolt = 0, flash = 0, last = 0, on = false;
@@ -343,12 +343,11 @@
       S = cv.width = cv.height = w;
       X = document.createElement('canvas'); X.width = X.height = S;
       const x = X.getContext('2d'), fs = S * .78;
-      x.font = `400 ${fs}px Bungee, Impact, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.font = `800 ${fs}px Unbounded, "SF Pro Display", Inter, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
       const g = x.createLinearGradient(0, S * .15, 0, S * .85);
       g.addColorStop(0, '#e9ff9a'); g.addColorStop(.45, '#8cff3a'); g.addColorStop(1, '#2fd14a');
       x.shadowColor = 'rgba(140,255,58,.85)'; x.shadowBlur = S * .09;
       x.fillStyle = g; x.fillText('X', S / 2, S * .54);
-      x.shadowBlur = 0; x.lineWidth = S * .012; x.strokeStyle = 'rgba(10,40,10,.55)'; x.strokeText('X', S / 2, S * .54);
     };
     // Midpoint-displacement bolt from (x1,y1) to (x2,y2)
     const path = (x1, y1, x2, y2, disp) => {
