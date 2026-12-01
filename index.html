@@ -3,22 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Joshua Tschetter — Network Administration & Cybersecurity</title>
-<meta name="description" content="Portfolio of Joshua Tschetter: network administration and cybersecurity student, game server operator and game developer in Duluth, MN.">
-<meta property="og:title" content="Joshua Tschetter — Network Administration & Cybersecurity">
-<meta property="og:description" content="Network administration & cybersecurity student. Runs a 1,000-player game server. Builds games.">
+<title>Joshua Tschetter — Network & Security</title>
+<meta name="description" content="Joshua Tschetter: network administration and cybersecurity student, game server operator and game developer in Duluth, MN.">
+<meta property="og:title" content="Joshua Tschetter — Network & Security">
+<meta property="og:description" content="Network & security student. Runs a 1,000-player game server. Builds games.">
 <meta property="og:image" content="https://x4b4.github.io/assets/bg/liquid.jpg">
 <meta name="theme-color" content="#0d0b2a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.3'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.5' stop-color='%238eeaff'/%3E%3Cstop offset='1' stop-color='%23c79bff'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='30' fill='url(%23g)'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="assets/bg/liquid.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --text: #ffffff;
-    --soft: rgba(255, 255, 255, .78);
-    --dim: rgba(255, 255, 255, .58);
+    --soft: rgba(255,255,255,.74);
+    --dim: rgba(255,255,255,.5);
+    --line: rgba(255,255,255,.16);
+    --cyan: #8eeaff;
     --lime: #8cff3a;
-    --cyan: #7fe8ff;
     --phosphor: #a8f08a;
     --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif;
     --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
@@ -27,373 +29,256 @@
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html { scroll-behavior: smooth; overflow-x: clip; background: #0d0b2a; }
-  body { font-family: var(--sans); color: var(--text); line-height: 1.55; -webkit-font-smoothing: antialiased; overflow-x: clip; }
-  img { display: block; max-width: 100%; }
+  body { font-family: var(--sans); color: #fff; line-height: 1.5; -webkit-font-smoothing: antialiased; overflow-x: clip; }
+  img { display: block; }
   a { color: inherit; text-decoration: none; }
   button { font: inherit; color: inherit; }
 
-  /* ---------- Living background ---------- */
-  .bg { position: fixed; inset: 0; z-index: -2; overflow: hidden; }
-  .bg img { position: absolute; left: -8%; top: -8%; width: 116%; height: 116%; max-width: none; object-fit: cover; animation: drift 38s ease-in-out infinite alternate; }
-  @keyframes drift { 0% { transform: scale(1) translate(0, 0) rotate(0deg); } 50% { transform: scale(1.08) translate(-2%, 1.5%) rotate(1.5deg); } 100% { transform: scale(1.04) translate(2%, -1%) rotate(-1deg); } }
-  .blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; mix-blend-mode: screen; animation: roam 22s ease-in-out infinite alternate; }
-  .blob.a { width: 46vmax; height: 46vmax; background: #5b3bff; left: -10vmax; top: 30%; }
-  .blob.b { width: 38vmax; height: 38vmax; background: #00c2ff; right: -8vmax; top: -10vmax; animation-duration: 28s; }
-  .blob.c { width: 30vmax; height: 30vmax; background: #ff4fb3; left: 40%; bottom: -14vmax; animation-duration: 25s; opacity: .4; }
-  @keyframes roam { to { transform: translate(8vmax, -6vmax) scale(1.15); } }
-  .bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 8, 34, .28), rgba(10, 8, 34, .55) 70%, rgba(10, 8, 34, .75)); }
+  /* Background: one static layer, no per-frame cost */
+  .bg { position: fixed; inset: 0; z-index: -1; background: #120d33 url(assets/bg/liquid.jpg) center / cover no-repeat; }
+  .bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,8,34,.25), rgba(10,8,34,.6) 60%, rgba(10,8,34,.8)); }
 
-  /* ---------- Glass material ---------- */
+  /* Glass */
   .glass {
-    position: relative; isolation: isolate;
-    background: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.05) 45%, rgba(255,255,255,.09));
-    -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(255,255,255,.12), inset 0 0 0 1px rgba(255,255,255,.18), inset 0 20px 40px -20px rgba(255,255,255,.18), 0 24px 60px -18px rgba(5, 0, 40, .55);
+    background: linear-gradient(135deg, rgba(255,255,255,.13), rgba(255,255,255,.05));
+    -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 0 1px rgba(255,255,255,.14), 0 20px 50px -20px rgba(5,0,40,.6);
   }
-  .glass.tint { background: linear-gradient(135deg, rgba(30, 26, 70, .45), rgba(14, 12, 40, .35)); }
 
-  /* ---------- Nav ---------- */
-  nav.glass { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 30; border-radius: 999px; padding: 6px; display: flex; align-items: center; gap: 2px; }
-  nav .me { display: flex; align-items: center; gap: 9px; padding: 6px 14px 6px 8px; font-weight: 700; font-size: .92rem; letter-spacing: -.01em; }
-  nav .me i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: .72rem; font-weight: 800;
-    background: linear-gradient(135deg, #7fe8ff, #b38cff 55%, #ff7ac8); color: #1a1040; box-shadow: inset 0 1px 1px rgba(255,255,255,.7); }
-  nav a.l { padding: 8px 14px; border-radius: 999px; font-size: .88rem; color: var(--soft); font-weight: 500; transition: background .25s, color .25s; }
-  nav a.l:hover, nav a.l.on { background: rgba(255,255,255,.16); color: #fff; }
+  /* Nav */
+  nav.glass { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 30; border-radius: 999px; padding: 5px; display: flex; gap: 2px; }
+  nav a { padding: 8px 15px; border-radius: 999px; font-size: .86rem; font-weight: 500; color: var(--soft); transition: background .2s, color .2s; }
+  nav a:hover, nav a.on { background: rgba(255,255,255,.14); color: #fff; }
+  nav a.me { color: #fff; font-weight: 700; }
 
-  /* ---------- Playground hero ---------- */
-  .play { position: relative; height: 100vh; height: 100svh; min-height: 560px; overflow: hidden; }
-  .hero-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 88vw); text-align: center; z-index: 2; pointer-events: none; }
-  .hero-card > * { pointer-events: auto; }
-  .hello { font-family: var(--mono); font-size: .9rem; color: var(--cyan); letter-spacing: .04em; opacity: 0; animation: up .9s var(--ease) .1s forwards; }
-  h1 { font-size: clamp(3.2rem, 10vw, 7.4rem); line-height: .9; letter-spacing: -.055em; font-weight: 800; margin: 12px 0 16px;
-    background: linear-gradient(180deg, #fff 30%, rgba(255,255,255,.72)); -webkit-background-clip: text; background-clip: text; color: transparent;
-    filter: drop-shadow(0 8px 30px rgba(20, 0, 80, .45)); opacity: 0; animation: up 1s var(--ease) .2s forwards; }
-  .tagline { font-size: clamp(1rem, 2.2vw, 1.22rem); color: var(--soft); max-width: 520px; margin: 0 auto; opacity: 0; animation: up 1s var(--ease) .35s forwards; text-shadow: 0 2px 20px rgba(10, 0, 40, .6); }
-  .pill { display: inline-flex; align-items: center; gap: 9px; margin-top: 22px; padding: 9px 16px; border-radius: 999px; font-size: .86rem; font-weight: 500; opacity: 0; animation: up 1s var(--ease) .5s forwards; }
-  .pill b { width: 8px; height: 8px; border-radius: 50%; background: #5dffa8; box-shadow: 0 0 0 0 rgba(93,255,168,.7); animation: ping 2s infinite; }
-  @keyframes ping { 70% { box-shadow: 0 0 0 9px rgba(93,255,168,0); } 100% { box-shadow: 0 0 0 0 rgba(93,255,168,0); } }
-  @keyframes up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
-  .hint { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 3; font-family: var(--mono); font-size: .78rem; color: var(--soft);
-    padding: 8px 14px; border-radius: 999px; white-space: nowrap; pointer-events: none; opacity: 0; animation: up 1s var(--ease) 1.2s forwards; }
+  /* Hero playground */
+  .play { position: relative; height: 100vh; height: 100svh; min-height: 540px; overflow: hidden; contain: layout paint; }
+  .hero { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 88vw); text-align: center; z-index: 2; pointer-events: none; }
+  h1 { font-size: clamp(3rem, 9vw, 6.4rem); line-height: .92; letter-spacing: -.055em; font-weight: 800; opacity: 0; animation: up .9s var(--ease) .1s forwards; }
+  .tag { margin-top: 16px; font-size: clamp(.95rem, 1.8vw, 1.08rem); color: var(--soft); opacity: 0; animation: up .9s var(--ease) .25s forwards; }
+  .status { display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; padding: 7px 14px; border-radius: 999px; font-size: .8rem; font-weight: 500; color: var(--soft); opacity: 0; animation: up .9s var(--ease) .4s forwards; }
+  .status i { width: 7px; height: 7px; border-radius: 50%; background: #5dffa8; box-shadow: 0 0 10px #5dffa8; }
+  @keyframes up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  .hint { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 3; font-family: var(--mono); font-size: .72rem; color: var(--dim); pointer-events: none; white-space: nowrap; opacity: 0; animation: up .9s var(--ease) 1s forwards; }
 
-  /* ---------- Bubbles ---------- */
+  /* Bubbles: transform-only animation, painted once */
   .bubble {
-    position: absolute; left: 0; top: 0; border: 0; border-radius: 50%; padding: 0; cursor: grab; z-index: 5;
-    touch-action: none; user-select: none; -webkit-user-select: none; will-change: transform; -webkit-tap-highlight-color: transparent;
-    background: radial-gradient(circle at 32% 26%, rgba(255,255,255,.34), rgba(255,255,255,.07) 34%, rgba(255,255,255,.02) 58%, rgba(255,255,255,.14) 92%, rgba(255,255,255,.3) 100%);
-    -webkit-backdrop-filter: blur(5px) saturate(190%) brightness(1.08); backdrop-filter: blur(5px) saturate(190%) brightness(1.08);
-    box-shadow: inset 0 0 0 1px rgba(255,255,255,.32), inset 8px 12px 24px -6px rgba(255,255,255,.32), inset -12px -16px 30px -8px rgba(140,170,255,.32), 0 20px 44px -12px rgba(10, 0, 50, .55);
-    display: grid; place-items: center; outline: none;
+    position: absolute; left: 0; top: 0; border: 0; padding: 0; border-radius: 50%; cursor: grab; z-index: 5;
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; outline: none;
+    will-change: transform; contain: layout style; display: grid; place-items: center;
+    background: radial-gradient(circle at 32% 26%, rgba(255,255,255,.32), rgba(255,255,255,.06) 36%, rgba(255,255,255,.02) 60%, rgba(255,255,255,.12) 90%, rgba(255,255,255,.28));
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.3), inset 6px 10px 20px -6px rgba(255,255,255,.3), inset -10px -14px 26px -8px rgba(150,180,255,.3), 0 16px 36px -14px rgba(10,0,50,.6);
   }
-  .refract .bubble { -webkit-backdrop-filter: var(--lens) blur(2px) saturate(190%) brightness(1.08); backdrop-filter: var(--lens) blur(2px) saturate(190%) brightness(1.08); }
-  .bubble::before { content: ""; position: absolute; left: 15%; top: 8%; width: 40%; height: 22%; border-radius: 50%; z-index: 4; pointer-events: none;
-    background: linear-gradient(180deg, rgba(255,255,255,.85), rgba(255,255,255,0)); transform: rotate(-28deg); filter: blur(.6px); }
-  .bubble::after { content: ""; position: absolute; inset: 0; border-radius: 50%; padding: 2px; z-index: 4; pointer-events: none; opacity: .6;
-    background: conic-gradient(from var(--rim, 0deg), #7fe8ff, #c28cff, #ff8ad0, #ffd88a, #8affc8, #7fe8ff);
+  .bubble.blur { -webkit-backdrop-filter: blur(6px) saturate(170%); backdrop-filter: blur(6px) saturate(170%); }
+  .bubble::before { content: ""; position: absolute; left: 17%; top: 9%; width: 36%; height: 20%; border-radius: 50%; z-index: 4; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.8), rgba(255,255,255,0)); transform: rotate(-28deg); }
+  .bubble::after { content: ""; position: absolute; inset: 0; border-radius: 50%; padding: 1.5px; z-index: 4; pointer-events: none; opacity: .5;
+    background: conic-gradient(from 200deg, #8eeaff, #c79bff, #ff9ad6, #ffe09a, #9affd2, #8eeaff);
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
   .bubble:active { cursor: grabbing; }
-  .bubble:focus-visible { box-shadow: 0 0 0 3px #fff, 0 0 0 6px rgba(127,232,255,.6); }
-  .bubble .art { position: absolute; inset: 9%; border-radius: 50%; overflow: hidden; display: grid; place-items: center; pointer-events: none; }
-  .bubble .label { position: absolute; bottom: 9%; left: 50%; transform: translateX(-50%); z-index: 5; pointer-events: none; white-space: nowrap;
-    font-size: clamp(.72rem, 1.1vw, .86rem); font-weight: 700; padding: 5px 12px; border-radius: 999px; letter-spacing: -.01em;
-    background: rgba(255,255,255,.2); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
-  .bubble .txt { pointer-events: none; text-align: center; line-height: 1.05; z-index: 3; text-shadow: 0 2px 14px rgba(20, 0, 60, .5); }
-  .bubble .txt b { display: block; font-size: clamp(1.4rem, 2.6vw, 2.1rem); letter-spacing: -.04em; font-weight: 800; }
-  .bubble .txt span { display: block; font-size: clamp(.66rem, .95vw, .78rem); font-weight: 600; color: var(--soft); margin-top: 4px; letter-spacing: .02em; }
-  .bubble .txt svg { width: 30%; max-width: 34px; height: auto; margin: 0 auto 6px; stroke: #fff; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
-  .bubble.xz .art { background: radial-gradient(circle, #06120a 0%, #000 70%); box-shadow: inset 0 0 30px rgba(0,0,0,.8); }
-  .bubble.xz canvas { width: 100%; height: 100%; }
-  .bubble.gh .art { background: radial-gradient(circle at 50% 45%, rgba(40, 110, 40, .9), rgba(3, 18, 6, .95) 70%); }
-  .bubble.gh .art::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.2) 0 1px, transparent 1px 3px); }
-  .bubble.gh img { width: 46%; image-rendering: pixelated; filter: drop-shadow(0 0 14px rgba(168,240,138,.7)); margin-top: -10%; animation: bob 3s ease-in-out infinite; }
-  @keyframes bob { 50% { transform: translateY(-6%); } }
+  .bubble:focus-visible { box-shadow: 0 0 0 3px #fff; }
+  .bubble .art { position: absolute; inset: 8%; border-radius: 50%; overflow: hidden; pointer-events: none; display: grid; place-items: center; }
+  .bubble .art img { width: 100%; height: 100%; object-fit: cover; }
+  .bubble.gh .art { background: radial-gradient(circle at 50% 42%, #1f5a22, #031206 72%); }
+  .echo { display: grid; }
+  .echo > img { grid-area: 1 / 1; }
+  .bubble.gh .art .echo { width: 44%; margin-top: -8%; }
+  .bubble.gh .art img { width: 100%; height: auto; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 0 10px rgba(168,240,138,.6)); }
+  .bubble .name { position: absolute; bottom: -2px; left: 50%; transform: translate(-50%, 100%); pointer-events: none; white-space: nowrap; font-size: .78rem; font-weight: 600; color: var(--soft); text-shadow: 0 1px 8px rgba(10,0,40,.8); }
+  .bubble .word { pointer-events: none; font-weight: 700; font-size: clamp(.86rem, 1.3vw, 1rem); letter-spacing: -.01em; text-shadow: 0 1px 10px rgba(10,0,40,.5); }
   .bubble.deco { cursor: pointer; }
-  .bubble.popping { transition: transform .28s var(--ease), opacity .28s; opacity: 0 !important; }
-  .drop { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.85); pointer-events: none; z-index: 6; box-shadow: 0 0 8px rgba(127,232,255,.8); }
-  .ring { position: absolute; border-radius: 50%; border: 2px solid rgba(255,255,255,.8); pointer-events: none; z-index: 6; }
+  .bubble.popping { transition: opacity .25s, transform .25s var(--ease); opacity: 0 !important; }
+  .fx { position: absolute; pointer-events: none; z-index: 6; border-radius: 50%; }
+  .fx.drop { width: 6px; height: 6px; background: #fff; box-shadow: 0 0 6px var(--cyan); }
+  .fx.ring { border: 1.5px solid rgba(255,255,255,.8); }
 
-  /* ---------- Sections ---------- */
-  main { position: relative; z-index: 1; }
-  section { padding: 110px 0 40px; }
-  .wrap { width: min(1160px, 92vw); margin: 0 auto; }
-  .eyebrow { font-family: var(--mono); color: var(--cyan); font-size: .82rem; letter-spacing: .06em; margin-bottom: 10px; }
-  h2 { font-size: clamp(2.2rem, 5vw, 3.6rem); letter-spacing: -.045em; line-height: 1; font-weight: 800; margin-bottom: 34px; text-shadow: 0 6px 30px rgba(20,0,70,.4); }
-  .panel { border-radius: 34px; padding: clamp(22px, 3.4vw, 38px); }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
-  .card h3 { font-size: clamp(1.6rem, 3vw, 2.2rem); letter-spacing: -.035em; line-height: 1.05; font-weight: 800; }
-  .meta { font-family: var(--mono); font-size: .76rem; color: var(--soft); display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-  .meta span { padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
-  .sub { color: var(--soft); margin-top: 4px; font-weight: 500; }
-  .stage { position: relative; border-radius: 24px; overflow: hidden; margin-bottom: 22px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); }
-  .stage.x { aspect-ratio: 16 / 10; background: radial-gradient(circle, #071a0b, #000 70%); display: grid; place-items: center; }
-  .stage.x canvas { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 100%; width: auto; aspect-ratio: 1 / 1; }
-  .stage.x .live { position: absolute; left: 14px; bottom: 14px; font-family: var(--mono); font-size: .74rem; padding: 6px 11px; border-radius: 999px;
-    background: rgba(0,0,0,.55); box-shadow: inset 0 0 0 1px rgba(140,255,58,.35); color: var(--lime); display: flex; gap: 7px; align-items: center; }
-  .stage.x .live b { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); animation: ping 2s infinite; }
-  .stats { display: flex; gap: 12px; margin: 20px 0 6px; flex-wrap: wrap; }
-  .stat { flex: 1; min-width: 120px; border-radius: 20px; padding: 14px 16px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
-  .stat b { display: block; font-size: 1.7rem; letter-spacing: -.04em; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .stat span { font-size: .8rem; color: var(--soft); }
-  ul.pts { list-style: none; margin-top: 16px; display: grid; gap: 10px; }
-  ul.pts li { position: relative; padding-left: 22px; color: var(--soft); }
-  ul.pts li::before { content: ""; position: absolute; left: 0; top: .5em; width: 9px; height: 9px; border-radius: 50%; background: linear-gradient(135deg, #7fe8ff, #c28cff); box-shadow: 0 0 10px rgba(127,232,255,.7); }
-  .card.ghost ul.pts li::before { background: var(--phosphor); box-shadow: 0 0 10px rgba(168,240,138,.8); }
-  .card.xzc ul.pts li::before { background: var(--lime); box-shadow: 0 0 10px rgba(140,255,58,.8); }
-  .tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 18px; }
-  .tags span { font-size: .8rem; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2);
-    transition: transform .3s var(--spring), background .3s; }
-  .tags span:hover { transform: translateY(-3px) scale(1.05); background: rgba(255,255,255,.2); }
+  /* Sections */
+  main { position: relative; }
+  section { padding: 96px 0 24px; }
+  .wrap { width: min(1080px, 90vw); margin: 0 auto; }
+  h2 { font-size: clamp(1.8rem, 3.6vw, 2.6rem); letter-spacing: -.04em; line-height: 1.05; font-weight: 800; margin-bottom: 26px; }
+  .k { font-family: var(--mono); font-size: .74rem; color: var(--cyan); letter-spacing: .05em; margin-bottom: 8px; }
+  .projects { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .card { border-radius: 28px; padding: 14px 14px 24px; overflow: hidden; transition: transform .5s var(--spring); }
+  .card:hover { transform: translateY(-4px); }
+  .card .media { border-radius: 18px; overflow: hidden; aspect-ratio: 16 / 10; position: relative; background: #000; }
+  .card .body { padding: 18px 10px 0; }
+  .card h3 { font-size: 1.45rem; letter-spacing: -.03em; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+  .card h3 small { font-family: var(--mono); font-size: .68rem; font-weight: 500; color: var(--dim); letter-spacing: 0; }
+  .card p { color: var(--soft); margin-top: 8px; font-size: .98rem; }
+  .nums { display: flex; gap: 22px; margin-top: 16px; }
+  .nums b { display: block; font-size: 1.35rem; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .nums span { font-size: .76rem; color: var(--dim); }
+  .xz .media { display: grid; place-items: center; background: radial-gradient(circle, #0b1a0c, #000 70%); }
+  .xz .media img { height: 86%; width: auto; border-radius: 22%; box-shadow: 0 0 60px -10px rgba(140,255,58,.45); }
+  .xz .nums b { color: var(--lime); }
+  .gh .nums b { color: var(--phosphor); }
+  .gh h3 { font-family: var(--mono); font-size: 1.3rem; color: var(--phosphor); }
 
-  /* GHOST.EXE gallery */
-  .crt { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #031006; cursor: zoom-in; }
-  .crt img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.05); transition: opacity .7s ease, transform 4.5s ease-out; image-rendering: pixelated; }
-  .crt img.on { opacity: 1; transform: none; }
-  .crt::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px), radial-gradient(ellipse, transparent 60%, rgba(0,0,0,.5)); }
-  .crt .cap { position: absolute; left: 12px; top: 12px; z-index: 2; font-family: var(--mono); font-size: .7rem; color: var(--phosphor); background: rgba(2,12,4,.8); padding: 4px 9px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(168,240,138,.3); }
-  .thumbs { display: flex; gap: 6px; padding: 8px; background: rgba(2,10,4,.7); }
-  .thumbs button { flex: 1; aspect-ratio: 16 / 10; border-radius: 9px; overflow: hidden; border: 0; padding: 0; cursor: pointer; opacity: .45; position: relative; background: none;
-    box-shadow: inset 0 0 0 1px rgba(168,240,138,.2); transition: opacity .3s, transform .35s var(--spring); }
-  .thumbs button:hover { opacity: .85; transform: translateY(-3px); }
-  .thumbs button.on { opacity: 1; box-shadow: inset 0 0 0 2px var(--phosphor); }
-  .thumbs button img { width: 100%; height: 100%; object-fit: cover; }
-  .ghost-head { display: flex; align-items: center; gap: 14px; }
-  .ghost-head img { width: 54px; image-rendering: pixelated; filter: drop-shadow(0 0 12px rgba(168,240,138,.6)); animation: bob 3s ease-in-out infinite; }
-  .card.ghost h3 { font-family: var(--mono); color: var(--phosphor); text-shadow: 0 0 20px rgba(168,240,138,.5); }
+  .shots { position: absolute; inset: 0; cursor: zoom-in; }
+  .shots img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s ease; image-rendering: pixelated; }
+  .shots img.on { opacity: 1; }
+  .dots { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: center; gap: 6px; z-index: 2; }
+  .dots button { width: 7px; height: 7px; border-radius: 99px; border: 0; padding: 0; cursor: pointer; background: rgba(255,255,255,.4); transition: width .35s var(--spring), background .2s; }
+  .dots button.on { width: 20px; background: var(--phosphor); }
 
-  /* Skills, experience, education */
-  .skills { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
-  .skill { border-radius: 26px; padding: 22px; transition: transform .45s var(--spring); }
-  .skill:hover { transform: translateY(-6px) rotate(-.6deg); }
-  .skill .ic { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 14px;
-    background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.6), rgba(127,232,255,.25) 50%, rgba(194,140,255,.3)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.4), 0 6px 16px rgba(20,0,60,.4); }
-  .skill .ic svg { width: 22px; height: 22px; stroke: #fff; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-  .skill h4 { font-size: 1.12rem; margin-bottom: 10px; letter-spacing: -.02em; }
-  .jobs { display: grid; gap: 16px; }
-  .job { border-radius: 28px; padding: 24px 26px; display: grid; grid-template-columns: 58px 1fr; gap: 18px; transition: transform .45s var(--spring); }
-  .job:hover { transform: scale(1.01); }
-  .job .ic { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.55), rgba(255,138,208,.25) 55%, rgba(127,232,255,.3)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); }
-  .job .ic svg { width: 26px; height: 26px; stroke: #fff; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .job-top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
-  .job h4 { font-size: 1.25rem; letter-spacing: -.02em; }
-  .job .org { color: var(--cyan); font-weight: 500; }
-  .date { font-family: var(--mono); font-size: .76rem; color: var(--soft); }
-  .edus { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-  .edu { border-radius: 30px; padding: 26px; display: flex; flex-direction: column; transition: transform .45s var(--spring); }
-  .edu:hover { transform: translateY(-6px); }
-  .orb { width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 18px; text-align: center; line-height: 1;
-    background: radial-gradient(circle at 32% 26%, rgba(255,255,255,.55), rgba(255,255,255,.08) 40%, rgba(127,232,255,.2) 80%, rgba(255,255,255,.4));
-    box-shadow: inset 0 0 0 1px rgba(255,255,255,.45), inset -8px -10px 20px rgba(140,170,255,.3), 0 14px 30px -8px rgba(20,0,60,.6); animation: bob 5s ease-in-out infinite; }
-  .orb b { font-size: 1.7rem; letter-spacing: -.04em; }
-  .orb small { display: block; font-family: var(--mono); font-size: .6rem; color: var(--soft); margin-top: 3px; }
-  .edu h4 { font-size: 1.15rem; letter-spacing: -.02em; }
-  .edu p { color: var(--soft); font-size: .94rem; }
-  .edu .date { margin-top: auto; padding-top: 14px; }
-  .contact { text-align: center; padding: 120px 0 90px; }
-  .contact .panel { max-width: 760px; margin: 0 auto; padding: clamp(32px, 6vw, 60px); }
-  .contact h2 { margin-bottom: 14px; }
-  .contact p { color: var(--soft); font-size: 1.08rem; max-width: 520px; margin: 0 auto 30px; }
-  .cta { display: inline-flex; align-items: center; gap: 10px; padding: 16px 26px; border-radius: 999px; font-weight: 700; font-size: 1.02rem;
-    background: linear-gradient(135deg, rgba(255,255,255,.95), rgba(220,240,255,.85)); color: #1a1040;
-    box-shadow: inset 0 1px 0 #fff, 0 14px 34px -10px rgba(127,232,255,.8); transition: transform .45s var(--spring), box-shadow .3s; }
-  .cta:hover { transform: scale(1.06); box-shadow: inset 0 1px 0 #fff, 0 18px 44px -10px rgba(194,140,255,.9); }
-  .cta svg { width: 18px; height: 18px; }
-  footer { text-align: center; padding: 30px 0 40px; font-family: var(--mono); font-size: .76rem; color: var(--dim); }
+  .about { border-radius: 28px; padding: clamp(20px, 3vw, 30px); }
+  .rows { display: grid; }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; padding-top: 0; }
+  .row b { font-weight: 600; grid-column: 1; }
+  .row span { color: var(--soft); font-size: .9rem; grid-column: 1; }
+  .row .d { font-family: var(--mono); font-style: normal; font-size: .72rem; color: var(--dim); text-align: right; grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  .split { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips span { font-size: .8rem; font-weight: 500; padding: 6px 11px; border-radius: 99px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px var(--line); }
+  .about h4 { font-size: .74rem; font-family: var(--mono); font-weight: 500; color: var(--cyan); letter-spacing: .05em; margin: 22px 0 10px; text-transform: uppercase; }
+  .about h4:first-child { margin-top: 0; }
 
-  /* Reveal */
-  .js .rv { opacity: 0; transform: translateY(40px) scale(.96); transition: opacity .9s var(--ease), transform 1s var(--spring); transition-delay: var(--d, 0s); }
+  .contact { text-align: center; padding: 110px 0 70px; }
+  .contact p { color: var(--soft); margin: -12px auto 26px; max-width: 420px; }
+  .cta { display: inline-flex; align-items: center; gap: 9px; padding: 14px 24px; border-radius: 99px; font-weight: 700; background: #fff; color: #140d38;
+    box-shadow: 0 12px 30px -10px rgba(142,234,255,.8); transition: transform .45s var(--spring); }
+  .cta:hover { transform: scale(1.05); }
+  .cta svg { width: 17px; height: 17px; }
+  footer { text-align: center; padding: 0 0 36px; font-family: var(--mono); font-size: .7rem; color: var(--dim); }
+
+  .js .rv { opacity: 0; transform: translateY(26px); transition: opacity .8s var(--ease), transform .9s var(--spring); transition-delay: var(--d, 0s); }
   .js .rv.in { opacity: 1; transform: none; }
 
-  /* ---------- Bubble → panel sheet ---------- */
+  /* Bubble → sheet */
   .sheet { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; pointer-events: none; }
   .sheet.open { pointer-events: auto; }
-  .sheet .scrim { position: absolute; inset: 0; background: rgba(8, 4, 30, .4); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); opacity: 0; transition: opacity .4s; }
+  .scrim { position: absolute; inset: 0; background: rgba(8,4,30,.55); opacity: 0; transition: opacity .35s; }
   .sheet.open .scrim { opacity: 1; }
-  .sheet .box { position: relative; width: min(760px, 100%); max-height: min(86vh, 900px); overflow: auto; border-radius: 36px; padding: clamp(22px, 4vw, 38px); opacity: 0;
-    overscroll-behavior: contain; scrollbar-width: thin; }
-  .sheet .box .inner { opacity: 0; transition: opacity .3s .15s; }
+  .box { position: relative; width: min(620px, 100%); max-height: 88vh; overflow: auto; border-radius: 30px; padding: 12px; opacity: 0; overscroll-behavior: contain; scrollbar-width: none;
+    background: rgba(24, 20, 60, .82); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), inset 0 0 0 1px rgba(255,255,255,.14), 0 30px 80px -20px rgba(0,0,0,.7); }
+  .box .inner { opacity: 0; transition: opacity .25s .12s; }
   .sheet.open .box .inner { opacity: 1; }
-  .sheet .close { position: sticky; top: 0; float: right; margin: -8px -8px 0 10px; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer; z-index: 5;
-    background: rgba(255,255,255,.18); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); display: grid; place-items: center; transition: transform .35s var(--spring), background .2s; }
-  .sheet .close:hover { transform: rotate(90deg) scale(1.08); background: rgba(255,255,255,.28); }
-  .sheet .close svg { width: 18px; height: 18px; stroke: #fff; stroke-width: 2.2; }
-  .sheet .box .panel { background: none; box-shadow: none; padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .box .card, .box .about { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0 0 10px; }
+  .box .about { padding: 16px; }
+  .box .wrap { width: auto; padding: 40px 16px 26px; text-align: center; }
+  .box .wrap p { color: var(--soft); margin: -12px auto 24px; }
+  .close { position: absolute; top: 20px; right: 20px; width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer; z-index: 5; display: grid; place-items: center;
+    background: rgba(0,0,0,.45); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); transition: transform .35s var(--spring); }
+  .close:hover { transform: rotate(90deg); }
+  .close svg { width: 15px; height: 15px; stroke: #fff; stroke-width: 2.4; }
 
   dialog.lb { border: 0; background: transparent; max-width: min(1200px, 94vw); margin: auto; padding: 0; }
-  dialog.lb::backdrop { background: rgba(4, 2, 16, .88); backdrop-filter: blur(8px); }
-  dialog.lb img { width: 100%; border-radius: 18px; image-rendering: pixelated; box-shadow: 0 0 0 1px rgba(168,240,138,.35); }
-  dialog.lb p { text-align: center; color: var(--phosphor); font-family: var(--mono); font-size: .82rem; margin-top: 12px; }
+  dialog.lb::backdrop { background: rgba(4,2,16,.9); }
+  dialog.lb img { width: 100%; border-radius: 14px; image-rendering: pixelated; }
 
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; }
+    *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }
     .js .rv { opacity: 1; transform: none; }
   }
-  @media (max-width: 860px) {
-    .grid2, .edus { grid-template-columns: 1fr; }
-    nav a.l.opt { display: none; }
+  @media (max-width: 820px) {
+    .projects, .split { grid-template-columns: 1fr; }
+    nav a.opt { display: none; }
   }
   @media (max-width: 560px) {
-    nav.glass { top: 10px; width: calc(100% - 20px); justify-content: space-between; }
-    nav a.l { padding: 8px 11px; font-size: .84rem; }
-    .hero-card { top: 30%; }
-    .job { grid-template-columns: 1fr; }
-    .job .ic { display: none; }
-    section { padding-top: 80px; }
+    .hero { top: 32%; }
     .sheet { padding: 0; align-items: end; }
-    .sheet .box { border-radius: 30px 30px 0 0; max-height: 90vh; }
+    .box { border-radius: 26px 26px 0 0; }
   }
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="lensDefs"></defs></svg>
+<div class="bg" aria-hidden="true"></div>
 
-<div class="bg" aria-hidden="true">
-  <img src="assets/bg/liquid.jpg" alt="">
-  <div class="blob a"></div><div class="blob b"></div><div class="blob c"></div>
-</div>
-
-<nav class="glass" id="nav">
-  <a href="#top" class="me"><i>JT</i>Joshua</a>
-  <a class="l" href="#projects">Projects</a>
-  <a class="l opt" href="#skills">Skills</a>
-  <a class="l opt" href="#experience">Experience</a>
-  <a class="l" href="#contact">Contact</a>
+<nav class="glass">
+  <a href="#top" class="me">Joshua</a>
+  <a href="#work">Work</a>
+  <a href="#about" class="opt">About</a>
+  <a href="#contact">Contact</a>
 </nav>
 
 <header class="play" id="top">
-  <div class="hero-card" id="heroCard">
-    <p class="hello">hi, I'm</p>
+  <div class="hero" id="hero">
     <h1>Joshua<br>Tschetter</h1>
-    <p class="tagline">Network admin &amp; cybersecurity student. I run a game server for 1,000 players and build games for fun.</p>
-    <div class="pill glass"><b></b>Open to IT / networking / security internships</div>
+    <p class="tag">Network &amp; security student · server admin · game dev</p>
+    <div class="status glass"><i></i>Open to internships</div>
   </div>
-
   <div id="bubbles">
-    <button class="bubble xz" data-open="card-xz" data-size="lg" aria-label="Open the X-Zombies project">
-      <span class="art"><canvas data-xlogo></canvas></span><span class="label">X-Zombies</span>
+    <button class="bubble blur xz" data-open="card-xz" data-size="lg" aria-label="Open X-Zombies">
+      <span class="art"><img src="assets/xzombies/logo.jpg" alt=""></span><span class="name">X-Zombies</span>
     </button>
-    <button class="bubble gh" data-open="card-ghost" data-size="lg" aria-label="Open the GHOST.EXE project">
-      <span class="art"><img data-echo src="assets/ghost/echo_0.png" alt=""></span><span class="label">GHOST.EXE</span>
+    <button class="bubble blur gh" data-open="card-gh" data-size="lg" aria-label="Open GHOST.EXE">
+      <span class="art"><img data-echo src="assets/ghost/echo_0.png" alt=""></span><span class="name">GHOST.EXE</span>
     </button>
-    <button class="bubble" data-open="card-skills" data-size="md" aria-label="Open skills">
-      <span class="txt"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><b>Skills</b><span>net · sec · sys</span></span>
+    <button class="bubble blur" data-open="card-about" data-size="md" aria-label="Open about">
+      <span class="word">About</span>
     </button>
-    <button class="bubble" data-open="card-exp" data-size="md" aria-label="Open work experience">
-      <span class="txt"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><b>Work</b><span>3 roles</span></span>
-    </button>
-    <button class="bubble" data-open="card-edu" data-size="md" aria-label="Open education">
-      <span class="txt"><b>3.85</b><span>GPA · LSC</span></span>
-    </button>
-    <button class="bubble" data-open="card-contact" data-size="sm" aria-label="Open contact">
-      <span class="txt"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 7l9 6 9-6"/></svg><b style="font-size:1.05rem">Say hi</b></span>
+    <button class="bubble blur" data-open="card-contact" data-size="sm" aria-label="Open contact">
+      <span class="word">Say hi</span>
     </button>
   </div>
-
-  <div class="hint glass">drag · throw · tap a bubble</div>
+  <div class="hint">drag · throw · tap</div>
 </header>
 
 <main>
-  <section id="projects">
+  <section id="work">
     <div class="wrap">
-      <p class="eyebrow rv">// projects</p>
-      <h2 class="rv">Things I build and run</h2>
-      <div class="grid2">
-        <article class="panel glass tint card xzc rv" id="card-xz">
-          <div class="stage x"><canvas data-xlogo></canvas><span class="live"><b></b>server online</span></div>
-          <div class="meta"><span>2021 – Present</span><span>Black Ops II Zombies · custom server</span></div>
-          <h3>X-Zombies Game Server</h3>
-          <p class="sub">Founder, Developer &amp; Administrator</p>
-          <div class="stats">
-            <div class="stat"><b data-count="1000">1,000</b><span>concurrent players</span></div>
-            <div class="stat"><b data-count="30000" data-suffix="+">30,000+</b><span>lines of GSC</span></div>
+      <p class="k rv">WORK</p>
+      <h2 class="rv">Projects</h2>
+      <div class="projects">
+        <article class="card glass xz rv" id="card-xz">
+          <div class="media"><img src="assets/xzombies/logo.jpg" alt="X-Zombies logo"></div>
+          <div class="body">
+            <h3>X-Zombies <small>2021 – now</small></h3>
+            <p>A custom Black Ops II Zombies server I founded and run, powered by 30,000+ lines of GSC I wrote.</p>
+            <div class="nums"><div><b>1,000</b><span>concurrent players</span></div><div><b>30k+</b><span>lines of GSC</span></div><div><b>5 yrs</b><span>live ops</span></div></div>
           </div>
-          <ul class="pts">
-            <li>Launched and operate a custom multiplayer game server that grew to 1,000 concurrent users.</li>
-            <li>Wrote 30,000+ lines of GSC script (C++-like syntax) for custom gameplay features and server-side logic.</li>
-            <li>Keep the server stable and responsive under heavy live load, diagnosing and fixing production issues in real time.</li>
-          </ul>
-          <div class="tags"><span>Server admin</span><span>GSC · C++-like</span><span>Live ops</span><span>Incident response</span></div>
         </article>
-
-        <article class="panel glass tint card ghost rv" style="--d:.1s" id="card-ghost">
-          <div class="stage" data-gallery></div>
-          <div class="meta"><span>2026 – Present</span><span>Python · Pygame CE</span></div>
-          <div class="ghost-head"><img data-echo src="assets/ghost/echo_0.png" alt="ECHO, the game's pixel-art ghost"><div><h3>GHOST.EXE</h3><p class="sub">Ghost Maze Roguelike · solo developer</p></div></div>
-          <ul class="pts">
-            <li>An endless green-CRT maze roguelite. ECHO, a pixel-art ghost in a glitching camera feed, guides you through the system.</li>
-            <li>Procedurally generated mazes in five carving styles, linked by numbered portals and checked so every floor is solvable.</li>
-            <li>Boss floors, a Sentinel antivirus encounter, an upgrade shop and a Signal Quality score for every floor.</li>
-            <li>Designed, coded, tested and debugged solo with help from Claude and Codex. Original synthesized audio and automated tests.</li>
-          </ul>
-          <div class="tags"><span>Python</span><span>Pygame CE</span><span>Procedural generation</span><span>Pixel art</span><span>AI-assisted dev</span></div>
+        <article class="card glass gh rv" style="--d:.08s" id="card-gh">
+          <div class="media" data-gallery></div>
+          <div class="body">
+            <h3>GHOST.EXE <small>v0.74</small></h3>
+            <p>A green-CRT roguelite about finding ECHO, a girl lost inside an old machine. Built solo in Python.</p>
+            <div class="nums"><div><b>100</b><span>seeded floors</span></div><div><b>11</b><span>breach mini-games</span></div><div><b>18k+</b><span>lines of Python</span></div></div>
+          </div>
         </article>
       </div>
     </div>
   </section>
 
-  <section id="skills">
-    <div class="wrap" id="card-skills">
-      <p class="eyebrow rv">// skills</p>
-      <h2 class="rv">Technical toolkit</h2>
-      <div class="skills">
-        <div class="skill glass rv"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M12 7.2V12M12 12l-5.4 5.3M12 12l5.4 5.3"/></svg></div><h4>Networking</h4>
-          <div class="tags"><span>OSI model</span><span>Routing &amp; switching</span><span>Cisco IOS</span><span>LAN / WAN</span><span>DHCP</span><span>DNS</span><span>Remote access</span></div></div>
-        <div class="skill glass rv" style="--d:.06s"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div><h4>Security</h4>
-          <div class="tags"><span>Threat ID</span><span>Access control</span><span>IDS / IPS</span><span>Ethical hacking</span><span>Forensics</span><span>Incident response</span></div></div>
-        <div class="skill glass rv" style="--d:.12s"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></div><h4>Systems Admin</h4>
-          <div class="tags"><span>Windows Server</span><span>UNIX / Linux</span><span>Users &amp; groups</span><span>Shares &amp; printing</span><span>Cloud</span><span>VMware</span><span>Hyper-V</span></div></div>
-        <div class="skill glass rv"><div class="ic"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></div><h4>Hardware &amp; Support</h4>
-          <div class="tags"><span>PC hardware</span><span>OS installs</span><span>Troubleshooting</span><span>End-user support</span><span>Custom builds</span><span>Microcontrollers</span></div></div>
-        <div class="skill glass rv" style="--d:.06s"><div class="ic"><svg viewBox="0 0 24 24"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg></div><h4>Programming</h4>
-          <div class="tags"><span>Python</span><span>Swift</span><span>GSC (C++-like)</span><span>Claude</span><span>Codex</span></div></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="experience">
-    <div class="wrap" id="card-exp">
-      <p class="eyebrow rv">// experience</p>
-      <h2 class="rv">Where I've worked</h2>
-      <div class="jobs">
-        <div class="job glass tint rv">
-          <div class="ic"><svg viewBox="0 0 24 24"><path d="M21 15.5v-2l-8-5V4a1.5 1.5 0 0 0-3 0v4.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-4.5z"/></svg></div>
-          <div><div class="job-top"><div><h4>Assembly Technician II</h4><div class="org">Cirrus Aircraft · Duluth, MN</div></div><span class="date">Jun 2025 – Sep 2026</span></div>
-          <ul class="pts"><li>Assembled, tested and troubleshot aircraft components to strict quality and safety standards.</li><li>Collaborated with engineering and production teams to meet production deadlines.</li><li>Applied technical precision and methodical problem-solving in a fast-paced, highly regulated environment.</li></ul></div>
+  <section id="about">
+    <div class="wrap">
+      <p class="k rv">ABOUT</p>
+      <h2 class="rv">Background</h2>
+      <div class="split">
+        <div class="about glass rv" id="card-about">
+          <h4>Experience</h4>
+          <div class="rows">
+            <div class="row"><b>Assembly Technician II</b><span>Cirrus Aircraft</span><em class="d">2025 – 26</em></div>
+            <div class="row"><b>Counselor</b><span>Northwood Children's Services</span><em class="d">2024 – 25</em></div>
+            <div class="row"><b>Kitchen Supervisor</b><span>Bulldog Pizza</span><em class="d">2020 – 25</em></div>
+          </div>
+          <h4>Education</h4>
+          <div class="rows">
+            <div class="row"><b>Network Admin &amp; Cybersecurity</b><span>Lake Superior College · GPA 3.85</span><em class="d">exp. 2027</em></div>
+            <div class="row"><b>Electrical Engineering, 90 credits</b><span>University of Minnesota Duluth</span><em class="d">2023</em></div>
+          </div>
         </div>
-        <div class="job glass tint rv">
-          <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg></div>
-          <div><div class="job-top"><div><h4>Counselor</h4><div class="org">Northwood Children's Services</div></div><span class="date">Sep 2024 – Jun 2025</span></div>
-          <ul class="pts"><li>Supported youth residents in a therapeutic setting, maintaining safety and engagement.</li><li>Documented behavioral observations and coordinated with treatment teams on care plans.</li><li>Applied de-escalation and conflict-resolution techniques in high-pressure situations.</li></ul></div>
+        <div class="about glass rv" style="--d:.08s">
+          <h4>Networking</h4>
+          <div class="chips"><span>Cisco IOS</span><span>Routing &amp; switching</span><span>LAN / WAN</span><span>DHCP</span><span>DNS</span></div>
+          <h4>Security</h4>
+          <div class="chips"><span>IDS / IPS</span><span>Access control</span><span>Incident response</span><span>Forensics</span><span>Ethical hacking</span></div>
+          <h4>Systems</h4>
+          <div class="chips"><span>Windows Server</span><span>Linux</span><span>VMware</span><span>Hyper-V</span><span>Cloud</span></div>
+          <h4>Code</h4>
+          <div class="chips"><span>Python</span><span>Swift</span><span>GSC</span><span>Claude</span><span>Codex</span></div>
         </div>
-        <div class="job glass tint rv">
-          <div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14c2.8.2 4.5 2.6 4.5 6"/></svg></div>
-          <div><div class="job-top"><div><h4>Kitchen Supervisor</h4><div class="org">Bulldog Pizza · Duluth, MN</div></div><span class="date">Nov 2020 – Feb 2025</span></div>
-          <ul class="pts"><li>Supervised kitchen staff during high-volume shifts, delegating tasks to keep orders accurate and on time.</li><li>Trained new team members on food preparation, station procedures and safety standards.</li><li>Resolved rush periods, staffing gaps and equipment failures in real time to keep service running.</li></ul></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="education">
-    <div class="wrap" id="card-edu">
-      <p class="eyebrow rv">// education</p>
-      <h2 class="rv">Education</h2>
-      <div class="edus">
-        <div class="edu glass tint rv"><div class="orb"><div><b>3.85</b><small>GPA</small></div></div><h4>Lake Superior College</h4><p>Diploma, Network Administration &amp; Cybersecurity</p><span class="date">Duluth, MN · Spring 2027 (expected)</span></div>
-        <div class="edu glass tint rv" style="--d:.08s"><div class="orb" style="animation-delay:-1.5s"><div><b>90</b><small>CREDITS</small></div></div><h4>University of Minnesota Duluth</h4><p>Coursework toward B.S. Electrical Engineering</p><span class="date">Duluth, MN · 2023</span></div>
-        <div class="edu glass tint rv" style="--d:.16s"><div class="orb" style="animation-delay:-3s"><div><b>3.4</b><small>GPA</small></div></div><h4>Eden Prairie High School</h4><p>High School Diploma</p><span class="date">Eden Prairie, MN · 2019</span></div>
       </div>
     </div>
   </section>
 
   <section class="contact" id="contact">
-    <div class="wrap">
-      <div class="panel glass tint rv" id="card-contact">
-        <p class="eyebrow">// contact</p>
-        <h2>Let's talk.</h2>
-        <p>I'm looking for an internship in IT, networking or cybersecurity. If you have a role or a question, I'd love to hear from you.</p>
-        <a class="cta" href="mailto:joshua.tsche@gmail.com">Email me <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        <p style="margin:22px auto 0;font-size:.85rem" class="date">References available on request</p>
-      </div>
+    <div class="wrap" id="card-contact">
+      <h2 class="rv">Let's talk.</h2>
+      <p class="rv">Looking for an IT, networking or security internship.</p>
+      <div class="rv"><a class="cta" href="mailto:joshua.tsche@gmail.com">Email me <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
     </div>
   </section>
 </main>
@@ -401,369 +286,240 @@
 
 <div class="sheet" id="sheet" aria-hidden="true">
   <div class="scrim"></div>
-  <div class="box glass tint" role="dialog" aria-modal="true" aria-label="Details">
+  <div class="box" role="dialog" aria-modal="true" aria-label="Details">
     <button class="close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <div class="inner"></div>
   </div>
 </div>
-<dialog class="lb" id="lb"><img alt=""><p></p></dialog>
+<dialog class="lb" id="lb"><img alt=""></dialog>
 
 <script>
 (() => {
-  const doc = document.documentElement;
-  doc.classList.add('js');
+  const doc = document.documentElement; doc.classList.add('js');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.getElementById('yr').textContent = new Date().getFullYear();
-
-  // Keep pristine copies of every panel so the bubble sheets can rebuild them.
   const templates = {};
-  document.querySelectorAll('[id^="card-"]').forEach(el => templates[el.id] = el.innerHTML);
+  document.querySelectorAll('[id^="card-"]').forEach(el => templates[el.id] = { html: el.innerHTML, cls: el.className.replace(/\brv\b|\bglass\b/g, '') });
 
-  /* ================= Widgets (work in page and in sheets) ================= */
-  const onScreen = (el, start, stop) => { const io = new IntersectionObserver(([e]) => e.isIntersecting ? start() : stop()); io.observe(el); return () => { io.disconnect(); stop(); }; };
-
-  // Animated X-Zombies emblem: lime X with a crackling cyan plasma burst.
-  function xlogo(cv) {
-    const ctx = cv.getContext('2d');
-    const strands = Array.from({ length: 170 }, () => ({ a: Math.random() * 6.283, l: .3 + Math.random() * .7, w: .5 + Math.random() * 1.4, s: (Math.random() - .5) * .5, c: Math.random() }));
-    let S = 0, raf = 0;
-    const t0 = performance.now();
-    const fit = () => { const d = Math.min(devicePixelRatio || 1, 2), w = Math.min(1024, Math.round((Math.min(cv.clientWidth, cv.clientHeight) || 200) * d)); if (w !== S) { S = cv.width = cv.height = w; } };
-    const bar = (len, th) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-len, -th / 2, len * 2, th, th * .22); else ctx.rect(-len, -th / 2, len * 2, th); ctx.fill(); };
-    const draw = now => {
-      fit(); const t = (now - t0) / 1000, c = S / 2, still = reduce;
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, S, S);
-      ctx.save(); ctx.translate(c, c); ctx.fillStyle = '#7dff2e'; ctx.shadowColor = '#8cff3a'; ctx.shadowBlur = S * .07;
-      for (const r of [Math.PI / 4, -Math.PI / 4]) { ctx.save(); ctx.rotate(r); bar(S * .36, S * .14); ctx.restore(); }
-      ctx.restore();
-      ctx.globalCompositeOperation = 'lighter';
-      const pulse = still ? 1 : 1 + Math.sin(t * 3.1) * .06 + Math.sin(t * 7.7) * .03;
-      for (const s of strands) {
-        const a = s.a + (still ? 0 : t * s.s), jit = still ? 1 : .82 + Math.random() * .36, L = c * .8 * s.l * pulse * jit;
-        const bend = .35 * Math.sin(t * 2 + s.c * 9);
-        ctx.strokeStyle = s.c > .82 ? 'rgba(150,255,110,.4)' : `rgba(${150 + s.c * 90 | 0},238,255,${.16 + s.c * .32})`;
-        ctx.lineWidth = s.w * S / 320;
-        ctx.beginPath(); ctx.moveTo(c, c);
-        ctx.quadraticCurveTo(c + Math.cos(a + bend) * L * .5, c + Math.sin(a + bend) * L * .5, c + Math.cos(a) * L, c + Math.sin(a) * L);
-        ctx.stroke();
-      }
-      const R = c * .44 * pulse, g = ctx.createRadialGradient(c, c, 0, c, c, R);
-      g.addColorStop(0, '#fff'); g.addColorStop(.22, 'rgba(225,255,255,.95)'); g.addColorStop(.55, 'rgba(100,225,255,.4)'); g.addColorStop(1, 'rgba(40,160,255,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c, c, R, 0, 7); ctx.fill();
-      ctx.globalCompositeOperation = 'source-over';
-      if (!still) raf = requestAnimationFrame(draw);
-    };
-    if (reduce) { requestAnimationFrame(draw); return () => {}; }
-    return onScreen(cv, () => { if (!raf) raf = requestAnimationFrame(draw); }, () => { cancelAnimationFrame(raf); raf = 0; });
-  }
-
-  // ECHO sprite flipbook
-  const echoFrames = [0, 1, 2, 3].map(i => { const im = new Image(); im.src = `assets/ghost/echo_${i}.png`; return im.src; });
-  function echo(img) {
+  /* ---------- Widgets ---------- */
+  // ECHO flipbook: four stacked frames, only visibility changes (no re-requests)
+  const echo = img => {
+    const wrap = document.createElement('span'); wrap.className = 'echo ' + img.className.replace('echo', '');
+    for (let i = 0; i < 4; i++) { const f = img.cloneNode(); f.removeAttribute('data-echo'); f.src = `assets/ghost/echo_${i}.png`; if (i) f.style.visibility = 'hidden'; wrap.appendChild(f); }
+    img.replaceWith(wrap);
     if (reduce) return () => {};
-    let f = 0; const iv = setInterval(() => { f = (f + 1) % 4; img.src = echoFrames[f]; }, 240);
+    const fs = wrap.children; let k = 0;
+    const iv = setInterval(() => { fs[k].style.visibility = 'hidden'; k = (k + 1) % 4; fs[k].style.visibility = ''; }, 240);
     return () => clearInterval(iv);
-  }
-
-  // GHOST.EXE screenshot gallery
-  const shots = [
-    ['title.png', 'TITLE', 'Title screen: "Endless maze // an ECHO transmission"'],
-    ['idle.png', 'FLOOR 1', 'Floor 1: steer the signal orb through the maze while ECHO watches'],
-    ['shop.png', 'UPGRADES', 'Upgrade station between floors'],
-    ['celebration.png', 'CLEARED', 'Floor cleared: ECHO celebrates while the next labyrinth compiles'],
-    ['angry.png', 'TIMEOUT', 'Timer expired: connection terminated'],
-  ];
-  const lb = document.getElementById('lb');
-  lb.addEventListener('click', () => lb.close());
-  function gallery(root) {
-    root.innerHTML = `<div class="crt">${shots.map(([f, , a], i) => `<img src="assets/ghost/${f}" alt="GHOST.EXE screenshot. ${a}" ${i ? 'loading="lazy"' : ''}>`).join('')}<span class="cap"></span></div>
-      <div class="thumbs">${shots.map(([f, l]) => `<button type="button" aria-label="Show ${l.toLowerCase()} screenshot"><img src="assets/ghost/${f}" alt="" loading="lazy"></button>`).join('')}</div>`;
-    const imgs = root.querySelectorAll('.crt img'), btns = root.querySelectorAll('.thumbs button'), cap = root.querySelector('.cap');
+  };
+  const shots = [['maze-floor', 'Maze floor'], ['memory-scene', 'Memory scene'], ['breach-packets', 'PACKETS breach'], ['breach-firewall-wall', 'FIREWALL WALL breach'], ['main-menu', 'Main menu']];
+  const lb = document.getElementById('lb'); lb.onclick = () => lb.close();
+  const gallery = root => {
+    root.innerHTML = `<div class="shots">${shots.map(([f, a], i) => `<img src="assets/ghost/${f}.png" alt="GHOST.EXE: ${a}" ${i ? 'loading="lazy"' : ''} decoding="async">`).join('')}</div>
+      <div class="dots">${shots.map(([, a]) => `<button type="button" aria-label="${a}"></button>`).join('')}</div>`;
+    const imgs = root.querySelectorAll('.shots img'), dots = root.querySelectorAll('.dots button');
     let cur = 0, hover = false;
-    const show = i => { cur = i; imgs.forEach((m, k) => m.classList.toggle('on', k === i)); btns.forEach((b, k) => b.classList.toggle('on', k === i)); cap.textContent = 'CAM_01 // ' + shots[i][1]; };
-    btns.forEach((b, i) => b.onclick = () => show(i));
+    const show = i => { cur = i; imgs.forEach((m, k) => m.classList.toggle('on', k === i)); dots.forEach((d, k) => d.classList.toggle('on', k === i)); };
+    dots.forEach((d, i) => d.onclick = e => { e.stopPropagation(); show(i); });
     root.onpointerenter = () => hover = true; root.onpointerleave = () => hover = false;
-    root.querySelector('.crt').onclick = () => { lb.querySelector('img').src = imgs[cur].src; lb.querySelector('p').textContent = shots[cur][2]; lb.showModal(); };
+    root.querySelector('.shots').onclick = () => { lb.querySelector('img').src = imgs[cur].src; lb.showModal(); };
     show(0);
     if (reduce) return () => {};
-    const iv = setInterval(() => { if (!hover) show((cur + 1) % shots.length); }, 4200);
+    const iv = setInterval(() => { if (!hover && !document.hidden) show((cur + 1) % shots.length); }, 3800);
     return () => clearInterval(iv);
-  }
-
-  function countUp(el) {
-    const target = +el.dataset.count, suf = el.dataset.suffix || '';
-    if (reduce) return;
-    const t0 = performance.now();
-    const step = t => { const p = Math.min((t - t0) / 1600, 1); el.textContent = Math.round(target * (1 - Math.pow(1 - p, 4))).toLocaleString() + suf; if (p < 1) requestAnimationFrame(step); };
-    requestAnimationFrame(step);
-  }
-
-  function initWidgets(root) {
+  };
+  const initWidgets = root => {
     const stops = [];
-    root.querySelectorAll('[data-xlogo]').forEach(c => stops.push(xlogo(c)));
     root.querySelectorAll('[data-echo]').forEach(i => stops.push(echo(i)));
     root.querySelectorAll('[data-gallery]').forEach(g => stops.push(gallery(g)));
     return () => stops.forEach(s => s());
-  }
-
-  /* ================= Scroll reveal + nav state ================= */
-  const rio = new IntersectionObserver(es => es.forEach(e => {
-    if (!e.isIntersecting) return;
-    e.target.classList.add('in'); e.target.querySelectorAll('[data-count]').forEach(countUp); rio.unobserve(e.target);
-  }), { threshold: .12 });
-  document.querySelectorAll('main .rv').forEach(el => rio.observe(el));
-  initWidgets(document.querySelector('main'));
-  initWidgets(document.getElementById('bubbles'));
-
-  const navLinks = [...document.querySelectorAll('nav a.l')];
-  addEventListener('scroll', () => {
-    let cur = null;
-    navLinks.forEach(a => { const s = document.querySelector(a.getAttribute('href')); if (s.getBoundingClientRect().top < innerHeight * .45) cur = a; });
-    navLinks.forEach(a => a.classList.toggle('on', a === cur));
-  }, { passive: true });
-
-  /* ================= Liquid-glass lens (refraction where supported) ================= */
-  const lensDefs = document.getElementById('lensDefs');
-  const canRefract = /Chrome\//.test(navigator.userAgent);
-  let lensMap = '';
-  if (canRefract) {
-    const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
-    const ctx = cv.getContext('2d'), im = ctx.createImageData(N, N);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const nx = (x - N / 2) / (N / 2), ny = (y - N / 2) / (N / 2), d = Math.hypot(nx, ny), i = (y * N + x) * 4;
-      const k = d < 1 ? Math.pow(d, 2.6) : 0;
-      im.data[i] = 128 + nx * k * 127; im.data[i + 1] = 128 + ny * k * 127; im.data[i + 2] = 128; im.data[i + 3] = 255;
-    }
-    ctx.putImageData(im, 0, 0); lensMap = cv.toDataURL();
-    doc.classList.add('refract');
-  }
-  const lensFor = size => {
-    if (!canRefract) return '';
-    const id = 'lens' + size;
-    if (!document.getElementById(id)) {
-      lensDefs.insertAdjacentHTML('beforeend', `<filter id="${id}" x="0" y="0" width="${size}" height="${size}" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-        <feImage href="${lensMap}" x="0" y="0" width="${size}" height="${size}" preserveAspectRatio="none" result="map"/>
-        <feDisplacementMap in="SourceGraphic" in2="map" scale="${-size * .32}" xChannelSelector="R" yChannelSelector="G"/></filter>`);
-    }
-    return `url(#${id})`;
   };
+  initWidgets(document.body);
 
-  /* ================= Bubble playground physics ================= */
-  const play = document.getElementById('top'), hero = document.getElementById('heroCard'), host = document.getElementById('bubbles');
-  const content = [...host.querySelectorAll('.bubble')];
-  const bubbles = [];
-  let W = 0, H = 0, obstacle = null;
+  /* ---------- Reveal + nav ---------- */
+  const rio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); rio.unobserve(e.target); } }), { threshold: .1 });
+  document.querySelectorAll('main .rv').forEach(el => rio.observe(el));
+  const links = [...document.querySelectorAll('nav a:not(.me)')];
+  const secs = links.map(a => document.querySelector(a.getAttribute('href')));
+  const navIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach((a, i) => a.classList.toggle('on', secs[i] === e.target)); }), { rootMargin: '-45% 0px -50% 0px' });
+  secs.forEach(s => navIO.observe(s));
+  new IntersectionObserver(([e]) => { if (e.isIntersecting) links.forEach(a => a.classList.remove('on')); }, { threshold: .6 }).observe(document.getElementById('top'));
 
-  const sizeOf = kind => {
-    const m = Math.min(W, H), small = W < 600;
-    if (kind === 'lg') return Math.round(Math.max(small ? 62 : 84, Math.min(138, m * (small ? .15 : .13))));
-    if (kind === 'md') return Math.round(Math.max(small ? 44 : 58, Math.min(92, m * (small ? .105 : .085))));
-    if (kind === 'sm') return Math.round(Math.max(small ? 38 : 48, Math.min(72, m * .07)));
-    return Math.round(10 + Math.random() * (small ? 18 : 30));
+  /* ---------- Bubble physics (frame-rate independent, transform-only) ---------- */
+  const play = document.getElementById('top'), hero = document.getElementById('hero'), host = document.getElementById('bubbles');
+  const B = [];
+  let W = 0, H = 0, ob = null;
+  const TOP = 66;
+  const size = kind => {
+    const m = Math.min(W, H), s = W < 600;
+    if (kind === 'lg') return Math.round(Math.max(s ? 54 : 74, Math.min(120, m * (s ? .14 : .12))));
+    if (kind === 'md') return Math.round(Math.max(s ? 38 : 48, Math.min(72, m * .075)));
+    if (kind === 'sm') return Math.round(Math.max(s ? 34 : 42, Math.min(62, m * .065)));
+    return Math.round(9 + Math.random() * (s ? 14 : 22));
   };
   const measure = () => {
     W = play.clientWidth; H = play.clientHeight;
-    const pr = play.getBoundingClientRect(), hr = hero.getBoundingClientRect();
-    obstacle = { x: hr.left - pr.left - 6, y: hr.top - pr.top + 4, w: hr.width + 12, h: hr.height - 8 };
+    const p = play.getBoundingClientRect(), h = hero.getBoundingClientRect();
+    ob = { x: h.left - p.left, y: h.top - p.top, w: h.width, h: h.height };
   };
-  const applySize = (b, keepDeco) => {
-    b.r = b.kind === 'deco' ? (keepDeco && b.r ? b.r : sizeOf('deco')) : sizeOf(b.kind);
-    const d = b.r * 2; b.el.style.width = b.el.style.height = d + 'px';
-    const lens = lensFor(Math.round(d)); if (lens) b.el.style.setProperty('--lens', lens);
+  const setSize = (b, keep) => { if (!(keep && b.kind === 'deco')) b.r = size(b.kind); b.el.style.width = b.el.style.height = b.r * 2 + 'px'; };
+  const clearOf = (x, y, r) => {
+    const cx = Math.max(ob.x, Math.min(x, ob.x + ob.w)), cy = Math.max(ob.y, Math.min(y, ob.y + ob.h));
+    return Math.hypot(x - cx, y - cy) > r + 10 && !B.some(o => !o.gone && Math.hypot(o.x - x, o.y - y) < o.r + r + 8);
   };
-  const freeSpot = r => {
-    for (let k = 0; k < 400; k++) {
-      const x = r + 10 + Math.random() * Math.max(1, W - 2 * r - 20), y = 80 + r + Math.random() * Math.max(1, H - 2 * r - 100);
-      const o = obstacle, cx = Math.max(o.x, Math.min(x, o.x + o.w)), cy = Math.max(o.y, Math.min(y, o.y + o.h));
-      if (Math.hypot(x - cx, y - cy) < r + 8) continue;
-      if (bubbles.some(b => !b.gone && Math.hypot(b.x - x, b.y - y) < b.r + r + 8)) continue;
-      return { x, y };
-    }
-    return { x: r + Math.random() * (W - 2 * r), y: H - r - 10 };
+  const spot = r => {
+    for (let k = 0; k < 300; k++) { const x = r + Math.random() * (W - 2 * r), y = TOP + r + Math.random() * (H - TOP - 2 * r); if (clearOf(x, y, r)) return { x, y }; }
+    return { x: r + Math.random() * (W - 2 * r), y: H - r };
   };
   const add = (el, kind) => {
-    const b = { el, kind, r: 0, x: 0, y: 0, vx: 0, vy: 0, sq: 0, st: 9, sa: 0, ph: Math.random() * 6.28, drag: null, gone: false, hover: false };
-    applySize(b);
-    const p = freeSpot(b.r); b.x = p.x; b.y = p.y;
-    const a = Math.random() * 6.28, sp = 18 + Math.random() * 22; b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp;
-    bubbles.push(b); return b;
+    const b = { el, kind, r: 0, x: 0, y: 0, vx: 0, vy: 0, sq: 0, st: 9, sa: 0, ph: Math.random() * 6.28, drag: null, gone: false, hov: false, tx: '' };
+    setSize(b); Object.assign(b, spot(b.r));
+    const a = Math.random() * 6.28, sp = 16 + Math.random() * 18; b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp;
+    B.push(b); return b;
   };
-  const makeDeco = () => {
-    const el = document.createElement('button');
-    el.className = 'bubble deco'; el.tabIndex = -1; el.setAttribute('aria-hidden', 'true');
-    host.appendChild(el); return add(el, 'deco');
-  };
-
   measure();
-  content.forEach(el => add(el, el.dataset.size));
-  for (let i = 0, n = W < 600 ? 7 : 13; i < n; i++) makeDeco();
+  host.querySelectorAll('.bubble').forEach(el => add(el, el.dataset.size));
+  for (let i = 0, n = W < 600 ? 4 : 6; i < n; i++) { const el = document.createElement('button'); el.className = 'bubble deco'; el.tabIndex = -1; el.setAttribute('aria-hidden', 'true'); host.appendChild(el); add(el, 'deco'); }
 
+  const squash = (b, amt, ang) => { if (amt > .02 && amt > b.sq * Math.exp(-b.st * 6)) { b.sq = Math.min(.14, amt); b.st = 0; b.sa = ang; } };
   const render = b => {
-    const s = b.sq * Math.cos(b.st * 17) * Math.exp(-b.st * 5.5), deg = b.sa * 57.2958;
-    b.el.style.transform = `translate3d(${b.x - b.r}px, ${b.y - b.r}px, 0) rotate(${deg}deg) scale(${1 + s}, ${1 - s}) rotate(${-deg}deg)${b.hover ? ' scale(1.06)' : ''}`;
-    b.el.style.setProperty('--rim', ((b.ph * 57 + performance.now() / 40) % 360) + 'deg');
+    const s = b.st < 1.2 ? b.sq * Math.cos(b.st * 17) * Math.exp(-b.st * 6) : 0, k = b.hov ? 1.06 : 1;
+    const x = (b.x - b.r).toFixed(1), y = (b.y - b.r).toFixed(1);
+    const t = s ? `translate3d(${x}px,${y}px,0) rotate(${b.sa}rad) scale(${(k + s).toFixed(3)},${(k - s).toFixed(3)}) rotate(${-b.sa}rad)` : `translate3d(${x}px,${y}px,0) scale(${k})`;
+    if (t !== b.tx) { b.el.style.transform = t; b.tx = t; }
   };
-  const squash = (b, amt, ang) => { if (amt > b.sq * Math.exp(-b.st * 5.5)) { b.sq = Math.min(.16, amt); b.st = 0; b.sa = ang; } };
 
   const mouse = { x: -1e4, y: -1e4 };
-  play.addEventListener('pointermove', e => { const r = play.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; });
+  play.addEventListener('pointermove', e => { const r = play.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; }, { passive: true });
   play.addEventListener('pointerleave', () => { mouse.x = mouse.y = -1e4; });
 
-  const TOP = 70;
   const step = (dt, t) => {
-    for (const b of bubbles) {
+    for (const b of B) {
       if (b.gone) continue;
       b.st += dt;
       if (b.drag) continue;
-      // gentle wandering current with a slight upward float
-      b.vx += Math.cos(t * .4 + b.ph) * 6 * dt; b.vy += Math.sin(t * .33 + b.ph * 1.7) * 6 * dt - 1.2 * dt;
-      // the cursor nudges bubbles away
-      const mx = b.x - mouse.x, my = b.y - mouse.y, md = Math.hypot(mx, my);
-      if (md < b.r + 70 && md > 1) { const f = (1 - md / (b.r + 70)) * 260 * dt; b.vx += mx / md * f; b.vy += my / md * f; }
-      // lively but calm speed
+      b.vx += Math.cos(t * .4 + b.ph) * 5 * dt; b.vy += Math.sin(t * .33 + b.ph * 1.7) * 5 * dt;
+      const mx = b.x - mouse.x, my = b.y - mouse.y, md = Math.hypot(mx, my), R = b.r + 60;
+      if (md < R && md > 1) { const f = (1 - md / R) * 240 * dt; b.vx += mx / md * f; b.vy += my / md * f; }
       const sp = Math.hypot(b.vx, b.vy);
-      if (sp > 380) { b.vx *= 380 / sp; b.vy *= 380 / sp; } else if (sp > 60) { b.vx *= 1 - .9 * dt; b.vy *= 1 - .9 * dt; } else if (sp < 14 && sp > 0) { b.vx *= 1.02; b.vy *= 1.02; }
+      if (sp > 420) { b.vx *= 420 / sp; b.vy *= 420 / sp; }
+      else if (sp > 50) { const d = Math.exp(-.9 * dt); b.vx *= d; b.vy *= d; }
+      else if (sp < 12 && sp > 0) { b.vx *= 1 + dt; b.vy *= 1 + dt; }
       b.x += b.vx * dt; b.y += b.vy * dt;
-      // walls
       if (b.x < b.r) { b.x = b.r; squash(b, Math.abs(b.vx) / 900, 0); b.vx = Math.abs(b.vx) * .85; }
-      if (b.x > W - b.r) { b.x = W - b.r; squash(b, Math.abs(b.vx) / 900, 0); b.vx = -Math.abs(b.vx) * .85; }
-      if (b.y < TOP + b.r) { b.y = TOP + b.r; squash(b, Math.abs(b.vy) / 900, Math.PI / 2); b.vy = Math.abs(b.vy) * .85; }
-      if (b.y > H - b.r) { b.y = H - b.r; squash(b, Math.abs(b.vy) / 900, Math.PI / 2); b.vy = -Math.abs(b.vy) * .85; }
-      // bounce off the name card
-      const o = obstacle, cx = Math.max(o.x, Math.min(b.x, o.x + o.w)), cy = Math.max(o.y, Math.min(b.y, o.y + o.h));
+      else if (b.x > W - b.r) { b.x = W - b.r; squash(b, Math.abs(b.vx) / 900, 0); b.vx = -Math.abs(b.vx) * .85; }
+      if (b.y < TOP + b.r) { b.y = TOP + b.r; squash(b, Math.abs(b.vy) / 900, 1.5708); b.vy = Math.abs(b.vy) * .85; }
+      else if (b.y > H - b.r) { b.y = H - b.r; squash(b, Math.abs(b.vy) / 900, 1.5708); b.vy = -Math.abs(b.vy) * .85; }
+      const cx = Math.max(ob.x, Math.min(b.x, ob.x + ob.w)), cy = Math.max(ob.y, Math.min(b.y, ob.y + ob.h));
       let dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy);
       if (d < b.r) {
-        if (d < .01) { dx = 0; dy = b.y < o.y + o.h / 2 ? -1 : 1; d = 1; b.y = dy < 0 ? o.y - b.r : o.y + o.h + b.r; }
+        if (d < .01) { dx = 0; dy = b.y < ob.y + ob.h / 2 ? -1 : 1; d = 1; b.y = dy < 0 ? ob.y - b.r : ob.y + ob.h + b.r; }
         else { b.x = cx + dx / d * b.r; b.y = cy + dy / d * b.r; }
         const nx = dx / d, ny = dy / d, vn = b.vx * nx + b.vy * ny;
         if (vn < 0) { b.vx -= 1.8 * vn * nx; b.vy -= 1.8 * vn * ny; squash(b, -vn / 900, Math.atan2(ny, nx)); }
       }
     }
-    // bubble ↔ bubble
-    for (let i = 0; i < bubbles.length; i++) for (let j = i + 1; j < bubbles.length; j++) {
-      const a = bubbles[i], c = bubbles[j]; if (a.gone || c.gone) continue;
-      const dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || .01, min = a.r + c.r;
-      if (d >= min) continue;
-      const nx = dx / d, ny = dy / d, overlap = min - d;
+    for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+      const a = B[i], c = B[j]; if (a.gone || c.gone) continue;
+      const dx = c.x - a.x, dy = c.y - a.y, min = a.r + c.r;
+      if (dx * dx + dy * dy >= min * min) continue;
+      const d = Math.hypot(dx, dy) || .01, nx = dx / d, ny = dy / d, ov = min - d;
       const ma = a.drag ? 1e9 : a.r * a.r, mc = c.drag ? 1e9 : c.r * c.r, tot = ma + mc;
-      a.x -= nx * overlap * (mc / tot); a.y -= ny * overlap * (mc / tot);
-      c.x += nx * overlap * (ma / tot); c.y += ny * overlap * (ma / tot);
+      a.x -= nx * ov * mc / tot; a.y -= ny * ov * mc / tot; c.x += nx * ov * ma / tot; c.y += ny * ov * ma / tot;
       const vn = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
       if (vn < 0) {
-        const jimp = -1.9 * vn / (1 / ma + 1 / mc);
-        if (!a.drag) { a.vx -= jimp / ma * nx; a.vy -= jimp / ma * ny; }
-        if (!c.drag) { c.vx += jimp / mc * nx; c.vy += jimp / mc * ny; }
-        const ang = Math.atan2(ny, nx); squash(a, -vn / 800, ang); squash(c, -vn / 800, ang);
+        const J = -1.9 * vn / (1 / ma + 1 / mc);
+        if (!a.drag) { a.vx -= J / ma * nx; a.vy -= J / ma * ny; }
+        if (!c.drag) { c.vx += J / mc * nx; c.vy += J / mc * ny; }
+        const g = Math.atan2(ny, nx); squash(a, -vn / 800, g); squash(c, -vn / 800, g);
       }
     }
   };
 
-  let raf = 0, last = 0;
+  // Fixed 240 Hz sub-steps keep motion identical at 60, 120 or 144 fps
+  let raf = 0, last = 0, acc = 0;
+  const H_STEP = 1 / 240;
   const loop = now => {
-    const dt = Math.min((now - last) / 1000 || 0, 1 / 30); last = now;
-    step(dt, now / 1000);
-    bubbles.forEach(b => !b.gone && render(b));
+    acc += Math.min((now - last) / 1000, .05); last = now;
+    let n = 0; while (acc >= H_STEP && n++ < 12) { step(H_STEP, now / 1000); acc -= H_STEP; }
+    for (const b of B) if (!b.gone) render(b);
     raf = requestAnimationFrame(loop);
   };
-  if (reduce) bubbles.forEach(render);
-  else new IntersectionObserver(([e]) => { if (e.isIntersecting) { if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } } else { cancelAnimationFrame(raf); raf = 0; } }).observe(play);
+  if (reduce) B.forEach(render);
+  else new IntersectionObserver(([e]) => {
+    if (e.isIntersecting && !raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
+    else if (!e.isIntersecting) { cancelAnimationFrame(raf); raf = 0; }
+  }).observe(play);
+  let rz = 0;
+  addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { measure(); B.forEach(b => { setSize(b, true); b.x = Math.min(Math.max(b.r, b.x), W - b.r); b.y = Math.min(Math.max(TOP + b.r, b.y), H - b.r); b.tx = ''; render(b); }); }); });
 
-  addEventListener('resize', () => {
-    measure();
-    bubbles.forEach(b => { applySize(b, true); b.x = Math.min(Math.max(b.r, b.x), W - b.r); b.y = Math.min(Math.max(TOP + b.r, b.y), H - b.r); render(b); });
-  });
-
-  // Drag, throw, tap
-  bubbles.forEach(b => {
+  B.forEach(b => {
     const el = b.el;
-    el.addEventListener('pointerenter', () => b.hover = true);
-    el.addEventListener('pointerleave', () => b.hover = false);
+    el.addEventListener('pointerenter', () => b.hov = true);
+    el.addEventListener('pointerleave', () => b.hov = false);
     el.addEventListener('pointerdown', e => {
       if (b.gone) return;
       el.setPointerCapture(e.pointerId);
       const r = play.getBoundingClientRect();
-      b.drag = { ox: e.clientX - r.left - b.x, oy: e.clientY - r.top - b.y, sx: e.clientX, sy: e.clientY, t: performance.now(), hist: [] };
+      b.drag = { ox: e.clientX - r.left - b.x, oy: e.clientY - r.top - b.y, sx: e.clientX, sy: e.clientY, t: performance.now(), h: [] };
       b.vx = b.vy = 0;
     });
     el.addEventListener('pointermove', e => {
       if (!b.drag) return;
-      const r = play.getBoundingClientRect(), nx = e.clientX - r.left - b.drag.ox, ny = e.clientY - r.top - b.drag.oy;
-      b.drag.hist.push({ x: nx, y: ny, t: performance.now() }); if (b.drag.hist.length > 6) b.drag.hist.shift();
-      b.x = Math.min(Math.max(b.r, nx), W - b.r); b.y = Math.min(Math.max(TOP + b.r, ny), H - b.r);
+      const r = play.getBoundingClientRect(), x = e.clientX - r.left - b.drag.ox, y = e.clientY - r.top - b.drag.oy;
+      b.drag.h.push({ x, y, t: performance.now() }); if (b.drag.h.length > 5) b.drag.h.shift();
+      b.x = Math.min(Math.max(b.r, x), W - b.r); b.y = Math.min(Math.max(TOP + b.r, y), H - b.r);
       if (reduce) render(b);
     });
     const end = e => {
       if (!b.drag) return;
-      const d = b.drag, moved = Math.hypot(e.clientX - d.sx, e.clientY - d.sy), quick = performance.now() - d.t < 400, h = d.hist;
+      const d = b.drag, moved = Math.hypot(e.clientX - d.sx, e.clientY - d.sy), tap = moved < 7 && performance.now() - d.t < 400 && e.type === 'pointerup';
       b.drag = null;
-      if (h.length > 1) { const a = h[0], z = h[h.length - 1], dt = Math.max((z.t - a.t) / 1000, .016); b.vx = (z.x - a.x) / dt; b.vy = (z.y - a.y) / dt; }
-      if (moved < 7 && quick && e.type === 'pointerup') { if (b.kind === 'deco') pop(b); else openSheet(b); }
+      if (d.h.length > 1) { const a = d.h[0], z = d.h[d.h.length - 1], dt = Math.max((z.t - a.t) / 1000, .016); b.vx = (z.x - a.x) / dt; b.vy = (z.y - a.y) / dt; }
+      if (tap) b.kind === 'deco' ? pop(b) : open(b);
     };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-    el.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && b.kind !== 'deco') { e.preventDefault(); openSheet(b); } });
-    el.addEventListener('click', e => e.preventDefault());
+    el.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && b.kind !== 'deco') { e.preventDefault(); open(b); } });
   });
 
-  // Pop a decorative bubble; a fresh one floats up later
   function pop(b) {
     b.gone = true; b.el.classList.add('popping');
-    b.el.style.transform += ' scale(1.5)';
-    const ring = document.createElement('div'); ring.className = 'ring';
-    Object.assign(ring.style, { left: b.x - b.r + 'px', top: b.y - b.r + 'px', width: b.r * 2 + 'px', height: b.r * 2 + 'px' });
-    host.appendChild(ring);
-    ring.animate([{ transform: 'scale(1)', opacity: .9 }, { transform: 'scale(1.9)', opacity: 0 }], { duration: 450, easing: 'ease-out' }).onfinish = () => ring.remove();
-    for (let i = 0; i < 9; i++) {
-      const dp = document.createElement('div'); dp.className = 'drop'; dp.style.left = b.x - 3 + 'px'; dp.style.top = b.y - 3 + 'px'; host.appendChild(dp);
-      const a = i / 9 * 6.283 + Math.random() * .4, dist = b.r + 20 + Math.random() * 30;
-      dp.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * dist}px, ${Math.sin(a) * dist + 14}px) scale(.3)`, opacity: 0 }],
-        { duration: 520 + Math.random() * 200, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => dp.remove();
-    }
-    setTimeout(() => {
-      b.el.classList.remove('popping'); applySize(b);
-      b.x = b.r + Math.random() * (W - 2 * b.r); b.y = H + b.r; b.vx = (Math.random() - .5) * 40; b.vy = -(90 + Math.random() * 60);
-      b.gone = false;
-    }, 2600 + Math.random() * 2000);
+    const fx = (cls, x, y, s, frames, dur) => { const n = document.createElement('div'); n.className = 'fx ' + cls; Object.assign(n.style, { left: x + 'px', top: y + 'px', width: s + 'px', height: s + 'px' }); host.appendChild(n); n.animate(frames, { duration: dur, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => n.remove(); };
+    fx('ring', b.x - b.r, b.y - b.r, b.r * 2, [{ transform: 'scale(1)', opacity: .9 }, { transform: 'scale(1.8)', opacity: 0 }], 420);
+    for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + Math.random() * .5, dd = b.r + 16 + Math.random() * 22; fx('drop', b.x - 3, b.y - 3, 6, [{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * dd}px,${Math.sin(a) * dd + 10}px) scale(.3)`, opacity: 0 }], 520); }
+    setTimeout(() => { b.el.classList.remove('popping'); b.r = size('deco'); setSize(b, true); b.x = b.r + Math.random() * (W - 2 * b.r); b.y = H + b.r; b.vx = (Math.random() - .5) * 30; b.vy = -(80 + Math.random() * 50); b.tx = ''; b.gone = false; }, 2400 + Math.random() * 1800);
   }
 
-  /* ================= Bubble → glass sheet (morph) ================= */
+  /* ---------- Bubble → sheet morph ---------- */
   const sheet = document.getElementById('sheet'), box = sheet.querySelector('.box'), inner = sheet.querySelector('.inner');
-  let openFrom = null, cleanup = null;
-  const fromRect = b => { const r = b.el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, d: r.width }; };
-  const morph = (from, forward) => {
-    const r = box.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    const s = from.d / Math.max(r.width, r.height);
-    const a = { transform: `translate(${from.x - cx}px, ${from.y - cy}px) scale(${s})`, borderRadius: `${r.width}px`, opacity: .4 };
-    const z = { transform: 'none', borderRadius: '36px', opacity: 1 };
-    return box.animate(forward ? [a, z] : [z, a], { duration: reduce ? 1 : forward ? 620 : 380, easing: forward ? 'cubic-bezier(.34,1.3,.64,1)' : 'cubic-bezier(.4,0,.8,.4)', fill: 'both' });
+  let from = null, stop = null;
+  const rect = b => { const r = b.el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, d: r.width }; };
+  const morph = (f, fwd) => {
+    const r = box.getBoundingClientRect(), s = f.d / Math.max(r.width, r.height);
+    const a = { transform: `translate(${f.x - r.left - r.width / 2}px,${f.y - r.top - r.height / 2}px) scale(${s})`, borderRadius: r.width + 'px', opacity: .3 };
+    const z = { transform: 'none', borderRadius: '30px', opacity: 1 };
+    return box.animate(fwd ? [a, z] : [z, a], { duration: reduce ? 1 : fwd ? 560 : 340, easing: fwd ? 'cubic-bezier(.34,1.25,.64,1)' : 'cubic-bezier(.4,0,.8,.4)', fill: 'both' });
   };
-  function openSheet(b) {
+  function open(b) {
     if (sheet.classList.contains('open')) return;
-    const id = b.el.dataset.open;
-    inner.innerHTML = `<div class="panel ${id === 'card-xz' ? 'card xzc' : id === 'card-ghost' ? 'card ghost' : ''}">${templates[id]}</div>`;
+    const t = templates[b.el.dataset.open];
+    inner.innerHTML = `<div class="${t.cls}">${t.html}</div>`;
     inner.querySelectorAll('.rv').forEach(el => el.classList.add('in'));
-    inner.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
-    cleanup = initWidgets(inner);
-    inner.querySelectorAll('[data-count]').forEach(countUp);
-    openFrom = b; b.gone = true; b.el.style.opacity = '0';
+    stop = initWidgets(inner);
+    from = b; b.gone = true; b.el.style.opacity = '0';
     sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); box.scrollTop = 0;
-    morph(fromRect(b), true);
+    morph(rect(b), true);
     sheet.querySelector('.close').focus({ preventScroll: true });
-    document.body.style.overflow = 'hidden';
   }
-  function closeSheet() {
+  function close() {
     if (!sheet.classList.contains('open')) return;
-    const b = openFrom;
-    sheet.classList.remove('open');
-    const anim = morph(fromRect(b), false);
-    anim.onfinish = () => {
-      sheet.setAttribute('aria-hidden', 'true'); if (cleanup) cleanup(); inner.innerHTML = ''; anim.cancel(); box.style.opacity = 0;
-      b.gone = false; b.el.style.opacity = ''; squash(b, .14, 0); b.el.focus({ preventScroll: true });
-    };
-    document.body.style.overflow = '';
+    const b = from; sheet.classList.remove('open');
+    const an = morph(rect(b), false);
+    an.onfinish = () => { sheet.setAttribute('aria-hidden', 'true'); stop && stop(); inner.innerHTML = ''; an.cancel(); b.gone = false; b.el.style.opacity = ''; b.tx = ''; squash(b, .12, 0); };
   }
-  sheet.querySelector('.close').onclick = closeSheet;
-  sheet.querySelector('.scrim').onclick = closeSheet;
-  addEventListener('keydown', e => { if (e.key === 'Escape' && !lb.open) closeSheet(); });
+  sheet.querySelector('.close').onclick = close;
+  sheet.querySelector('.scrim').onclick = close;
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !lb.open) close(); });
 })();
 </script>
 </body>
