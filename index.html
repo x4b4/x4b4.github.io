@@ -203,8 +203,8 @@
     <button class="bubble blur xz" data-open="card-xz" data-size="lg" aria-label="Open X-Zombies">
       <span class="art"><img src="assets/xzombies/logo.jpg" alt=""></span><span class="name">X-Zombies</span>
     </button>
-    <button class="bubble blur gh" data-open="card-gh" data-size="lg" aria-label="Open GHOST.EXE">
-      <span class="art"><img data-echo src="assets/ghost/echo_0.png" alt=""></span><span class="name">GHOST.EXE</span>
+    <button class="bubble blur gh" data-open="card-gh" data-size="lg" aria-label="Open ECHO.EXE">
+      <span class="art"><img data-echo src="assets/ghost/echo_0.png" alt=""></span><span class="name">ECHO.EXE</span>
     </button>
     <button class="bubble blur" data-open="card-about" data-size="md" aria-label="Open about">
       <span class="word">About</span>
@@ -233,7 +233,7 @@
         <article class="card glass gh rv" style="--d:.08s" id="card-gh">
           <div class="media" data-gallery></div>
           <div class="body">
-            <h3>GHOST.EXE <small>v0.74</small></h3>
+            <h3>ECHO.EXE <small>v0.74</small></h3>
             <p>A green-CRT roguelite about finding ECHO, a girl lost inside an old machine. Built solo in Python.</p>
             <div class="nums"><div><b>100</b><span>seeded floors</span></div><div><b>11</b><span>breach mini-games</span></div><div><b>18k+</b><span>lines of Python</span></div></div>
           </div>
@@ -315,7 +315,7 @@
   const shots = [['maze-floor', 'Maze floor'], ['memory-scene', 'Memory scene'], ['breach-packets', 'PACKETS breach'], ['breach-firewall-wall', 'FIREWALL WALL breach'], ['main-menu', 'Main menu']];
   const lb = document.getElementById('lb'); lb.onclick = () => lb.close();
   const gallery = root => {
-    root.innerHTML = `<div class="shots">${shots.map(([f, a], i) => `<img src="assets/ghost/${f}.png" alt="GHOST.EXE: ${a}" ${i ? 'loading="lazy"' : ''} decoding="async">`).join('')}</div>
+    root.innerHTML = `<div class="shots">${shots.map(([f, a], i) => `<img src="assets/ghost/${f}.png" alt="ECHO.EXE: ${a}" ${i ? 'loading="lazy"' : ''} decoding="async">`).join('')}</div>
       <div class="dots">${shots.map(([, a]) => `<button type="button" aria-label="${a}"></button>`).join('')}</div>`;
     const imgs = root.querySelectorAll('.shots img'), dots = root.querySelectorAll('.dots button');
     let cur = 0, hover = false;
