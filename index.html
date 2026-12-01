@@ -464,15 +464,22 @@
   play.addEventListener('pointermove', e => { const r = play.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; }, { passive: true });
   play.addEventListener('pointerleave', () => { mouse.x = mouse.y = -1e4; });
 
+  let holding = 0;
   const step = (dt, t) => {
     if (W < 2 * 130 || H < 2 * 130) return;
     for (const b of B) {
       if (b.gone) continue;
       b.st += dt;
-      if (b.drag) continue;
+      if (b.drag) {
+        // Held bubble chases the pointer on a stiff spring, so it carries real
+        // velocity into collisions instead of teleporting.
+        const k = 1 - Math.exp(-38 * dt), nx = b.x + (b.drag.tx - b.x) * k, ny = b.y + (b.drag.ty - b.y) * k;
+        b.vx = (nx - b.x) / dt; b.vy = (ny - b.y) / dt; b.x = nx; b.y = ny;
+        continue;
+      }
       b.vx += Math.cos(t * .4 + b.ph) * 5 * dt; b.vy += Math.sin(t * .33 + b.ph * 1.7) * 5 * dt;
       const mx = b.x - mouse.x, my = b.y - mouse.y, md = Math.hypot(mx, my), R = b.r + 60;
-      if (md < R && md > 1) { const f = (1 - md / R) * 240 * dt; b.vx += mx / md * f; b.vy += my / md * f; }
+      if (!holding && md < R && md > 1) { const f = (1 - md / R) * 240 * dt; b.vx += mx / md * f; b.vy += my / md * f; }
       const sp = Math.hypot(b.vx, b.vy);
       if (sp > 420) { b.vx *= 420 / sp; b.vy *= 420 / sp; }
       else if (sp > 50) { const d = Math.exp(-.9 * dt); b.vx *= d; b.vy *= d; }
@@ -496,7 +503,7 @@
       const dx = c.x - a.x, dy = c.y - a.y, min = a.r + c.r;
       if (dx * dx + dy * dy >= min * min) continue;
       const d = Math.hypot(dx, dy) || .01, nx = dx / d, ny = dy / d, ov = min - d;
-      const ma = a.drag ? 1e9 : a.r * a.r, mc = c.drag ? 1e9 : c.r * c.r, tot = ma + mc;
+      const ma = a.r * a.r * (a.drag ? 40 : 1), mc = c.r * c.r * (c.drag ? 40 : 1), tot = ma + mc;
       a.x -= nx * ov * mc / tot; a.y -= ny * ov * mc / tot; c.x += nx * ov * ma / tot; c.y += ny * ov * ma / tot;
       const vn = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
       if (vn < 0) {
@@ -506,9 +513,28 @@
         const g = Math.atan2(ny, nx); squash(a, -vn / 800, g); squash(c, -vn / 800, g);
       }
     }
+    // A held bubble can shove others outward; walls always win over that shove.
+    // Then the held bubble is stopped by anything it presses into, so nothing sinks
+    // into anything else (and nothing pops apart on release).
+    if (holding) {
+      for (const b of B) {
+        if (b.gone || b.drag) continue;
+        b.x = Math.min(Math.max(b.r, b.x), W - b.r);
+        b.y = Math.min(Math.max(TOP + b.r, b.y), H - b.r);
+      }
+      for (const d of B) {
+        if (!d.drag || d.gone) continue;
+        for (const o of B) {
+          if (o === d || o.gone) continue;
+          const dx = d.x - o.x, dy = d.y - o.y, dist = Math.hypot(dx, dy) || .01, ov = d.r + o.r - dist;
+          if (ov > 0) { d.x += dx / dist * ov; d.y += dy / dist * ov; }
+        }
+      }
+    }
   };
 
   // Fixed 240 Hz sub-steps keep motion identical at 60, 120 or 144 fps
+  if (/[?&]debug\b/.test(location.search)) window.__bubbles = { B, step };
   let raf = 0, last = 0, acc = 0;
   const H_STEP = 1 / 240;
   const loop = now => {
@@ -543,24 +569,24 @@
     el.addEventListener('pointerleave', () => b.hov = false);
     el.addEventListener('pointerdown', e => {
       if (b.gone) return;
-      el.setPointerCapture(e.pointerId);
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
       const r = play.getBoundingClientRect();
-      b.drag = { ox: e.clientX - r.left - b.x, oy: e.clientY - r.top - b.y, sx: e.clientX, sy: e.clientY, t: performance.now(), h: [] };
-      b.vx = b.vy = 0;
+      b.drag = { ox: e.clientX - r.left - b.x, oy: e.clientY - r.top - b.y, sx: e.clientX, sy: e.clientY, t: performance.now(), tx: b.x, ty: b.y };
+      b.vx = b.vy = 0; holding++;
     });
     el.addEventListener('pointermove', e => {
       if (!b.drag) return;
-      const r = play.getBoundingClientRect(), x = e.clientX - r.left - b.drag.ox, y = e.clientY - r.top - b.drag.oy;
-      b.drag.h.push({ x, y, t: performance.now() }); if (b.drag.h.length > 5) b.drag.h.shift();
-      b.x = Math.min(Math.max(b.r, x), W - b.r); b.y = Math.min(Math.max(TOP + b.r, y), H - b.r);
-      if (reduce) render(b);
+      const r = play.getBoundingClientRect();
+      b.drag.tx = Math.min(Math.max(b.r, e.clientX - r.left - b.drag.ox), W - b.r);
+      b.drag.ty = Math.min(Math.max(TOP + b.r, e.clientY - r.top - b.drag.oy), H - b.r);
+      if (reduce) { b.x = b.drag.tx; b.y = b.drag.ty; render(b); }
     });
     const end = e => {
       if (!b.drag) return;
       const d = b.drag, moved = Math.hypot(e.clientX - d.sx, e.clientY - d.sy), tap = moved < 7 && performance.now() - d.t < 400 && e.type === 'pointerup';
-      b.drag = null;
-      if (d.h.length > 1) { const a = d.h[0], z = d.h[d.h.length - 1], dt = Math.max((z.t - a.t) / 1000, .016); b.vx = (z.x - a.x) / dt; b.vy = (z.y - a.y) / dt; }
-      if (tap) b.kind === 'deco' ? pop(b) : open(b);
+      b.drag = null; holding = Math.max(0, holding - 1);
+      // Throw with the spring's velocity (already smooth), capped by the speed limit in step()
+      if (tap) { b.vx = b.vy = 0; b.kind === 'deco' ? pop(b) : open(b); }
     };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
     el.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && b.kind !== 'deco') { e.preventDefault(); open(b); } });
