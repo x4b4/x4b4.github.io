@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Joshua Tschetter — Network Administration & Cybersecurity</title>
+<meta name="description" content="Portfolio of Joshua Tschetter, a network administration and cybersecurity student in Duluth, MN.">
+<style>
+  :root {
+    --bg: #0b0f14;
+    --bg-alt: #10161d;
+    --card: #131b24;
+    --border: #1f2b38;
+    --text: #e6edf3;
+    --muted: #8b9bab;
+    --accent: #3ddc97;
+    --accent-dim: rgba(61, 220, 151, 0.12);
+    --accent-2: #5cc8ff;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  }
+  [data-theme="light"] {
+    --bg: #f7f9fb;
+    --bg-alt: #eef2f6;
+    --card: #ffffff;
+    --border: #d9e1e8;
+    --text: #13202c;
+    --muted: #556575;
+    --accent: #0f9d63;
+    --accent-dim: rgba(15, 157, 99, 0.1);
+    --accent-2: #0a7bbf;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    transition: background .25s, color .25s;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  /* Nav */
+  nav {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .logo { font-family: var(--mono); font-weight: 600; color: var(--text); }
+  .logo span { color: var(--accent); }
+  .nav-links { display: flex; gap: 22px; align-items: center; }
+  .nav-links a { color: var(--muted); font-size: .92rem; }
+  .nav-links a:hover { color: var(--text); text-decoration: none; }
+  .theme-btn {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    border-radius: 8px; width: 34px; height: 34px; cursor: pointer; font-size: 1rem;
+  }
+  .theme-btn:hover { color: var(--text); border-color: var(--muted); }
+
+  /* Hero */
+  .hero {
+    padding: 110px 0 90px;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 44px 44px;
+    background-position: center;
+    position: relative;
+  }
+  .hero::after {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 30% 40%, transparent 0%, var(--bg) 70%);
+    pointer-events: none;
+  }
+  .hero .wrap { position: relative; z-index: 1; }
+  .prompt { font-family: var(--mono); color: var(--accent); font-size: .95rem; margin-bottom: 18px; }
+  .prompt .cursor { display: inline-block; width: 9px; height: 1.05em; background: var(--accent); vertical-align: text-bottom; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  h1 { font-size: clamp(2.4rem, 6vw, 4rem); line-height: 1.08; letter-spacing: -0.02em; }
+  .tagline { font-size: clamp(1.1rem, 2.2vw, 1.4rem); color: var(--muted); margin-top: 14px; max-width: 640px; }
+  .tagline strong { color: var(--text); font-weight: 600; }
+  .hero-meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+  .chip {
+    font-family: var(--mono); font-size: .8rem; padding: 6px 12px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--card); color: var(--muted);
+  }
+  .chip.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); background: var(--accent-dim); }
+  .cta { display: flex; gap: 12px; margin-top: 34px; flex-wrap: wrap; }
+  .btn {
+    display: inline-block; padding: 11px 20px; border-radius: 8px; font-weight: 600; font-size: .95rem;
+    border: 1px solid var(--border); color: var(--text); background: var(--card);
+  }
+  .btn:hover { text-decoration: none; border-color: var(--muted); }
+  .btn.primary { background: var(--accent); color: #06130d; border-color: var(--accent); }
+  .btn.primary:hover { filter: brightness(1.08); }
+
+  /* Sections */
+  section { padding: 84px 0; }
+  section.alt { background: var(--bg-alt); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .eyebrow { font-family: var(--mono); color: var(--accent); font-size: .85rem; margin-bottom: 8px; }
+  h2 { font-size: clamp(1.6rem, 3.2vw, 2.1rem); letter-spacing: -0.01em; margin-bottom: 28px; }
+  h3 { font-size: 1.15rem; }
+  .lead { color: var(--muted); max-width: 720px; font-size: 1.05rem; }
+
+  /* About */
+  .about-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 40px; align-items: start; }
+  .about-grid p + p { margin-top: 14px; }
+  .facts { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 22px; font-family: var(--mono); font-size: .88rem; }
+  .facts div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px dashed var(--border); }
+  .facts div:last-child { border-bottom: none; }
+  .facts dt { color: var(--muted); }
+  .facts dd { color: var(--text); text-align: right; }
+
+  /* Projects */
+  .projects { display: grid; gap: 22px; }
+  .project {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 28px;
+    transition: border-color .2s, transform .2s;
+  }
+  .project:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); transform: translateY(-2px); }
+  .project-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+  .role { color: var(--muted); font-size: .92rem; margin-top: 2px; }
+  .date { font-family: var(--mono); font-size: .82rem; color: var(--muted); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 22px 0; }
+  .stat { background: var(--bg-alt); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .stat .num { font-size: 1.7rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .stat .lbl { font-size: .82rem; color: var(--muted); }
+  ul.points { list-style: none; margin-top: 14px; }
+  ul.points li { position: relative; padding-left: 22px; margin-bottom: 8px; color: var(--muted); }
+  ul.points li::before { content: "▸"; position: absolute; left: 0; color: var(--accent); }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .tag { font-family: var(--mono); font-size: .75rem; padding: 4px 10px; border-radius: 6px; background: var(--accent-dim); color: var(--accent); }
+
+  /* Skills */
+  .skills-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+  .skill-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 22px; }
+  .skill-card h3 { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 1.02rem; }
+  .skill-card h3 .ico { font-family: var(--mono); color: var(--accent); font-size: .85rem; border: 1px solid var(--border); border-radius: 6px; padding: 2px 7px; }
+  .skill-list { display: flex; flex-wrap: wrap; gap: 7px; }
+  .skill-list span { font-size: .84rem; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); color: var(--text); background: var(--bg-alt); }
+
+  /* Timeline */
+  .timeline { position: relative; padding-left: 28px; }
+  .timeline::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background: var(--border); }
+  .tl-item { position: relative; margin-bottom: 36px; }
+  .tl-item:last-child { margin-bottom: 0; }
+  .tl-item::before {
+    content: ""; position: absolute; left: -28px; top: 6px; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--bg); border: 2px solid var(--accent);
+  }
+  .tl-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+  .org { color: var(--accent-2); font-size: .95rem; }
+
+  /* Education */
+  .edu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+  .edu { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 22px; }
+  .edu.current { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+  .edu .badge { display: inline-block; font-family: var(--mono); font-size: .72rem; color: var(--accent); background: var(--accent-dim); padding: 3px 8px; border-radius: 5px; margin-bottom: 10px; }
+  .edu p { color: var(--muted); font-size: .93rem; margin-top: 4px; }
+  .edu .gpa { margin-top: 12px; font-family: var(--mono); font-size: .85rem; color: var(--text); }
+
+  /* Contact */
+  .contact-box {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 44px;
+    text-align: center;
+  }
+  .contact-box .lead { margin: 0 auto 26px; }
+  footer { padding: 30px 0; border-top: 1px solid var(--border); color: var(--muted); font-size: .85rem; font-family: var(--mono); text-align: center; }
+
+  /* Reveal */
+  .js .reveal { opacity: 0; transform: translateY(14px); transition: opacity .6s ease, transform .6s ease; }
+  .js .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal { opacity: 1; transform: none; transition: none; }
+    .prompt .cursor { animation: none; }
+    html { scroll-behavior: auto; }
+  }
+
+  @media (max-width: 760px) {
+    .nav-links a { display: none; }
+    .about-grid { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr; }
+    .hero { padding: 80px 0 64px; }
+    section { padding: 64px 0; }
+    .contact-box { padding: 30px 22px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a href="#top" class="logo">jt<span>@</span>portfolio:~$</a>
+    <div class="nav-links">
+      <a href="#about">About</a>
+      <a href="#projects">Projects</a>
+      <a href="#skills">Skills</a>
+      <a href="#experience">Experience</a>
+      <a href="#education">Education</a>
+      <a href="#contact">Contact</a>
+      <button class="theme-btn" id="themeBtn" aria-label="Toggle light and dark theme">◐</button>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <p class="prompt">$ whoami <span class="cursor"></span></p>
+    <h1>Joshua Tschetter</h1>
+    <p class="tagline">
+      <strong>Network administration &amp; cybersecurity</strong> student who runs a live
+      game server for 1,000 concurrent players and knows how to keep systems up under pressure.
+    </p>
+    <div class="hero-meta">
+      <span class="chip on">● Open to IT / networking / security internships</span>
+      <span class="chip">Duluth, MN</span>
+      <span class="chip">GPA 3.85</span>
+    </div>
+    <div class="cta">
+      <a href="#projects" class="btn primary">View projects</a>
+      <a href="#contact" class="btn">Get in touch</a>
+    </div>
+  </div>
+</header>
+
+<section id="about">
+  <div class="wrap about-grid reveal">
+    <div>
+      <p class="eyebrow">// about</p>
+      <h2>Hands-on, and steady under load</h2>
+      <p class="lead">
+        I'm studying Network Administration and Cybersecurity at Lake Superior College, with hands-on
+        experience in server administration, scripting, and systems support.
+      </p>
+      <p class="lead">
+        Before that I completed 90 credits toward an Electrical Engineering degree at UMD. I've also worked
+        as an aircraft assembly technician, a youth counselor, and a kitchen supervisor. Each of those jobs
+        demanded precision, accountability, and clear thinking when things go wrong, and I bring that
+        to IT work.
+      </p>
+    </div>
+    <dl class="facts">
+      <div><dt>focus</dt><dd>Networking · Security · SysAdmin</dd></div>
+      <div><dt>school</dt><dd>Lake Superior College</dd></div>
+      <div><dt>graduating</dt><dd>Spring 2027</dd></div>
+      <div><dt>gpa</dt><dd>3.85</dd></div>
+      <div><dt>languages</dt><dd>Python · Swift · GSC</dd></div>
+      <div><dt>location</dt><dd>Duluth, MN</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="projects" class="alt">
+  <div class="wrap">
+    <p class="eyebrow reveal">// projects</p>
+    <h2 class="reveal">Things I've built and run</h2>
+    <div class="projects">
+      <article class="project reveal">
+        <div class="project-head">
+          <div>
+            <h3>X-Zombies Game Server</h3>
+            <p class="role">Founder, Developer &amp; Administrator</p>
+          </div>
+          <span class="date">2021 – Present</span>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="num" data-count="1000">1,000</div><div class="lbl">concurrent users at peak</div></div>
+          <div class="stat"><div class="num" data-count="30000" data-suffix="+">30,000+</div><div class="lbl">lines of GSC server script</div></div>
+          <div class="stat"><div class="num">5+ yrs</div><div class="lbl">in live production</div></div>
+        </div>
+        <ul class="points">
+          <li>Launched and operate a custom multiplayer game server that grew to 1,000 concurrent users.</li>
+          <li>Wrote 30,000+ lines of GSC scripts (C++-like syntax) powering custom gameplay features and server-side logic.</li>
+          <li>Keep the server stable and responsive under heavy live load, diagnosing and resolving production issues in real time.</li>
+        </ul>
+        <div class="tags">
+          <span class="tag">Server administration</span><span class="tag">GSC / C++-like</span>
+          <span class="tag">Live operations</span><span class="tag">Incident response</span>
+        </div>
+      </article>
+
+      <article class="project reveal">
+        <div class="project-head">
+          <div>
+            <h3>Ghost Maze Roguelike</h3>
+            <p class="role">Developer</p>
+          </div>
+          <span class="date">2026 – Present</span>
+        </div>
+        <ul class="points">
+          <li>Designed and built an independent game from concept to working application.</li>
+          <li>Planned, coded, tested, and debugged the project solo, using AI tools (Claude and Codex) to speed up development.</li>
+        </ul>
+        <div class="tags">
+          <span class="tag">Game development</span><span class="tag">AI-assisted dev</span>
+          <span class="tag">Testing &amp; debugging</span>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="skills">
+  <div class="wrap">
+    <p class="eyebrow reveal">// skills</p>
+    <h2 class="reveal">Technical toolkit</h2>
+    <div class="skills-grid">
+      <div class="skill-card reveal">
+        <h3><span class="ico">net</span> Networking</h3>
+        <div class="skill-list">
+          <span>OSI model</span><span>Routing &amp; switching</span><span>Cisco IOS</span>
+          <span>LAN/WAN design</span><span>DHCP</span><span>DNS</span><span>Remote access</span>
+        </div>
+      </div>
+      <div class="skill-card reveal">
+        <h3><span class="ico">sec</span> Security</h3>
+        <div class="skill-list">
+          <span>Threat identification</span><span>Access control</span><span>IDS / IPS</span>
+          <span>Ethical hacking</span><span>Digital forensics</span><span>Incident response</span>
+        </div>
+      </div>
+      <div class="skill-card reveal">
+        <h3><span class="ico">sys</span> Systems Administration</h3>
+        <div class="skill-list">
+          <span>Windows Server &amp; Client</span><span>UNIX / Linux</span><span>Users &amp; groups</span>
+          <span>Shares &amp; printing</span><span>Cloud computing</span><span>VMware</span><span>Hyper-V</span>
+        </div>
+      </div>
+      <div class="skill-card reveal">
+        <h3><span class="ico">hw</span> Hardware &amp; Support</h3>
+        <div class="skill-list">
+          <span>PC hardware</span><span>OS installation</span><span>Troubleshooting</span>
+          <span>End-user support</span><span>Custom PC builds</span><span>Microcontrollers</span>
+        </div>
+      </div>
+      <div class="skill-card reveal">
+        <h3><span class="ico">dev</span> Programming &amp; Scripting</h3>
+        <div class="skill-list">
+          <span>Python</span><span>Swift</span><span>GSC (C++-like)</span>
+          <span>Claude</span><span>Codex</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="experience" class="alt">
+  <div class="wrap">
+    <p class="eyebrow reveal">// experience</p>
+    <h2 class="reveal">Where I've worked</h2>
+    <div class="timeline">
+      <div class="tl-item reveal">
+        <div class="tl-head">
+          <div><h3>Assembly Technician II</h3><p class="org">Cirrus Aircraft · Duluth, MN</p></div>
+          <span class="date">Jun 2025 – Sep 2026</span>
+        </div>
+        <ul class="points">
+          <li>Assembled, tested, and troubleshot aircraft components to strict quality and safety standards.</li>
+          <li>Collaborated with engineering and production teams to meet production deadlines.</li>
+          <li>Applied technical precision and methodical problem-solving in a fast-paced, highly regulated manufacturing environment.</li>
+        </ul>
+      </div>
+      <div class="tl-item reveal">
+        <div class="tl-head">
+          <div><h3>Counselor</h3><p class="org">Northwood Children's Services</p></div>
+          <span class="date">Sep 2024 – Jun 2025</span>
+        </div>
+        <ul class="points">
+          <li>Supported youth residents in a therapeutic setting, maintaining safety and engagement.</li>
+          <li>Documented behavioral observations and coordinated with treatment teams on care plans.</li>
+          <li>Applied de-escalation and conflict-resolution techniques in high-pressure situations.</li>
+        </ul>
+      </div>
+      <div class="tl-item reveal">
+        <div class="tl-head">
+          <div><h3>Kitchen Supervisor</h3><p class="org">Bulldog Pizza · Duluth, MN</p></div>
+          <span class="date">Nov 2020 – Feb 2025</span>
+        </div>
+        <ul class="points">
+          <li>Supervised kitchen staff during high-volume shifts, delegating tasks to keep orders accurate and on time.</li>
+          <li>Trained new team members on food preparation, station procedures, and safety standards.</li>
+          <li>Resolved real-time issues such as rush periods, staffing gaps, and equipment failures to keep service running.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="education">
+  <div class="wrap">
+    <p class="eyebrow reveal">// education</p>
+    <h2 class="reveal">Education</h2>
+    <div class="edu-grid">
+      <div class="edu current reveal">
+        <span class="badge">IN PROGRESS</span>
+        <h3>Lake Superior College</h3>
+        <p>Diploma, Network Administration and Cybersecurity</p>
+        <p>Duluth, MN · Spring 2027 (expected)</p>
+        <div class="gpa">GPA 3.85</div>
+      </div>
+      <div class="edu reveal">
+        <span class="badge">90 CREDITS</span>
+        <h3>University of Minnesota Duluth</h3>
+        <p>Coursework toward B.S. Electrical Engineering</p>
+        <p>Duluth, MN · 2023</p>
+      </div>
+      <div class="edu reveal">
+        <span class="badge">DIPLOMA</span>
+        <h3>Eden Prairie High School</h3>
+        <p>High School Diploma</p>
+        <p>Eden Prairie, MN · 2019</p>
+        <div class="gpa">GPA 3.4</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="contact" class="alt">
+  <div class="wrap">
+    <div class="contact-box reveal">
+      <p class="eyebrow">// contact</p>
+      <h2>Let's talk</h2>
+      <p class="lead">
+        I'm looking for an internship in IT, networking, or cybersecurity. If you have a role
+        or a question, I'd like to hear from you.
+      </p>
+      <div class="cta" style="justify-content:center">
+        <a href="mailto:Joshua.Tsche@gmail.com" class="btn primary">Joshua.Tsche@gmail.com</a>
+      </div>
+      <p class="lead" style="margin-top:22px;font-size:.9rem">References available on request.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">© <span id="yr"></span> Joshua Tschetter · Duluth, MN</div>
+</footer>
+
+<script>
+  // Theme toggle (remembers choice, defaults to system preference)
+  const root = document.documentElement;
+  root.classList.add('js');
+  const saved = localStorage.getItem('theme');
+  if (saved) root.dataset.theme = saved;
+  else if (matchMedia('(prefers-color-scheme: light)').matches) root.dataset.theme = 'light';
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    const next = root.dataset.theme === 'light' ? 'dark' : 'light';
+    root.dataset.theme = next;
+    localStorage.setItem('theme', next);
+  });
+
+  document.getElementById('yr').textContent = new Date().getFullYear();
+
+  // Reveal on scroll + count-up stats
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const countUp = el => {
+    const target = +el.dataset.count, suffix = el.dataset.suffix || '';
+    if (reduce) return;
+    const start = performance.now(), dur = 1200;
+    const step = t => {
+      const p = Math.min((t - start) / dur, 1);
+      el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3))).toLocaleString() + (p === 1 ? suffix : '');
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add('in');
+      e.target.querySelectorAll('[data-count]').forEach(countUp);
+      io.unobserve(e.target);
+    });
+  }, { threshold: 0.12 });
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+</script>
+</body>
+</html>
