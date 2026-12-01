@@ -13,7 +13,7 @@
 <link rel="preload" as="image" href="assets/bg/liquid.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&family=Bungee&display=swap" rel="stylesheet">
 <style>
   :root {
     --soft: rgba(255,255,255,.74);
@@ -109,8 +109,10 @@
   .nums { display: flex; gap: 22px; margin-top: 16px; }
   .nums b { display: block; font-size: 1.35rem; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
   .nums span { font-size: .76rem; color: var(--dim); }
-  .xz .media { display: grid; place-items: center; background: radial-gradient(circle, #0b1a0c, #000 70%); }
-  .xz .media img { height: 86%; width: auto; border-radius: 22%; box-shadow: 0 0 60px -10px rgba(140,255,58,.45); }
+  .xz .media { background: radial-gradient(circle, #0c1f0e, #000 70%); }
+  .xz .media canvas { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 100%; width: auto; aspect-ratio: 1 / 1; }
+  .bubble.xz .art { background: radial-gradient(circle, #0c1f0e, #000 72%); }
+  .bubble.xz canvas { width: 100%; height: 100%; }
   .xz .nums b { color: var(--lime); }
   .gh .nums b { color: var(--phosphor); }
   .gh h3 { font-family: var(--mono); font-size: 1.3rem; color: var(--phosphor); }
@@ -201,7 +203,7 @@
   </div>
   <div id="bubbles">
     <button class="bubble blur xz" data-open="card-xz" data-size="lg" aria-label="Open X-Zombies">
-      <span class="art"><img src="assets/xzombies/logo.jpg" alt=""></span><span class="name">X-Zombies</span>
+      <span class="art"><canvas data-xlogo></canvas></span><span class="name">X-Zombies</span>
     </button>
     <button class="bubble blur gh" data-open="card-gh" data-size="lg" aria-label="Open ECHO.EXE">
       <span class="art"><img data-echo src="assets/ghost/echo_0.png" alt=""></span><span class="name">ECHO.EXE</span>
@@ -223,7 +225,7 @@
       <h2 class="rv">Projects</h2>
       <div class="projects">
         <article class="card glass xz rv" id="card-xz">
-          <div class="media"><img src="assets/xzombies/logo.jpg" alt="X-Zombies logo"></div>
+          <div class="media"><canvas data-xlogo role="img" aria-label="X-Zombies logo: a lime X crackling with lightning"></canvas></div>
           <div class="body">
             <h3>X-Zombies <small>2021 – now</small></h3>
             <p>A custom Black Ops II Zombies server I founded and run, powered by 30,000+ lines of GSC I wrote.</p>
@@ -328,8 +330,78 @@
     const iv = setInterval(() => { if (!hover && !document.hidden) show((cur + 1) % shots.length); }, 3800);
     return () => clearInterval(iv);
   };
+  // X-Zombies logo: a Bungee "X" with forked lightning arcing out of it.
+  // The glowing X is pre-rendered once per size; bolts are cheap strokes regenerated
+  // every ~70 ms, so each frame is one drawImage plus a few paths.
+  const fontReady = document.fonts ? document.fonts.load('400 100px Bungee').catch(() => {}) : Promise.resolve();
+  const xlogo = cv => {
+    const ctx = cv.getContext('2d');
+    let S = 0, X = null, raf = 0, bolts = [], nextBolt = 0, flash = 0, last = 0, on = false;
+    const build = () => {
+      const d = Math.min(devicePixelRatio || 1, 2), w = Math.min(900, Math.round((Math.min(cv.clientWidth, cv.clientHeight) || 160) * d));
+      if (!w || w === S) return;
+      S = cv.width = cv.height = w;
+      X = document.createElement('canvas'); X.width = X.height = S;
+      const x = X.getContext('2d'), fs = S * .78;
+      x.font = `400 ${fs}px Bungee, Impact, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      const g = x.createLinearGradient(0, S * .15, 0, S * .85);
+      g.addColorStop(0, '#e9ff9a'); g.addColorStop(.45, '#8cff3a'); g.addColorStop(1, '#2fd14a');
+      x.shadowColor = 'rgba(140,255,58,.85)'; x.shadowBlur = S * .09;
+      x.fillStyle = g; x.fillText('X', S / 2, S * .54);
+      x.shadowBlur = 0; x.lineWidth = S * .012; x.strokeStyle = 'rgba(10,40,10,.55)'; x.strokeText('X', S / 2, S * .54);
+    };
+    // Midpoint-displacement bolt from (x1,y1) to (x2,y2)
+    const path = (x1, y1, x2, y2, disp) => {
+      let pts = [[x1, y1], [x2, y2]];
+      for (let k = 0; k < 5; k++, disp *= .55) {
+        const out = [pts[0]];
+        for (let i = 1; i < pts.length; i++) {
+          const [ax, ay] = pts[i - 1], [bx, by] = pts[i], nx = -(by - ay), ny = bx - ax, l = Math.hypot(nx, ny) || 1, o = (Math.random() - .5) * disp;
+          out.push([(ax + bx) / 2 + nx / l * o, (ay + by) / 2 + ny / l * o], pts[i]);
+        }
+        pts = out;
+      }
+      return pts;
+    };
+    const spawn = now => {
+      const c = S / 2, arm = S * .3, tips = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+      const fromTip = Math.random() < .7, [tx, ty] = tips[Math.random() * 4 | 0];
+      const sx = c + (fromTip ? tx * arm * (.7 + Math.random() * .3) : (Math.random() - .5) * S * .08);
+      const sy = c + (fromTip ? ty * arm * (.7 + Math.random() * .3) : (Math.random() - .5) * S * .08);
+      const base = fromTip ? Math.atan2(ty, tx) : Math.random() * 6.283, a = base + (Math.random() - .5) * 1.1, len = S * (.22 + Math.random() * .32);
+      const main = path(sx, sy, sx + Math.cos(a) * len, sy + Math.sin(a) * len, len * .55), parts = [main];
+      if (Math.random() < .6) { const m = main[(main.length * (.3 + Math.random() * .4)) | 0], b = a + (Math.random() < .5 ? -1 : 1) * (.4 + Math.random() * .6), bl = len * .45; parts.push(path(m[0], m[1], m[0] + Math.cos(b) * bl, m[1] + Math.sin(b) * bl, bl * .5)); }
+      bolts.push({ parts, born: now, life: 110 + Math.random() * 160 });
+      flash = 1;
+    };
+    const stroke = (pts, w, col) => { ctx.lineWidth = w; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke(); };
+    const draw = now => {
+      build(); if (!X) { raf = requestAnimationFrame(draw); return; }
+      const dt = Math.min(now - last, 50); last = now; flash = Math.max(0, flash - dt / 180);
+      if (!reduce && (now > nextBolt || bolts.length < 2)) { spawn(now); if (Math.random() < .4) spawn(now); nextBolt = now + 30 + Math.random() * 90; }
+      bolts = bolts.filter(b => now - b.born < b.life);
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, S, S);
+      const c = S / 2, k = 1 + flash * .035;
+      ctx.setTransform(k, 0, 0, k, c * (1 - k), c * (1 - k)); ctx.drawImage(X, 0, 0); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = ctx.lineJoin = 'round';
+      if (flash > 0) { const g = ctx.createRadialGradient(c, c, 0, c, c, S * .5); g.addColorStop(0, `rgba(170,240,255,${.28 * flash})`); g.addColorStop(1, 'rgba(120,220,255,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, S, S); }
+      for (const b of bolts) {
+        const a = (1 - (now - b.born) / b.life) * (.75 + Math.random() * .25);
+        b.parts.forEach((p, i) => { const w = i ? .6 : 1; stroke(p, S * .045 * w, `rgba(90,200,255,${.18 * a})`); stroke(p, S * .016 * w, `rgba(140,235,255,${.8 * a})`); stroke(p, S * .006 * w, `rgba(255,255,255,${a})`); });
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      if (on && !reduce) raf = requestAnimationFrame(draw);
+    };
+    const start = () => { if (on) return; on = true; fontReady.then(() => { S = 0; last = performance.now(); raf = requestAnimationFrame(draw); }); };
+    const stop = () => { on = false; cancelAnimationFrame(raf); };
+    if (reduce) { fontReady.then(() => requestAnimationFrame(draw)); return () => {}; }
+    const io = new IntersectionObserver(([e]) => e.isIntersecting ? start() : stop()); io.observe(cv);
+    return () => { io.disconnect(); stop(); };
+  };
+
   const initWidgets = root => {
     const stops = [];
+    root.querySelectorAll('[data-xlogo]').forEach(c => stops.push(xlogo(c)));
     root.querySelectorAll('[data-echo]').forEach(i => stops.push(echo(i)));
     root.querySelectorAll('[data-gallery]').forEach(g => stops.push(gallery(g)));
     return () => stops.forEach(s => s());
@@ -394,6 +466,7 @@
   play.addEventListener('pointerleave', () => { mouse.x = mouse.y = -1e4; });
 
   const step = (dt, t) => {
+    if (W < 2 * 130 || H < 2 * 130) return;
     for (const b of B) {
       if (b.gone) continue;
       b.st += dt;
@@ -450,8 +523,20 @@
     if (e.isIntersecting && !raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
     else if (!e.isIntersecting) { cancelAnimationFrame(raf); raf = 0; }
   }).observe(play);
-  let rz = 0;
-  addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { measure(); B.forEach(b => { setSize(b, true); b.x = Math.min(Math.max(b.r, b.x), W - b.r); b.y = Math.min(Math.max(TOP + b.r, b.y), H - b.r); b.tx = ''; render(b); }); }); });
+  // Re-measure whenever the header changes size. If it had no real size before
+  // (page opened in a hidden or background tab), spread the bubbles out afresh.
+  let laidOut = W > 200 && H > 200;
+  new ResizeObserver(() => {
+    const wasLaidOut = laidOut;
+    measure(); laidOut = W > 200 && H > 200;
+    if (!laidOut) return;
+    B.forEach(b => {
+      setSize(b, true);
+      if (!wasLaidOut) Object.assign(b, spot(b.r));
+      b.x = Math.min(Math.max(b.r, b.x), W - b.r); b.y = Math.min(Math.max(TOP + b.r, b.y), H - b.r);
+      b.tx = ''; render(b);
+    });
+  }).observe(play);
 
   B.forEach(b => {
     const el = b.el;
