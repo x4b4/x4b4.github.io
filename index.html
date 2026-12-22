@@ -45,14 +45,20 @@
       #120d33 url(assets/bg/liquid.jpg) center / cover no-repeat;
   }
 
-  /* Glass */
+  /* Glass. The frost is a small copy of the backdrop that is already blurred,
+     painted once. Live backdrop-filter re-blurred every card on each frame and
+     cut the number of frames drawn while scrolling to about a fifth. */
   .glass {
-    background: linear-gradient(135deg, rgba(255,255,255,.13), rgba(255,255,255,.05));
-    -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
+    background: linear-gradient(135deg, rgba(255,255,255,.13), rgba(255,255,255,.05)), #1d1748 url(assets/bg/frost.jpg) var(--frost, 50% 50%) / var(--frost-size, cover) no-repeat;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 0 1px rgba(255,255,255,.14), 0 20px 50px -20px rgba(5,0,40,.6);
   }
 
   /* Nav */
+  nav.glass { --frost: 50% 0; --frost-size: max(100vw, 177.8vh) auto; }
+  .status.glass { background: rgba(70,62,130,.42); }
+  .card:nth-of-type(3n+2) { --frost: 15% 50%; }
+  .card:nth-of-type(3n) { --frost: 85% 50%; }
+  .practice, .about { --frost: 30% 60%; }
   nav.glass { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 30; border-radius: 999px; padding: 5px; display: flex; gap: 2px; }
   nav a { padding: 8px 15px; border-radius: 999px; font-size: .86rem; font-weight: 500; color: var(--soft); transition: background .2s, color .2s; }
   nav a:hover, nav a.on { background: rgba(255,255,255,.14); color: #fff; }
@@ -173,14 +179,15 @@
   .sig-top { display: flex; justify-content: space-between; margin-bottom: 10px; }
   .sig-brand { color: #c9ef89; font-weight: 700; } .sig-ip { color: #8fa597; }
   .sig-chain { list-style: none; display: flex; gap: 3px; margin: 0 0 12px; padding: 0; }
-  .sig-chain li { flex: 1; height: 6px; overflow: hidden; color: transparent; border-radius: 3px; background: #0e1a13; animation: sigOn 6s infinite; }
+  .sig-chain li { flex: 1; height: 6px; overflow: hidden; color: transparent; border-radius: 3px; background: #0e1a13; position: relative; }
+  .sig-chain li::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #ff9f5a, #ff5f6d); animation: sigOn 6s infinite both; }
   .card .sig-path { margin: -4px 0 12px; font-size: clamp(.52rem, .95vw, .66rem); color: #e9d3bf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sig-chain li:nth-child(2) { animation-delay: .5s } .sig-chain li:nth-child(3) { animation-delay: 1s } .sig-chain li:nth-child(4) { animation-delay: 1.5s } .sig-chain li:nth-child(5) { animation-delay: 2s } .sig-chain li:nth-child(6) { animation-delay: 2.5s }
-  @keyframes sigOn { 0%, 4% { background: #0e1a13 } 10%, 85% { background: linear-gradient(90deg, #ff9f5a, #ff5f6d) } 100% { background: #0e1a13 } }
+  .sig-chain li:nth-child(2)::before { animation-delay: .5s } .sig-chain li:nth-child(3)::before { animation-delay: 1s } .sig-chain li:nth-child(4)::before { animation-delay: 1.5s } .sig-chain li:nth-child(5)::before { animation-delay: 2s } .sig-chain li:nth-child(6)::before { animation-delay: 2.5s }
+  @keyframes sigOn { 0%, 4%, 100% { opacity: 0 } 10%, 85% { opacity: 1 } }
   .sig-steps { list-style: none; margin: 0; padding: 0 0 0 10px; border-left: 2px solid #2c3a31; display: grid; gap: 7px; }
   .sig-steps li { display: flex; align-items: center; gap: 8px; }
   .sig-steps i { width: 8px; height: 8px; border-radius: 2px; flex: none; } .sig-steps .s2 { background: #f3d66b } .sig-steps .s3 { background: #ff9f5a } .sig-steps .s4 { background: #ff5f6d }
-  @media (prefers-reduced-motion: reduce) { .sig-chain li { animation: none; background: #ff9f5a; } }
+  @media (prefers-reduced-motion: reduce) { .sig-chain li::before { animation: none; } }
   .project-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
   .card h3 + .project-links { margin: 12px 0 16px; }
   .project-links a { display: inline-flex; align-items: center; justify-content: center; padding: 9px 15px; border-radius: 99px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px var(--line); font-size: .83rem; font-weight: 700; transition: background .2s; }
@@ -225,10 +232,10 @@
   .scrim { position: absolute; inset: 0; background: rgba(8,4,30,.55); opacity: 0; transition: opacity .35s; }
   .sheet.open .scrim { opacity: 1; }
   .box { position: relative; width: min(620px, 100%); max-height: 88vh; overflow: auto; border-radius: 30px; padding: 12px; opacity: 0; overscroll-behavior: contain; scrollbar-width: none;
-    background: rgba(24, 20, 60, .82); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), inset 0 0 0 1px rgba(255,255,255,.14), 0 30px 80px -20px rgba(0,0,0,.7); }
+    background: rgba(24, 20, 60, .95); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), inset 0 0 0 1px rgba(255,255,255,.14), 0 30px 80px -20px rgba(0,0,0,.7); }
   .box .inner { opacity: 0; transition: opacity .25s .12s; }
   .sheet.open .box .inner { opacity: 1; }
-  .box .card, .box .about { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0 0 10px; }
+  .box .card, .box .about { background: none; box-shadow: none; padding: 0 0 10px; }
   .box .about { padding: 16px; }
   .box .wrap { width: auto; padding: 40px 16px 26px; text-align: center; }
   .box .wrap p { color: var(--soft); margin: -12px auto 24px; }
@@ -305,10 +312,9 @@
   @media(max-width:820px) { .featured, .practice { grid-template-columns: 1fr; } .featured .media { aspect-ratio: 16 / 10; } }
   @media (hover: none), (pointer: coarse) {
     .glass {
-      -webkit-backdrop-filter: none; backdrop-filter: none;
       background: linear-gradient(135deg, rgba(52,48,92,.93), rgba(29,25,65,.91));
     }
-    .box { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(24,20,60,.97); }
+    .box { background: rgba(24,20,60,.97); }
     .box .card, .box .about { background: none; }
   }
   @media(max-width:560px) {

@@ -96,6 +96,9 @@ def exercise(browser, options, base):
     assert page.locator("#card-relay a[href*='/relay/']").count() >= 1
     assert page.locator("#card-decklab a[href='/decklab/']").count() == 1
     assert page.locator("#card-mirage .project-links a").count() == 1
+    # Live backdrop blur is what made scrolling slow; the frost is a pre-blurred image.
+    assert page.evaluate("""() => [...document.querySelectorAll('.glass, .box')].every(el => {
+      const s = getComputedStyle(el); return (s.backdropFilter || s.webkitBackdropFilter || 'none') === 'none'; })""")
     # Every ECHO.EXE gallery picture and the Mirage logo must exist and decode.
     pictures = page.evaluate("""async () => Promise.all([...document.querySelectorAll('#card-gh .shots img, .mirage-logo')].map(async i => {
       const probe = new Image(); probe.src = i.src;
