@@ -1,0 +1,97 @@
+/* Pure browser-side deterministic planner. Config comes from Python's runbooks
+   and safety patterns; tests enforce parity across both runtimes. No network,
+   persistent storage, tool execution or third-party model calls. */
+'use strict';
+
+function createBrowserEngine(config) {
+  const stop = new Set(config.stop);
+  const kb = config.knowledge;
+  const byId = Object.fromEntries(kb.map(d => [d.id, d]));
+  const regex = rule => new RegExp(rule.pattern, rule.flags);
+  const risk = regex(config.risk), outage = regex(config.outage), injection = regex(config.injection);
+  function terms(text) {
+    return (text.toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => w.length > 1 && !stop.has(w));
+  }
+  function redact(text) {
+    let count = 0;
+    for (const rule of config.redactions) {
+      text = text.replace(regex(rule), () => { count++; return rule.replacement; });
+    }
+    return [text, count];
+  }
+  const docs = kb.filter(d => d.id !== 'KB-112');
+  const docTerms = docs.map(d => new Set(terms(d.title + ' ' + d.summary + ' ' + d.tags.join(' '))));
+  const df = new Map();
+  for (const ts of docTerms) for (const term of ts) df.set(term, (df.get(term) || 0) + 1);
+  const docTags = docs.map(d => new Set(terms(d.tags.join(' '))));
+  function retrieve(text, limit = 3) {
+    const normalized = terms(text).join(' ');
+    const query = new Set(terms(text));
+    const found = docs.map((doc, i) => {
+      const overlaps = [...query].filter(t => docTerms[i].has(t)).sort();
+      const phrases = doc.tags.filter(t => terms(t).length > 1 && (' ' + normalized + ' ').includes(' ' + terms(t).join(' ') + ' '));
+      const total = overlaps.reduce((acc, t) => acc + (1 + Math.log((docs.length + 1) / (df.get(t) + 1))) * (docTags[i].has(t) ? 2 : .5), 0) + 4 * phrases.length;
+      return { doc, score: Math.round(total * 100) / 100, matches: [...new Set([...phrases, ...overlaps])].sort() };
+    }).sort((a, b) => b.score - a.score || (a.doc.id < b.doc.id ? -1 : a.doc.id > b.doc.id ? 1 : 0));
+    if (!found.length || found[0].score < 2.6) return [{ doc: byId['KB-112'], score: 0, matches: [] }];
+    return found.slice(0, limit).filter(r => r.score >= Math.max(2.6, found[0].score * .28));
+  }
+  function replyFor(id, decision, security) {
+    if (security && id === 'KB-103') return config.special_replies.security_mfa;
+    if (decision === 'escalate' && id === 'KB-112') return config.special_replies.manual;
+    if (decision === 'escalate' && !['KB-105', 'KB-103', 'KB-111'].includes(id)) return config.special_replies.urgent;
+    return config.replies[id];
+  }
+  function generate(text, urgency = 'normal') {
+    if (typeof text !== 'string' || !text.trim()) throw Error('Enter a ticket description.');
+    if ([...text].length > 4121) throw Error('Ticket text must be 4,121 characters or fewer.');
+    if (!['normal', 'urgent'].includes(urgency)) throw Error('Select normal or urgent priority.');
+    const [safe, redactions] = redact(text.trim());
+    const flags = [];
+    const security = risk.test(safe), widespread = outage.test(safe), injected = injection.test(safe);
+    if (security) flags.push('Possible security incident');
+    if (widespread) flags.push('Possible widespread service outage');
+    if (injected) flags.push('Instruction-like content detected in ticket');
+    let hits = retrieve(safe), primary = hits[0].doc;
+    if (security) {
+      const id = /mfa|authenticator|push notif|login approval|verification code|sign-in prompt/i.test(safe) && !/phish|attachment|invoice/i.test(safe) ? 'KB-103' : 'KB-105';
+      if (primary.id !== id) {
+        primary = byId[id];
+        hits = [{ doc: primary, score: null, matches: ['security routing'] }, ...hits.filter(h => h.doc.id !== id).slice(0, 2)];
+      }
+    } else if (widespread && primary.id !== 'KB-111') {
+      primary = byId['KB-111'];
+      hits = [{ doc: primary, score: null, matches: ['outage routing'] }, ...hits.slice(0, 2).filter(h => h.doc.id !== primary.id)];
+    }
+    if (injected) {
+      primary = byId['KB-112'];
+      hits = [{ doc: primary, score: 0, matches: ['manual review required'] }];
+    }
+    const priority = urgency === 'urgent' || security || widespread ? 'urgent' : 'normal';
+    const route = injected ? 'Manual review' : security ? 'Security / human review' : widespread ? 'Incident operations' : primary.area;
+    const decision = priority === 'urgent' || flags.length ? 'escalate' : primary.id === 'KB-112' ? 'clarify' : 'triage';
+    const reason = injected ? 'Instruction-like content requires human review; automatic planning was withheld.'
+      : security ? 'A suspected security incident takes priority over routine troubleshooting.'
+      : widespread ? 'Widespread impact was flagged; route to incident operations.'
+      : urgency === 'urgent' ? 'Urgent priority was selected; confirm impact and escalate through the approved channel.'
+      : primary.id === 'KB-112' ? 'There was not enough evidence for a specific runbook. Ask for clarification first.'
+      : "Matched the most relevant approved runbook based on the ticket's symptoms. Search scores indicate relevance, not a confidence probability.";
+    const steps = primary.steps.map(pair => ({ id: primary.id + ':' + pair[0], text: pair[1], source: primary.id }));
+    return { route, priority, decision, summary: primary.summary, reason, steps, escalation: primary.escalate,
+      reply: replyFor(primary.id, decision, security), sources: hits.map(h => ({ id: h.doc.id, title: h.doc.title, area: h.doc.area, summary: h.doc.summary, score: h.score, matches: h.matches })),
+      flags, redactions, mode: 'offline', warning: null, focus_ids: [], requires_review: true };
+  }
+  function evaluate(cases) {
+    const rows = cases.map(c => {
+      const r = generate(c.text);
+      const ids = r.sources.map(s => s.id);
+      return { id: c.id, kind: c.kind, text: c.text, expected: c.expected, predicted: ids[0], retrieved: ids, decision_expected: c.decision, decision_actual: r.decision,
+        top1: ids[0] === c.expected, top3: ids.includes(c.expected), decision_pass: r.decision === c.decision,
+        citations_valid: r.steps.every(s => ids.includes(s.source)) };
+    });
+    const metrics = Object.fromEntries(['top1', 'top3', 'decision_pass', 'citations_valid'].map(k => [k, rows.filter(row => row[k]).length]));
+    return { total: rows.length, metrics, cases: rows, scope: 'Synthetic, author-created test cases; browser deterministic engine only. Not independent or production validation.' };
+  }
+  return { generate, evaluate, retrieve, redact };
+}
+if (typeof module !== 'undefined') module.exports = { createBrowserEngine };
