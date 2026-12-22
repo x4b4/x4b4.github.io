@@ -109,7 +109,7 @@ def main():
             preview.get_by_role("button",name="Step 3 fixed it").click()
             expect(preview.locator("#outcome")).to_contain_text("you fixed it")
             preview.get_by_role("button",name="Write the closing reply").click()
-            expect(preview.locator("#draft")).to_have_value(re.compile("stuck job"))
+            expect(preview.locator("#draft")).to_have_value(re.compile("canceling a stuck print job"))
             preview.get_by_role("button",name="Test results",exact=True).click()
             expect(preview.locator("#evalMetrics")).to_contain_text("52/52")
             preview.locator("#evalFailed").check()
