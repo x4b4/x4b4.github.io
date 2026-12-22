@@ -1,19 +1,397 @@
 'use strict';
-const $=id=>document.getElementById(id);
-const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;};
-const add=(parent,...nodes)=>{for(const n of nodes) parent.append(n);return parent;};
-const state={tickets:[],kb:[],selected:null,filter:'all',reviewed:new Set(),analysis:null,requestId:0};
-function clearResult(){state.analysis=null;$('analysisStatus').textContent='READY';const box=el('div','empty');add(box,el('span','empty-logo','↳'),el('h3','','Ready for triage'),el('p','','Choose a ticket and select Analyze to retrieve grounded troubleshooting steps.'));$('result').replaceChildren(box);}
-function queue(){const q=$('search').value.trim().toLowerCase();let data=state.tickets.filter(t=>(!q||[t.id,t.title,t.text,t.team].join(' ').toLowerCase().includes(q))&&(state.filter==='all'||(state.filter==='urgent'&&t.severity==='urgent')||(state.filter==='reviewed'&&state.reviewed.has(t.id))));$('queueCount').textContent=state.tickets.length;$('urgentCount').textContent=state.tickets.filter(t=>t.severity==='urgent').length;$('reviewCount').textContent=state.reviewed.size;const list=$('tickets');list.replaceChildren();for(const t of data){const b=el('button','ticket'+(state.selected===t.id?' selected':''));b.setAttribute('aria-pressed',String(state.selected===t.id));let reviewed=state.reviewed.has(t.id);const dot=el('span','ticket-dot'+(reviewed?' reviewed':t.severity==='urgent'?' urgent':''));dot.setAttribute('aria-hidden','true');const content=el('span','ticket-copy');const small=el('small');add(small,el('span','mono ticket-ref',t.id),el('span','',reviewed?'Reviewed':t.age));add(content,small,el('strong','',t.title),el('small','',t.team+(t.severity==='urgent'?' · Urgent':'')));add(b,dot,content);b.addEventListener('click',()=>choose(t));list.append(b);}if(!data.length)list.append(el('span','placeholder','No tickets match this filter.'));}
-function updateCount(){$('charCount').textContent=$('description').value.length+' / 4000';}
-function choose(t){state.requestId++;state.selected=t?.id??null;$('ticketId').textContent=t?.id||'CUSTOM';$('title').value=t?.title||'';$('description').value=t?.text||'';$('urgency').value=t?.severity||'normal';$('error').hidden=true;$('analyze').disabled=false;const meta=$('ticketMeta');meta.replaceChildren();if(t){add(meta,el('span','initials',t.requester.split(' ').map(w=>w[0]).join('')),el('strong','',t.requester),el('span','quiet',t.team+' · '+t.age+' ago'));}else add(meta,el('span','initials','+'),el('strong','','New fictional ticket'));updateCount();clearResult();queue();}
-function invalidate(){state.requestId++;$('analyze').disabled=false;$('error').hidden=true;if(state.analysis||$('analysisStatus').textContent==='ANALYZING')clearResult();if(state.selected&&state.reviewed.delete(state.selected))queue();}
-function showError(text){$('error').textContent=text;$('error').hidden=false;}
-const tag=(text,cls='')=>el('span','tag '+cls,text);
-function showResult(data){state.analysis=data;$('analysisStatus').textContent='REVIEW NEEDED';const root=$('result');root.replaceChildren();const top=el('div','result-top');add(top,tag(data.decision,data.decision==='escalate'?'danger':data.decision==='clarify'?'warn':''),tag(data.priority,data.priority==='urgent'?'danger':'neutral'),tag(data.mode==='ollama'?'LOCAL AI':'OFFLINE PLAN','neutral'));add(root,top,el('h3','',data.route),el('p','summary',data.summary));for(const flag of data.flags)root.append(el('div','warning','⚑ '+flag));if(data.warning)root.append(el('div','warning',data.warning));if(data.redactions)root.append(el('p','tiny',data.redactions+' sensitive pattern(s) redacted before processing.'));root.append(el('h3','','Proposed next steps'));const steps=el('ol','steps');data.steps.forEach((step,i)=>{const li=el('li');const desc=el('div','',step.text+' ');const cite=el('button','citation',step.source);cite.type='button';cite.setAttribute('aria-label','Open evidence '+step.source);cite.addEventListener('click',()=>{const node=document.getElementById('source-'+step.source);if(node){node.open=true;node.scrollIntoView({block:'nearest'});node.querySelector('summary')?.focus();}});add(desc,cite);if(data.focus_ids?.includes(step.id)){const focus=el('span','focus-badge','AI focus');focus.title='Selected by the local model; original runbook sequence preserved';desc.append(focus);}add(li,el('span','step-no',String(i+1).padStart(2,'0')),desc);steps.append(li);});add(root,steps,el('h3','','Escalation'),el('p','summary',data.escalation),el('h3','','Retrieved evidence'));for(const source of data.sources){const details=el('details','source');details.id='source-'+source.id;const summary=el('summary');add(summary,el('span','source-id',source.id),el('strong','',source.title));const info=el('div','info');add(info,el('div','',source.summary),el('div','matches',source.score===null?'Safety route · '+source.matches.join(', '):'Search score '+source.score.toFixed(1)+' · '+(source.matches.length?source.matches.join(', '):'Clarification fallback')));const article=state.kb.find(d=>d.id===source.id);if(article){const runbook=el('ol','evidence-list');for(const step of article.steps)runbook.append(el('li','',step[1]));info.append(runbook);}add(details,summary,info);root.append(details);}const review=el('div','review');const draft=el('textarea');draft.id='draft';draft.value=data.reply;draft.setAttribute('aria-label','Editable reply draft');const label=el('label','review-label');const check=el('input');check.type='checkbox';check.id='reviewCheck';add(label,check,el('span','','I reviewed the sources, proposed steps and draft reply.'));const actions=el('div','review-actions');const mark=el('button','btn primary','Mark reviewed');mark.disabled=true;const copy=el('button','btn','Copy reviewed draft');copy.disabled=true;const exportBtn=el('button','btn','Export review');exportBtn.disabled=true;const info=el('div','review-status');info.setAttribute('role','status');const key=state.selected;let approved=false;function resetApproval(){approved=false;check.checked=false;mark.disabled=true;copy.disabled=true;exportBtn.disabled=true;info.textContent='';$('analysisStatus').textContent='REVIEW NEEDED';if(key)state.reviewed.delete(key);queue();}check.addEventListener('change',()=>{mark.disabled=!check.checked;if(!check.checked)resetApproval();});draft.addEventListener('input',resetApproval);mark.addEventListener('click',()=>{if(!check.checked)return;approved=true;mark.disabled=true;copy.disabled=false;exportBtn.disabled=false;if(key)state.reviewed.add(key);$('analysisStatus').textContent='REVIEWED';info.textContent='Review recorded in this session. Nothing was sent.';queue();});copy.addEventListener('click',async()=>{if(!approved)return;try{await navigator.clipboard.writeText(draft.value);info.textContent='Reviewed draft copied. Nothing was sent.';}catch{draft.focus();draft.select();info.textContent='Select and copy the reviewed draft manually.';}});exportBtn.addEventListener('click',()=>{if(!approved)return;const report={ticket_id:key||'CUSTOM',reviewed_at:new Date().toISOString(),analysis:data,reviewed_reply:draft.value,review_status:'human-reviewed demo',external_action_taken:false};const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download=(key||'custom')+'-relay-review.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);info.textContent='Review exported locally.';});add(actions,mark,copy,exportBtn);add(review,el('h3','','Human review'),el('p','','Review and edit the proposed response. Relay will never send it.'),draft,label,actions,info);root.append(review);}
-async function analyze(){const description=$('description').value.trim(),title=$('title').value.trim();if(!description){showError('Enter a ticket description before analyzing.');return;}const text=[title,description].filter(Boolean).join('\n');const stamp=++state.requestId;state.analysis=null;if(state.selected)state.reviewed.delete(state.selected);queue();$('error').hidden=true;$('analysisStatus').textContent='ANALYZING';$('analyze').disabled=true;$('result').replaceChildren(el('div','loading','Retrieving relevant evidence and preparing a plan…'));try{const response=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,urgency:$('urgency').value,mode:$('mode').value,...($('mode').value==='ollama'&&$('localModel').value?{model:$('localModel').value}:{})})});const data=await response.json();if(stamp!==state.requestId)return;if(!response.ok)throw Error(data.error||'Analysis failed.');showResult(data);}catch(err){if(stamp===state.requestId){clearResult();showError(err.message||'The local server is unavailable.');}}finally{if(stamp===state.requestId)$('analyze').disabled=false;}}
-function knowledge(){const body=$('kbArticles');body.replaceChildren();for(const d of state.kb){const item=el('section','dialog-article');add(item,el('h3','',d.id+' · '+d.title),el('p','',d.summary));const list=el('ol');for(const s of d.steps)list.append(el('li','',s[1]));add(item,list,el('p','','Escalation: '+d.escalate));body.append(item);}$('kbDialog').showModal();}
-async function refreshModels(){const select=$('localModel');const prior=select.value;$('modelStatus').textContent='Checking Ollama at localhost…';$('refreshModels').disabled=true;try{const response=await fetch('/api/models');if(!response.ok)throw Error('Could not list models.');const data=await response.json();select.replaceChildren();if(data.available&&data.models.length){for(const name of data.models){const option=el('option','',name);option.value=name;select.append(option);}select.value=data.models.includes(prior)?prior:data.models.includes(data.default)?data.default:data.models[0];$('modelStatus').textContent=data.models.length+' installed local model(s) available.';}else{const option=el('option','','Default: '+data.default);option.value='';select.append(option);$('modelStatus').textContent=data.available?'No installed local models. Pull a model in Ollama first.':'Ollama is not running. Offline fallback is available.';}}catch{const option=el('option','','Default (configured)');option.value='';select.replaceChildren(option);$('modelStatus').textContent='Local model list unavailable.';}finally{$('refreshModels').disabled=false;}}
-async function evaluation(){const dialog=$('evalDialog');dialog.showModal();$('evalScope').textContent='Running the authored synthetic scenarios against the local engine…';$('evalMetrics').replaceChildren();$('evalCases').replaceChildren();try{const response=await fetch('/api/evaluation');if(!response.ok)throw Error('Evaluation unavailable');const data=await response.json();$('evalScope').textContent=data.scope;const names=[['top1','Top result'],['top3','Top three'],['decision_pass','Routing'],['citations_valid','Citations']];for(const [key,label] of names){const box=el('div','eval-stat');add(box,el('span','label',label),el('strong','',data.metrics[key]+'/'+data.total));$('evalMetrics').append(box);}for(const item of data.cases){const row=el('details','source');const head=el('summary');const pass=item.top1&&item.decision_pass&&item.citations_valid;add(head,el('span','source-id',item.id),el('strong','',item.kind),tag(pass?'PASS':'CHECK',pass?'':'warn'));const info=el('div','info');add(info,el('p','',item.text),el('p','','Expected '+item.expected+' / '+item.decision_expected),el('p','','Retrieved '+item.retrieved.join(', ')+' / '+item.decision_actual));add(row,head,info);$('evalCases').append(row);}}catch(err){$('evalScope').textContent=err.message;}}
-async function init(){try{const [a,b]=await Promise.all([fetch('/api/tickets').then(r=>r.json()),fetch('/api/kb').then(r=>r.json())]);state.tickets=a.tickets;state.kb=b.articles;$('kbCount').textContent=state.kb.length;choose(state.tickets[0]);}catch{showError('Could not load the local demo. Start Relay with python server.py.');}}
-$('search').addEventListener('input',queue);$('filters').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.filter=b.dataset.filter;for(const p of $('filters').querySelectorAll('button'))p.classList.toggle('active',p===b);queue();});$('newTicket').addEventListener('click',()=>{choose(null);$('title').focus();});$('description').addEventListener('input',()=>{updateCount();invalidate();});$('title').addEventListener('input',invalidate);$('urgency').addEventListener('change',invalidate);$('mode').addEventListener('change',()=>{invalidate();let local=$('mode').value==='ollama';$('modelConfig').hidden=!local;if(local)refreshModels();$('metricEngine').textContent=local?'Local AI':'Offline';$('modeHelp').textContent=local?'Uses a running Ollama model at localhost. Falls back safely if unavailable.':'No model or API key required. Uses your local knowledge base and a deterministic planner.';});$('localModel').addEventListener('change',invalidate);$('refreshModels').addEventListener('click',refreshModels);$('analyze').addEventListener('click',analyze);$('kbButton').addEventListener('click',knowledge);$('closeKb').addEventListener('click',()=>$('kbDialog').close());$('evalButton').addEventListener('click',evaluation);$('closeEval').addEventListener('click',()=>$('evalDialog').close());init();
+
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const add = (parent, ...nodes) => { parent.append(...nodes); return parent; };
+const tag = (text, cls = '') => el('span', 'tag ' + cls, text);
+const state = { tickets: [], cases: new Map(), kb: [], selected: null, filter: 'all', nextCustom: 1, models: [], modelStatus: 'Not checked', evaluationData:null, evaluating:false };
+
+function makeCase(ticket) {
+  return { ticket, title: ticket.title, description: ticket.text, urgency: ticket.severity, mode: 'offline', model: '', revision: 0, busy: false, analysis: null, reply: '', reviewed: false, reviewedAt: null, checkedSteps: new Set(), notes: '', error: '', custom: ticket.custom || false };
+}
+const current = () => state.cases.get(state.selected);
+const active = c => c && state.selected === c.ticket.id;
+
+function queue() {
+  const q = $('search').value.trim().toLowerCase();
+  const all = [...state.cases.values()];
+  const data = all.filter(c => (!q || [c.ticket.id, c.title, c.description, c.ticket.team].join(' ').toLowerCase().includes(q))
+    && (state.filter === 'all' || (state.filter === 'urgent' && c.urgency === 'urgent') || (state.filter === 'reviewed' && c.reviewed)));
+  $('queueCount').textContent = all.length;
+  $('urgentCount').textContent = all.filter(c => c.urgency === 'urgent').length;
+  $('reviewCount').textContent = all.filter(c => c.reviewed).length;
+  const list = $('tickets');
+  list.replaceChildren();
+  for (const c of data) {
+    const t = c.ticket;
+    const button = el('button', 'ticket' + (active(c) ? ' selected' : ''));
+    button.setAttribute('aria-pressed', String(active(c)));
+    const dot = el('span', 'ticket-dot' + (c.reviewed ? ' reviewed' : c.urgency === 'urgent' ? ' urgent' : ''));
+    dot.setAttribute('aria-hidden', 'true');
+    const copy = el('span', 'ticket-copy');
+    const top = el('small');
+    const status = c.reviewed ? 'Reviewed' : c.busy ? 'Analyzing' : c.analysis ? 'Plan ready' : t.age;
+    add(top, el('span', 'ticket-ref', t.id), el('span', '', status));
+    add(copy, top, el('strong', '', c.title.trim() || 'Untitled ticket'), el('small', '', t.team + (c.urgency === 'urgent' ? ' · Urgent' : '')));
+    add(button, dot, copy);
+    button.addEventListener('click', () => choose(c));
+    list.append(button);
+  }
+  if (!data.length) list.append(el('span', 'placeholder', 'No tickets match this filter.'));
+}
+
+function queueExpanded(expanded) {
+  $('queueBody').dataset.collapsed = String(!expanded);
+  $('queueToggle').setAttribute('aria-expanded', String(expanded));
+  $('queueToggle').textContent = expanded ? 'Hide tickets' : 'Browse tickets';
+}
+function compactLayout() { return typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 760px)').matches; }
+function updateCount() { $('charCount').textContent = $('description').value.length + ' / 4000'; }
+function changeFilter(filter) {
+  state.filter = filter;
+  for (const p of $('filters').querySelectorAll('button')) {
+    const selected = p.dataset.filter === filter;
+    p.classList.toggle('active', selected);
+    p.setAttribute('aria-pressed', String(selected));
+  }
+  queue();
+}
+function clearResult() {
+  $('analysisStatus').textContent = 'READY';
+  const box = el('div', 'empty');
+  add(box, el('span', 'empty-logo', '↳'), el('h3', '', 'Ready when you are'), el('p', '', 'Analyze the ticket to see next steps and supporting evidence.'));
+  $('result').replaceChildren(box);
+}
+function showError(text) { $('error').textContent = text; $('error').hidden = !text; }
+function updateEngine(c) {
+  const local = c.mode === 'ollama';
+  $('mode').value = c.mode;
+  $('modelConfig').hidden = !local;
+  $('metricEngine').textContent = local ? 'Local AI' : 'Offline';
+  $('modeHelp').textContent = local
+    ? 'Uses a running Ollama model at localhost. Falls back safely if unavailable.'
+    : 'Uses local runbooks. No model or API key required.';
+  const select = $('localModel');
+  select.replaceChildren();
+  if (!state.models.length) {
+    const option = el('option', '', 'Default (configured)'); option.value = '';
+    select.append(option);
+  } else {
+    for (const name of state.models) { const option = el('option', '', name); option.value = name; select.append(option); }
+  }
+  select.value = state.models.includes(c.model) ? c.model : state.models[0] || '';
+  $('modelStatus').textContent = state.modelStatus;
+}
+function renderPlan(c) {
+  $('result').setAttribute('aria-busy',String(c.busy));
+  $('analyze').disabled = c.busy;
+  $('analyze').textContent = c.busy ? 'Analyzing…' : c.analysis ? 'Analyze again' : 'Analyze ticket';
+  showError(c.error);
+  if (c.busy) {
+    $('analysisStatus').textContent = 'ANALYZING';
+    $('result').replaceChildren(el('div', 'loading', 'Preparing a plan…'));
+  } else if (c.analysis) {
+    showResult(c);
+  } else {
+    clearResult();
+  }
+}
+function choose(c) {
+  if (!c) return;
+  state.selected = c.ticket.id;
+  const t = c.ticket;
+  $('ticketId').textContent = t.id;
+  $('title').value = c.title;
+  $('description').value = c.description;
+  $('urgency').value = c.urgency;
+  const meta = $('ticketMeta');
+  meta.replaceChildren();
+  add(meta, el('span', 'initials', c.custom ? '+' : t.requester.split(' ').map(w => w[0]).join('')),
+    el('strong', '', t.requester), el('span', 'quiet', c.custom ? 'Fictional request' : t.team + ' · ' + t.age + ' ago'));
+  updateCount();
+  updateEngine(c);
+  renderPlan(c);
+  queue();
+  if (compactLayout()) queueExpanded(false);
+}
+function newTicket() {
+  const id = 'HD-C' + String(state.nextCustom++).padStart(2, '0');
+  const t = { id, title: '', text: '', requester: 'Custom ticket', team: 'Lab', age: 'Now', severity: 'normal', custom: true };
+  const c = makeCase(t);
+  state.cases.set(id, c);
+  $('search').value = '';
+  changeFilter('all');
+  choose(c);
+  $('title').focus();
+}
+function invalidate(c) {
+  c.revision++;
+  c.analysis = null;
+  c.reply = '';
+  c.reviewed = false;
+  c.reviewedAt = null;
+  c.checkedSteps = new Set();
+  c.busy = false;
+  c.error = '';
+  if (active(c)) renderPlan(c);
+  queue();
+}
+function inputChanged(field, value) {
+  const c = current();
+  if (!c || c[field] === value) return;
+  c[field] = value;
+  invalidate(c);
+}
+
+function evidence(source, runbook) {
+  const details = el('details', 'source');
+  details.id = 'source-' + source.id;
+  const summary = el('summary');
+  add(summary, el('span', 'source-id', source.id), el('strong', '', source.title));
+  const info = el('div', 'info');
+  add(info, el('div', '', source.summary), el('div', 'matches', source.score === null
+    ? 'Safety route · ' + source.matches.join(', ')
+    : 'Search relevance ' + source.score.toFixed(1) + ' · ' + (source.matches.length ? source.matches.join(', ') : 'Clarification fallback')));
+  if (runbook) {
+    const list = el('ol', 'evidence-list');
+    for (const step of runbook.steps) list.append(el('li', '', step[1]));
+    info.append(list);
+  }
+  return add(details, summary, info);
+}
+
+function invalidateReview(c) {
+  c.reviewed = false; c.reviewedAt = null;
+  const check=$('reviewCheck'),mark=$('markReview'),copy=$('copyReply'),json=$('exportJson'),md=$('exportMd'),info=$('reviewStatus');
+  if (check) check.checked=false;
+  for(const button of [mark,copy,json,md]) if(button) button.disabled=true;
+  if (info) info.textContent='';
+  $('analysisStatus').textContent='REVIEW NEEDED';
+  queue();
+}
+
+function reportFor(c) {
+  return { ticket_id: c.ticket.id, reviewed_at: c.reviewedAt, analysis: c.analysis,
+    checked_step_ids: [...c.checkedSteps], analyst_notes: c.notes, reviewed_reply: c.reply,
+    review_status: 'human-reviewed demo', external_action_taken: false };
+}
+
+function reportMarkdown(report) {
+  const {analysis:a}=report;
+  const lines=['# Relay review — '+report.ticket_id,'','Reviewed: '+report.reviewed_at,'',
+    'Route: '+a.route+' | Priority: '+a.priority+' | Engine: '+a.mode,
+    'Decision: '+a.decision,'','## Plan',a.summary,'',a.reason||'',''];
+  for (const step of a.steps) lines.push('- ['+(report.checked_step_ids.includes(step.id)?'x':' ')+'] '+step.text+' ('+step.source+')');
+  lines.push('','## Escalation',a.escalation,'','## Evidence',...a.sources.map(s=>'- '+s.id+': '+s.title),'','## Analyst notes',report.analyst_notes||'None.','','## Reviewed reply',report.reviewed_reply,'','Synthetic demo; no external action was taken.');
+  return lines.join('\n');
+}
+
+function makeReview(c) {
+  const data = c.analysis;
+  const review = el('div', 'review');
+  const draft = el('textarea'); draft.id = 'draft'; draft.value = c.reply; draft.setAttribute('aria-label', 'Editable reply draft');
+  const label = el('label', 'review-label');
+  const check = el('input'); check.type = 'checkbox'; check.id = 'reviewCheck'; check.checked = c.reviewed;
+  add(label, check, el('span', '', 'I reviewed the sources, proposed steps and draft reply.'));
+  const mark = el('button', 'btn primary', 'Mark reviewed'); mark.id='markReview'; mark.disabled = true;
+  const copy = el('button', 'btn', 'Copy reviewed draft'); copy.id='copyReply'; copy.disabled = !c.reviewed;
+  const exportBtn = el('button', 'btn', 'Export review'); exportBtn.id='exportJson'; exportBtn.disabled = !c.reviewed;
+  const markdown = el('button','btn','Export Markdown'); markdown.id='exportMd'; markdown.disabled=!c.reviewed;
+  const info = el('div', 'review-status'); info.id='reviewStatus'; info.setAttribute('role', 'status');
+  if (c.reviewed) info.textContent = 'Review recorded in this session. Nothing was sent.';
+  function resetApproval() { invalidateReview(c); }
+  check.addEventListener('change', () => { if (!check.checked) resetApproval(); else { mark.disabled = !c.reply.trim(); if(!c.reply.trim()) info.textContent='Add a reply before reviewing.'; } });
+  draft.addEventListener('input', () => { c.reply = draft.value; resetApproval(); });
+  mark.addEventListener('click', () => {
+    if (!check.checked || !c.reply.trim() || !active(c) || c.analysis !== data) return;
+    c.reviewed = true; c.reviewedAt = new Date().toISOString(); mark.disabled = true; copy.disabled = false; exportBtn.disabled = false; markdown.disabled=false;
+    $('analysisStatus').textContent = 'REVIEWED'; info.textContent = 'Review recorded in this session. Nothing was sent.'; queue();
+  });
+  copy.addEventListener('click', async () => {
+    if (!c.reviewed || !active(c) || c.analysis !== data) return;
+    try { await navigator.clipboard.writeText(c.reply); info.textContent = 'Reviewed draft copied. Nothing was sent.'; }
+    catch { draft.focus(); draft.select(); info.textContent = 'Select and copy the reviewed draft manually.'; }
+  });
+  exportBtn.addEventListener('click', () => {
+    if (!c.reviewed || !active(c) || c.analysis !== data) return;
+    const report = reportFor(c);
+    download(JSON.stringify(report, null, 2), 'application/json', c.ticket.id + '-relay-review.json');
+    info.textContent = 'Review exported locally.';
+  });
+  markdown.addEventListener('click',()=>{
+    if (!c.reviewed || !active(c) || c.analysis!==data) return;
+    download(reportMarkdown(reportFor(c)), 'text/markdown', c.ticket.id+'-relay-review.md');
+    info.textContent='Markdown report exported locally.';
+  });
+  const notes=el('textarea','notes');notes.id='analystNotes';notes.value=c.notes;notes.placeholder='Optional fictional findings or notes…';notes.setAttribute('aria-label','Analyst notes');
+  notes.addEventListener('input',()=>{c.notes=notes.value;invalidateReview(c);});
+  const notesDetails=add(el('details','notes-details'),el('summary','','Analyst notes'),notes);
+  const actions = add(el('div', 'review-actions'), mark, copy, exportBtn, markdown);
+  return add(review, el('h3', '', 'Review reply'), el('p', '', 'Edit the suggested reply, then approve it to copy or export. Relay never sends it.'), notesDetails, draft, label, actions, info);
+}
+function download(content, type, name) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const a = el('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function showResult(c) {
+  const data = c.analysis;
+  $('analysisStatus').textContent = c.reviewed ? 'REVIEWED' : 'REVIEW NEEDED';
+  const root = $('result'); root.replaceChildren();
+  const top = add(el('div', 'result-top'), tag(data.decision, data.decision === 'escalate' ? 'danger' : data.decision === 'clarify' ? 'warn' : ''),
+    tag(data.priority, data.priority === 'urgent' ? 'danger' : 'neutral'), tag(data.mode === 'ollama' ? 'LOCAL AI' : 'OFFLINE PLAN', 'neutral'));
+  add(root, top, el('h3', '', data.route), el('p', 'summary', data.summary));
+  for (const flag of data.flags) root.append(el('div', 'warning', flag));
+  if (data.warning) root.append(el('div', 'warning', data.warning));
+  if (data.redactions) root.append(el('p', 'tiny', data.redactions + ' sensitive pattern(s) redacted before processing.'));
+  const explanation=add(el('details','explanation'),el('summary','','Why this plan?'),el('p','quiet',data.reason||data.summary));root.append(explanation);
+  const progress=el('span','check-progress',c.checkedSteps.size+' / '+data.steps.length+' checked');progress.id='stepProgress';
+  add(root,add(el('div','steps-head'),el('h3','','Proposed next steps'),progress),el('p','tiny','Check steps off as you review the fictional case. Relay does not execute anything.'));
+  const steps = el('ol', 'steps');
+  data.steps.forEach((step, i) => {
+    const desc = el('div', '', step.text + ' ');
+    const cite = el('button', 'citation', step.source); cite.type = 'button'; cite.setAttribute('aria-label', 'Open evidence ' + step.source);
+    cite.addEventListener('click', () => {
+      const node = $('source-' + step.source);
+      if (node) { node.open = true; node.scrollIntoView({ block: 'nearest' }); node.querySelector('summary')?.focus(); }
+    });
+    desc.append(cite);
+    if (data.focus_ids?.includes(step.id)) {
+      const focus = el('span', 'focus-badge', 'AI focus'); focus.title = 'Selected by the local model; runbook order preserved'; desc.append(focus);
+    }
+    const checkbox=el('input','step-check');checkbox.type='checkbox';checkbox.checked=c.checkedSteps.has(step.id);
+    checkbox.setAttribute('aria-label','Mark step '+(i+1)+' checked');
+    checkbox.addEventListener('change',()=>{
+      if(checkbox.checked)c.checkedSteps.add(step.id);else c.checkedSteps.delete(step.id);
+      progress.textContent=c.checkedSteps.size+' / '+data.steps.length+' checked';
+      invalidateReview(c);
+    });
+    steps.append(add(el('li'),checkbox,desc));
+  });
+  add(root, steps, el('h3', '', 'Escalation'), el('p', 'summary', data.escalation), el('h3', '', 'Retrieved evidence'));
+  for (const source of data.sources) root.append(evidence(source, state.kb.find(d => d.id === source.id)));
+  root.append(makeReview(c));
+}
+
+async function analyze() {
+  const c = current();
+  if (!c || c.busy) return;
+  if (!c.description.trim()) { c.error = 'Enter a fictional ticket description before analyzing.'; showError(c.error); return; }
+  const text = [c.title.trim(), c.description.trim()].filter(Boolean).join('\n');
+  const revision = ++c.revision;
+  c.analysis = null; c.reviewed = false; c.reviewedAt = null; c.checkedSteps = new Set(); c.busy = true; c.error = '';
+  renderPlan(c); queue();
+  try {
+    const payload = { text, urgency: c.urgency, mode: c.mode, ...(c.mode === 'ollama' && c.model ? { model: c.model } : {}) };
+    const response = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const data = await response.json();
+    if (revision !== c.revision) return;
+    if (!response.ok) throw Error(data.error || 'Analysis failed.');
+    c.analysis = data; c.reply = data.reply;
+  } catch (err) {
+    if (revision !== c.revision) return;
+    c.error = err.message || 'The local server is unavailable.';
+  } finally {
+    if (revision === c.revision) {
+      c.busy = false;
+      if (active(c)) {
+        renderPlan(c);
+        if (compactLayout() && c.analysis) { $('planHeading').focus({preventScroll:true}); $('planHeading').scrollIntoView({block:'start'}); }
+      }
+      queue();
+    }
+  }
+}
+
+function renderKnowledge() {
+  const body = $('kbArticles'); body.replaceChildren();
+  const query=$('kbSearch').value.trim().toLowerCase();
+  for (const d of state.kb.filter(d=>!query || [d.id,d.title,d.area,d.summary,...(d.tags||[]),...d.steps.map(s=>s[1])].join(' ').toLowerCase().includes(query))) {
+    const item = el('details', 'source dialog-article');
+    const head=add(el('summary'),el('span','source-id',d.id),el('strong','',d.title));
+    const list=el('ol');for(const step of d.steps)list.append(el('li','',step[1]));
+    const info=add(el('div','info'),el('p','',d.summary),list,el('p','','Escalation: '+d.escalate));
+    add(item,head,info);body.append(item);
+  }
+  if(!body.children.length)body.append(el('p','quiet','No runbooks match this search.'));
+}
+function knowledge() {
+  $('kbSearch').value='';renderKnowledge();$('kbDialog').showModal();$('kbSearch').focus();
+}
+async function refreshModels() {
+  const target=current();
+  state.modelStatus = 'Checking Ollama at localhost…'; $('refreshModels').disabled = true;
+  if (current()) updateEngine(current());
+  try {
+    const response = await fetch('/api/models'); if (!response.ok) throw Error('Model list unavailable.');
+    const data = await response.json(); state.models = data.models || [];
+    state.modelStatus = data.available && state.models.length ? state.models.length + ' installed local model(s) available.'
+      : data.available ? 'No installed local models. Pull a model in Ollama first.' : 'Ollama is not running. Offline fallback is available.';
+    if (target?.mode === 'ollama' && state.models.length && !state.models.includes(target.model)) {
+      const chosen=state.models.includes(data.default) ? data.default : state.models[0];
+      target.model=chosen; invalidate(target);
+    }
+  } catch { state.models = []; state.modelStatus = 'Local model list unavailable.'; }
+  finally { if (current()) updateEngine(current()); $('refreshModels').disabled = false; }
+}
+function renderEvaluation() {
+  const data=state.evaluationData; $('evalCases').replaceChildren();
+  if(!data)return;
+  const rows=data.cases.filter(item=>!$('evalFailed').checked || !(item.top1&&item.decision_pass&&item.citations_valid));
+  $('evalCount').textContent=rows.length+' of '+data.total+' cases';
+  for(const item of rows){
+    const pass=item.top1&&item.decision_pass&&item.citations_valid;
+    const head=add(el('summary'),el('span','source-id',item.id),el('strong','',item.kind),tag(pass?'PASS':'CHECK',pass?'':'warn'));
+    const info=add(el('div','info'),el('p','',item.text),el('p','','Expected '+item.expected+' / '+item.decision_expected),el('p','','Retrieved '+item.retrieved.join(', ')+' / '+item.decision_actual));
+    $('evalCases').append(add(el('details','source'),head,info));
+  }
+  if(!rows.length)$('evalCases').append(el('p','quiet','No issues in this authored synthetic suite.'));
+}
+async function runEvaluation(){
+  if(state.evaluating)return;state.evaluating=true;$('evalRerun').disabled=true;$('evalScope').textContent='Running synthetic scenarios…';$('evalMetrics').replaceChildren();$('evalCases').replaceChildren();$('evalCount').textContent='';
+  try{
+    const response=await fetch('/api/evaluation');if(!response.ok)throw Error('Evaluation unavailable');
+    const data=await response.json();state.evaluationData=data;$('evalScope').textContent=data.scope;
+    const names=[['top1','Top result'],['top3','Top three'],['decision_pass','Routing'],['citations_valid','Citations']];
+    for(const [key,label] of names)$('evalMetrics').append(add(el('div','eval-stat'),el('span','label',label),el('strong','',data.metrics[key]+'/'+data.total)));
+    renderEvaluation();
+  }catch(err){state.evaluationData=null;$('evalScope').textContent=err.message;}finally{state.evaluating=false;$('evalRerun').disabled=false;}
+}
+async function evaluation() {
+  $('evalFailed').checked=false;$('evalDialog').showModal();await runEvaluation();
+}
+async function init() {
+  try {
+    const [a, b] = await Promise.all([fetch('/api/tickets').then(r => r.json()), fetch('/api/kb').then(r => r.json())]);
+    state.kb = b.articles; state.tickets = a.tickets;
+    for (const t of state.tickets) state.cases.set(t.id, makeCase(t));
+    $('kbCount').textContent = state.kb.length; choose(state.cases.values().next().value);
+  } catch { showError('Could not load Relay. Start the local app with python launch.py.'); }
+}
+$('queueToggle').addEventListener('click', () => queueExpanded($('queueBody').dataset.collapsed === 'true'));
+queueExpanded(!compactLayout());
+$('search').addEventListener('input', queue);
+$('filters').addEventListener('click', e => { const b = e.target.closest('button'); if (b) changeFilter(b.dataset.filter); });
+$('newTicket').addEventListener('click', newTicket);
+$('description').addEventListener('input', () => { updateCount(); inputChanged('description', $('description').value); });
+$('title').addEventListener('input', () => inputChanged('title', $('title').value));
+$('urgency').addEventListener('change', () => inputChanged('urgency', $('urgency').value));
+$('mode').addEventListener('change', () => {
+  const c = current(); if (!c) return; inputChanged('mode', $('mode').value); updateEngine(c); if (c.mode === 'ollama') refreshModels();
+});
+$('localModel').addEventListener('change', () => inputChanged('model', $('localModel').value));
+$('refreshModels').addEventListener('click', refreshModels);
+$('analyze').addEventListener('click', analyze);
+$('kbButton').addEventListener('click', knowledge);
+$('closeKb').addEventListener('click', () => $('kbDialog').close());
+$('kbSearch').addEventListener('input',renderKnowledge);
+$('evalButton').addEventListener('click', evaluation);
+$('closeEval').addEventListener('click', () => $('evalDialog').close());
+$('evalFailed').addEventListener('change',renderEvaluation);$('evalRerun').addEventListener('click',runEvaluation);
+document.addEventListener?.('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); analyze(); } });
+init();
