@@ -26,9 +26,13 @@
     --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
     --spring: cubic-bezier(.34, 1.56, .64, 1);
     --ease: cubic-bezier(.2, .8, .2, 1);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --nav-top: max(14px, calc(var(--safe-top) + 8px));
+    --nav-clearance: calc(var(--nav-top) + 60px);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { scroll-behavior: smooth; overflow-x: clip; overscroll-behavior-y: none; background: #120d33; }
+  html { scroll-behavior: smooth; overflow-x: clip; overscroll-behavior-y: none; background: #0d0b2a; }
   body { font-family: var(--sans); color: #fff; line-height: 1.5; -webkit-font-smoothing: antialiased; overflow-x: clip; isolation: isolate; }
   img { display: block; }
   a { color: inherit; text-decoration: none; }
@@ -38,8 +42,8 @@
      changing address-bar viewport. A single composited layer prevents
      background-size:cover from re-scaling as the browser chrome moves. */
   .bg {
-    position: fixed; top: 0; left: 0; width: 100%;
-    height: 100vh; height: 100lvh; z-index: -1;
+    position: fixed; inset: 0;
+    min-height: 100vh; min-height: 100lvh; z-index: -1;
     pointer-events: none; transform: translateZ(0);
     background: linear-gradient(180deg, rgba(10,8,34,.25), rgba(10,8,34,.6) 60%, rgba(10,8,34,.8)),
       #120d33 url(assets/bg/liquid.jpg) center / cover no-repeat;
@@ -59,7 +63,7 @@
   .card:nth-of-type(3n+2) { --frost: 15% 50%; }
   .card:nth-of-type(3n) { --frost: 85% 50%; }
   .practice, .about { --frost: 30% 60%; }
-  nav.glass { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 30; border-radius: 999px; padding: 5px; display: flex; gap: 2px; }
+  nav.glass { position: fixed; top: var(--nav-top); left: 50%; transform: translateX(-50%); z-index: 30; border-radius: 999px; padding: 5px; display: flex; gap: 2px; }
   nav a { padding: 8px 15px; border-radius: 999px; font-size: .86rem; font-weight: 500; color: var(--soft); transition: background .2s, color .2s; }
   nav a:hover, nav a.on { background: rgba(255,255,255,.14); color: #fff; }
   nav a.me { color: #fff; font-weight: 700; }
@@ -243,7 +247,6 @@
     nav a.opt { display: none; }
   }
   @media (max-width: 560px) {
-    .hero { top: 32%; }
     .sheet { padding: 0; align-items: end; }
     .box { border-radius: 26px 26px 0 0; }
   }
@@ -303,8 +306,21 @@
   @media(max-width:560px) {
     /* A taller playground gives full-size project bubbles room to drift below
        the introduction. The first screen still shows the name and links. */
-    .play { min-height: 1000px; min-height: max(1000px, 128svh); }
-    .hero { top: 260px; top: clamp(220px, 30svh, 300px); }
+    .play {
+      height: auto; min-height: 1000px; min-height: max(1000px, 128svh);
+      padding: var(--nav-clearance) max(12px, env(safe-area-inset-right, 0px))
+        calc(560px + var(--safe-bottom)) max(12px, env(safe-area-inset-left, 0px));
+    }
+    /* Keep the intro in document flow, below the fixed nav even on short
+       iPhones, with enlarged text, or when Safari's bars are visible. */
+    .hero { position: relative; inset: auto; transform: none; width: min(100%, 88vw); margin: 0 auto; }
+    h1 { font-size: clamp(2.35rem, 12vw, 3.55rem); line-height: .98; overflow-wrap: anywhere; }
+    .tag { margin-top: 12px; }
+    nav.glass { max-width: calc(100% - 24px); }
+    nav a { padding-inline: clamp(9px, 3.7vw, 15px); white-space: nowrap; }
+    main section, .projects article { scroll-margin-top: var(--nav-clearance); }
+    .box { max-height: calc(100vh - var(--safe-top) - 12px); max-height: calc(100dvh - var(--safe-top) - 12px); padding-bottom: calc(12px + var(--safe-bottom)); }
+    footer { padding-bottom: calc(36px + var(--safe-bottom)); }
     .hint { display: none; }
     .mobile-hint { display: block; margin-top: 12px; font: .69rem/1.4 var(--mono); color: var(--dim); text-align: center; pointer-events: none; }
     .hero-note { font-size: .85rem; }
@@ -314,6 +330,14 @@
     .nums { gap: 13px; flex-wrap: wrap; }
     .featured .body { padding: 16px 9px 10px; }
     .cta-alt { margin: 12px 0 0; }
+  }
+  @media (min-width:561px) and (max-height:500px) and (pointer:coarse) {
+    .play { height: auto; min-height: 840px; padding: var(--nav-clearance) 16px calc(380px + var(--safe-bottom)); }
+    .hero { position: relative; inset: auto; transform: none; margin: 0 auto; }
+    h1 { font-size: clamp(2.65rem, 7vw, 3.6rem); line-height: .98; }
+    .tag { margin-top: 10px; }
+    .hint { display: none; }
+    .mobile-hint { display: block; margin-top: 12px; font: .69rem/1.4 var(--mono); color: var(--dim); }
   }
 
 </style>
@@ -701,7 +725,8 @@
   const play = document.getElementById('top'), hero = document.getElementById('hero'), host = document.getElementById('bubbles');
   const B = [];
   let W = 0, H = 0, ob = null;
-  const TOP = 66;
+  let TOP = 66;
+  const nav = document.querySelector('nav');
   const size = kind => {
     const m = Math.min(W, H), s = W < 600;
     if (kind === 'lg') return Math.round(Math.max(s ? 54 : 74, Math.min(120, m * (s ? .14 : .12))));
@@ -712,6 +737,7 @@
   };
   const measure = () => {
     W = play.clientWidth; H = play.clientHeight;
+    TOP = Math.max(66, nav.getBoundingClientRect().bottom + 6);
     const p = play.getBoundingClientRect(), h = hero.getBoundingClientRect();
     ob = { x: h.left - p.left, y: h.top - p.top, w: h.width, h: h.height };
   };
@@ -885,6 +911,7 @@
   });
   bubbleLayout.observe(play);
   bubbleLayout.observe(hero);
+  bubbleLayout.observe(nav);
 
   B.forEach(b => {
     const el = b.el;

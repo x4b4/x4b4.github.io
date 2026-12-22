@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 22, 2026: iPhone portfolio layout
+
+- The introduction now flows below the navigation instead of being vertically centered on small screens. Safe-area spacing protects it from the notch and makes room for Safari's controls. The backdrop fills the whole web viewport, and the bubbles keep their original animation and room to drift.
+
 ## December 22, 2026: Signal and Relay logos
 
 - `8035592`: the Signal bubble shows its pulse line under a magnifying glass. It replaced the pulse line in a thin circle.
