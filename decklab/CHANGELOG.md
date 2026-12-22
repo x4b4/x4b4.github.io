@@ -1,5 +1,20 @@
 # Deck Lab and portfolio changes
 
+## December 22, 2026: portfolio links moved up
+
+`2876979` puts each project's links right under its title. They were at the bottom, below the fold on laptops and phones. Undo with `git revert 2876979` and a push.
+
+## December 22, 2026: lab flask icon
+
+- `239c4db`: the portfolio's Deck Lab bubble is a flask with a card inside. It replaced the card swirl.
+- `86582d8`: Deck Lab's own logo and browser tab icon are the same flask in blue. They replaced the fanned cards.
+
+Either can be undone with `git revert <commit>` and a push. Undo these before undoing any older icon or menu change below.
+
+## December 22, 2026: new portfolio icon
+
+`fdd1a69` changes the Deck Lab bubble to a card back with a spiral. It replaced the fanned cards from `8c67a5a`. To bring those back, run `git revert fdd1a69` and push. Undo this one before undoing `8c67a5a`.
+
 ## December 22, 2026: Market pictures and polish
 
 The version before these changes is tagged `decklab-before-polish`.

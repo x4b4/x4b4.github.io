@@ -182,6 +182,7 @@
   .sig-steps i { width: 8px; height: 8px; border-radius: 2px; flex: none; } .sig-steps .s2 { background: #f3d66b } .sig-steps .s3 { background: #ff9f5a } .sig-steps .s4 { background: #ff5f6d }
   @media (prefers-reduced-motion: reduce) { .sig-chain li { animation: none; background: #ff9f5a; } }
   .project-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+  .card h3 + .project-links { margin: 12px 0 16px; }
   .project-links a { display: inline-flex; align-items: center; justify-content: center; padding: 9px 15px; border-radius: 99px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px var(--line); font-size: .83rem; font-weight: 700; transition: background .2s; }
   .project-links a:first-child { background: #c9ef89; color: #102015; }
   .project-links a:hover { background: #fff; color: #102015; }
@@ -370,7 +371,7 @@
       <span class="art"><svg class="bubble-logo relay-logo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><rect x="22" y="22" width="76" height="76" rx="22" fill="#a6f0cb"/><path d="M43 38v28q0 7 7 7h30m-13-13 13 13-13 13" fill="none" stroke="#17382a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="name">Relay</span>
     </button>
     <button class="bubble blur deck-bubble" data-open="card-decklab" data-size="md" aria-label="Open Deck Lab">
-      <span class="art"><svg class="bubble-logo deck-logo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><g fill="#17382a" stroke="#79b987" stroke-width="4"><rect x="38" y="26" width="44" height="64" rx="8" transform="rotate(-20 60 100)"/><rect x="38" y="26" width="44" height="64" rx="8" transform="rotate(20 60 100)"/></g><rect x="35" y="22" width="50" height="72" rx="9" fill="#c9f9a4"/><path d="M60 37q4 17 17 21-13 4-17 21-4-17-17-21 13-4 17-21Z" fill="#17382a"/></svg></span><span class="name">Deck Lab</span>
+      <span class="art"><svg class="bubble-logo deck-logo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><path d="M48 18h24M52 20v26L27 88q-5 13 9 13h48q14 0 9-13L68 46V20" fill="#17382a" stroke="#79b987" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 74h40l9 15q3 7-5 7H36q-8 0-5-7Z" fill="#79b987"/><rect x="45" y="50" width="28" height="40" rx="5" fill="#c9f9a4" transform="rotate(12 59 70)"/><path d="M59 58q2 10 10 12-8 2-10 12-2-10-10-12 8-2 10-12Z" fill="#17382a" transform="rotate(12 59 70)"/></svg></span><span class="name">Deck Lab</span>
     </button>
     <button class="bubble blur mirage-bubble" data-open="card-mirage" data-size="md" aria-label="Open Mirage">
       <span class="art"><svg class="bubble-logo mirage-logo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><g fill="#17382a" stroke="#79b987" stroke-width="4"><rect x="36" y="22" width="62" height="56" rx="9"/></g><rect x="22" y="34" width="66" height="62" rx="10" fill="#c9f9a4"/><g fill="#17382a"><rect x="30" y="41" width="34" height="5" rx="2.5"/><circle cx="78" cy="43.5" r="3.4"/><ellipse cx="43" cy="61" rx="6" ry="7"/><ellipse cx="67" cy="61" rx="6" ry="7"/><ellipse cx="55" cy="80" rx="7.5" ry="10.5"/></g></svg></span><span class="name">Mirage</span>
@@ -397,6 +398,7 @@
           <div class="body">
             <p class="project-eyebrow">MY LARGEST SOFTWARE PROJECT</p>
             <h3>ECHO.EXE <small>v0.74</small></h3>
+            <div class="project-links"><a href="mailto:joshua.tsche@gmail.com?subject=ECHO.EXE%20project%20walkthrough">Request a walkthrough</a></div>
             <p class="project-lead">ECHO.EXE is a roguelite I've been developing in Python. It's set inside an old computer, with procedural mazes, rhythm games, bosses and a story that plays out over 100 floors.</p>
             <div class="nums"><div><b>100</b><span>seeded floors</span></div><div><b>11</b><span>breach mini-games</span></div><div><b>300+</b><span>automated tests</span></div></div>
             <ul class="proof">
@@ -406,7 +408,6 @@
             </ul>
             <div class="tech-tags"><span>Python</span><span>pygame-ce</span><span>pytest</span><span>GitHub Actions</span></div>
             <p class="source-note">The source code is private for now, but you can check out screenshots of the game here.</p>
-            <div class="project-links"><a href="mailto:joshua.tsche@gmail.com?subject=ECHO.EXE%20project%20walkthrough">Request a walkthrough</a></div>
           </div>
         </article>
         <article class="card glass decklab featured rv" id="card-decklab">
@@ -414,6 +415,7 @@
           <div class="body">
             <p class="project-eyebrow">DATA &amp; WEB APP · YU-GI-OH!</p>
             <h3>Deck Lab <small>LIVE DEMO</small></h3>
+            <div class="project-links"><a href="/decklab/">Try Deck Lab</a><a href="https://github.com/x4b4/x4b4.github.io/tree/main/decklab">View demo source</a></div>
             <p class="project-lead">Deck Lab is a Yu-Gi-Oh! app I built in Python for following the competitive scene. You can look through tournament results, see which decks are doing well and search every card.</p>
             <div class="nums"><div><b>4,688</b><span>tournament decks</span></div><div><b>845</b><span>events</span></div><div><b>14,900+</b><span>cards</span></div></div>
             <ul class="proof">
@@ -423,7 +425,6 @@
             </ul>
             <div class="tech-tags"><span>Python</span><span>Streamlit</span><span>SQLite</span><span>JavaScript</span></div>
             <p class="source-note">The original app runs on Streamlit. The live demo is a browser version with a saved copy of its data.</p>
-            <div class="project-links"><a href="/decklab/">Try Deck Lab</a><a href="https://github.com/x4b4/x4b4.github.io/tree/main/decklab">View demo source</a></div>
           </div>
         </article>
         <article class="card glass mirage featured rv" id="card-mirage">
@@ -457,6 +458,7 @@
           <div class="body">
             <p class="project-eyebrow">APPLIED AI · IT SUPPORT</p>
             <h3>Relay <small>LIVE DEMO</small></h3>
+            <div class="project-links"><a href="/relay/">Try Relay</a><a href="https://github.com/x4b4/x4b4.github.io/tree/main/relay/source">View source</a></div>
             <p class="project-lead">I wanted to explore how AI could help with everyday IT tickets, so I used AI to build and iterate on Relay. It turns fictional support requests into troubleshooting plans with runbook citations and an editable reply.</p>
             <ul class="proof">
               <li><b>Local AI:</b> The desktop app can use Ollama to highlight approved steps and select a grounded follow-up question. Relay validates the model's choices and never executes commands or sends replies.</li>
@@ -464,7 +466,6 @@
               <li><b>Testing:</b> 44 Python tests, 78 cross-runtime parity cases, and a 40-case synthetic evaluation suite. No production accuracy claims.</li>
             </ul>
             <div class="tech-tags"><span>Python</span><span>JavaScript</span><span>Ollama</span><span>Grounded retrieval</span></div>
-            <div class="project-links"><a href="/relay/">Try Relay</a><a href="https://github.com/x4b4/x4b4.github.io/tree/main/relay/source">View source</a></div>
           </div>
         </article>
         <article class="card glass xz rv" id="card-xz">
@@ -496,6 +497,7 @@
           <div class="body">
             <p class="project-eyebrow">CYBERSECURITY · LOG ANALYSIS</p>
             <h3>Signal <small>LIVE DEMO</small></h3>
+            <div class="project-links"><a href="https://x4b4.github.io/signal-log-investigator/">Try Signal</a><a href="https://github.com/x4b4/signal-log-investigator">View source</a></div>
             <p class="project-lead">Signal is a tool I built to review security logs. It helps identify suspicious activity, connect related events and put together a report of what happened.</p>
             <ul class="proof"><li><b>Evidence:</b> Every finding shows the log lines that triggered it, so you can see exactly why it was flagged.</li><li><b>Detections:</b> Signal parses logs in your browser and uses rules mapped to MITRE ATT&amp;CK.</li><li><b>AI:</b> You can optionally use Claude for a second opinion. Signal redacts the evidence and checks its citations, but you still decide what actually happened.</li></ul>
             <details class="technical"><summary>More technical details</summary>
@@ -503,7 +505,6 @@
             </details>
             <div class="nums"><div><b>32</b><span>ATT&amp;CK detections</span></div><div><b>10</b><span>training scenarios</span></div><div><b>41</b><span>automated tests</span></div></div>
             <div class="tech-tags"><span>JavaScript</span><span>MITRE ATT&amp;CK</span><span>Claude integration</span><span>Automated tests</span></div>
-            <div class="project-links"><a href="https://x4b4.github.io/signal-log-investigator/">Try Signal</a><a href="https://github.com/x4b4/signal-log-investigator">View source</a></div>
           </div>
         </article>
         <article class="card glass stride rv" id="card-stride">
@@ -519,10 +520,10 @@
           <div class="body">
             <p class="project-eyebrow">FULL-STACK WEB APP</p>
             <h3>Stride <small>TASK BOARD</small></h3>
+            <div class="project-links"><a href="https://github.com/x4b4/stride-task-board">View source &amp; setup</a></div>
             <p class="project-lead">Stride is a task board I built with React and TypeScript. You can organize your tasks without having to create an account first, and your workspace is private.</p>
             <ul class="proof"><li><b>Features:</b> Drag and drop tasks with a mouse, keyboard or touch. Add comments, labels, filters and more.</li><li><b>Backend:</b> I used Supabase for the database, secure guest workspaces and syncing changes between tabs.</li><li><b>Other details:</b> Loading states, error recovery, database permissions and a record of changes to tasks.</li></ul>
             <div class="tech-tags"><span>React</span><span>TypeScript</span><span>Supabase</span><span>PostgreSQL</span></div>
-            <div class="project-links"><a href="https://github.com/x4b4/stride-task-board">View source &amp; setup</a></div>
           </div>
         </article>
       </div>
