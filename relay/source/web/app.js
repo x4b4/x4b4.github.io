@@ -12,16 +12,16 @@ const tag = (text, cls = '') => el('span', 'tag ' + cls, text);
 const state = { tickets: [], cases: new Map(), kb: [], selected: null, filter: 'all', nextCustom: 1, models: [], modelStatus: 'Not checked', evaluationData:null, evaluating:false };
 
 function makeCase(ticket) {
-  return { ticket, title: ticket.title, description: ticket.text, urgency: ticket.severity, mode: 'offline', model: '', revision: 0, busy: false, analysis: null, reply: '', reviewed: false, reviewedAt: null, checkedSteps: new Set(), notes: '', error: '', custom: ticket.custom || false };
+  return { ticket, title: ticket.title, description: ticket.text, urgency: ticket.severity, mode: 'offline', model: '', revision: 0, busy: false, controller:null, analysis: null, reply: '', pendingReply: '', restoredDraft: false, reviewed: false, reviewedAt: null, checkedSteps: new Set(), notes: '', error: '', custom: ticket.custom || false };
 }
 const current = () => state.cases.get(state.selected);
 const active = c => c && state.selected === c.ticket.id;
 
 function queue() {
   const q = $('search').value.trim().toLowerCase();
-  const all = [...state.cases.values()];
+  const all = [...state.cases.values()].sort((a,b)=>Number(b.custom)-Number(a.custom) || (a.custom&&b.custom ? b.ticket.id.localeCompare(a.ticket.id,undefined,{numeric:true}) : 0));
   const data = all.filter(c => (!q || [c.ticket.id, c.title, c.description, c.ticket.team].join(' ').toLowerCase().includes(q))
-    && (state.filter === 'all' || (state.filter === 'urgent' && c.urgency === 'urgent') || (state.filter === 'reviewed' && c.reviewed)));
+    && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && c.urgency === 'urgent') || (state.filter === 'reviewed' && c.reviewed)));
   $('queueCount').textContent = all.length;
   $('urgentCount').textContent = all.filter(c => c.urgency === 'urgent').length;
   $('reviewCount').textContent = all.filter(c => c.reviewed).length;
@@ -51,6 +51,7 @@ function queueExpanded(expanded) {
   $('queueToggle').textContent = expanded ? 'Hide tickets' : 'Browse tickets';
 }
 function compactLayout() { return typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 760px)').matches; }
+function stackedLayout() { return typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 1200px)').matches; }
 function updateCount() { $('charCount').textContent = $('description').value.length + ' / 4000'; }
 function changeFilter(filter) {
   state.filter = filter;
@@ -90,6 +91,7 @@ function updateEngine(c) {
 function renderPlan(c) {
   $('result').setAttribute('aria-busy',String(c.busy));
   $('analyze').disabled = c.busy;
+  $('cancelAnalysis').hidden = !c.busy;
   $('analyze').textContent = c.busy ? 'Analyzing…' : c.analysis ? 'Analyze again' : 'Analyze ticket';
   showError(c.error);
   if (c.busy) {
@@ -120,6 +122,7 @@ function choose(c) {
   if (compactLayout()) queueExpanded(false);
 }
 function newTicket() {
+  if(state.cases.size>=200){showError('Workspace limit: 200 cases. Export your work and start a fresh session.');return;}
   const id = 'HD-C' + String(state.nextCustom++).padStart(2, '0');
   const t = { id, title: '', text: '', requester: 'Custom ticket', team: 'Lab', age: 'Now', severity: 'normal', custom: true };
   const c = makeCase(t);
@@ -130,9 +133,9 @@ function newTicket() {
   $('title').focus();
 }
 function invalidate(c) {
-  c.revision++;
+  c.controller?.abort();c.controller=null;c.revision++;
   c.analysis = null;
-  c.reply = '';
+  c.reply = ''; c.pendingReply=''; c.restoredDraft=false;
   c.reviewed = false;
   c.reviewedAt = null;
   c.checkedSteps = new Set();
@@ -187,7 +190,7 @@ function reportMarkdown(report) {
     'Route: '+a.route+' | Priority: '+a.priority+' | Engine: '+a.mode,
     'Decision: '+a.decision,'','## Plan',a.summary,'',a.reason||'',''];
   for (const step of a.steps) lines.push('- ['+(report.checked_step_ids.includes(step.id)?'x':' ')+'] '+step.text+' ('+step.source+')');
-  lines.push('','## Escalation',a.escalation,'','## Evidence',...a.sources.map(s=>'- '+s.id+': '+s.title),'','## Analyst notes',report.analyst_notes||'None.','','## Reviewed reply',report.reviewed_reply,'','Synthetic demo; no external action was taken.');
+  lines.push('','## Suggested question',a.question?.text||'None.',a.question?.source?'Source: '+a.question.source:'','','## Escalation',a.escalation,'','## Evidence',...a.sources.map(s=>'- '+s.id+': '+s.title),'','## Analyst notes',report.analyst_notes||'None.','','## Reviewed reply',report.reviewed_reply,'','Synthetic demo; no external action was taken.');
   return lines.join('\n');
 }
 
@@ -204,9 +207,10 @@ function makeReview(c) {
   const markdown = el('button','btn','Export Markdown'); markdown.id='exportMd'; markdown.disabled=!c.reviewed;
   const info = el('div', 'review-status'); info.id='reviewStatus'; info.setAttribute('role', 'status');
   if (c.reviewed) info.textContent = 'Review recorded in this session. Nothing was sent.';
+  else if(c.restoredDraft) info.textContent='Imported draft restored. Review it against the new plan.';
   function resetApproval() { invalidateReview(c); }
   check.addEventListener('change', () => { if (!check.checked) resetApproval(); else { mark.disabled = !c.reply.trim(); if(!c.reply.trim()) info.textContent='Add a reply before reviewing.'; } });
-  draft.addEventListener('input', () => { c.reply = draft.value; resetApproval(); });
+  draft.addEventListener('input', () => { c.reply = draft.value; resetApproval(); const addQ=$('addQuestion');if(addQ)addQ.disabled=c.reply.includes(data.question?.text||''); });
   mark.addEventListener('click', () => {
     if (!check.checked || !c.reply.trim() || !active(c) || c.analysis !== data) return;
     c.reviewed = true; c.reviewedAt = new Date().toISOString(); mark.disabled = true; copy.disabled = false; exportBtn.disabled = false; markdown.disabled=false;
@@ -249,7 +253,23 @@ function showResult(c) {
   for (const flag of data.flags) root.append(el('div', 'warning', flag));
   if (data.warning) root.append(el('div', 'warning', data.warning));
   if (data.redactions) root.append(el('p', 'tiny', data.redactions + ' sensitive pattern(s) redacted before processing.'));
-  const explanation=add(el('details','explanation'),el('summary','','Why this plan?'),el('p','quiet',data.reason||data.summary));root.append(explanation);
+  const explanation=add(el('details','explanation'),el('summary','','Why this plan?'),el('p','quiet',data.reason||data.summary));if(data.related_note)explanation.append(el('p','quiet',data.related_note));root.append(explanation);
+  if(data.question){
+    const block=el('section','question-block');const title=el('div','question-top');
+    add(title,el('strong','','Suggested question'),tag(data.question.selection==='local_ai'?'AI selected':'Runbook','neutral'));
+    const question=el('p','',data.question.text);
+    const cite=el('button','citation',data.question.source);cite.setAttribute('aria-label','Evidence for suggested question '+data.question.source);
+    cite.addEventListener('click',()=>{const node=$('source-'+data.question.source);if(node){node.open=true;node.scrollIntoView({block:'nearest'});node.querySelector('summary')?.focus();}});
+    question.append(cite);
+    const button=el('button','btn subtle','Add to reply');button.id='addQuestion';button.disabled=c.reply.includes(data.question.text);
+    button.addEventListener('click',()=>{
+      if(!active(c)||c.analysis!==data||c.reply.includes(data.question.text))return;
+      c.reply=(c.reply.trim()?c.reply.trim()+'\n\n':'')+data.question.text;
+      const draft=$('draft');if(draft)draft.value=c.reply;
+      button.disabled=true;invalidateReview(c);
+    });
+    add(block,title,question,button);root.append(block);
+  }
   const progress=el('span','check-progress',c.checkedSteps.size+' / '+data.steps.length+' checked');progress.id='stepProgress';
   add(root,add(el('div','steps-head'),el('h3','','Proposed next steps'),progress),el('p','tiny','Check steps off as you review the fictional case. Relay does not execute anything.'));
   const steps = el('ol', 'steps');
@@ -278,30 +298,37 @@ function showResult(c) {
   root.append(makeReview(c));
 }
 
+function stopWaiting(){
+  const c=current();if(!c?.busy)return;
+  c.revision++;c.controller?.abort();c.controller=null;c.busy=false;c.error='Stopped waiting. A discarded local model request may still finish in the background.';
+  renderPlan(c);queue();
+}
+
 async function analyze() {
   const c = current();
   if (!c || c.busy) return;
   if (!c.description.trim()) { c.error = 'Enter a fictional ticket description before analyzing.'; showError(c.error); return; }
   const text = [c.title.trim(), c.description.trim()].filter(Boolean).join('\n');
   const revision = ++c.revision;
+  c.controller=typeof AbortController==='function'?new AbortController():null;
   c.analysis = null; c.reviewed = false; c.reviewedAt = null; c.checkedSteps = new Set(); c.busy = true; c.error = '';
   renderPlan(c); queue();
   try {
     const payload = { text, urgency: c.urgency, mode: c.mode, ...(c.mode === 'ollama' && c.model ? { model: c.model } : {}) };
-    const response = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const response = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), ...(c.controller?{signal:c.controller.signal}:{}) });
     const data = await response.json();
     if (revision !== c.revision) return;
     if (!response.ok) throw Error(data.error || 'Analysis failed.');
-    c.analysis = data; c.reply = data.reply;
+    c.analysis = data; c.restoredDraft=Boolean(c.pendingReply); c.reply = c.pendingReply || data.reply; c.pendingReply='';
   } catch (err) {
     if (revision !== c.revision) return;
     c.error = err.message || 'The local server is unavailable.';
   } finally {
     if (revision === c.revision) {
-      c.busy = false;
+      c.busy = false;c.controller=null;
       if (active(c)) {
         renderPlan(c);
-        if (compactLayout() && c.analysis) { $('planHeading').focus({preventScroll:true}); $('planHeading').scrollIntoView({block:'start'}); }
+        if (stackedLayout() && c.analysis) { $('planHeading').focus({preventScroll:true}); $('planHeading').scrollIntoView({block:'start'}); }
       }
       queue();
     }
@@ -319,6 +346,41 @@ function renderKnowledge() {
     add(item,head,info);body.append(item);
   }
   if(!body.children.length)body.append(el('p','quiet','No runbooks match this search.'));
+}
+function openWorkspace(){
+  const count=[...state.cases.values()].filter(WorkspaceCodec.touched).length;
+  $('workspaceCount').textContent=count+' touched case(s) ready to save.';$('saveWorkspace').disabled=count===0;
+  $('workspaceStatus').textContent='';
+  $('workspaceDialog').showModal();
+}
+function saveWorkspace(){
+  try{
+    const text=WorkspaceCodec.encode(state.cases.values());
+    download(text,'application/json','relay-workspace.json');
+    $('workspaceStatus').textContent='Workspace downloaded locally. It contains fictional case data.';
+  }catch(err){$('workspaceStatus').textContent=err.message;}
+}
+async function importWorkspace(){
+  const input=$('workspaceFile');
+  const file=input.files?.[0];if(!file)return;
+  $('workspaceStatus').textContent='Reading local workspace…';
+  try{
+    if(file.size>WorkspaceCodec.MAX_BYTES)throw Error('Workspace file must be 500 KB or smaller.');
+    const entries=WorkspaceCodec.decode(await file.text());
+    if(!entries.length)throw Error('This workspace has no saved cases.');
+    if(state.cases.size+entries.length>200)throw Error('Workspace limit: 200 total cases. Start a fresh session before importing more.');
+    let first;
+    for(const entry of entries){
+      const id='HD-C'+String(state.nextCustom++).padStart(2,'0');
+      const t={id,title:entry.title,text:entry.description,requester:'Imported ticket',team:'Imported',age:'Now',severity:entry.urgency,custom:true};
+      const c=makeCase(t);c.notes=entry.notes;c.pendingReply=entry.draft;
+      state.cases.set(id,c);if(!first)first=c;
+    }
+    $('search').value='';changeFilter('custom');choose(first);
+    $('workspaceStatus').textContent=entries.length+' case(s) added. Reanalyze and review before exporting.';
+    $('workspaceCount').textContent=[...state.cases.values()].filter(WorkspaceCodec.touched).length+' touched case(s) ready to save.';$('saveWorkspace').disabled=false;
+  }catch(err){$('workspaceStatus').textContent=err.message;}
+  finally{input.value='';}
 }
 function knowledge() {
   $('kbSearch').value='';renderKnowledge();$('kbDialog').showModal();$('kbSearch').focus();
@@ -373,6 +435,11 @@ async function init() {
     $('kbCount').textContent = state.kb.length; choose(state.cases.values().next().value);
   } catch { showError('Could not load Relay. Start the local app with python launch.py.'); }
 }
+function toolsExpanded(expanded){$('toolsMenu').dataset.collapsed=String(!expanded);$('toolsToggle').setAttribute('aria-expanded',String(expanded));}
+$('toolsToggle').addEventListener('click',()=>toolsExpanded($('toolsMenu').dataset.collapsed==='true'));
+toolsExpanded(!compactLayout());
+$('toolsMenu').addEventListener('click',e=>{if(compactLayout()&&(e.target.closest('button')||e.target.closest('a')))toolsExpanded(false);});
+window.matchMedia?.('(max-width: 760px)').addEventListener?.('change',()=>toolsExpanded(!compactLayout()));
 $('queueToggle').addEventListener('click', () => queueExpanded($('queueBody').dataset.collapsed === 'true'));
 queueExpanded(!compactLayout());
 $('search').addEventListener('input', queue);
@@ -387,6 +454,13 @@ $('mode').addEventListener('change', () => {
 $('localModel').addEventListener('change', () => inputChanged('model', $('localModel').value));
 $('refreshModels').addEventListener('click', refreshModels);
 $('analyze').addEventListener('click', analyze);
+$('cancelAnalysis').addEventListener('click',stopWaiting);
+$('backToTicket').addEventListener('click',()=>{$('ticketHeading').focus({preventScroll:true});$('ticketHeading').scrollIntoView({block:'start'});});
+$('workspaceButton').addEventListener('click',openWorkspace);
+$('closeWorkspace').addEventListener('click',()=>$('workspaceDialog').close());
+$('saveWorkspace').addEventListener('click',saveWorkspace);
+$('importWorkspaceButton').addEventListener('click',()=>$('workspaceFile').click());
+$('workspaceFile').addEventListener('change',importWorkspace);
 $('kbButton').addEventListener('click', knowledge);
 $('closeKb').addEventListener('click', () => $('kbDialog').close());
 $('kbSearch').addEventListener('input',renderKnowledge);
