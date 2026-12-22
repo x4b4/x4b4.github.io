@@ -42,6 +42,11 @@ function createBrowserEngine(config) {
     if (decision === 'escalate' && !['KB-105', 'KB-103', 'KB-111'].includes(id)) return config.special_replies.urgent;
     return config.replies[id];
   }
+  function questionFor(id,text) {
+    const normalized=' '+terms(text).join(' ')+' ';
+    const ranked=config.questions[id].map((q,i)=>({q,i,covered:q.signals.reduce((count,s)=>count+(terms(s).length&&normalized.includes(' '+terms(s).join(' ')+' ')?1:0),0)})).sort((a,b)=>a.covered-b.covered||a.i-b.i);
+    return {id:ranked[0].q.id,text:ranked[0].q.text,source:id,selection:'runbook'};
+  }
   function generate(text, urgency = 'normal') {
     if (typeof text !== 'string' || !text.trim()) throw Error('Enter a ticket description.');
     if ([...text].length > 4121) throw Error('Ticket text must be 4,121 characters or fewer.');
@@ -76,8 +81,9 @@ function createBrowserEngine(config) {
       : urgency === 'urgent' ? 'Urgent priority was selected; confirm impact and escalate through the approved channel.'
       : primary.id === 'KB-112' ? 'There was not enough evidence for a specific runbook. Ask for clarification first.'
       : "Matched the most relevant approved runbook based on the ticket's symptoms. Search scores indicate relevance, not a confidence probability.";
+    const related_note=decision==='triage'&&hits.length>1&&hits[0].score!==null&&hits[1].score!==null&&hits[1].score>=hits[0].score*.70?"More than one runbook matches closely. Confirm the scope before selecting a plan; only the leading runbook's steps are proposed.":null;
     const steps = primary.steps.map(pair => ({ id: primary.id + ':' + pair[0], text: pair[1], source: primary.id }));
-    return { route, priority, decision, summary: primary.summary, reason, steps, escalation: primary.escalate,
+    return { route, priority, decision, summary: primary.summary, reason, related_note, question:questionFor(primary.id,safe), steps, escalation: primary.escalate,
       reply: replyFor(primary.id, decision, security), sources: hits.map(h => ({ id: h.doc.id, title: h.doc.title, area: h.doc.area, summary: h.doc.summary, score: h.score, matches: h.matches })),
       flags, redactions, mode: 'offline', warning: null, focus_ids: [], requires_review: true };
   }
