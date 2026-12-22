@@ -147,7 +147,7 @@
   /* ---- tournaments ---- */
   function eventTile(i, ds) {
     const e = S.events[i], best = ds.reduce((m, d) => rank(d.placement) < rank(m.placement) ? d : m);
-    return `<a class="tile" href="#event/${i}"${art(best.tileArt || ds.find(d => d.tileArt)?.tileArt)}><span><b>${esc(e.name)}</b>${e.format === 'TCG' ? '' : e.format + ' · '}${date(e.date)} · ${count(ds.length, 'deck')}</span></a>`;
+    return `<a class="tile" href="#event/${i}"${art(best.tileArt || ds.find(d => d.tileArt)?.tileArt)}><span><b>${esc(e.name)}</b>${e.format === 'TCG' ? '' : e.format + ' · '}${date(e.date)} · ${count(ds.length, 'deck')}${rank(best.placement) === 1 ? `<i class="won">Won by ${esc(best.archetype === 'Unknown' ? best.player || 'unknown player' : best.archetype)}</i>` : ''}</span></a>`;
   }
 
   function events() {
@@ -164,7 +164,7 @@
     const ds = S.decks.filter(d => d.event === +i).sort((a, b) => rank(a.placement) - rank(b.placement) || (a.player || '').localeCompare(b.player || '')), groups = new Map();
     for (const d of ds) { const n = [4, 8, 16, 32, 64, 128].find(n => rank(d.placement) <= n), k = n ? `Top ${n}` : 'Other results'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
     const place = p => rank(p) === 1 ? 'Winner' : rank(p) === 2 ? 'Runner-Up' : /^(\d+(st|nd|rd|th) place)$/i.test(p) ? p : '';
-    set(`<a class="btn back" href="#events">← Back to tournaments</a><div class="event-heading"><h2>${esc(e.name)}</h2><div>${date(e.date)} · ${e.format}</div></div>${[...groups].map(([k, g]) => `<h3 class="tournament-placement-group">${k}</h3>${g.map(d => `<a class="tile row" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${place(d.placement) ? place(d.placement) + ' · ' : ''}${esc(d.player || 'Unknown player')}</b>${esc(d.archetype)}</span></a>`).join('')}`).join('')}`);
+    set(`<a class="btn back" href="#events">← Back to tournaments</a><div class="event-heading"><h2>${esc(e.name)}</h2><div>${date(e.date)} · ${e.format}</div>${ds.length > 1 ? `<p class="spread" aria-label="Deck types here">${grouped(ds).map(g => `<a href="${typeHref(g[0].archetype, e.format)}">${esc(g[0].archetype)}${g.length > 1 ? ` <b>${g.length}</b>` : ''}</a>`).join('')}</p>` : ''}</div>${[...groups].map(([k, g]) => `<h3 class="tournament-placement-group">${k}</h3>${g.map(d => `<a class="tile row" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${place(d.placement) ? place(d.placement) + ' · ' : ''}${esc(d.player || 'Unknown player')}</b>${esc(d.archetype)}</span></a>`).join('')}`).join('')}`);
   }
 
   /* ---- home and market ---- */
