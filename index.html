@@ -126,13 +126,14 @@
   .sig-top { display: flex; justify-content: space-between; margin-bottom: 10px; }
   .sig-brand { color: #c9ef89; font-weight: 700; } .sig-ip { color: #8fa597; }
   .sig-chain { list-style: none; display: flex; gap: 3px; margin: 0 0 12px; padding: 0; }
-  .sig-chain li { flex: 1; text-align: center; padding: 6px 1px; border-radius: 4px; background: #0e1a13; color: #4b5e51; font-size: .85em; animation: sigOn 6s infinite; }
+  .sig-chain li { flex: 1; height: 6px; overflow: hidden; color: transparent; border-radius: 3px; background: #0e1a13; animation: sigOn 6s infinite; }
+  .card .sig-path { margin: -4px 0 12px; font-size: clamp(.52rem, .95vw, .66rem); color: #e9d3bf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sig-chain li:nth-child(2) { animation-delay: .5s } .sig-chain li:nth-child(3) { animation-delay: 1s } .sig-chain li:nth-child(4) { animation-delay: 1.5s } .sig-chain li:nth-child(5) { animation-delay: 2s } .sig-chain li:nth-child(6) { animation-delay: 2.5s }
-  @keyframes sigOn { 0%, 4% { background: #0e1a13; color: #4b5e51; box-shadow: none } 10%, 85% { background: #3a2a1c; color: #ffe3c4; box-shadow: inset 0 -2px 0 #ff9f5a } 100% { background: #0e1a13; color: #4b5e51 } }
+  @keyframes sigOn { 0%, 4% { background: #0e1a13 } 10%, 85% { background: linear-gradient(90deg, #ff9f5a, #ff5f6d) } 100% { background: #0e1a13 } }
   .sig-steps { list-style: none; margin: 0; padding: 0 0 0 10px; border-left: 2px solid #2c3a31; display: grid; gap: 7px; }
   .sig-steps li { display: flex; align-items: center; gap: 8px; }
   .sig-steps i { width: 8px; height: 8px; border-radius: 2px; flex: none; } .sig-steps .s2 { background: #f3d66b } .sig-steps .s3 { background: #ff9f5a } .sig-steps .s4 { background: #ff5f6d }
-  @media (prefers-reduced-motion: reduce) { .sig-chain li { animation: none; background: #3a2a1c; color: #ffe3c4; } }
+  @media (prefers-reduced-motion: reduce) { .sig-chain li { animation: none; background: #ff9f5a; } }
   .project-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
   .project-links a { display: inline-flex; align-items: center; justify-content: center; padding: 9px 15px; border-radius: 99px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px var(--line); font-size: .83rem; font-weight: 700; transition: background .2s; }
   .project-links a:first-child { background: #c9ef89; color: #102015; }
@@ -270,6 +271,7 @@
             <div class="sig-mock">
               <div class="sig-top"><span class="sig-brand">✳ Signal</span><span class="sig-ip">203.0.113.42</span></div>
               <ol class="sig-chain"><li>Recon</li><li>Discovery</li><li>Credential</li><li>Access</li><li>Priv Esc</li><li>Persist</li></ol>
+              <p class="sig-path">Recon → Discovery → Cred Access → Initial Access → Priv Esc → Persist</p>
               <ul class="sig-steps">
                 <li><i class="s2"></i>Port sweep · 8 ports</li>
                 <li><i class="s3"></i>Web scan · /.env /.git</li>
@@ -281,8 +283,8 @@
           </div>
           <div class="body">
             <h3>Signal <small>SECURITY TOOL</small></h3>
-            <p>An evidence-first log investigation workspace. It parses SSH, web, firewall, sudo, and Windows logs, runs detections mapped to MITRE ATT&amp;CK, links an attacker's steps into storylines, and leaves the verdict to the analyst. Everything runs in the browser.</p>
-            <div class="nums"><div><b>12</b><span>ATT&amp;CK detections</span></div><div><b>7</b><span>log formats</span></div><div><b>0</b><span>bytes uploaded</span></div></div>
+            <p>An evidence-first log investigation workspace. It parses SSH, web, firewall, sudo, Windows, and JSON identity logs, runs detections mapped to MITRE ATT&amp;CK (plus imported Sigma rules), links an attacker's steps into storylines, and leaves the verdict to the analyst. An optional AI second opinion is redacted before sending and citation-checked line by line. Everything else runs in the browser.</p>
+            <div class="nums"><div><b>18</b><span>ATT&amp;CK detections</span></div><div><b>6</b><span>training scenarios</span></div><div><b>22</b><span>automated tests</span></div></div>
             <div class="project-links"><a href="https://x4b4.github.io/signal-log-investigator/">Try Signal</a><a href="https://github.com/x4b4/signal-log-investigator">View source</a></div>
           </div>
         </article>
