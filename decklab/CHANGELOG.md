@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 22, 2026: portfolio bubble icons and labels
+
+- Refreshed the Stride board and Relay routing marks, fitted the wide Deck Lab logo inside the glass circle, and reserved space under named bubbles so labels do not disappear when they bounce at the bottom.
+
 ## December 22, 2026: Safari toolbar tint
 
 - Let touch browsers choose their native toolbar appearance instead of forcing a purple theme color. Remove the opaque color from the fixed backdrop, hide the closed project overlay from Safari's tint sampling, and use a matching deep-blue fallback. The animated artwork keeps its stable viewport size.
