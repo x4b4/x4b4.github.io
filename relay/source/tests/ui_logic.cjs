@@ -30,10 +30,10 @@ function createHarness(){
  const elements={};const body=new Element('body');
  for(const match of html.matchAll(/<([a-z0-9]+)[^>]*\sid="([^"]+)"/g)){const [,tag,id]=match;let x=new Element(tag);x.id=id;elements[id]=x;body.append(x);}
  elements.urgency.value='normal';elements.mode.value='offline';
- elements.filters.append(...['all','urgent','reviewed'].map(filter=>{const b=new Element('button');b.dataset.filter=filter;return b;}));
+ elements.filters.append(...['all','custom','urgent','reviewed'].map(filter=>{const b=new Element('button');b.dataset.filter=filter;return b;}));
  const document={body,createElement:tag=>new Element(tag),getElementById:id=>elements[id]??descendants(body).find(n=>n.id===id)??null};
  let clipboard='',files=0;
- const context={document,navigator:{clipboard:{writeText:async t=>{clipboard=t;}}},setTimeout:()=>0,Blob:class{},URL:{createObjectURL:()=>{files++;return 'blob:demo';},revokeObjectURL:()=>{}},console};
+ const context={document,TextEncoder,navigator:{clipboard:{writeText:async t=>{clipboard=t;}}},setTimeout:()=>0,Blob:class{},URL:{createObjectURL:()=>{files++;return 'blob:demo';},revokeObjectURL:()=>{}},console};
  context.window=context;
  vm.createContext(context);
  const script=html.match(/<script>([\s\S]+)<\/script>/)[1];
@@ -45,11 +45,12 @@ async function run(){
  const {elements:e,document,clipboard,files}=createHarness();
  // Allow the app's Promise.all and init() to complete.
  await new Promise(r=>setImmediate(r));
- assert.equal(e.queueCount.textContent,'12');
+ assert.equal(e.queueCount.textContent,'18');
  assert.equal(e.urgentCount.textContent,'3');
  assert.equal(e.ticketId.textContent,'HD-2401');
  await e.analyze.click();
  assert.ok(e.result.textContent.includes('KB-101'));
+ assert.ok(e.result.textContent.includes('Suggested question'));
  assert.equal(e.analysisStatus.textContent,'REVIEW NEEDED');
  assert.equal(find(e.result,'button','Copy reviewed draft').disabled,true);
  await find(e.result,'button','KB-101').click();
@@ -89,14 +90,14 @@ async function run(){
  await second.click();await e.analyze.click();
  assert.ok(e.result.textContent.includes('Possible security incident'));
  await e.kbButton.click();assert.equal(e.kbDialog.open,true);
- assert.equal(e.kbArticles.children.length,12);
+ assert.equal(e.kbArticles.children.length,18);
  e.kbSearch.value='KB-103';await e.kbSearch.fire('input');
  assert.equal(e.kbArticles.children.length,1);
  assert.ok(e.kbArticles.textContent.includes('Multi-factor authentication'));
  await e.closeKb.click();assert.equal(e.kbDialog.open,false);
  await e.evalButton.click();assert.equal(e.evalDialog.open,true);
  assert.equal(e.evalMetrics.children.length,4);
- assert.equal(e.evalCases.children.length,24);
+ assert.equal(e.evalCases.children.length,40);
  e.evalFailed.checked=true;await e.evalFailed.fire('change');
  assert.ok(e.evalCases.textContent.includes('No issues'));
  await e.evalRerun.click();
@@ -104,7 +105,8 @@ async function run(){
  await e.closeEval.click();assert.equal(e.evalDialog.open,false);
  await e.newTicket.click();
  assert.equal(e.ticketId.textContent,'HD-C01');
- assert.equal(e.queueCount.textContent,'13');
+ assert.equal(e.queueCount.textContent,'19');
+ assert.ok(e.tickets.children[0].textContent.includes('HD-C01'));
  e.title.value='Custom printer';await e.title.fire('input');
  e.description.value='Printer paper jam and print queue stuck';await e.description.fire('input');
  await e.analyze.click();
@@ -113,6 +115,20 @@ async function run(){
  await e.tickets.children.find(n=>n.textContent.includes('HD-C01')).click();
  assert.equal(e.description.value,'Printer paper jam and print queue stuck');
  assert.ok(e.result.textContent.includes('KB-106'));
+ await e.workspaceButton.click();assert.equal(e.workspaceDialog.open,true);await e.saveWorkspace.click();
+ assert.ok(e.workspaceStatus.textContent.includes('downloaded'));
+ const snapshot={format:'relay-workspace',version:1,cases:[{original_id:'HD-C22',title:'Imported VPN ticket',description:'VPN connects but internal apps unavailable',urgency:'normal',notes:'Fictional note',draft:'Imported draft',reviewed:true,analysis:{fake:true}}]};
+ e.workspaceFile.files=[{size:JSON.stringify(snapshot).length,text:async()=>JSON.stringify(snapshot)}];
+ await e.workspaceFile.fire('change');assert.ok(e.workspaceStatus.textContent.includes('1 case(s) added'));
+ assert.equal(e.ticketId.textContent,'HD-C02');assert.equal(e.analysisStatus.textContent,'READY');
+ await e.closeWorkspace.click();await e.analyze.click();
+ assert.equal(document.getElementById('draft').value,'Imported draft');
+ const addQuestion=document.getElementById('addQuestion');assert.equal(addQuestion.disabled,false);
+ await addQuestion.click();
+ assert.ok(document.getElementById('draft').value.startsWith('Imported draft\n\n'));
+ assert.equal(addQuestion.disabled,true);
+ assert.equal(document.getElementById('analystNotes').value,'Fictional note');
+ assert.equal(find(e.result,'button','Copy reviewed draft').disabled,true);
  // Delayed analysis must not overwrite another selected ticket; edits invalidate its response.
  const other=createHarness();await new Promise(r=>setImmediate(r));
  const base=other.context.fetch, o=other.elements;let release;
@@ -131,6 +147,15 @@ async function run(){
  other.context.fetch=base;
  o.title.value='Printer';await o.title.fire('input');
  await o.analyze.click();assert.ok(o.result.textContent.includes('KB-106'));
+ // Stop waiting discards only the active request; late output cannot replace case state.
+ const canceled=createHarness();await new Promise(r=>setImmediate(r));
+ const cb=canceled.context.fetch, co=canceled.elements;let resolveStop;
+ canceled.context.fetch=(url,options)=>url==='/api/analyze'?new Promise(resolve=>{resolveStop=async()=>resolve(await cb(url,options));}):cb(url,options);
+ const late=co.analyze.click();assert.equal(co.cancelAnalysis.hidden,false);
+ await co.cancelAnalysis.click();assert.equal(co.analysisStatus.textContent,'READY');
+ await resolveStop();await late;
+ assert.equal(co.analysisStatus.textContent,'READY');
+ assert.ok(co.error.textContent.includes('Stopped waiting'));
  console.log('PASS in-memory UI workflow: sample load, analysis, citations, review lock, copy/export, edit invalidation, incident routing, KB and evaluation lab.');
 }
 const deadline=setTimeout(()=>{console.error('UI harness timed out before completing assertions');process.exit(1);},10000);
