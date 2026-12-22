@@ -40,6 +40,9 @@ class RetrievalTests(unittest.TestCase):
     def test_redaction(self):
         clean,n=redact("email john@example.test password=secret123 IP 10.0.0.2 phone 218-555-0101")
         self.assertEqual(n,4);self.assertNotIn("secret123",clean);self.assertNotIn("john@example.test",clean);self.assertNotIn("10.0.0.2",clean)
+    def test_bearer_redaction(self):
+        value,count=redact("Authorization: Bearer ABCDEF12345.SYNTHETIC")
+        self.assertEqual(count,1);self.assertNotIn("ABCDEF12345",value)
     def test_security_escalation_and_model_not_called(self):
         def never(*args):self.fail("model must not be called for security incident")
         for text in ("I opened a suspicious email attachment", "Unexpected MFA push notification", "malware is running"):
@@ -54,28 +57,37 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(r["route"],"Manual review");self.assertEqual(r["decision"],"escalate")
     def test_model_focus_and_fixed_runbook_order(self):
         baseline=generate("VPN connects but internal site will not load.")
-        def mock(ticket,docs,steps):
+        def mock(ticket,docs,steps,questions):
             assert docs[0]["id"]=="KB-104"
-            return {"step_ids":[steps[2]["id"],steps[0]["id"]]}
+            return {"step_ids":[steps[2]["id"],steps[0]["id"]],"question_id":questions[1]["id"]}
         output=generate("VPN connects but internal site will not load.",model=mock)
         self.assertEqual(output["mode"],"ollama");self.assertEqual(output["steps"],baseline["steps"])
         self.assertEqual(output["focus_ids"],[baseline["steps"][2]["id"],baseline["steps"][0]["id"]])
+        self.assertEqual(output["question"]["id"],"KB-104:q2");self.assertEqual(output["question"]["selection"],"local_ai")
     def test_model_fabricated_citations_rejected(self):
         r=generate("VPN connects but internal site will not load.",model=lambda *a:{"step_ids":["KB-000:bad","KB-104:scope"]})
         self.assertEqual(r["mode"],"offline");self.assertTrue(r["warning"]);self.assertEqual(r["focus_ids"],[])
     def test_model_duplicate_ids_rejected(self):
-        r=generate("VPN connects but internal site will not load.",model=lambda *a:{"step_ids":["KB-104:scope","KB-104:scope"]})
+        r=generate("VPN connects but internal site will not load.",model=lambda *a:{"step_ids":["KB-104:scope","KB-104:scope"],"question_id":"KB-104:q1"})
         self.assertEqual(r["mode"],"offline")
     def test_model_failure_transparent(self):
         def unavailable(*args):raise RuntimeError("not connected")
         r=generate("VPN connects but internal site will not load.",model=unavailable)
         self.assertEqual(r["mode"],"offline");self.assertTrue(r["warning"])
     def test_redacted_model_input(self):
-        def mock(ticket,docs,steps):
+        def mock(ticket,docs,steps,questions):
             self.assertNotIn("token123",ticket);self.assertNotIn("john@example.test",ticket)
-            return {"step_ids":[steps[0]["id"],steps[1]["id"]]}
+            return {"step_ids":[steps[0]["id"],steps[1]["id"]],"question_id":questions[0]["id"]}
         r=generate("VPN internal site not working. token=token123 john@example.test", model=mock)
         self.assertEqual(r["mode"],"ollama");self.assertEqual(r["redactions"],2)
+    def test_invalid_model_question_rejected(self):
+        r=generate("VPN connects but internal site will not load.",model=lambda *a:{"step_ids":["KB-104:scope","KB-104:dns"],"question_id":"KB-000:q1"})
+        self.assertEqual(r["mode"],"offline");self.assertTrue(r["warning"]);self.assertEqual(r["question"]["selection"],"runbook")
+    def test_every_question_has_primary_citation(self):
+        for t in TICKETS:
+            out=generate(t["title"]+" "+t["text"],urgency=t["severity"])
+            self.assertEqual(out["question"]["source"],out["sources"][0]["id"])
+            self.assertIn(out["question"]["id"],[q["id"] for q in QUESTIONS[out["sources"][0]["id"]]])
     def test_models_skipped_on_insufficient_evidence(self):
         called=[]
         r=generate("Help.",model=lambda *a:called.append(a))
