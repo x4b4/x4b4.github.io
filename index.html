@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Joshua Tschetter — Software, AI Products & Cybersecurity</title>
-<meta name="description" content="Joshua Tschetter builds software and security tools, uses AI-assisted development, and operates a live game server. Based in Duluth, Minnesota.">
+<meta name="description" content="Software and cybersecurity projects by Joshua Tschetter, a Lake Superior College student in Duluth, Minnesota.">
 <meta property="og:title" content="Joshua Tschetter — Software, AI Products & Cybersecurity">
-<meta property="og:description" content="Independent software projects, evidence-first security tools, and live server operations. Open to internships and entry-level roles.">
+<meta property="og:description" content="A collection of projects I've built over the years. I'm looking for an opportunity in software development, AI or IT.">
 <meta property="og:image" content="https://x4b4.github.io/assets/bg/liquid.jpg">
 <meta name="theme-color" content="#0d0b2a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.3'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.5' stop-color='%238eeaff'/%3E%3Cstop offset='1' stop-color='%23c79bff'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='30' fill='url(%23g)'/%3E%3C/svg%3E">
@@ -80,7 +80,9 @@
   .bubble .art { position: absolute; inset: 8%; border-radius: 50%; overflow: hidden; pointer-events: none; display: grid; place-items: center; }
   .bubble .art img { width: 100%; height: 100%; object-fit: cover; }
   .bubble.signal-bubble .art { background: radial-gradient(circle at 50% 42%, #294a31, #07140c 75%); }
-  .bubble.signal-bubble .signal-mark { color: #c9ef89; font: 700 clamp(3rem, 7vw, 5.5rem)/1 var(--sans); text-shadow: 0 0 18px rgba(201,239,137,.45); }
+  .bubble .bubble-logo { display: block; width: 76%; height: 76%; overflow: visible; pointer-events: none; }
+  .bubble.signal-bubble .signal-logo { filter: drop-shadow(0 0 8px rgba(130,255,164,.32)); }
+  .bubble.xz .zombie-logo { filter: drop-shadow(0 0 8px rgba(140,255,58,.42)); }
   .bubble.gh .art { background: radial-gradient(circle at 50% 42%, #1f5a22, #031206 72%); }
   .echo { display: grid; }
   .echo > img { grid-area: 1 / 1; }
@@ -287,20 +289,50 @@
 <header class="play" id="top">
   <div class="hero" id="hero">
     <h1>Joshua<br>Tschetter</h1>
-    <p class="tag">Software builder · cybersecurity student · live systems operator</p>
-    <p class="hero-note">I turn ideas into working software, using AI-assisted development, testing, and iteration.</p>
+    <p class="tag">Software development · AI · Cybersecurity</p>
+    <p class="hero-note">I'm studying Network Administration and Cybersecurity at Lake Superior College. I love building software and would love to turn that into a career.</p>
     <div class="status glass"><i></i>Open to internships &amp; entry-level roles</div>
     <div class="hero-actions"><a href="#work">Explore projects <span aria-hidden="true">↓</span></a><a href="https://github.com/x4b4">GitHub <span aria-hidden="true">↗</span></a></div>
   </div>
   <div id="bubbles">
     <button class="bubble blur xz" data-open="card-xz" data-size="lg" aria-label="Open X-Zombies">
-      <span class="art"><canvas data-xlogo></canvas></span><span class="name">X-Zombies</span>
+      <span class="art">
+        <svg class="bubble-logo zombie-logo" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="xz-metal" x1=".1" y1="0" x2=".9" y2="1"><stop stop-color="#e9ffbd"/><stop offset=".42" stop-color="#9fff36"/><stop offset="1" stop-color="#397b13"/></linearGradient>
+            <linearGradient id="xz-edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#dfff99"/><stop offset=".5" stop-color="#64c22a"/><stop offset="1" stop-color="#1d3c14"/></linearGradient>
+          </defs>
+          <!-- An angular breached containment seal surrounds a single bio-mechanical X. -->
+          <path d="M60 6 103 30 103 90 60 114 17 90 17 30Z" fill="#0a160d" stroke="#4a7c2e" stroke-width="1.6" opacity=".7"/>
+          <path d="M60 11 99 33v54l-39 22-39-22V33Z" fill="none" stroke="#baff5b" stroke-width=".8" stroke-dasharray="15 6 2 6" opacity=".46"/>
+          <path d="m26 26 19-1 15 21 15-21 19 1-22 34 22 34-19 1-15-21-15 21-19-1 22-34Z" fill="#1f4e17" stroke="#0d210e" stroke-width="7" stroke-linejoin="round"/>
+          <path d="m26 25 19-1 15 21 15-21 19 1-22 35 22 35-19 1-15-21-15 21-19-1 22-35Z" fill="url(#xz-metal)" stroke="url(#xz-edge)" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M33 31 55 60 33 89M87 31 65 60 87 89" fill="none" stroke="#efffca" stroke-width="1.5" opacity=".8"/>
+          <path d="m60 44 12 7 2 12-6 8v6H52v-6l-6-8 2-12Z" fill="#06120a" stroke="#daff8c" stroke-width="1.4"/>
+          <path d="m51 55 7 3-1 5-6-3Zm18 0-7 3 1 5 6-3Z" fill="#c6ff53"/>
+          <path d="m59 65-2 4h6l-2-4ZM54 73h12m-8-1v5m4-5v5" fill="#9bfc43" stroke="#aaff55" stroke-width="1"/>
+          <path d="M13 56h8m78 8h8M55 10h10m-10 100h10" stroke="#c6ff54" stroke-width="2" stroke-linecap="square"/>
+        </svg>
+      </span><span class="name">X-Zombies</span>
     </button>
     <button class="bubble blur gh" data-open="card-gh" data-size="lg" aria-label="Open ECHO.EXE">
       <span class="art"><img data-echo src="assets/ghost/echo_0.png" alt=""></span><span class="name">ECHO.EXE</span>
     </button>
     <button class="bubble blur signal-bubble" data-open="card-signal" data-size="lg" aria-label="Open Signal">
-      <span class="art"><span class="signal-mark" aria-hidden="true">✳</span></span><span class="name">Signal</span>
+      <span class="art">
+        <svg class="bubble-logo signal-logo" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+          <defs><linearGradient id="signal-energy" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f2ffce"/><stop offset=".45" stop-color="#b7fa81"/><stop offset="1" stop-color="#60d6a3"/></linearGradient></defs>
+          <circle cx="60" cy="60" r="48" fill="#0b2119" stroke="#376b50" stroke-width="1.5"/>
+          <circle cx="60" cy="60" r="39" fill="none" stroke="#65b489" stroke-width="1" stroke-dasharray="2 6" opacity=".65"/>
+          <path d="M60 16a44 44 0 0 1 44 44M60 104a44 44 0 0 1-44-44" fill="none" stroke="#c9ef89" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+          <path d="M60 27v9m0 48v9M27 60h9m48 0h9" stroke="#73c99a" stroke-width="2" stroke-linecap="round" opacity=".65"/>
+          <circle cx="60" cy="60" r="29" fill="#10271e" stroke="#66996d" stroke-width="1.5"/>
+          <path d="M27 62h15l8-13 8 24 11-31 8 20h16" fill="none" stroke="#284c35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M27 62h15l8-13 8 24 11-31 8 20h16" fill="none" stroke="url(#signal-energy)" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="27" cy="62" r="3.3" fill="#ccf9a4"/><circle cx="93" cy="62" r="3.3" fill="#b6fac4"/>
+          <circle cx="91" cy="29" r="5" fill="#a8f08a" stroke="#0b2119" stroke-width="2"/><circle cx="30" cy="91" r="3.5" fill="#71c293"/>
+        </svg>
+      </span><span class="name">Signal</span>
     </button>
     <button class="bubble blur" data-open="card-about" data-size="md" aria-label="Open about">
       <span class="word">About</span>
@@ -317,34 +349,34 @@
   <section id="work">
     <div class="wrap">
       <p class="k rv">WORK</p>
-      <h2 class="rv">Selected projects</h2>
-      <p class="section-intro rv">From interactive products to defensive security tools and live operations: examples of what I have built, the engineering decisions behind them, and how I evaluate the results.</p>
+      <h2 class="rv">My projects</h2>
+      <p class="section-intro rv">These are a few of the projects I've worked on in my free time. They range from a game I've been developing to tools for cybersecurity and managing tasks.</p>
       <div class="projects">
         <article class="card glass gh featured rv" id="card-gh">
           <div class="media" data-gallery><img src="assets/ghost/maze-floor.png" alt="ECHO.EXE maze gameplay" width="1280" height="720" style="width:100%;height:100%;object-fit:cover"></div>
           <div class="body">
-            <p class="project-eyebrow">FLAGSHIP PROJECT · GAME ENGINEERING</p>
+            <p class="project-eyebrow">MY LARGEST SOFTWARE PROJECT</p>
             <h3>ECHO.EXE <small>v0.74</small></h3>
-            <p class="project-lead">A playable CRT-styled roguelite that turns a narrative concept into a complete, repeatable game experience, from procedural mazes to rhythm challenges and bosses.</p>
+            <p class="project-lead">ECHO.EXE is a roguelite I've been developing in Python. It's set inside an old computer, with procedural mazes, rhythm games, bosses and a story that plays out over 100 floors.</p>
             <div class="nums"><div><b>100</b><span>seeded floors</span></div><div><b>11</b><span>breach mini-games</span></div><div><b>300+</b><span>automated tests</span></div></div>
             <ul class="proof">
-              <li><b>System design:</b> Deterministic runs and shareable seeds, modular gameplay logic, persistent progress.</li>
-              <li><b>Quality:</b> Tests cover maze generation, timing, scoring and saves. CI runs tests, compilation and dependency checks.</li>
-              <li><b>Delivery:</b> Python and pygame-ce, with desktop build and launch paths for multiple platforms.</li>
+              <li><b>Gameplay:</b> Each run has a seed that can be shared and replayed. The game also saves your progress.</li>
+              <li><b>Testing:</b> I have over 300 automated tests covering maze generation, timing, scoring and saves. These run in GitHub Actions alongside compile and dependency checks.</li>
+              <li><b>Platform:</b> Built with Python and pygame-ce, with support for Windows, macOS and Linux.</li>
             </ul>
             <div class="tech-tags"><span>Python</span><span>pygame-ce</span><span>pytest</span><span>GitHub Actions</span></div>
-            <p class="source-note">Source repository is private; screenshots here show the game.</p>
+            <p class="source-note">The source code is private for now, but you can check out screenshots of the game here.</p>
             <div class="project-links"><a href="mailto:joshua.tsche@gmail.com?subject=ECHO.EXE%20project%20walkthrough">Request a walkthrough</a></div>
           </div>
         </article>
         <article class="card glass xz rv" id="card-xz">
           <div class="media"><canvas data-xlogo role="img" aria-label="X-Zombies logo: a lime X crackling with lightning"></canvas></div>
           <div class="body">
-            <p class="project-eyebrow">LIVE OPERATIONS · GAME SERVER</p>
+            <p class="project-eyebrow">GAME SERVER · LIVE SINCE 2021</p>
             <h3>X-Zombies <small>SINCE 2021</small></h3>
-            <p>Founded and operate a custom Black Ops II Zombies server. An ongoing project spanning software development, deployment, troubleshooting and community support.</p>
+            <p>I started X-Zombies back in 2021 and still run it today. It's a custom Black Ops II Zombies server I've spent years developing and maintaining.</p>
             <div class="nums"><div><b>2021</b><span>launched</span></div><div><b>30k+</b><span>lines of GSC</span></div><div><b>Live</b><span>ongoing operations</span></div></div>
-            <ul class="proof"><li><b>Build:</b> Custom game logic and server-side features.</li><li><b>Maintain:</b> Diagnose issues, support users and keep a live service running.</li></ul>
+            <ul class="proof"><li><b>Development:</b> I've written custom game logic and server-side features in GSC.</li><li><b>Server management:</b> I troubleshoot problems, help players and keep the server running.</li></ul>
             <div class="tech-tags"><span>GSC</span><span>Server operations</span><span>Troubleshooting</span></div>
           </div>
         </article>
@@ -364,11 +396,13 @@
             </div>
           </div>
           <div class="body">
-            <p class="project-eyebrow">SECURITY · AI-ASSISTED ANALYSIS</p>
+            <p class="project-eyebrow">CYBERSECURITY · LOG ANALYSIS</p>
             <h3>Signal <small>LIVE DEMO</small></h3>
-            <p class="project-lead">A defensive security workspace that turns raw logs into explainable findings, attack storylines and analyst-reviewed reports.</p>
-            <ul class="proof"><li><b>Problem:</b> Connect scattered evidence without hiding how a finding was produced.</li><li><b>Engineering:</b> Browser-local parsers and MITRE ATT&amp;CK rules; every finding links back to the source events.</li><li><b>AI feature:</b> Optional Claude second opinion uses redacted evidence and checks citations. The analyst makes the final decision.</li></ul>
-            <details class="technical"><summary>More technical details</summary>            <p>An evidence-first log investigation workspace. It parses SSH, web, firewall, sudo, Windows, JSON identity, AWS CloudTrail, Kubernetes audit, and Linux auditd logs, runs detections mapped to MITRE ATT&amp;CK (plus imported Sigma rules), links an attacker's steps into storylines (even across IP changes), compares against known-good baselines, follows attackers from break-in through lateral movement to data theft, offers guided threat hunts (including beacon detection), tests rules in a detection lab and exports them as Sigma, and leaves the verdict to the analyst. An optional Claude second opinion is redacted before sending and citation-checked line by line. Everything else runs in the browser.</p></details>
+            <p class="project-lead">Signal is a tool I built to review security logs. It helps identify suspicious activity, connect related events and put together a report of what happened.</p>
+            <ul class="proof"><li><b>Evidence:</b> Every finding shows the log lines that triggered it, so you can see exactly why it was flagged.</li><li><b>Detections:</b> Signal parses logs in your browser and uses rules mapped to MITRE ATT&amp;CK.</li><li><b>AI:</b> You can optionally use Claude for a second opinion. Signal redacts the evidence and checks its citations, but you still decide what actually happened.</li></ul>
+            <details class="technical"><summary>More technical details</summary>
+            <p>Signal can read SSH, web, firewall, sudo, Windows, JSON identity, CloudTrail, Kubernetes audit and Linux auditd logs. It supports MITRE ATT&amp;CK detections, custom rules and Sigma imports and exports. It can link related activity from different IPs, compare events against a known-good baseline, run guided threat hunts and test detection rules in a lab. Everything apart from the optional Claude feature runs locally in your browser.</p>
+            </details>
             <div class="nums"><div><b>32</b><span>ATT&amp;CK detections</span></div><div><b>10</b><span>training scenarios</span></div><div><b>40</b><span>automated tests</span></div></div>
             <div class="tech-tags"><span>JavaScript</span><span>MITRE ATT&amp;CK</span><span>Claude integration</span><span>Automated tests</span></div>
             <div class="project-links"><a href="https://x4b4.github.io/signal-log-investigator/">Try Signal</a><a href="https://github.com/x4b4/signal-log-investigator">View source</a></div>
@@ -385,18 +419,18 @@
             </div>
           </div>
           <div class="body">
-            <p class="project-eyebrow">FULL-STACK PRODUCT</p>
+            <p class="project-eyebrow">FULL-STACK WEB APP</p>
             <h3>Stride <small>TASK BOARD</small></h3>
-            <p class="project-lead">A responsive Kanban workspace for organizing tasks, built around first-run guest access and private-by-default data.</p>
-            <ul class="proof"><li><b>Experience:</b> Keyboard and touch drag-and-drop, filters, comments, labels and optimistic updates.</li><li><b>Backend:</b> Supabase Row Level Security separates guest workspaces; Realtime keeps tabs in sync.</li><li><b>Reliability:</b> Error recovery, loading states, database permissions and activity history.</li></ul>
+            <p class="project-lead">Stride is a task board I built with React and TypeScript. You can organize your tasks without having to create an account first, and your workspace is private.</p>
+            <ul class="proof"><li><b>Features:</b> Drag and drop tasks with a mouse, keyboard or touch. Add comments, labels, filters and more.</li><li><b>Backend:</b> I used Supabase for the database, secure guest workspaces and syncing changes between tabs.</li><li><b>Other details:</b> Loading states, error recovery, database permissions and a record of changes to tasks.</li></ul>
             <div class="tech-tags"><span>React</span><span>TypeScript</span><span>Supabase</span><span>PostgreSQL</span></div>
             <div class="project-links"><a href="https://github.com/x4b4/stride-task-board">View source &amp; setup</a></div>
           </div>
         </article>
       </div>
       <div class="practice glass rv">
-        <div><p class="k">HOW I BUILD</p><h3>From idea to working product.</h3><p>I use AI coding tools to speed up experiments and iteration, while relying on code review, testing, and real examples to evaluate whether a change works.</p></div>
-        <ol><li><b>Define</b><span>Break a problem into concrete user flows and requirements.</span></li><li><b>Build</b><span>Prototype, implement and organize code in version control.</span></li><li><b>Validate</b><span>Test expected behavior, edge cases and security boundaries.</span></li><li><b>Iterate</b><span>Refine the product and document how to run or use it.</span></li></ol>
+        <div><p class="k">MY PROCESS</p><h3>How I work</h3><p>I use AI tools like Claude and Codex when I'm programming. I like to try out different ideas, work through bugs and test things myself to make sure they work.</p></div>
+        <ol><li><b>Define</b><span>Figure out what I'm trying to build and what it needs to do.</span></li><li><b>Build</b><span>Start building, try different ideas and keep track of changes with Git.</span></li><li><b>Validate</b><span>Test how it works, including situations where things might go wrong.</span></li><li><b>Iterate</b><span>Keep improving it and make sure someone else can run or use it.</span></li></ol>
       </div>
     </div>
   </section>
@@ -436,7 +470,7 @@
   <section class="contact" id="contact">
     <div class="wrap" id="card-contact">
       <h2 class="rv">Let's talk.</h2>
-      <p class="rv">Seeking internships and entry-level roles in AI product development, software engineering, IT support, networking or cybersecurity. Based in Duluth, MN; open to local and remote opportunities.</p>
+      <p class="rv">I'm currently looking for internships or entry-level opportunities in AI product development, software development, IT support, networking or cybersecurity. I'm based in Duluth, MN and open to remote opportunities as well.</p>
       <div class="rv"><a class="cta" href="mailto:joshua.tsche@gmail.com">Email me <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="cta cta-alt" href="https://github.com/x4b4">GitHub profile <span aria-hidden="true">↗</span></a></div>
     </div>
   </section>
@@ -580,7 +614,7 @@
   const motionToggle = document.getElementById('motion-toggle');
   let preference = null;
   try { preference = localStorage.getItem('portfolio-bubble-motion'); } catch (_) {}
-  let motionOn = preference === 'on' || (preference !== 'off' && !reduce);
+  let motionOn = preference !== 'off';
   const TOP = 66;
   const size = kind => {
     const m = Math.min(W, H), s = W < 600;
@@ -707,7 +741,7 @@
     for (const b of B) if (!b.gone) render(b);
     raf = requestAnimationFrame(loop);
   };
-  // Honor the OS preference on first visit; let visitors explicitly enable animation.
+  // Bubbles animate by default; a deliberate pause is remembered locally.
   // Resume after Safari/tab restoration or visibility changes rather than relying
   // exclusively on IntersectionObserver to start the animation.
   const syncMotion = () => {
