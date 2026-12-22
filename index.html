@@ -50,6 +50,28 @@
       #120d33 url(assets/bg/liquid.jpg) center / cover no-repeat;
   }
 
+  /* A full-width fixed layer can trigger Safari's opaque top color extension.
+     On modern touch browsers, move a document-positioned backdrop in sync
+     with the root scroll timeline instead. The artwork remains still on
+     screen; neither edge needs a viewport-fixed colored element. */
+  .bg-track { display: contents; }
+  html.scroll-backdrop body { position: relative; }
+  html.scroll-backdrop .bg-track {
+    display: block; position: absolute; inset: 0; z-index: -1;
+    overflow: clip; pointer-events: none;
+  }
+  html.scroll-backdrop .bg {
+    position: absolute; inset: 0 0 auto; height: 100lvh; min-height: 100lvh;
+    z-index: auto; background-color: transparent;
+    animation: hold-backdrop auto linear both;
+    animation-timeline: scroll(root block);
+    animation-duration: auto !important;
+  }
+  @keyframes hold-backdrop {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(0, var(--backdrop-travel, 0px), 0); }
+  }
+
   /* Glass. The frost is a small copy of the backdrop that is already blurred,
      painted once. Live backdrop-filter re-blurred every card on each frame and
      cut the number of frames drawn while scrolling to about a fifth. */
@@ -351,7 +373,7 @@
 </style>
 </head>
 <body>
-<div class="bg" aria-hidden="true"></div>
+<div class="bg-track" aria-hidden="true"><div class="bg"></div></div>
 
 <nav class="glass">
   <a href="#top" class="me">Joshua</a>
@@ -384,13 +406,13 @@
       </span><span class="name">Signal</span>
     </button>
     <button class="bubble blur relay-bubble" data-open="card-relay" data-size="lg" aria-label="Open Relay">
-      <span class="art"><svg class="bubble-logo relay-logo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><path d="M31 38h36a15 15 0 0 1 15 15v8M89 82H53a15 15 0 0 1-15-15v-8" fill="none" stroke="#c9f9a4" stroke-width="10" stroke-linecap="round"/><path d="m70 52 12 13 12-13M26 68l12-13 12 13" fill="none" stroke="#8eeaff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="30" cy="38" r="8" fill="#c9f9a4"/><circle cx="90" cy="82" r="8" fill="#c9f9a4"/></svg></span><span class="name">Relay</span>
+      <span class="art"><svg class="bubble-logo relay-logo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><path d="M36 90V31h29a19 19 0 0 1 0 38H36" fill="none" stroke="#e6fff2" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="m62 69 23 21" fill="none" stroke="#8cf5ad" stroke-width="12" stroke-linecap="round"/></svg></span><span class="name">Relay</span>
     </button>
     <button class="bubble blur deck-bubble" data-open="card-decklab" data-size="lg" aria-label="Open Deck Lab">
       <span class="art"><img class="bubble-logo deck-logo" src="assets/decklab/orbit.svg" alt=""></span><span class="name">Deck Lab</span>
     </button>
     <button class="bubble blur stride-bubble" data-open="card-stride" data-size="lg" aria-label="Open Stride">
-      <span class="art"><svg class="bubble-logo stride-logo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><rect x="19" y="29" width="34" height="61" rx="8" fill="#5279ff"/><rect x="59" y="29" width="42" height="61" rx="8" fill="#14204f" stroke="#8aa7ff" stroke-width="3"/><rect x="27" y="40" width="18" height="12" rx="3" fill="#fff"/><rect x="27" y="58" width="18" height="19" rx="3" fill="#a1b5ff"/><path d="m69 62 9 9 15-20" fill="none" stroke="#d5f74a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="name">Stride</span>
+      <span class="art"><svg class="bubble-logo stride-logo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><path d="M91 30H50c-13 0-23 10-23 23v6h30l8-15h19z" fill="#eef5ff"/><path d="M29 90h41c13 0 23-10 23-23v-6H63l-8 15H36z" fill="#d5f74a"/></svg></span><span class="name">Stride</span>
     </button>
     <button class="bubble blur mirage-bubble" data-open="card-mirage" data-size="lg" aria-label="Open Mirage">
       <span class="art"><img class="mirage-logo" src="assets/mirage/logo.png" alt="" width="281" height="80"></span><span class="name">Mirage</span>
@@ -599,6 +621,22 @@
 (() => {
   const doc = document.documentElement; doc.classList.add('js');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // No per-scroll JavaScript: measure the document's travel only when the
+  // viewport or content resizes. Scroll-driven transforms keep the image stable.
+  if (matchMedia('(hover: none) and (pointer: coarse)').matches &&
+      CSS.supports('animation-timeline', 'scroll(root block)') && 'ResizeObserver' in window) {
+    const root = document.documentElement;
+    root.classList.add('scroll-backdrop');
+    const updateBackdropTravel = () => {
+      const scroller = document.scrollingElement || root;
+      root.style.setProperty('--backdrop-travel', Math.max(0, scroller.scrollHeight - scroller.clientHeight) + 'px');
+    };
+    updateBackdropTravel();
+    new ResizeObserver(updateBackdropTravel).observe(document.body);
+    window.addEventListener('resize', updateBackdropTravel, { passive: true });
+    window.visualViewport?.addEventListener('resize', updateBackdropTravel, { passive: true });
+    window.addEventListener('pageshow', updateBackdropTravel);
+  }
   document.getElementById('yr').textContent = new Date().getFullYear();
   const templates = {};
   document.querySelectorAll('[id^="card-"]').forEach(el => templates[el.id] = { html: el.innerHTML, cls: el.className.replace(/\brv\b|\bglass\b/g, '') });

@@ -1,5 +1,10 @@
 # Deck Lab and portfolio changes
 
+## December 22, 2026: edge-to-edge mobile backdrop and marks
+
+- On modern touch browsers, a scroll-linked document layer keeps the artwork stable rather than a fixed layer reaching the status bar. This avoids a known trigger for an opaque Safari top extension. Native chrome appearance remains browser-controlled.
+- Replaced the Stride board and Relay routing illustrations with simplified, high-contrast S and R brand marks.
+
 ## December 22, 2026: portfolio bubble icons and labels
 
 - Refreshed the Stride board and Relay routing marks, fitted the wide Deck Lab logo inside the glass circle, and reserved space under named bubbles so labels do not disappear when they bounce at the bottom.
