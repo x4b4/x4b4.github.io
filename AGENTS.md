@@ -38,7 +38,9 @@ node tests/ui_logic.cjs
 **Home page**
 
 - Don't change facts about Joshua, his background or his contact details. Don't add claims about skills, results or experience.
-- Don't change the design or the bubble animation without the owner's approval.
+- Improving this page is welcome: clearer project descriptions, better links, speed, accessibility, phone layout and small visual polish.
+- Keep project descriptions up to date with what has been merged. Describe only what really works, and don't share details of private projects that aren't already public here.
+- Keep the overall look and the bubble animation. A full redesign needs the owner's approval. Put a before and after description in the pull request for anything people can see.
 
 **Relay**
 
@@ -54,7 +56,8 @@ node tests/ui_logic.cjs
 
 **Stride**
 
-- Don't edit `stride/`. Change the `stride-task-board` repository instead.
+- Don't edit files in `stride/` by hand. Change the `stride-task-board` repository instead.
+- When Stride's `main` is newer than this demo, you may rebuild it with the command in `stride/README.md`. Keep that README.
 
 **Everywhere**
 
@@ -72,7 +75,15 @@ These rules apply to any AI service that runs on a schedule or without the owner
 - a branch here has a commit from the last 2 hours. Ignore `agent/` and Dependabot branches.
 - another agent started here in the last 3 hours and hasn't opened its pull request yet. Its branch name shows when it started.
 
-**Check the limit.** At most 5 agent pull requests may be open across all the owner's repositories, counting every service together. An agent pull request is one whose branch starts with `agent/`. If you can only see this repository, allow 1 here. At the limit, don't open another. Instead, fix one of your own service's open pull requests if it has a conflict, a failed check or a comment from `x4b4`. If none needs work, stop.
+**Check your service's limit** across all the owner's repositories. Each service counts only its own pull requests.
+
+| Service | Limit |
+| --- | --- |
+| Claude (`agent/claude/`) | At most 5 open at once |
+| Codex (`agent/codex/`) | At most 1 new one per hour |
+| Any other service | At most 1 open at once |
+
+`agent/link-preview-tags` and `agent/add-agents-md` also count as Claude's. At your limit, don't open another. Instead, fix one of your own service's open pull requests if it has a conflict, a failed check or a comment from `x4b4`. If none needs work, stop.
 
 **Pick one worthwhile task.** It can be big or small. Look in this order:
 
@@ -81,6 +92,7 @@ These rules apply to any AI service that runs on a schedule or without the owner
 3. A useful feature or improvement that fits what the project is for
 4. Better speed, accessibility, structure or test coverage
 5. Clearer documentation
+6. A portfolio update, when a merged change in another project makes the home page or a demo out of date
 
 Skip anything an open pull request already covers, and don't edit the same files as one. Prefer work that makes a real difference over busywork. If nothing is worth doing, stop.
 
