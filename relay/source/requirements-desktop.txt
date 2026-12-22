@@ -1,0 +1,2 @@
+# Optional desktop window. The core app and tests use only Python's standard library.
+pywebview
