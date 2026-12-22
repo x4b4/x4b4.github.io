@@ -245,6 +245,7 @@
   .hero-actions { margin-top: 14px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; pointer-events: auto; }
   .hero-actions a { font-size: .86rem; font-weight: 700; padding: 10px 16px; border-radius: 99px; background: rgba(255,255,255,.12); border: 1px solid var(--line); }
   .hero-actions a:first-child { background: #fff; color: #140d38; }
+  .mobile-hint { display: none; }
   .hero-actions a:focus-visible, .cta:focus-visible, .technical summary:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
   .section-intro { max-width: 700px; margin: -12px 0 26px; color: var(--soft); }
   main section { scroll-margin-top: 55px; }
@@ -300,7 +301,8 @@
        the introduction. The first screen still shows the name and links. */
     .play { min-height: 1000px; min-height: max(1000px, 128svh); }
     .hero { top: 260px; top: clamp(220px, 30svh, 300px); }
-    .hint { top: calc(100svh - 32px); bottom: auto; }
+    .hint { display: none; }
+    .mobile-hint { display: block; margin-top: 12px; font: .69rem/1.4 var(--mono); color: var(--dim); text-align: center; pointer-events: none; }
     .hero-note { font-size: .85rem; }
     .hero .status { margin-top: 12px; font-size: .72rem; }
     .hero-actions { margin-top: 10px; }
@@ -331,6 +333,7 @@
     <p class="hero-note">I'm studying Network Administration and Cybersecurity at Lake Superior College. I love building software and would love to turn that into a career.</p>
     <div class="status glass"><i></i>Open to internships &amp; entry-level roles</div>
     <div class="hero-actions"><a href="#work">Explore projects <span aria-hidden="true">↓</span></a><a href="https://github.com/x4b4">GitHub <span aria-hidden="true">↗</span></a></div>
+    <p class="mobile-hint">drag · throw · tap</p>
   </div>
   <div id="bubbles">
     <button class="bubble blur xz" data-open="card-xz" data-size="lg" aria-label="Open X-Zombies">

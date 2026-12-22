@@ -79,8 +79,16 @@ def exercise(browser, options, base):
         assert geometry["decorations"] == 2, geometry
         assert geometry["largeWidth"] >= 108, geometry
         assert geometry["hero"]["bottom"] <= geometry["height"], geometry
+        assert page.locator(".hint").is_hidden()
+        assert page.locator("#hero .mobile-hint").is_visible()
+        hint = page.locator(".mobile-hint").bounding_box()
+        actions = page.locator(".hero-actions").bounding_box()
+        assert hint["y"] >= actions["y"] + actions["height"], (hint, actions)
+        assert hint["y"] + hint["height"] <= geometry["hero"]["bottom"] + 1, (hint, geometry)
     elif geometry["width"] > 820:
         assert geometry["decorations"] == 6, geometry
+        assert page.locator(".hint").is_visible()
+        assert page.locator(".mobile-hint").is_hidden()
         assert abs(geometry["playHeight"] - geometry["height"]) <= 1, geometry
     assert page.locator("#card-relay a[href*='/relay/']").count() >= 1
     moving(page)
