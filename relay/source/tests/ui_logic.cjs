@@ -1,0 +1,81 @@
+// Minimal in-memory DOM harness for UI event logic. This is not a real browser/layout test.
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+class Element {
+ constructor(tag){this.tagName=tag;this.children=[];this.events={};this.value='';this.id='';this._text='';this.className='';this.dataset={};this.disabled=false;this.hidden=false;this.checked=false;this.open=false;this.attrs={};this.classList={toggle:(c,on)=>{const s=new Set(this.className.split(' ').filter(Boolean));on?s.add(c):s.delete(c);this.className=[...s].join(' ');}};}
+ get textContent(){return this._text+this.children.map(c=>c.textContent).join('');}
+ set textContent(v){this._text=String(v);this.children=[];}
+ append(...nodes){for(const n of nodes){n.parentNode=this;this.children.push(n);}}
+ replaceChildren(...nodes){this._text='';this.children=[];this.append(...nodes);}
+ setAttribute(k,v){this.attrs[k]=v;}
+ addEventListener(k,fn){(this.events[k]??=[]).push(fn);}
+ async fire(k){if(k==='click'&&this.disabled)return;for(const fn of this.events[k]??[])await fn({target:this});}
+ click(){return this.fire('click');}
+ focus(){}
+ select(){}
+ showModal(){this.open=true;}
+ close(){this.open=false;}
+ scrollIntoView(){}
+ querySelectorAll(tag){return descendants(this).filter(x=>x.tagName===tag);}
+ querySelector(tag){return this.querySelectorAll(tag)[0]??null;}
+ closest(tag){return this.tagName===tag?this:this.parentNode?.closest(tag);}
+ remove(){if(this.parentNode)this.parentNode.children=this.parentNode.children.filter(x=>x!==this);}
+}
+const descendants=node=>node.children.flatMap(x=>[x,...descendants(x)]);
+function createHarness(){
+ const html=fs.readFileSync(path.join(root,'docs','Relay-Interactive-Demo.html'),'utf8');
+ const elements={};const body=new Element('body');
+ for(const match of html.matchAll(/<([a-z0-9]+)[^>]*\sid="([^"]+)"/g)){const [,tag,id]=match;let x=new Element(tag);x.id=id;elements[id]=x;body.append(x);}
+ elements.urgency.value='normal';elements.mode.value='offline';
+ elements.filters.append(...['all','urgent','reviewed'].map(filter=>{const b=new Element('button');b.dataset.filter=filter;return b;}));
+ const document={body,createElement:tag=>new Element(tag),getElementById:id=>elements[id]??descendants(body).find(n=>n.id===id)??null};
+ let clipboard='',files=0;
+ const context={document,navigator:{clipboard:{writeText:async t=>{clipboard=t;}}},setTimeout:()=>0,Blob:class{},URL:{createObjectURL:()=>{files++;return 'blob:demo';},revokeObjectURL:()=>{}},console};
+ context.window=context;
+ vm.createContext(context);
+ const script=html.match(/<script>([\s\S]+)<\/script>/)[1];
+ vm.runInContext(script,context,{filename:'Relay-Interactive-Demo.html'});
+ return {context,elements,document,clipboard:()=>clipboard,files:()=>files};
+}
+function find(parent,tag,text){const node=descendants(parent).find(x=>x.tagName===tag&&x.textContent===text);assert.ok(node,'Missing '+tag+' '+text);return node;}
+async function run(){
+ const {elements:e,document,clipboard,files}=createHarness();
+ // Allow the app's Promise.all and init() to complete.
+ await new Promise(r=>setImmediate(r));
+ assert.equal(e.queueCount.textContent,'12');
+ assert.equal(e.urgentCount.textContent,'3');
+ assert.equal(e.ticketId.textContent,'HD-2401');
+ await e.analyze.click();
+ assert.ok(e.result.textContent.includes('KB-101'));
+ assert.equal(e.analysisStatus.textContent,'REVIEW NEEDED');
+ assert.equal(find(e.result,'button','Copy reviewed draft').disabled,true);
+ await find(e.result,'button','KB-101').click();
+ assert.equal(document.getElementById('source-KB-101').open,true);
+ const check=document.getElementById('reviewCheck');check.checked=true;await check.fire('change');
+ await find(e.result,'button','Mark reviewed').click();
+ assert.equal(e.analysisStatus.textContent,'REVIEWED');
+ assert.equal(e.reviewCount.textContent,'1');
+ await find(e.result,'button','Copy reviewed draft').click();
+ assert.ok(clipboard().includes('Thanks for reporting'));
+ await find(e.result,'button','Export review').click();
+ assert.equal(files(),1);
+ document.getElementById('draft').value='Edited';
+ await document.getElementById('draft').fire('input');
+ assert.equal(find(e.result,'button','Copy reviewed draft').disabled,true);
+ assert.equal(e.reviewCount.textContent,'0');
+ const second=e.tickets.children.find(n=>n.textContent.includes('HD-2402'));
+ await second.click();await e.analyze.click();
+ assert.ok(e.result.textContent.includes('Possible security incident'));
+ await e.kbButton.click();assert.equal(e.kbDialog.open,true);
+ assert.equal(e.kbArticles.children.length,12);
+ await e.closeKb.click();assert.equal(e.kbDialog.open,false);
+ await e.evalButton.click();assert.equal(e.evalDialog.open,true);
+ assert.equal(e.evalMetrics.children.length,4);
+ assert.equal(e.evalCases.children.length,24);
+ await e.closeEval.click();assert.equal(e.evalDialog.open,false);
+ console.log('PASS in-memory UI workflow: sample load, analysis, citations, review lock, copy/export, edit invalidation, incident routing, KB and evaluation lab.');
+}
+run().catch(err=>{console.error(err);process.exit(1)});
