@@ -30,7 +30,7 @@ Relay uses a small synthetic knowledge corpus, deterministic lexical retrieval, 
 
 - **Product design:** moved from a dense prototype to a task-focused, progressive layout with a browsable queue and case workspace.
 - **Engineering:** state isolation, structured outputs, allowlisted evidence, two matching execution paths, repeatable evaluation, local-only transport and failure recovery.
-- **Testing:** 43 Python tests, 78 full-output cross-runtime cases, UI workflow and delayed-result regression checks. Synthetic benchmark is not independent validation or a production quality claim.
+- **Testing:** 44 Python tests, 78 full-output cross-runtime cases, UI workflow and delayed-result regression checks. Synthetic benchmark is not independent validation or a production quality claim.
 - **Ownership and review:** the app is AI-assisted work. A candidate should run it, read the code, verify the architecture, and explain what they learned before making claims in an interview.
 - **Real-world limits:** the corpus is fictional. A real deployment needs approved policies, audit/security controls, independent redacted evaluations, more robust privacy protections, and measured local-model quality/latency. No native GUI or real Ollama execution was verified during the build.
 

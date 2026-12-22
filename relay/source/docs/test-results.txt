@@ -30,6 +30,7 @@ test_prompt_injection_manual_review (test_engine.RetrievalTests.test_prompt_inje
 test_redacted_model_input (test_engine.RetrievalTests.test_redacted_model_input) ... ok
 test_redaction (test_engine.RetrievalTests.test_redaction) ... ok
 test_security_escalation_and_model_not_called (test_engine.RetrievalTests.test_security_escalation_and_model_not_called) ... ok
+test_suggested_question_not_duplicated_in_draft (test_engine.RetrievalTests.test_suggested_question_not_duplicated_in_draft) ... ok
 test_unknown (test_engine.RetrievalTests.test_unknown) ... ok
 test_urgent_user_priority (test_engine.RetrievalTests.test_urgent_user_priority) ... ok
 test_tailored_reply_and_reason (test_evaluate.AnswerGroundingTests.test_tailored_reply_and_reason) ... ok
@@ -43,7 +44,7 @@ test_model_discovery_blocks_remote (test_model.TestOllama.test_model_discovery_b
 test_model_discovery_failure (test_model.TestOllama.test_model_discovery_failure) ... ok
 
 ----------------------------------------------------------------------
-Ran 43 tests in 0.779s
+Ran 44 tests in 0.793s
 
 OK
 PASS portable workspace codec: touched cases, allowlist, malformed/large input, duplicate IDs and approval rejection.

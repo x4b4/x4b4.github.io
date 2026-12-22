@@ -53,33 +53,32 @@ def referenced_step(doc: dict, pair: list[str]) -> dict:
 
 # Customer replies are grounded, human-editable templates. No model writes arbitrary actions.
 REPLIES = {
-    "KB-101":"Thanks for reporting the connection issue. Is anyone nearby having the same problem, and are you connected by Wi-Fi or Ethernet? Please tell us what error you see. We’ll use that to narrow down the cause.",
+    "KB-101":"Thanks for reporting the connection issue. We’ll establish the affected device or network and follow our approved network troubleshooting process.",
     "KB-102":"Thanks for reporting the sign-in problem. We’ll follow the approved identity verification and account recovery process. Please don’t send your existing password or verification codes.",
-    "KB-103":"Thanks for reporting the MFA problem. Please confirm whether you changed or lost access to your enrolled device. Don’t send verification codes. If you’re getting prompts you didn’t request, don’t approve them.",
-    "KB-104":"Thanks for reporting the remote access issue. Can you confirm whether public websites work and which internal resource fails while the VPN is connected? We’ll check the authorized support process.",
-    "KB-105":"Thanks for reporting the suspicious message. Please avoid interacting further with links or attachments and use the approved phishing-reporting channel. Tell us whether you clicked, opened anything, or entered credentials, but don’t share the credentials themselves.",
-    "KB-106":"Thanks for reporting the printing issue. Please tell us which printer is affected, whether its display shows an error, and whether other people can print. We’ll check the printer and queue.",
-    "KB-107":"Thanks for reporting the slowdown. Is it happening across your computer or just one application? Please save any open work if possible and tell us when the issue started.",
-    "KB-108":"Thanks for reporting the access issue. Please identify the shared resource and whether you previously had approved access. We’ll follow the resource owner’s permission approval process.",
-    "KB-109":"Thanks for reporting the sync issue. Is webmail working, and are new messages or calendar updates missing only from your desktop client? We’ll check service availability and client status.",
-    "KB-110":"Thanks for the software request. Please tell us the application name, your business need, and the device it’s needed on. We’ll check the approved catalog and license or approval requirements.",
-    "KB-111":"Thanks for reporting the service disruption. We’ll check the approved incident channel and route this to the appropriate team. Please tell us which business functions are affected and when the issue began.",
-    "KB-112":"Thanks for reaching out. Could you tell us what you were trying to do, the exact error or symptom, when it started, and whether anyone else is affected? Please don’t send passwords or verification codes.",
-    "KB-113":"Thanks for reporting the meeting-device issue. Is the microphone, speaker or camera unavailable in one meeting application or across applications? We’ll check the selected device and approved permissions.",
-    "KB-114":"Thanks for reporting the display issue. Does the built-in display work, and which external monitor, dock or cable is involved? We’ll check the approved display setup.",
-    "KB-115":"Thanks for reporting low storage. Which volume shows the warning and how much free space is available? We’ll review approved storage cleanup or expansion options without deleting files unnecessarily.",
-    "KB-116":"Thanks for reporting the update issue. Please tell us the update error and whether the device remains usable. Save open work before any approved restart; we’ll check the managed update process.",
-    "KB-117":"Thanks for reporting the peripheral issue. Can you tell us which keyboard, mouse or USB device is affected and whether another approved device works? We’ll check the connection and approved device policies.",
-    "KB-118":"Thanks for reporting the application crash. What application and error code are involved, and when did it start? Please save other work if possible. We’ll check known issues and the approved repair process.",
-
+    "KB-103":"Thanks for reporting the MFA problem. We’ll verify the available recovery methods through the approved process. Don’t send verification codes or approve prompts you didn’t request.",
+    "KB-104":"Thanks for reporting the remote access issue. We’ll establish which internal resource is affected and follow the authorized VPN support process.",
+    "KB-105":"Thanks for reporting the suspicious message. Please avoid interacting further with links or attachments and use the approved phishing-reporting channel. Do not share credentials.",
+    "KB-106":"Thanks for reporting the printing issue. We’ll look into the affected printer and print queue before making changes.",
+    "KB-107":"Thanks for reporting the slowdown. Please save any open work if possible. We’ll help establish the scope and review resource usage before making changes.",
+    "KB-108":"Thanks for reporting the access issue. We’ll follow the resource owner’s permission approval process and check access against your approved role.",
+    "KB-109":"Thanks for reporting the sync issue. We’ll compare the desktop client with webmail and check approved service status.",
+    "KB-110":"Thanks for the software request. We’ll check the approved catalog, business requirements, and licensing or approval process.",
+    "KB-111":"Thanks for reporting the service disruption. We’ll check the approved incident channel and route this to the appropriate team.",
+    "KB-112":"Thanks for reaching out. We need a little more information before suggesting troubleshooting steps. Please don’t send passwords or verification codes.",
+    "KB-113":"Thanks for reporting the meeting-device issue. We’ll review the selected audio or video device and its approved permissions.",
+    "KB-114":"Thanks for reporting the display issue. We’ll check the approved monitor, dock, cable and display setup before considering hardware replacement.",
+    "KB-115":"Thanks for reporting low storage. We’ll review the affected volume and approved cleanup or expansion options without deleting files unnecessarily.",
+    "KB-116":"Thanks for reporting the update issue. Please save open work before any approved restart. We’ll check the managed update process.",
+    "KB-117":"Thanks for reporting the peripheral issue. We’ll review the connection, approved device settings, and relevant device policies.",
+    "KB-118":"Thanks for reporting the application crash. Please protect unsaved work if possible. We’ll check known issues and the approved repair process.",
 }
 def reply_for(doc_id, decision, security):
     if security and doc_id=="KB-103":
         return "Thanks for reporting the unexpected MFA prompts. Please do not approve requests you did not initiate or share verification codes. We’ll route this to the security team for the authorized recovery process."
     if decision=="escalate" and doc_id=="KB-112":
-        return "Thanks for reporting this. We need a human review before further troubleshooting. Please provide the affected application or service and impact, without passwords or verification codes."
+        return "Thanks for reporting this. We need a human review before further troubleshooting. Please don’t send passwords or verification codes."
     if decision=="escalate" and doc_id not in ("KB-105","KB-103","KB-111"):
-        return "Thanks for reporting the urgent issue. We’ll route this through the approved escalation process. Please tell us the affected service, when it started, and its current impact."
+        return "Thanks for reporting the urgent issue. We’ll establish its impact and route it through the approved escalation process."
     return REPLIES[doc_id]
 
 def question_options(doc_id: str) -> list[dict]:

@@ -80,7 +80,7 @@ node tests/browser_parity.cjs
 node tests/ui_logic.cjs
 ```
 
-The test suite records 43 Python tests, 78 complete-output browser/Python parity scenarios (18 sample cases, 40 authored benchmark cases, 20 additional awkward/adversarial cases), and an in-memory UI interaction harness. The 40-case synthetic benchmark passes top-one retrieval, top-three retrieval, routing, and citation validation. These are authored regression cases, **not** independent or production accuracy measurements.
+The test suite records 44 Python tests, 78 complete-output browser/Python parity scenarios (18 sample cases, 40 authored benchmark cases, 20 additional awkward/adversarial cases), and an in-memory UI interaction harness. The 40-case synthetic benchmark passes top-one retrieval, top-three retrieval, routing, and citation validation. These are authored regression cases, **not** independent or production accuracy measurements.
 
 The optional full browser smoke test is under `tests/browser_smoke.py`. Install Playwright and Chromium to run it:
 

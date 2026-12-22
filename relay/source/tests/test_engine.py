@@ -88,6 +88,11 @@ class RetrievalTests(unittest.TestCase):
             out=generate(t["title"]+" "+t["text"],urgency=t["severity"])
             self.assertEqual(out["question"]["source"],out["sources"][0]["id"])
             self.assertIn(out["question"]["id"],[q["id"] for q in QUESTIONS[out["sources"][0]["id"]]])
+    def test_suggested_question_not_duplicated_in_draft(self):
+        for t in TICKETS:
+            r=generate(t["title"]+" "+t["text"],urgency=t["severity"])
+            self.assertNotIn("?",r["reply"])
+            self.assertNotIn(r["question"]["text"],r["reply"])
     def test_models_skipped_on_insufficient_evidence(self):
         called=[]
         r=generate("Help.",model=lambda *a:called.append(a))
