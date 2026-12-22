@@ -26,9 +26,9 @@ class API(unittest.TestCase):
         content,headers=self.get("/")
         self.assertIn(b"Support workspace",content);self.assertIn("frame-ancestors 'none'",headers["Content-Security-Policy"])
     def test_tickets(self):
-        body,_=self.get("/api/tickets");self.assertEqual(len(json.loads(body)["tickets"]),12)
+        body,_=self.get("/api/tickets");self.assertEqual(len(json.loads(body)["tickets"]),18)
     def test_kb(self):
-        body,_=self.get("/api/kb");self.assertEqual(len(json.loads(body)["articles"]),12)
+        body,_=self.get("/api/kb");self.assertEqual(len(json.loads(body)["articles"]),18)
     def test_analysis(self):
         code,body=self.post({"text":"Printer queue stuck","mode":"offline"},self.base)
         self.assertEqual(code,200);self.assertEqual(body["sources"][0]["id"],"KB-106")
@@ -42,8 +42,8 @@ class API(unittest.TestCase):
         self.assertEqual(ex.exception.code,404)
     def test_eval(self):
         body,_=self.get("/api/evaluation")
-        data=json.loads(body);self.assertEqual(data["total"],24)
-        self.assertEqual(data["metrics"]["citations_valid"],24)
+        data=json.loads(body);self.assertEqual(data["total"],40)
+        self.assertEqual(data["metrics"]["citations_valid"],40)
     def test_untrusted_host_header(self):
         req=Request(self.base+"/api/tickets",headers={"Host":"example.invalid"})
         with self.assertRaises(HTTPError) as e:urlopen(req)
@@ -55,9 +55,13 @@ class API(unittest.TestCase):
         self.assertEqual(code,200);self.assertEqual(res["mode"],"offline");self.assertTrue(res["warning"])
     def test_selected_model_validated_and_used(self):
         from unittest.mock import patch
-        with patch("server.local_models",return_value={"available":True,"models":["llama3.2:3b"],"default":"llama3.2:3b"}),patch("server.ollama_select",return_value={"step_ids":["KB-106:scope","KB-106:status"]}) as model:
+        with patch("server.local_models",return_value={"available":True,"models":["llama3.2:3b"],"default":"llama3.2:3b"}),patch("server.ollama_select",return_value={"step_ids":["KB-106:scope","KB-106:status"],"question_id":"KB-106:q2"}) as model:
             code,res=self.post({"text":"Printer queue stuck","mode":"ollama","model":"llama3.2:3b"})
-        self.assertEqual(code,200);self.assertEqual(res["mode"],"ollama")
+        self.assertEqual(code,200);self.assertEqual(res["mode"],"ollama");self.assertEqual(res["question"]["id"],"KB-106:q2")
         self.assertEqual(model.call_args.kwargs["model_name"],"llama3.2:3b")
     def test_api_rejects_cloud_model(self):
         self.assertEqual(self.post({"text":"Printer queue stuck","mode":"ollama","model":"x:cloud"})[0],400)
+
+    def test_workspace_codec_served(self):
+        body,_=self.get("/workspace.js")
+        self.assertIn(b"WorkspaceCodec",body)
