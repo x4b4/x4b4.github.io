@@ -60,12 +60,28 @@ def exercise(browser, options, base):
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
     page.goto(base + "/?debug", wait_until="domcontentloaded")
-    page.wait_for_function("window.__bubbles && window.__bubbles.B.length >= 10")
+    page.wait_for_function("window.__bubbles && window.__bubbles.B.length >= 8")
     page.wait_for_timeout(500)
     assert page.locator("#motion-toggle").count() == 0
     assert page.get_by_role("button", name="Animate bubbles").count() == 0
     assert page.get_by_role("button", name="Pause bubbles").count() == 0
     assert page.locator("[data-open='card-relay']").count() == 1
+    assert page.locator(".bubble[data-open]").count() == 6
+    geometry = page.evaluate("""() => ({
+      width: innerWidth, height: innerHeight,
+      playHeight: document.querySelector('.play').clientHeight,
+      hero: document.querySelector('.hero').getBoundingClientRect().toJSON(),
+      decorations: document.querySelectorAll('.bubble.deco').length,
+      largeWidth: document.querySelector('.bubble[data-size="lg"]').offsetWidth
+    })""")
+    if geometry["width"] <= 560:
+        assert geometry["playHeight"] >= max(1000, geometry["height"] * 1.2), geometry
+        assert geometry["decorations"] == 2, geometry
+        assert geometry["largeWidth"] >= 108, geometry
+        assert geometry["hero"]["bottom"] <= geometry["height"], geometry
+    elif geometry["width"] > 820:
+        assert geometry["decorations"] == 6, geometry
+        assert abs(geometry["playHeight"] - geometry["height"]) <= 1, geometry
     assert page.locator("#card-relay a[href*='/relay/']").count() >= 1
     moving(page)
     before = backdrop(page)
