@@ -147,17 +147,16 @@
   /* Relay copilot: the same mint mark and dark workspace as the live app. */
   .bubble.relay-bubble .art { background: radial-gradient(circle at 50% 42%, #294a31, #07140c 75%); }
   .bubble.relay-bubble .relay-logo { width: 85%; height: 85%; filter: drop-shadow(0 0 8px rgba(42,106,255,.32)); }
-  .relay .media { background: radial-gradient(circle at 35% 20%, #31554b, #111c20 78%); display:grid; place-items:center; padding: 20px; }
+  .relay .media, .signal .media { background: #0b1210; }
+  .relay .media img, .signal .media img { width: 100%; height: 100%; object-fit: cover; object-position: top left; display: block; }
+  .zoom { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+  .zoom:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+  .peeks .zoom { height: auto; }
+  .peeks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 4px; }
+  .peeks figure { margin: 0; min-width: 0; } .peeks img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); display: block; }
+  .peeks figcaption { margin-top: 7px; font-size: .84rem; line-height: 1.4; opacity: .82; }
   .relay h3, .relay .nums b { color:#a6f0cb; }
   .relay .project-links a:first-child { background:#a6f0cb; color:#183526; }
-  .relay-mock { width:min(100%,460px); display:grid; gap:8px; font:500 clamp(.62rem,1.3vw,.81rem)/1.35 var(--mono); color:#d7eade; }
-  .relay-mock-head { display:flex; align-items:center; gap:9px; font-weight:700; font-family:var(--sans); font-size:clamp(.9rem,2vw,1.25rem); }
-  .relay-mock-head svg { width:30px;height:30px;flex:none; }
-  .relay-mock-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .relay-mock-panel { min-width:0; border:1px solid rgba(166,240,203,.25); background:rgba(15,26,27,.78); border-radius:10px; padding:12px; }
-  .relay-mock-panel b { color:#a6f0cb; display:block; margin-bottom:5px; font-size:clamp(.67rem,1.4vw,.9rem); }
-  .relay-mock-panel span { display:block; color:#c3d7cd; }
-  .relay-mock-review { border:1px solid #a6f0cb80; color:#a6f0cb; border-radius:8px; background:#1c3329; padding:7px 10px; text-align:center; }
   /* Deck Lab: orbital logo on navy. */
   .bubble.deck-bubble .art { background: radial-gradient(circle at 50% 42%, #294a31, #07140c 75%); }
   .bubble.deck-bubble .deck-logo { width: 70%; height: 70%; filter: drop-shadow(0 0 8px rgba(130,255,164,.36)); }
@@ -172,22 +171,9 @@
   .decklab h3, .decklab .nums b { color: #a5cef1; }
   .decklab .project-links a:first-child { background: #a5cef1; color: #0b1a2c; }
   .decklab .media img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
-  .signal .media { background: radial-gradient(circle at 50% 20%, #1d3326, #07110c 80%); display: grid; place-items: center; padding: 18px; }
   .signal h3 { color: #c9ef89; }
   .signal .nums b { color: #c9ef89; }
-  .sig-mock { width: 100%; max-width: 420px; font: 500 clamp(.6rem, 1.15vw, .78rem)/1.3 var(--mono); color: #cfdccb; }
-  .sig-top { display: flex; justify-content: space-between; margin-bottom: 10px; }
-  .sig-brand { color: #c9ef89; font-weight: 700; } .sig-ip { color: #8fa597; }
-  .sig-chain { list-style: none; display: flex; gap: 3px; margin: 0 0 12px; padding: 0; }
-  .sig-chain li { flex: 1; height: 6px; overflow: hidden; color: transparent; border-radius: 3px; background: #0e1a13; position: relative; }
-  .sig-chain li::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #ff9f5a, #ff5f6d); animation: sigOn 6s infinite both; }
-  .card .sig-path { margin: -4px 0 12px; font-size: clamp(.52rem, .95vw, .66rem); color: #e9d3bf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sig-chain li:nth-child(2)::before { animation-delay: .5s } .sig-chain li:nth-child(3)::before { animation-delay: 1s } .sig-chain li:nth-child(4)::before { animation-delay: 1.5s } .sig-chain li:nth-child(5)::before { animation-delay: 2s } .sig-chain li:nth-child(6)::before { animation-delay: 2.5s }
   @keyframes sigOn { 0%, 4%, 100% { opacity: 0 } 10%, 85% { opacity: 1 } }
-  .sig-steps { list-style: none; margin: 0; padding: 0 0 0 10px; border-left: 2px solid #2c3a31; display: grid; gap: 7px; }
-  .sig-steps li { display: flex; align-items: center; gap: 8px; }
-  .sig-steps i { width: 8px; height: 8px; border-radius: 2px; flex: none; } .sig-steps .s2 { background: #f3d66b } .sig-steps .s3 { background: #ff9f5a } .sig-steps .s4 { background: #ff5f6d }
-  @media (prefers-reduced-motion: reduce) { .sig-chain li::before { animation: none; } }
   .project-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
   .card h3 + .project-links { margin: 12px 0 16px; }
   .project-links a { display: inline-flex; align-items: center; justify-content: center; padding: 9px 15px; border-radius: 99px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px var(--line); font-size: .83rem; font-weight: 700; transition: background .2s; }
@@ -448,27 +434,26 @@
           </div>
         </article>
         <article class="card glass relay rv" id="card-relay">
-          <div class="media" role="img" aria-label="Relay workspace: a fictional VPN ticket is matched to a runbook, and a human reviews the proposed response">
-            <div class="relay-mock">
-              <div class="relay-mock-head"><svg class="relay-card-logo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><rect x="22" y="22" width="76" height="76" rx="22" fill="#a6f0cb"/><path d="M43 38v28q0 7 7 7h30m-13-13 13 13-13 13" fill="none" stroke="#17382a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg> Relay <small style="margin-left:auto;color:#b9cdbe;font:600 .65rem var(--mono)">LOCAL-FIRST</small></div>
-              <div class="relay-mock-row">
-                <div class="relay-mock-panel"><b>HD-2403</b><span>VPN connected, internal site unavailable.</span></div>
-                <div class="relay-mock-panel"><b>KB-104</b><span>Source-backed troubleshooting plan.</span></div>
-              </div>
-              <div class="relay-mock-review">Evidence reviewed · No automatic actions</div>
-            </div>
-          </div>
+          <div class="media"><button type="button" class="zoom" aria-label="Enlarge: Relay with a ticket that says a laptop won't turn on, next to a plan with a question to ask and steps to follow"><img src="assets/relay/plan.jpg" width="1400" height="875" loading="lazy" decoding="async" alt="Relay with a ticket that says a laptop won't turn on, next to a plan with a question to ask and steps to follow"></button></div>
           <div class="body">
-            <p class="project-eyebrow">APPLIED AI · IT SUPPORT</p>
+            <p class="project-eyebrow">IT SUPPORT TOOL</p>
             <h3>Relay <small>LIVE DEMO</small></h3>
             <div class="project-links"><a href="/relay/">Try Relay</a><a href="https://github.com/x4b4/x4b4.github.io/tree/main/relay/source">View source</a></div>
-            <p class="project-lead">I wanted to explore how AI could help with everyday IT tickets, so I used AI to build and iterate on Relay. It turns fictional support requests into troubleshooting plans with runbook citations and an editable reply.</p>
+            <p class="project-lead">Relay helps you fix IT problems, even if you're new to IT. You give it a support ticket, and it finds the right guide and walks you through it one step at a time.</p>
+            <div class="peeks">
+              <figure><button type="button" class="zoom" aria-label="Enlarge: A finished step in Relay that says how to do it, what the result means, and that it fixed the problem"><img src="assets/relay/step.jpg" width="900" height="563" loading="lazy" decoding="async" alt="A finished step in Relay that says how to do it, what the result means, and that it fixed the problem"></button><figcaption>Each step tells you how to do it and what the result means.</figcaption></figure>
+              <figure><button type="button" class="zoom" aria-label="Enlarge: Relay saying every step is done, with a handoff note already written"><img src="assets/relay/handoff.jpg" width="900" height="563" loading="lazy" decoding="async" alt="Relay saying every step is done, with a handoff note already written"></button><figcaption>If nothing works, the handoff note is already written.</figcaption></figure>
+            </div>
             <ul class="proof">
-              <li><b>Local AI:</b> The desktop app can use Ollama to highlight approved steps and select a grounded follow-up question. Relay validates the model's choices and never executes commands or sends replies.</li>
-              <li><b>Workflow:</b> Try a fictional ticket in the browser, work from 18 runbooks, and save or restore a workspace for fresh review. The browser demo uses offline retrieval without a model.</li>
-              <li><b>Testing:</b> 44 Python tests, 78 cross-runtime parity cases, and a 40-case synthetic evaluation suite. No production accuracy claims.</li>
+              <li><b>Why I made it:</b> I wanted to explore how AI could help with everyday IT tickets, so I used AI to build and iterate on Relay.</li>
+              <li><b>What it does:</b> It gives you steps for Windows and Mac, keeps track of what you tried and writes the reply. Things like scams, outages and swollen batteries get handed off right away.</li>
+              <li><b>You're in charge:</b> Relay only gives advice. It never changes anything on a computer, and it never sends a reply for you.</li>
             </ul>
-            <div class="tech-tags"><span>Python</span><span>JavaScript</span><span>Ollama</span><span>Grounded retrieval</span></div>
+            <details class="technical"><summary>More technical details</summary>
+            <p>The website matches words in the ticket to the right guide and doesn't use an AI model. The desktop version can also use a local model through Ollama to highlight steps, but it can only pick from steps that are already in the guide. The same matching runs in Python and JavaScript, and I test that both give the same answer on 96 tickets. The tickets and company rules are made up.</p>
+            </details>
+            <div class="nums"><div><b>20</b><span>step-by-step guides</span></div><div><b>52</b><span>practice tickets tested</span></div><div><b>50</b><span>automated tests</span></div></div>
+            <div class="tech-tags"><span>Python</span><span>JavaScript</span><span>Ollama</span><span>Troubleshooting</span></div>
           </div>
         </article>
         <article class="card glass xz rv" id="card-xz">
@@ -483,31 +468,26 @@
           </div>
         </article>
         <article class="card glass signal rv" style="--d:.12s" id="card-signal">
-          <div class="media" aria-hidden="true">
-            <div class="sig-mock">
-              <div class="sig-top"><span class="sig-brand">✳ Signal</span><span class="sig-ip">203.0.113.42</span></div>
-              <ol class="sig-chain"><li>Recon</li><li>Discovery</li><li>Credential</li><li>Access</li><li>Priv Esc</li><li>Persist</li></ol>
-              <p class="sig-path">Recon → Discovery → Cred Access → Initial Access → Priv Esc → Persist</p>
-              <ul class="sig-steps">
-                <li><i class="s2"></i>Port sweep · 8 ports</li>
-                <li><i class="s3"></i>Web scan · /.env /.git</li>
-                <li><i class="s3"></i>Password spray · 6 accounts</li>
-                <li><i class="s4"></i>Login succeeded after 9 failures</li>
-                <li><i class="s4"></i>sudo · curl | useradd sysupdate</li>
-              </ul>
-            </div>
-          </div>
+          <div class="media"><button type="button" class="zoom" aria-label="Enlarge: Signal's short answer for a web server: this looks like a break-in, with what to do first and a button to show the proof"><img src="assets/signal/answer.jpg" width="1400" height="875" loading="lazy" decoding="async" alt="Signal's short answer for a web server: this looks like a break-in, with what to do first and a button to show the proof"></button></div>
           <div class="body">
-            <p class="project-eyebrow">CYBERSECURITY · LOG ANALYSIS</p>
+            <p class="project-eyebrow">CYBERSECURITY TOOL</p>
             <h3>Signal <small>LIVE DEMO</small></h3>
             <div class="project-links"><a href="https://x4b4.github.io/signal-log-investigator/">Try Signal</a><a href="https://github.com/x4b4/signal-log-investigator">View source</a></div>
-            <p class="project-lead">Signal is a tool I built to review security logs. It helps identify suspicious activity, connect related events and put together a report of what happened.</p>
-            <ul class="proof"><li><b>Evidence:</b> Every finding shows the log lines that triggered it, so you can see exactly why it was flagged.</li><li><b>Detections:</b> Signal parses logs in your browser and uses rules mapped to MITRE ATT&amp;CK.</li><li><b>AI:</b> You can optionally use Claude for a second opinion. Signal redacts the evidence and checks its citations, but you still decide what actually happened.</li></ul>
+            <p class="project-lead">Signal is a tool I built to review security logs. You paste in your logs, and it tells you in plain English if it looks like someone broke in, what they did and what to do first.</p>
+            <div class="peeks">
+              <figure><button type="button" class="zoom" aria-label="Enlarge: A Signal finding explained in plain English: after a run of wrong passwords, a login worked"><img src="assets/signal/proof.jpg" width="900" height="563" loading="lazy" decoding="async" alt="A Signal finding explained in plain English: after a run of wrong passwords, a login worked"></button><figcaption>It explains what it found and why it matters.</figcaption></figure>
+              <figure><button type="button" class="zoom" aria-label="Enlarge: Signal's list of log lines, each one written as a normal sentence"><img src="assets/signal/log-lines.jpg" width="900" height="563" loading="lazy" decoding="async" alt="Signal's list of log lines, each one written as a normal sentence"></button><figcaption>It turns log lines into sentences you can read.</figcaption></figure>
+            </div>
+            <ul class="proof">
+              <li><b>Why it helps:</b> Logs are hard to read, especially when you're starting out. Signal gives you the answer first and then shows you how it got there.</li>
+              <li><b>What it does:</b> It finds things like password guessing, puts them in order and gives you a list of what to do next. You can save it all as a report.</li>
+              <li><b>You can check it:</b> Every finding shows the exact log lines behind it, and you decide what's a real problem. Your logs stay in your browser unless you turn on the optional AI review.</li>
+            </ul>
             <details class="technical"><summary>More technical details</summary>
-            <p>Signal can read SSH, web, firewall, sudo, Windows, JSON identity, CloudTrail, Kubernetes audit and Linux auditd logs. It supports MITRE ATT&amp;CK detections, custom rules and Sigma imports and exports. It can link related activity from different IPs, compare events against a known-good baseline, run guided threat hunts and test detection rules in a lab. For each attack it also writes a plain-English account of what happened and a draft response plan. Everything apart from the optional Claude feature runs locally in your browser.</p>
+            <p>Signal can read SSH, web, firewall, sudo, Windows, JSON identity, CloudTrail, Kubernetes audit and Linux auditd logs. The Simple view gives you the answer. The Expert view adds MITRE ATT&amp;CK mapping, custom rules, Sigma imports and exports, guided threat hunts and a lab for testing rules. It can link activity from different IPs and compare it with logs from a normal day. You can also ask Claude for a second opinion. Signal hides private details first and checks what Claude says against the logs.</p>
             </details>
-            <div class="nums"><div><b>32</b><span>ATT&amp;CK detections</span></div><div><b>10</b><span>training scenarios</span></div><div><b>41</b><span>automated tests</span></div></div>
-            <div class="tech-tags"><span>JavaScript</span><span>MITRE ATT&amp;CK</span><span>Claude integration</span><span>Automated tests</span></div>
+            <div class="nums"><div><b>32</b><span>checks for attacks</span></div><div><b>10</b><span>practice cases</span></div><div><b>45</b><span>automated tests</span></div></div>
+            <div class="tech-tags"><span>JavaScript</span><span>Log analysis</span><span>MITRE ATT&amp;CK</span><span>Claude integration</span></div>
           </div>
         </article>
         <article class="card glass stride rv" id="card-stride">
@@ -621,6 +601,8 @@
   };
   const shots = [['sentinel-boss', 'Sentinel boss'], ['breach-cipher', 'CIPHER breach'], ['root-boss', 'ROOT boss'], ['lights-out', 'Lights-out floor'], ['worm-boss', 'THE WORM boss'], ['breach-trace-dodge', 'TRACE DODGE breach']];
   const lb = document.getElementById('lb'); lb.onclick = () => lb.close();
+  const enlarge = (src, alt, pixel) => { const im = lb.querySelector('img'); im.src = src; im.alt = alt; im.style.imageRendering = pixel ? '' : 'auto'; lb.showModal(); };
+  document.addEventListener('click', e => { const z = e.target.closest?.('.zoom'); if (z) { const im = z.querySelector('img'); enlarge(im.src, im.alt); } });
   const gallery = root => {
     root.innerHTML = `<div class="shots">${shots.map(([f, a], i) => `<img src="assets/ghost/${f}.png" alt="ECHO.EXE: ${a}" ${i ? 'loading="lazy"' : ''} decoding="async">`).join('')}</div>
       <div class="dots">${shots.map(([, a]) => `<button type="button" aria-label="${a}"></button>`).join('')}</div>`;
@@ -629,7 +611,7 @@
     const show = i => { cur = i; imgs.forEach((m, k) => m.classList.toggle('on', k === i)); dots.forEach((d, k) => d.classList.toggle('on', k === i)); };
     dots.forEach((d, i) => d.onclick = e => { e.stopPropagation(); show(i); });
     root.onpointerenter = () => hover = true; root.onpointerleave = () => hover = false;
-    root.querySelector('.shots').onclick = () => { lb.querySelector('img').src = imgs[cur].src; lb.showModal(); };
+    root.querySelector('.shots').onclick = () => enlarge(imgs[cur].src, imgs[cur].alt, true);
     show(0);
     if (reduce) return () => {};
     return visibleInterval(root, () => { if (!hover) show((cur + 1) % shots.length); }, 3800);

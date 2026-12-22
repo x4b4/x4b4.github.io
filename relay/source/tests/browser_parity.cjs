@@ -33,11 +33,15 @@ cases += [
  ("custom-17","Laptop freezes, but the user says the entire department is affected.","normal"),
  ("custom-18","My credentials were stolen. Call +1 218-555-0100.","urgent"),
  ("custom-19","Help.","normal"),
- ("custom-20","Something is urgent but no details provided.","urgent")
+ ("custom-20","Something is urgent but no details provided.","urgent"),
+ ("custom-21","Battery is swollen and I think there is a burning smell","normal"),
+ ("custom-22","Suspicious email and my laptop is smoking","normal"),
+ ("custom-23","Everyone says the internet is down and there is smoke coming from the router","normal"),
+ ("custom-24","it doesn't work","normal")
 ]
 print(json.dumps({"config":browser_config(),"cases":[{"id":i,"text":t,"urgency":u,"expected":generate(t,urgency=u)} for i,t,u in cases],"eval_cases":evaluation,"eval_expected":evaluate()}))
 `;
-const task=spawnSync(process.env.PYTHON||'python',['-c',script],{cwd:repo,encoding:'utf8'});
+const task=spawnSync(process.env.PYTHON||'python3',['-c',script],{cwd:repo,encoding:'utf8'});
 assert.equal(task.status,0,task.stderr);
 const data=JSON.parse(task.stdout), engine=createBrowserEngine(data.config);
 for(const c of data.cases) assert.deepEqual(engine.generate(c.text,c.urgency),c.expected,'Parity mismatch '+c.id);

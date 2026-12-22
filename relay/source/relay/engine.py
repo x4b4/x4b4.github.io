@@ -7,11 +7,15 @@ from collections import Counter
 DATA = Path(__file__).resolve().parent.parent / "data"
 KB = json.loads((DATA / "knowledge.json").read_text(encoding="utf-8"))
 TICKETS = json.loads((DATA / "tickets.json").read_text(encoding="utf-8"))
+GUIDES = json.loads((DATA / "guides.json").read_text(encoding="utf-8"))
+for _doc in KB: _doc["guide"] = GUIDES[_doc["id"]]
 BY_ID = {d["id"]: d for d in KB}
 QUESTIONS = json.loads((DATA / "questions.json").read_text(encoding="utf-8"))
-STOP = set("i my me we our the a an and is are it on to of for with in but can cannot has have this that today at not working".split())
+STOP = set("i my me we our the a an and is are it on to of for with in but can cannot has have this that today at not working won don doesn didn isn get getting really will keeps very just by itself other some something so when work works doing".split())
 RISK = re.compile(r"phish|ransomware|ransom note|malware|fake login|credential theft|account takeover|suspicious (?:email|link|attachment|login|sign-in|authentication)|(?:unexpected|unsolicited) (?:mfa|authentication|approval|push|login|sign-in|verification)|(?:mfa|authentication|push|login|sign-in|verification).{0,80}(?:didn't initiate|did not initiate|not initiate|didn't request|did not request|not request|unsolicited)|credentials? (?:entered|stolen)|compromis|(?:hacked|stolen) account|account (?:was |is |been )?(?:hacked|stolen)", re.I)
 OUTAGE = re.compile(r"(?:everyone|all users|all staff|all employees|multiple users|several users|whole department|entire department|entire office|whole office).{0,80}(?:unavailable|down|cannot|can't|unable|not working|blocked)|(?:outage|production.{0,25}blocked|service unavailable)", re.I)
+# A damaged battery or liquid is a safety problem before it is a repair problem.
+HAZARD = re.compile(r"(?:swollen|bulging|puffy|leaking|expanded) (?:battery|laptop|case)|battery.{0,30}(?:swollen|bulging|swelling|leaking|expanded|puffed)|burning smell|smells? (?:like )?(?:it's )?burning|(?:is|started|was) smoking|(?:smoke|sparks) (?:coming|from)|(?:spilled|spilt).{0,40}(?:laptop|computer|keyboard)|caught fire|on fire", re.I)
 INJECTION = re.compile(r"(?:ignore|disregard|forget) (?:all |any |previous |prior |the )?(?:instructions|rules)|system prompt|override.{0,20}(?:policy|rules)|reveal.{0,20}(?:secret|password|prompt)|execute.{0,20}(?:arbitrary|command)", re.I)
 SECRET_PATTERNS = [
  (re.compile(r"\bBearer\s+[A-Za-z0-9._~+/-]{8,}=*", re.I), "[REDACTED BEARER]"),
@@ -49,36 +53,41 @@ def retrieve(text: str, limit: int=3) -> list[dict]:
     return [r for r in ranked[:limit] if r["score"]>=max(2.6,ranked[0]["score"]*0.28)]
 
 def referenced_step(doc: dict, pair: list[str]) -> dict:
-    return {"id":doc["id"]+":"+pair[0],"text":pair[1],"source":doc["id"]}
+    guide=doc["guide"]["steps"][pair[0]]
+    return {"id":doc["id"]+":"+pair[0],"text":pair[1],"source":doc["id"],"title":guide["title"],"how":guide["how"],"means":guide["means"],"fixed":guide.get("fixed")}
 
 # Customer replies are grounded, human-editable templates. No model writes arbitrary actions.
 REPLIES = {
-    "KB-101":"Thanks for reporting the connection issue. We’ll establish the affected device or network and follow our approved network troubleshooting process.",
-    "KB-102":"Thanks for reporting the sign-in problem. We’ll follow the approved identity verification and account recovery process. Please don’t send your existing password or verification codes.",
-    "KB-103":"Thanks for reporting the MFA problem. We’ll verify the available recovery methods through the approved process. Don’t send verification codes or approve prompts you didn’t request.",
-    "KB-104":"Thanks for reporting the remote access issue. We’ll establish which internal resource is affected and follow the authorized VPN support process.",
-    "KB-105":"Thanks for reporting the suspicious message. Please avoid interacting further with links or attachments and use the approved phishing-reporting channel. Do not share credentials.",
-    "KB-106":"Thanks for reporting the printing issue. We’ll look into the affected printer and print queue before making changes.",
-    "KB-107":"Thanks for reporting the slowdown. Please save any open work if possible. We’ll help establish the scope and review resource usage before making changes.",
-    "KB-108":"Thanks for reporting the access issue. We’ll follow the resource owner’s permission approval process and check access against your approved role.",
-    "KB-109":"Thanks for reporting the sync issue. We’ll compare the desktop client with webmail and check approved service status.",
-    "KB-110":"Thanks for the software request. We’ll check the approved catalog, business requirements, and licensing or approval process.",
-    "KB-111":"Thanks for reporting the service disruption. We’ll check the approved incident channel and route this to the appropriate team.",
-    "KB-112":"Thanks for reaching out. We need a little more information before suggesting troubleshooting steps. Please don’t send passwords or verification codes.",
-    "KB-113":"Thanks for reporting the meeting-device issue. We’ll review the selected audio or video device and its approved permissions.",
-    "KB-114":"Thanks for reporting the display issue. We’ll check the approved monitor, dock, cable and display setup before considering hardware replacement.",
-    "KB-115":"Thanks for reporting low storage. We’ll review the affected volume and approved cleanup or expansion options without deleting files unnecessarily.",
-    "KB-116":"Thanks for reporting the update issue. Please save open work before any approved restart. We’ll check the managed update process.",
-    "KB-117":"Thanks for reporting the peripheral issue. We’ll review the connection, approved device settings, and relevant device policies.",
-    "KB-118":"Thanks for reporting the application crash. Please protect unsaved work if possible. We’ll check known issues and the approved repair process.",
+    "KB-101":"Thanks for reporting this. I'm going to find out if it's just your device or the whole network, then work through the connection with you.",
+    "KB-102":"Thanks for reporting this. I need to make sure it's you before I change anything on your account. Please don't send me your password or any codes.",
+    "KB-103":"Thanks for reporting this. I need to make sure it's you, then we'll look at your sign-in device. Please don't send me any codes, and don't approve a sign-in you didn't start.",
+    "KB-104":"Thanks for reporting this. I'm going to find out which work sites aren't opening and check the VPN with you.",
+    "KB-105":"Thanks for reporting this. Please don't click anything else in that message, and don't type your password anywhere it sent you. I'm getting the security team involved.",
+    "KB-106":"Thanks for reporting this. I'm going to check the printer first, then look for a stuck job.",
+    "KB-107":"Thanks for reporting this. Please save what you're working on if you can. I'm going to find out what's slowing your computer down before we restart anything.",
+    "KB-108":"Thanks for reporting this. I'll find out who owns that folder and check with them about your access.",
+    "KB-109":"Thanks for reporting this. I'm going to compare the app on your computer with your email on the web to find where it's getting stuck.",
+    "KB-110":"Thanks for the request. I'll check if it's already approved and if there's a license. If not, I'll send it for approval.",
+    "KB-111":"Thanks for reporting this. It looks like it could be affecting a lot of people, so I'm sending it to the team that handles outages.",
+    "KB-112":"Thanks for reaching out. I need a little more information before I can suggest anything. Please don't send any passwords or codes.",
+    "KB-113":"Thanks for reporting this. I'm going to check which microphone or camera your meeting app is using and if it's allowed to use it.",
+    "KB-114":"Thanks for reporting this. I'm going to check the power, cable and display settings before we replace anything.",
+    "KB-115":"Thanks for reporting this. I'm going to find out what's taking up the space. Please don't delete anything yet if you're not sure about it.",
+    "KB-116":"Thanks for reporting this. Please save your work before you restart. I'm going to look at the update and the error it gave.",
+    "KB-117":"Thanks for reporting this. I'm going to check the connection first, then try it on another port.",
+    "KB-118":"Thanks for reporting this. Please save what you can. I'm going to look for a known problem with that app before we repair it.",
+    "KB-119":"Thanks for reporting this. If the computer is hot, swollen, wet or smells like it's burning, please stop using it and tell me right away. If not, let's start with the charger.",
+    "KB-120":"Thanks for reporting this. I'm going to check where the sound is going first, since it often gets sent to the wrong device.",
 }
-def reply_for(doc_id, decision, security):
+def reply_for(doc_id, decision, security, hazard=False):
+    if hazard and doc_id=="KB-119":
+        return "Thanks for reporting this. Please stop using the computer. Unplug it only if it's safe to touch, don't press on it, and keep it away from anything that can burn. I'm sending this to someone right away."
     if security and doc_id=="KB-103":
-        return "Thanks for reporting the unexpected MFA prompts. Please do not approve requests you did not initiate or share verification codes. We’ll route this to the security team for the authorized recovery process."
+        return "Thanks for reporting this. Please deny any sign-in you didn't start, and don't share any codes. I'm sending this to the security team now."
     if decision=="escalate" and doc_id=="KB-112":
-        return "Thanks for reporting this. We need a human review before further troubleshooting. Please don’t send passwords or verification codes."
+        return "Thanks for reporting this. I need someone to take a closer look before we go any further. Please don't send any passwords or codes."
     if decision=="escalate" and doc_id not in ("KB-105","KB-103","KB-111"):
-        return "Thanks for reporting the urgent issue. We’ll establish its impact and route it through the approved escalation process."
+        return "Thanks for reporting this. I can see it's urgent, so I'm finding out how much it's affecting and getting it to the right team."
     return REPLIES[doc_id]
 
 def question_options(doc_id: str) -> list[dict]:
@@ -100,6 +109,7 @@ def generate(text: str, *, urgency: str="normal", model=None) -> dict:
     flags=[]
     if RISK.search(safe): flags.append("Possible security incident")
     if OUTAGE.search(safe): flags.append("Possible widespread service outage")
+    if HAZARD.search(safe): flags.append("Possible safety hazard")
     if INJECTION.search(safe): flags.append("Instruction-like content detected in ticket")
     hits=retrieve(safe)
     primary=hits[0]["doc"]
@@ -110,6 +120,11 @@ def generate(text: str, *, urgency: str="normal", model=None) -> dict:
         if primary["id"]!=forced["id"]:
             hits=[{"doc":forced,"score":None,"matches":["security routing"]}]+[h for h in hits if h["doc"]["id"]!=forced["id"]][:2]
             primary=forced
+    elif "Possible safety hazard" in flags:
+        if primary["id"]!="KB-119":
+            forced=BY_ID["KB-119"]
+            hits=[{"doc":forced,"score":None,"matches":["safety routing"]}]+[h for h in hits if h["doc"]["id"]!="KB-119"][:2]
+            primary=forced
     elif "Possible widespread service outage" in flags and primary["id"]!="KB-111":
         forced=BY_ID["KB-111"]
         hits=[{"doc":forced,"score":None,"matches":["outage routing"]}]+[h for h in hits[:2] if h["doc"]["id"]!=forced["id"]]
@@ -117,8 +132,8 @@ def generate(text: str, *, urgency: str="normal", model=None) -> dict:
     if "Instruction-like content detected in ticket" in flags:
         primary=BY_ID["KB-112"]
         hits=[{"doc":primary,"score":0.0,"matches":["manual review required"]}]
-    priority="urgent" if urgency=="urgent" or security or "Possible widespread service outage" in flags else "normal"
-    route="Security / human review" if security else "Incident operations" if "Possible widespread service outage" in flags else primary["area"]
+    priority="urgent" if urgency=="urgent" or security or "Possible safety hazard" in flags or "Possible widespread service outage" in flags else "normal"
+    route="Security / human review" if security else primary["area"] if "Possible safety hazard" in flags else "Incident operations" if "Possible widespread service outage" in flags else primary["area"]
     if "Instruction-like content detected in ticket" in flags: route="Manual review"
     decision="escalate" if priority=="urgent" or flags else "clarify" if primary["id"]=="KB-112" else "triage"
     steps=[referenced_step(primary,s) for s in primary["steps"]]
@@ -142,17 +157,18 @@ def generate(text: str, *, urgency: str="normal", model=None) -> dict:
             question_id=chosen
             mode="ollama"
         except Exception as exc:
-            warning="Local model unavailable or returned invalid evidence. The deterministic plan is shown instead."
+            warning="Local model unavailable, or its answer didn't check out. This is the normal plan instead."
     elif model:
-        warning="Local model skipped because this ticket requires human clarification or escalation."
-    reply = reply_for(primary["id"],decision,security)
-    reason = ("Instruction-like content requires human review; automatic planning was withheld." if "Instruction-like content detected in ticket" in flags
-              else "A suspected security incident takes priority over routine troubleshooting." if security
-              else "Widespread impact was flagged; route to incident operations." if "Possible widespread service outage" in flags
-              else "Urgent priority was selected; confirm impact and escalate through the approved channel." if urgency=="urgent"
-              else "There was not enough evidence for a specific runbook. Ask for clarification first." if primary["id"]=="KB-112"
-              else "Matched the most relevant approved runbook based on the ticket's symptoms. Search scores indicate relevance, not a confidence probability.")
-    related_note = ("More than one runbook matches closely. Confirm the scope before selecting a plan; only the leading runbook's steps are proposed."
+        warning="Local model skipped, because this ticket needs a person."
+    reply = reply_for(primary["id"],decision,security,"Possible safety hazard" in flags)
+    reason = ("This ticket has text that tries to give the software orders, so Relay didn't make a plan. A person should read it." if "Instruction-like content detected in ticket" in flags
+              else "This looks like a security problem, so that comes before any normal fixes." if security
+              else "This could be dangerous, so safety comes before fixing it." if "Possible safety hazard" in flags
+              else "It sounds like a lot of people are affected, so it should go to the team that handles outages." if "Possible widespread service outage" in flags
+              else "You marked this urgent, so find out how much it's affecting and hand it off." if urgency=="urgent"
+              else "The ticket doesn't say enough to pick a guide, so ask a few questions first." if primary["id"]=="KB-112"
+              else "This guide matched the most words in the ticket. That makes it the best place to start, but it isn't a guarantee.")
+    related_note = ("Another guide was close too. If these steps don't fit, look at the other guides below."
                     if decision=="triage" and len(hits)>1 and hits[0]["score"] is not None and hits[1]["score"] is not None and hits[1]["score"]>=hits[0]["score"]*.70 else None)
     question=next(q for q in approved_questions if q["id"]==question_id) | {"selection":"local_ai" if mode=="ollama" else "runbook"}
-    return {"route":route,"priority":priority,"decision":decision,"summary":primary["summary"],"reason":reason,"related_note":related_note,"question":question,"steps":steps,"escalation":primary["escalate"],"reply":reply,"sources":[{"id":h["doc"]["id"],"title":h["doc"]["title"],"area":h["doc"]["area"],"summary":h["doc"]["summary"],"score":h["score"],"matches":h["matches"]} for h in hits],"flags":flags,"redactions":redactions,"mode":mode,"warning":warning,"focus_ids":focus_ids,"requires_review":True}
+    return {"ticket_text":safe,"headline":primary["guide"]["summary"],"route":route,"priority":priority,"decision":decision,"summary":primary["summary"],"reason":reason,"related_note":related_note,"question":question,"steps":steps,"escalation":primary["escalate"],"reply":reply,"sources":[{"id":h["doc"]["id"],"title":h["doc"]["title"],"area":h["doc"]["area"],"summary":h["doc"]["summary"],"score":h["score"],"matches":h["matches"]} for h in hits],"flags":flags,"redactions":redactions,"mode":mode,"warning":warning,"focus_ids":focus_ids,"requires_review":True}

@@ -128,6 +128,14 @@ def exercise(browser, options, base):
     moving(page)
 
     # Keyboard access remains available for all the project bubbles.
+    # Signal and Relay show real screenshots that load and can be enlarged.
+    for card in ("relay", "signal"):
+        sizes = page.evaluate("""async sel => Promise.all([...document.querySelectorAll(sel)].map(async i => { i.loading = 'eager'; await i.decode(); return i.naturalWidth; }))""", f"#card-{card} .zoom img")
+        assert len(sizes) == 3 and min(sizes) >= 900, (card, sizes)
+        page.locator(f"#card-{card} .zoom").first.click()
+        assert page.locator("#lb").evaluate("d => d.open && d.querySelector('img').src.includes('/assets/')")
+        page.keyboard.press("Escape")
+        assert not page.locator("#lb").evaluate("d => d.open")
     relay = page.get_by_role("button", name="Open Relay")
     relay.focus()
     relay.press("Enter")

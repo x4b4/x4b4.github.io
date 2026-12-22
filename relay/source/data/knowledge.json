@@ -15,7 +15,10 @@
       "gateway",
       "ip address",
       "can't connect",
-      "no internet"
+      "no internet",
+      "internet is down",
+      "no wifi",
+      "websites"
     ],
     "summary": "Determine whether a connectivity problem is local or affecting multiple users before changing settings.",
     "steps": [
@@ -36,7 +39,7 @@
         "If the gateway responds but names fail, check DNS resolution and escalate persistent failures."
       ]
     ],
-    "escalate": "Escalate to network operations if multiple users are affected, the gateway is unreachable, or the issue persists."
+    "escalate": "Pass it to the network team if more than one person is affected, the gateway doesn't answer, or these steps didn't fix it."
   },
   {
     "id": "KB-102",
@@ -50,7 +53,14 @@
       "login",
       "invalid credentials",
       "account",
-      "authentication"
+      "authentication",
+      "forgot my password",
+      "forgot password",
+      "reset my password",
+      "password expired",
+      "can't log in",
+      "can't sign in",
+      "log in"
     ],
     "summary": "Verify identity using the organization's approved process before any account recovery. Never ask for an existing password.",
     "steps": [
@@ -71,7 +81,7 @@
         "Ask the user to confirm they can sign in; avoid requesting passwords or verification codes."
       ]
     ],
-    "escalate": "Escalate suspicious lockouts, repeated unsolicited MFA prompts, or failed identity verification to security."
+    "escalate": "Pass it to security if they can't prove who they are, or if they weren't the one typing the wrong password."
   },
   {
     "id": "KB-103",
@@ -107,7 +117,7 @@
         "Use the organization's approved MFA recovery and re-enrollment workflow."
       ]
     ],
-    "escalate": "Escalate unsolicited prompts, missing recovery methods, or unverified identity to the identity/security team."
+    "escalate": "Pass it to security if they got prompts they didn't start, have no backup method, or can't prove who they are."
   },
   {
     "id": "KB-104",
@@ -141,7 +151,7 @@
         "Verify the expected access policy; don't bypass VPN or access controls."
       ]
     ],
-    "escalate": "Escalate routing, authorization, or reproducible internal-DNS problems to network operations."
+    "escalate": "Pass it to the network team if the site's name isn't found, coworkers have the same problem, or they should have access but don't."
   },
   {
     "id": "KB-105",
@@ -177,7 +187,7 @@
         "Notify the security team promptly; follow its authorized containment instructions."
       ]
     ],
-    "escalate": "Escalate immediately if any credentials were entered, files were executed, or compromise is suspected."
+    "escalate": "Pass it to security right away. It's most urgent if they typed a password, opened a file, or something strange started happening."
   },
   {
     "id": "KB-106",
@@ -189,7 +199,11 @@
       "print queue",
       "offline printer",
       "paper jam",
-      "spooler"
+      "spooler",
+      "won't print",
+      "can't print",
+      "nothing prints",
+      "print"
     ],
     "summary": "Start with printer availability and queue status; avoid deleting another user's jobs without approval.",
     "steps": [
@@ -210,7 +224,7 @@
         "Send an approved test page after resolving the visible issue."
       ]
     ],
-    "escalate": "Escalate recurring spooler, driver or print-server issues to desktop support."
+    "escalate": "Pass it to desktop support if jobs keep getting stuck or nobody can print."
   },
   {
     "id": "KB-107",
@@ -225,7 +239,9 @@
       "disk",
       "performance",
       "unresponsive",
-      "not responding"
+      "not responding",
+      "frozen",
+      "lagging"
     ],
     "summary": "Collect symptoms and resource usage before ending processes or restarting, and protect unsaved work.",
     "steps": [
@@ -246,7 +262,7 @@
         "Check relevant recent updates or known incidents; document repeatable symptoms."
       ]
     ],
-    "escalate": "Escalate persistent high resource use, suspected malware, storage errors, or business-critical outages."
+    "escalate": "Pass it on if it stays slow after a restart, you see disk errors, or a program you don't recognize is using everything."
   },
   {
     "id": "KB-108",
@@ -260,7 +276,9 @@
       "file share",
       "sharepoint",
       "network drive",
-      "authorization"
+      "authorization",
+      "can't open folder",
+      "don't have permission"
     ],
     "summary": "Troubleshoot access without granting rights beyond authorized role requirements.",
     "steps": [
@@ -281,7 +299,7 @@
         "After authorized access is restored, verify the user can open only the intended resource."
       ]
     ],
-    "escalate": "Escalate missing approvals, unexpected access changes or potentially excessive permissions to the resource owner/security."
+    "escalate": "Pass it to the folder's owner for approval, or to security if someone has access they shouldn't."
   },
   {
     "id": "KB-109",
@@ -295,7 +313,8 @@
       "sync",
       "synchronizing",
       "mailbox",
-      "messages not arriving"
+      "messages not arriving",
+      "emails"
     ],
     "summary": "Distinguish service availability, connectivity and local client issues.",
     "steps": [
@@ -316,7 +335,7 @@
         "Confirm new messages or calendar items appear after the issue is resolved."
       ]
     ],
-    "escalate": "Escalate tenant-wide issues or reproducible client failure to the messaging support team."
+    "escalate": "Pass it to the email team if it's down for other people too, or the app still won't update."
   },
   {
     "id": "KB-110",
@@ -350,7 +369,7 @@
         "Confirm the approved installation works and document the version."
       ]
     ],
-    "escalate": "Escalate unapproved or security-sensitive software to the application owner and security team."
+    "escalate": "Pass it to security and the app's owner if the software isn't approved or needs admin rights."
   },
   {
     "id": "KB-111",
@@ -386,7 +405,7 @@
         "Create or link an incident and communicate status through approved channels."
       ]
     ],
-    "escalate": "Escalate widespread or business-critical disruption to incident response operations."
+    "escalate": "Pass it to the team that handles outages now. Don't wait until you've done every step."
   },
   {
     "id": "KB-112",
@@ -414,7 +433,7 @@
         "Route the ticket to the appropriate team once its scope becomes clear."
       ]
     ],
-    "escalate": "Escalate urgent business impact or security concerns; otherwise await clarification."
+    "escalate": "Pass it on if it's urgent or might be a security problem. If not, wait for more details."
   },
   {
     "id": "KB-113",
@@ -431,7 +450,9 @@
       "headset",
       "speaker",
       "teams meeting",
-      "zoom meeting"
+      "zoom meeting",
+      "can't hear me",
+      "camera not working"
     ],
     "summary": "Distinguish meeting-app selection, operating-system permissions, device connection and wider service issues.",
     "steps": [
@@ -452,7 +473,7 @@
         "Use the application’s approved test call or device preview and record the result."
       ]
     ],
-    "escalate": "Escalate persistent device failure, policy restrictions, or widespread meeting-service disruption to desktop or collaboration support."
+    "escalate": "Pass it to desktop support if it doesn't work in any app, or a company setting is blocking it."
   },
   {
     "id": "KB-114",
@@ -467,7 +488,8 @@
       "displayport",
       "dock",
       "docking station",
-      "display resolution"
+      "display resolution",
+      "second screen"
     ],
     "summary": "Check external display power, cables, input selection and approved display configuration before considering hardware replacement.",
     "steps": [
@@ -488,7 +510,7 @@
         "If available, use a known-good approved cable or monitor to isolate the affected component."
       ]
     ],
-    "escalate": "Escalate suspected hardware failure, managed dock firmware issues, or persistent display detection problems."
+    "escalate": "Pass it to desktop support if the monitor, dock or port looks broken."
   },
   {
     "id": "KB-115",
@@ -524,7 +546,7 @@
         "Follow the organization’s approved cleanup or storage-expansion process and verify available space afterward."
       ]
     ],
-    "escalate": "Escalate system-volume exhaustion, failed backups, storage errors, or an unclear retention policy to desktop/storage support."
+    "escalate": "Pass it on if it fills up again, backups are failing, or nobody knows what's safe to delete."
   },
   {
     "id": "KB-116",
@@ -560,7 +582,7 @@
         "Follow the approved retry or restart process only when permitted, then verify update status."
       ]
     ],
-    "escalate": "Escalate repeated failures, update loops, managed-policy conflicts, or business-critical impact to endpoint support."
+    "escalate": "Pass it on if it fails twice with the same error, or the computer keeps restarting."
   },
   {
     "id": "KB-117",
@@ -597,7 +619,7 @@
         "Test with an approved known-good peripheral or port if available, and document the result."
       ]
     ],
-    "escalate": "Escalate damaged ports, unapproved devices, or repeated recognition failures to desktop support."
+    "escalate": "Pass it to desktop support if a port is damaged, the device is blocked, or it won't work on any computer."
   },
   {
     "id": "KB-118",
@@ -613,7 +635,8 @@
       "crash",
       "crashing",
       "error code",
-      "fails to launch"
+      "fails to launch",
+      "won't open"
     ],
     "summary": "Isolate a reproducible application problem without losing unsaved data or making unapproved software changes.",
     "steps": [
@@ -634,6 +657,82 @@
         "Follow an approved repair or update workflow only after confirming scope and authorization."
       ]
     ],
-    "escalate": "Escalate reproducible application crashes, data loss, unmanaged software, or critical business impact."
+    "escalate": "Pass it on if it still crashes after an update and repair, or if work was lost."
+  },
+  {
+    "id": "KB-119",
+    "title": "Computer will not turn on or charge",
+    "area": "Workstation",
+    "tags": [
+      "won't turn on",
+      "won't boot",
+      "no power",
+      "not charging",
+      "won't charge",
+      "charger",
+      "battery",
+      "black screen",
+      "screen is black",
+      "power button",
+      "swollen battery",
+      "dead"
+    ],
+    "summary": "Check for a battery hazard first, then isolate charger, power and display faults before repair.",
+    "steps": [
+      [
+        "safety",
+        "Check for swelling, heat, burning smell or liquid, and stop using the device if any are present."
+      ],
+      [
+        "power",
+        "Verify the outlet, approved charger, cable and charging indicator."
+      ],
+      [
+        "reset",
+        "Disconnect peripherals and perform a forced power-off, then start the device."
+      ],
+      [
+        "display",
+        "Check for signs of power and test an external display to separate a screen fault from a power fault."
+      ]
+    ],
+    "escalate": "Pass it on right away if the battery is swollen, something smells burnt, or it got wet. If it shows no sign of life after these steps, it needs a repair."
+  },
+  {
+    "id": "KB-120",
+    "title": "No sound from speakers or headphones",
+    "area": "Workstation",
+    "tags": [
+      "no sound",
+      "no audio",
+      "can't hear",
+      "sound not working",
+      "audio not working",
+      "speakers",
+      "headphones",
+      "earbuds",
+      "volume",
+      "muted sound"
+    ],
+    "summary": "Separate a single silent app from the wrong output, a loose connection or a failed audio device.",
+    "steps": [
+      [
+        "scope",
+        "Determine whether sound is missing in one application or everywhere."
+      ],
+      [
+        "output",
+        "Check volume, mute and the selected output device."
+      ],
+      [
+        "connection",
+        "Reconnect wired or Bluetooth audio and test the built-in speakers."
+      ],
+      [
+        "test",
+        "After saving work, restart and play a test sound."
+      ]
+    ],
+    "escalate": "Pass it to desktop support if there's still no sound from anything after a restart."
   }
 ]

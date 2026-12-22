@@ -18,19 +18,23 @@ Relay uses a small synthetic knowledge corpus, deterministic lexical retrieval, 
 | 4: Product demo | Static precomputed sample-only preview was not representative of a working app. | Implemented a dependency-free browser planner with shared safety configuration; free-form fictional tickets and real browser evaluation. 56 complete-output cross-runtime parity cases and UI harness passed. |
 | 5: Quality | Long reference lists, review friction, mobile navigation, and status race conditions could reduce trust. | Search runbooks, filter/rerun benchmark, mobile focus and keyboard shortcut, prevent blank reviewed replies and stale models, validate asynchronous isolation, document tradeoffs. Full regression suite passed. |
 
+## Version 1.5: made for beginners
+
+The older version told you what to check but not how. I rewrote every step to say how to do it and what the result tells you, added the "This fixed it" button and the automatic handoff note, added guides for no sound and computers that won't turn on, made it understand everyday wording better, and added a safety rule for swollen batteries, smoke and spills.
+
 ## 90-second interview demo
 
-1. Enter a custom fictional ticket: “I connected to the VPN, but our internal site won't load while public websites work.” Analyze and point out KB-104, the reason, and its cited steps.
-2. Check an example step, add a fictional note, and edit the reply. Show that export remains disabled until review. Export Markdown or JSON; nothing is sent.
+1. Enter a custom fictional ticket: “I connected to the VPN, but our internal site won't load while public websites work.” Get a plan and point out KB-104, the reason, and its cited steps.
+2. Check off a step and point out how it explains what to do and what the result means. Press "This fixed it" and show the closing reply, or finish every step to show the handoff note. Copying a reply stays off until you approve it.
 3. Switch to an unexpected MFA sample. Explain why safety routing takes priority and why the model is skipped.
-4. Open the Evaluation lab. Explain the authored synthetic test cases, retrieval metrics and what 78 complete-output cross-runtime parity cases establish—and what they don't.
+4. Open Test results. Explain the authored synthetic test cases, retrieval metrics and what 96 complete-output cross-runtime parity cases establish—and what they don't.
 5. If local Ollama is available, run the desktop app and choose a local model. Show its validated focus selections and curated clarification question; preserve the sequence and explain the fallback. The web demo is offline rules, not an LLM.
 
 ## Portfolio highlights and limitations
 
 - **Product design:** moved from a dense prototype to a task-focused, progressive layout with a browsable queue and case workspace.
 - **Engineering:** state isolation, structured outputs, allowlisted evidence, two matching execution paths, repeatable evaluation, local-only transport and failure recovery.
-- **Testing:** 44 Python tests, 78 full-output cross-runtime cases, UI workflow and delayed-result regression checks. Synthetic benchmark is not independent validation or a production quality claim.
+- **Testing:** 50 Python tests, 96 full-output cross-runtime cases, UI workflow and delayed-result regression checks. Synthetic benchmark is not independent validation or a production quality claim.
 - **Ownership and review:** the app is AI-assisted work. A candidate should run it, read the code, verify the architecture, and explain what they learned before making claims in an interview.
 - **Real-world limits:** the corpus is fictional. A real deployment needs approved policies, audit/security controls, independent redacted evaluations, more robust privacy protections, and measured local-model quality/latency. No native GUI or real Ollama execution was verified during the build.
 

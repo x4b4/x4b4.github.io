@@ -8,7 +8,7 @@ function createBrowserEngine(config) {
   const kb = config.knowledge;
   const byId = Object.fromEntries(kb.map(d => [d.id, d]));
   const regex = rule => new RegExp(rule.pattern, rule.flags);
-  const risk = regex(config.risk), outage = regex(config.outage), injection = regex(config.injection);
+  const risk = regex(config.risk), outage = regex(config.outage), injection = regex(config.injection), hazardous = regex(config.hazard);
   function terms(text) {
     return (text.toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => w.length > 1 && !stop.has(w));
   }
@@ -36,7 +36,8 @@ function createBrowserEngine(config) {
     if (!found.length || found[0].score < 2.6) return [{ doc: byId['KB-112'], score: 0, matches: [] }];
     return found.slice(0, limit).filter(r => r.score >= Math.max(2.6, found[0].score * .28));
   }
-  function replyFor(id, decision, security) {
+  function replyFor(id, decision, security, hazard) {
+    if (hazard && id === 'KB-119') return config.special_replies.hazard;
     if (security && id === 'KB-103') return config.special_replies.security_mfa;
     if (decision === 'escalate' && id === 'KB-112') return config.special_replies.manual;
     if (decision === 'escalate' && !['KB-105', 'KB-103', 'KB-111'].includes(id)) return config.special_replies.urgent;
@@ -53,9 +54,10 @@ function createBrowserEngine(config) {
     if (!['normal', 'urgent'].includes(urgency)) throw Error('Select normal or urgent priority.');
     const [safe, redactions] = redact(text.trim());
     const flags = [];
-    const security = risk.test(safe), widespread = outage.test(safe), injected = injection.test(safe);
+    const security = risk.test(safe), widespread = outage.test(safe), injected = injection.test(safe), hazard = hazardous.test(safe);
     if (security) flags.push('Possible security incident');
     if (widespread) flags.push('Possible widespread service outage');
+    if (hazard) flags.push('Possible safety hazard');
     if (injected) flags.push('Instruction-like content detected in ticket');
     let hits = retrieve(safe), primary = hits[0].doc;
     if (security) {
@@ -63,6 +65,11 @@ function createBrowserEngine(config) {
       if (primary.id !== id) {
         primary = byId[id];
         hits = [{ doc: primary, score: null, matches: ['security routing'] }, ...hits.filter(h => h.doc.id !== id).slice(0, 2)];
+      }
+    } else if (hazard) {
+      if (primary.id !== 'KB-119') {
+        primary = byId['KB-119'];
+        hits = [{ doc: primary, score: null, matches: ['safety routing'] }, ...hits.filter(h => h.doc.id !== 'KB-119').slice(0, 2)];
       }
     } else if (widespread && primary.id !== 'KB-111') {
       primary = byId['KB-111'];
@@ -72,19 +79,20 @@ function createBrowserEngine(config) {
       primary = byId['KB-112'];
       hits = [{ doc: primary, score: 0, matches: ['manual review required'] }];
     }
-    const priority = urgency === 'urgent' || security || widespread ? 'urgent' : 'normal';
-    const route = injected ? 'Manual review' : security ? 'Security / human review' : widespread ? 'Incident operations' : primary.area;
+    const priority = urgency === 'urgent' || security || hazard || widespread ? 'urgent' : 'normal';
+    const route = injected ? 'Manual review' : security ? 'Security / human review' : hazard ? primary.area : widespread ? 'Incident operations' : primary.area;
     const decision = priority === 'urgent' || flags.length ? 'escalate' : primary.id === 'KB-112' ? 'clarify' : 'triage';
-    const reason = injected ? 'Instruction-like content requires human review; automatic planning was withheld.'
-      : security ? 'A suspected security incident takes priority over routine troubleshooting.'
-      : widespread ? 'Widespread impact was flagged; route to incident operations.'
-      : urgency === 'urgent' ? 'Urgent priority was selected; confirm impact and escalate through the approved channel.'
-      : primary.id === 'KB-112' ? 'There was not enough evidence for a specific runbook. Ask for clarification first.'
-      : "Matched the most relevant approved runbook based on the ticket's symptoms. Search scores indicate relevance, not a confidence probability.";
-    const related_note=decision==='triage'&&hits.length>1&&hits[0].score!==null&&hits[1].score!==null&&hits[1].score>=hits[0].score*.70?"More than one runbook matches closely. Confirm the scope before selecting a plan; only the leading runbook's steps are proposed.":null;
-    const steps = primary.steps.map(pair => ({ id: primary.id + ':' + pair[0], text: pair[1], source: primary.id }));
-    return { route, priority, decision, summary: primary.summary, reason, related_note, question:questionFor(primary.id,safe), steps, escalation: primary.escalate,
-      reply: replyFor(primary.id, decision, security), sources: hits.map(h => ({ id: h.doc.id, title: h.doc.title, area: h.doc.area, summary: h.doc.summary, score: h.score, matches: h.matches })),
+    const reason = injected ? "This ticket has text that tries to give the software orders, so Relay didn't make a plan. A person should read it."
+      : security ? 'This looks like a security problem, so that comes before any normal fixes.'
+      : hazard ? 'This could be dangerous, so safety comes before fixing it.'
+      : widespread ? 'It sounds like a lot of people are affected, so it should go to the team that handles outages.'
+      : urgency === 'urgent' ? "You marked this urgent, so find out how much it's affecting and hand it off."
+      : primary.id === 'KB-112' ? "The ticket doesn't say enough to pick a guide, so ask a few questions first."
+      : "This guide matched the most words in the ticket. That makes it the best place to start, but it isn't a guarantee.";
+    const related_note=decision==='triage'&&hits.length>1&&hits[0].score!==null&&hits[1].score!==null&&hits[1].score>=hits[0].score*.70?"Another guide was close too. If these steps don't fit, look at the other guides below.":null;
+    const steps = primary.steps.map(pair => ({ id: primary.id + ':' + pair[0], text: pair[1], source: primary.id, title: primary.guide.steps[pair[0]].title, how: primary.guide.steps[pair[0]].how, means: primary.guide.steps[pair[0]].means, fixed: primary.guide.steps[pair[0]].fixed ?? null }));
+    return { ticket_text: safe, headline: primary.guide.summary, route, priority, decision, summary: primary.summary, reason, related_note, question:questionFor(primary.id,safe), steps, escalation: primary.escalate,
+      reply: replyFor(primary.id, decision, security, hazard), sources: hits.map(h => ({ id: h.doc.id, title: h.doc.title, area: h.doc.area, summary: h.doc.summary, score: h.score, matches: h.matches })),
       flags, redactions, mode: 'offline', warning: null, focus_ids: [], requires_review: true };
   }
   function evaluate(cases) {

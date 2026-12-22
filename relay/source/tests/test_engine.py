@@ -98,4 +98,33 @@ class RetrievalTests(unittest.TestCase):
         r=generate("Help.",model=lambda *a:called.append(a))
         self.assertFalse(called);self.assertEqual(r["decision"],"clarify")
 
+class BeginnerTests(unittest.TestCase):
+    def test_every_step_says_how_and_what_it_means(self):
+        from relay.engine import KB
+        for d in KB:
+            for key,_ in d["steps"]:
+                g=d["guide"]["steps"][key]
+                with self.subTest(step=d["id"]+":"+key):
+                    self.assertTrue(g["title"]);self.assertGreater(len(g["how"]),20);self.assertGreater(len(g["means"]),15)
+    def test_routine_guides_have_a_step_that_can_fix_it(self):
+        from relay.engine import KB
+        for d in KB:
+            if d["id"] not in ("KB-105","KB-111","KB-112"):
+                self.assertTrue(any(s.get("fixed") for s in d["guide"]["steps"].values()),d["id"])
+    def test_everyday_wording_finds_the_guide(self):
+        for text,expected in [("forgot my password","KB-102"),("computer won't turn on","KB-119"),("screen is black","KB-119"),("no sound","KB-120"),("my mouse stopped working","KB-117"),("excel keeps crashing","KB-118"),("internet is down","KB-101"),("disk is full","KB-115"),("can't open the shared folder","KB-108")]:
+            with self.subTest(text=text):self.assertEqual(generate(text)["sources"][0]["id"],expected)
+    def test_vague_tickets_ask_first(self):
+        for text in ["It stopped working. Help.","it doesn't work","it won't work","I really need help","my laptop","my computer is broken"]:
+            with self.subTest(text=text):self.assertEqual(generate(text)["decision"],"clarify")
+    def test_hazard_is_urgent_and_says_stop(self):
+        for text in ["My laptop battery is swollen","There is smoke coming from my monitor","I spilled coffee on my laptop"]:
+            r=generate(text)
+            with self.subTest(text=text):
+                self.assertEqual((r["decision"],r["priority"],r["sources"][0]["id"]),("escalate","urgent","KB-119"));self.assertIn("stop using",r["reply"])
+        self.assertEqual(generate("I can't print in the smoking area building")["flags"],[])
+    def test_ticket_text_is_redacted_for_the_handoff_note(self):
+        r=generate("Printer stuck, email me at sam@example.test")
+        self.assertNotIn("sam@example.test",r["ticket_text"])
+
 if __name__=="__main__":unittest.main()

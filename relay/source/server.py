@@ -28,7 +28,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._valid_host():return self.json({"error":"Host not permitted"},403)
         path=urlparse(self.path).path
         if path=="/api/tickets": return self.json({"tickets":TICKETS})
-        if path=="/api/kb": return self.json({"articles":[{"id":d["id"],"title":d["title"],"area":d["area"],"summary":d["summary"],"steps":d["steps"],"escalate":d["escalate"]} for d in KB]})
+        if path=="/api/kb": return self.json({"articles":[{"id":d["id"],"title":d["title"],"area":d["area"],"summary":d["summary"],"steps":d["steps"],"tags":d["tags"],"guide":d["guide"],"escalate":d["escalate"]} for d in KB]})
         if path=="/api/models":return self.json(local_models())
         if path=="/api/evaluation":return self.json(evaluate())
         if path=="/api/health": return self.json({"ok":True,"models":["offline","ollama"],"knowledge_articles":len(KB)})

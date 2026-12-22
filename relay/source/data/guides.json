@@ -1,0 +1,528 @@
+{
+  "KB-101": {
+    "summary": "The device can't get online. Find out if it's just this device, then work from the cable up.",
+    "steps": {
+      "scope": {
+        "title": "Find out if it's just this device",
+        "how": "Ask if a phone or another computer works on the same network. Write down if this one uses Wi-Fi or a cable.",
+        "means": "If everything is down, it's the network, so pass it on now. If it's only this device, keep going."
+      },
+      "link": {
+        "title": "Check the connection itself",
+        "how": "Make sure airplane mode is off and Wi-Fi shows as connected to the right network. For a cable, push both ends in until they click and look for a light by the port.",
+        "means": "If it won't connect at all, fix that first. If it connects but there's no internet, go to the next step.",
+        "fixed": "reconnecting to the network"
+      },
+      "ip": {
+        "title": "See if it got an address",
+        "how": "Windows: open Command Prompt and type ipconfig. Mac: open System Settings, then Wi-Fi, then Details, then TCP/IP. Write down the IP address and the gateway or router.",
+        "means": "An address starting with 169.254 means the network never gave it one. Turn Wi-Fi off and on, then check again.",
+        "fixed": "turning Wi-Fi off and on so it could get a new address"
+      },
+      "dns": {
+        "title": "See if website names work",
+        "how": "In Command Prompt or Terminal, type ping and the gateway address from the last step. Then type nslookup example.com.",
+        "means": "If the gateway answers but the name lookup fails, it's a DNS problem, so pass it on. If the gateway doesn't answer, pass that on too."
+      }
+    }
+  },
+  "KB-102": {
+    "summary": "Someone can't sign in. Make sure it's really them before you change anything on the account.",
+    "steps": {
+      "verify": {
+        "title": "Make sure it's really them",
+        "how": "Use your company's identity check, like calling back the number on file. Never ask for their password.",
+        "means": "If they can't pass the check, stop and tell security. People pretend to be locked out to steal accounts."
+      },
+      "scope": {
+        "title": "Look at the account",
+        "how": "Check if it's locked, disabled or expired. Ask if they can sign in anywhere else, like email.",
+        "means": "Locked usually means too many wrong tries. If they weren't the one trying, treat it as a security problem."
+      },
+      "policy": {
+        "title": "Unlock it or reset the password",
+        "how": "Only do this after the identity check. Use your company's normal reset tool so they pick the new password themselves.",
+        "means": "If it locks again right away, an old password is probably saved on a phone or another computer.",
+        "fixed": "unlocking the account or resetting the password"
+      },
+      "confirm": {
+        "title": "Have them try it",
+        "how": "Ask them to sign in while you're still talking. They shouldn't tell you the password or any code.",
+        "means": "If they get in, you're done. If not, write down the exact error and pass it on."
+      }
+    }
+  },
+  "KB-103": {
+    "summary": "Someone can't get past the sign-in code or approval. Surprise prompts can mean someone has their password.",
+    "steps": {
+      "verify": {
+        "title": "Make sure it's really them",
+        "how": "Use your company's identity check before you change anything. Don't ask for a code.",
+        "means": "If they can't pass the check, stop and tell security."
+      },
+      "device": {
+        "title": "Find out what happened to the device",
+        "how": "Ask if the phone is lost, new, or just has no signal. Ask if they have a backup method set up.",
+        "means": "No signal: the codes inside an authenticator app usually still work offline. New or lost phone: it has to be set up again."
+      },
+      "security": {
+        "title": "Ask if they started the sign-in",
+        "how": "Find out if they were signing in when the prompt showed up. If they weren't, tell them to deny it.",
+        "means": "Prompts they didn't start mean someone may have the password. Tell security right away."
+      },
+      "recovery": {
+        "title": "Set it up again the approved way",
+        "how": "Follow your company's process to remove the old device and add the new one. Then have them sign in to test it.",
+        "means": "If they get in with the new device, you're done. If there's no recovery method, pass it to the identity team.",
+        "fixed": "setting up the sign-in device again"
+      }
+    }
+  },
+  "KB-104": {
+    "summary": "The VPN says it's connected, but work sites won't open.",
+    "steps": {
+      "scope": {
+        "title": "Find out what works and what doesn't",
+        "how": "Open a normal website, then the work site that fails. Write down the exact name of the one that fails.",
+        "means": "If normal websites fail too, it's an internet problem, so use the network guide instead."
+      },
+      "status": {
+        "title": "Look at the VPN",
+        "how": "Check that it says connected, then disconnect and connect again. Write down any error.",
+        "means": "If reconnecting fixes it, you're done. If it won't connect, the error is what the network team needs.",
+        "fixed": "disconnecting the VPN and connecting again"
+      },
+      "dns": {
+        "title": "See if the work site's name is found",
+        "how": "With the VPN on, open Command Prompt or Terminal and type nslookup and the name of the site. Ask if a coworker on the VPN can open it.",
+        "means": "If the name isn't found, it's a DNS problem. If it's broken for coworkers too, pass it on now."
+      },
+      "access": {
+        "title": "Check if they're allowed to use it",
+        "how": "Ask if they've ever been able to open it, and check what their role should have. Don't try to get around the VPN.",
+        "means": "If they never had access, they need a request, not a fix."
+      }
+    }
+  },
+  "KB-105": {
+    "summary": "This could be a scam or malware. Don't try to fix it alone. Slow it down and get security involved.",
+    "steps": {
+      "stop": {
+        "title": "Tell them to stop clicking",
+        "how": "No more links, attachments or passwords. Ask them to leave the email where it is.",
+        "means": "This keeps it from getting worse while you get help."
+      },
+      "report": {
+        "title": "Report the email",
+        "how": "Use your company's report button or security address. Don't forward it to coworkers.",
+        "means": "Security needs the original email. Forwarding it could get someone else to click."
+      },
+      "impact": {
+        "title": "Find out what happened",
+        "how": "Ask three things: did you click a link, type a password, or open a file? Write down the times.",
+        "means": "If the answer to any of these is yes, it's urgent. Tell security right now."
+      },
+      "contain": {
+        "title": "Hand it to security",
+        "how": "Send them what you wrote down and do what they say. Don't wipe or restart the computer unless they ask you to.",
+        "means": "Restarting can erase the clues they need."
+      }
+    }
+  },
+  "KB-106": {
+    "summary": "Nothing is printing, or a job is stuck.",
+    "steps": {
+      "scope": {
+        "title": "Find out who's affected",
+        "how": "Ask if anyone else can print to the same printer, and if this person can print to a different one.",
+        "means": "If nobody can print, it's the printer. If it's one person, it's their computer or their job."
+      },
+      "status": {
+        "title": "Look at the printer",
+        "how": "Check that it's on, has paper and toner, and isn't showing an error. Open the doors and look for jammed paper.",
+        "means": "Fix anything on its screen first. A printer with an error won't print for anyone.",
+        "fixed": "clearing the error on the printer"
+      },
+      "queue": {
+        "title": "Look for a stuck job",
+        "how": "Windows: Settings, Bluetooth & devices, Printers & scanners, pick the printer, then Open print queue. Mac: System Settings, Printers & Scanners, pick it, then Printer Queue. Cancel only their own stuck job.",
+        "means": "One bad job blocks everything behind it. If it won't cancel, pass it on.",
+        "fixed": "canceling a stuck print job"
+      },
+      "test": {
+        "title": "Print a test page",
+        "how": "Print one page from the same screen.",
+        "means": "If it prints, have them try their document again. If the same document sticks again, the file is the problem."
+      }
+    }
+  },
+  "KB-107": {
+    "summary": "The computer is slow or freezing. Find out what's using it up before you close or restart anything.",
+    "steps": {
+      "scope": {
+        "title": "Find out when it started",
+        "how": "Ask if everything is slow or just one app, and if anything new was installed before it started.",
+        "means": "Just one app points to that app. Everything points to the computer."
+      },
+      "save": {
+        "title": "Save their work",
+        "how": "Ask them to save and close what they can before you change anything.",
+        "means": "If something freezes for good later, they won't lose it."
+      },
+      "inspect": {
+        "title": "See what's using it up",
+        "how": "Windows: press Ctrl + Shift + Esc and click the CPU, Memory and Disk columns to sort. Mac: open Activity Monitor.",
+        "means": "If one app is at the top and stays there, close it normally. If you don't recognize it, look it up before you touch it.",
+        "fixed": "closing an app that was using too much of the computer"
+      },
+      "compare": {
+        "title": "Restart and compare",
+        "how": "Once their work is saved, restart it if your company allows it. Check for updates that went in around the time it started.",
+        "means": "If it's fast again, you're probably done. If it's slow right after restarting, pass it on with what you saw.",
+        "fixed": "restarting the computer"
+      }
+    }
+  },
+  "KB-108": {
+    "summary": "They get \"access denied\" on a folder. Find out if they're supposed to have it before giving access.",
+    "steps": {
+      "scope": {
+        "title": "Get the exact folder",
+        "how": "Ask for the full folder name or path, and if they could ever open it before.",
+        "means": "If it used to work, something changed. If it never worked, they need a request."
+      },
+      "identity": {
+        "title": "Check which account they're using",
+        "how": "Make sure they're signed in with their work account, not a personal or shared one.",
+        "means": "The wrong account is a common cause and an easy fix. Have them sign out and back in.",
+        "fixed": "signing in with the right account"
+      },
+      "owner": {
+        "title": "Ask the folder's owner",
+        "how": "Send the owner a request with the person's name and why they need it. Don't add them yourself without a yes.",
+        "means": "If the owner says no, that's the answer. If nobody owns it, pass it on."
+      },
+      "test": {
+        "title": "Have them open it",
+        "how": "After access is added, ask them to sign out, sign in and try again.",
+        "means": "New access often doesn't work until they sign in again.",
+        "fixed": "getting access added and signing in again"
+      }
+    }
+  },
+  "KB-109": {
+    "summary": "Email or calendar isn't updating on their computer.",
+    "steps": {
+      "scope": {
+        "title": "Try it in a web browser",
+        "how": "Have them open their email on the web and look for the missing message.",
+        "means": "If it's there, the app on the computer is the problem. If it's missing there too, it's the account or the service."
+      },
+      "status": {
+        "title": "Check for an outage",
+        "how": "Look at your company's status page or ask if other people have the same problem.",
+        "means": "If it's down for everyone, link this to the outage and stop here."
+      },
+      "local": {
+        "title": "Look at the app",
+        "how": "In classic Outlook, look at the bottom bar for \"Working Offline\" and turn it off on the Send / Receive tab. Close the app and open it again. Don't delete the account.",
+        "means": "If it starts updating, you're done. If it shows an error, write it down.",
+        "fixed": "getting the email app back online"
+      },
+      "verify": {
+        "title": "Send a test",
+        "how": "Send them a short email or a calendar invite and watch for it.",
+        "means": "If it shows up within a few minutes, it's fixed. If not, pass it on."
+      }
+    }
+  },
+  "KB-110": {
+    "summary": "They want new software. This is a request, so the job is getting the right approval.",
+    "steps": {
+      "scope": {
+        "title": "Find out what and why",
+        "how": "Get the exact name of the app, what they need it for, and which computer it's for.",
+        "means": "Sometimes they already have an app that does the same thing."
+      },
+      "catalog": {
+        "title": "See if it's already approved",
+        "how": "Search your company's software list and check if there's a license free.",
+        "means": "If it's on the list, they can probably install it from there right away."
+      },
+      "approval": {
+        "title": "Send it for approval",
+        "how": "If it's not on the list or it asks for admin rights, send a request with what you found out. Don't share an admin password.",
+        "means": "Wait for a yes before you install anything."
+      },
+      "verify": {
+        "title": "Check that it works",
+        "how": "After it's installed, have them open it. Write down the version.",
+        "means": "If it opens, you're done.",
+        "fixed": "installing the approved software"
+      }
+    }
+  },
+  "KB-111": {
+    "summary": "A lot of people are affected. Your job is to report it fast with good details, not to fix it alone.",
+    "steps": {
+      "scope": {
+        "title": "Find out how big it is",
+        "how": "Ask what's down, which teams or places are affected, and what work has stopped.",
+        "means": "This decides how urgent it is and who needs to know."
+      },
+      "status": {
+        "title": "See if it's already known",
+        "how": "Check your company's status page or incident channel.",
+        "means": "If there's already an incident, add this ticket to it instead of starting a new one."
+      },
+      "correlate": {
+        "title": "Write down when it started",
+        "how": "Get the time it started and one or two exact error messages. Don't restart servers to test.",
+        "means": "The start time helps the team find what changed."
+      },
+      "update": {
+        "title": "Report it and keep people posted",
+        "how": "Open or link the incident, then tell the people who are waiting that it's being worked on.",
+        "means": "Clear updates stop the same ticket from coming in twenty more times."
+      }
+    }
+  },
+  "KB-112": {
+    "summary": "There isn't enough here to pick a guide. Ask a few questions first so you don't guess.",
+    "steps": {
+      "ask": {
+        "title": "Ask what happened",
+        "how": "Ask what they were doing, what they expected, what happened instead, and when it started. Ask if anyone else has it too.",
+        "means": "One good answer here usually tells you which guide to use."
+      },
+      "record": {
+        "title": "Get the exact error",
+        "how": "Ask for the words on the screen or a screenshot, and which device and app it is. Tell them to hide any passwords.",
+        "means": "Exact error messages are much easier to look up."
+      },
+      "route": {
+        "title": "Try again with the details",
+        "how": "Add what you learned to the ticket and get a new plan.",
+        "means": "If it still doesn't match a guide, hand it off with what you know."
+      }
+    }
+  },
+  "KB-113": {
+    "summary": "The microphone or camera doesn't work in a call.",
+    "steps": {
+      "scope": {
+        "title": "Try it in another app",
+        "how": "Have them test the camera or microphone in a different app.",
+        "means": "If it works somewhere else, the meeting app is the problem. If it doesn't work anywhere, it's the device or the computer."
+      },
+      "device": {
+        "title": "Check what's picked",
+        "how": "In the meeting's audio and video settings, pick the right microphone, speaker and camera. Look for a mute button on the headset and a cover on the camera.",
+        "means": "The app often picks the wrong device after something gets plugged in.",
+        "fixed": "picking the right microphone or camera"
+      },
+      "permissions": {
+        "title": "Check if the app is allowed",
+        "how": "Windows: Settings, Privacy & security, then Microphone or Camera. Mac: System Settings, Privacy & Security, then Microphone or Camera. Turn on the meeting app.",
+        "means": "If the switch is greyed out, your company controls it, so pass it on.",
+        "fixed": "letting the app use the microphone or camera"
+      },
+      "test": {
+        "title": "Make a test call",
+        "how": "Use the test call or preview in the app's settings, then restart the app and try again.",
+        "means": "If the preview works, they're ready. If not, try a different headset before you pass it on.",
+        "fixed": "restarting the meeting app"
+      }
+    }
+  },
+  "KB-114": {
+    "summary": "A second screen or dock isn't showing anything.",
+    "steps": {
+      "scope": {
+        "title": "Find out which screen",
+        "how": "Check if the laptop's own screen works, and which monitor or dock is the problem.",
+        "means": "If the laptop's own screen is black too, use the guide for a computer that won't turn on."
+      },
+      "link": {
+        "title": "Check power, cable and input",
+        "how": "Make sure the monitor's light is on. Unplug the cable at both ends and plug it back in. Use the monitor's buttons to pick the right input, like HDMI 1.",
+        "means": "\"No signal\" means the monitor is fine but nothing is reaching it.",
+        "fixed": "fixing the monitor's power, cable or input"
+      },
+      "settings": {
+        "title": "Have the computer look for it",
+        "how": "Windows: press Windows + P and pick Extend, or go to Settings, System, Display, Multiple displays, Detect. Mac: open System Settings, then Displays.",
+        "means": "If it shows up, you're done. If not, it's probably the cable, dock or port.",
+        "fixed": "having the computer look for the screen again"
+      },
+      "test": {
+        "title": "Swap one thing at a time",
+        "how": "Try a cable you know works, then plug the monitor straight into the laptop without the dock.",
+        "means": "Whatever you swapped when it started working is the broken part.",
+        "fixed": "swapping the part that wasn't working"
+      }
+    }
+  },
+  "KB-115": {
+    "summary": "The drive is almost full. Find out what's taking the space before anything gets deleted.",
+    "steps": {
+      "scope": {
+        "title": "See how much is left",
+        "how": "Windows: Settings, System, Storage. Mac: System Settings, General, Storage. Write down how much is free.",
+        "means": "If it's almost at zero, do this soon. Updates and apps can stop working."
+      },
+      "inspect": {
+        "title": "See what's taking the space",
+        "how": "The same screen shows the biggest groups, like apps, temporary files and documents. You don't need to open anyone's files.",
+        "means": "Look at the biggest group first. That's where cleaning up will help."
+      },
+      "protect": {
+        "title": "Check before you delete",
+        "how": "Ask what has to be kept and make sure it's backed up. Never delete another person's files.",
+        "means": "If you're not sure about something, leave it."
+      },
+      "route": {
+        "title": "Clean up and check again",
+        "how": "Start with temporary files and the recycle bin, once they say it's okay. Then look at the free space again.",
+        "means": "If it fills back up quickly, something keeps writing to it, so pass it on.",
+        "fixed": "clearing out files that weren't needed"
+      }
+    }
+  },
+  "KB-116": {
+    "summary": "An update failed or is waiting for a restart.",
+    "steps": {
+      "scope": {
+        "title": "Get the update and the error",
+        "how": "Windows: Settings, Windows Update, then Update history. Mac: System Settings, General, Software Update. Write down the name and any error code.",
+        "means": "The error code is the fastest way to find the cause."
+      },
+      "save": {
+        "title": "Save their work and pick a time",
+        "how": "Ask them to save everything, and agree on when to restart.",
+        "means": "Updates can take a while, so don't start one right before a meeting."
+      },
+      "status": {
+        "title": "See if it's a known problem",
+        "how": "Ask if other computers failed on the same update, and check that this one has free space.",
+        "means": "If lots of computers failed, wait for the update team. If it's low on space, fix that first."
+      },
+      "route": {
+        "title": "Restart and try once more",
+        "how": "If your company allows it, restart, then check for updates again.",
+        "means": "If it installs, you're done. If it fails the same way twice, pass it on with the error code.",
+        "fixed": "restarting and running the update again"
+      }
+    }
+  },
+  "KB-117": {
+    "summary": "A keyboard, mouse or USB device isn't working.",
+    "steps": {
+      "scope": {
+        "title": "Find out what works",
+        "how": "Ask which device it is, and if anything else plugged into the computer works.",
+        "means": "If nothing plugged in works, it's the port, hub or computer. If it's one device, it's probably that device."
+      },
+      "connection": {
+        "title": "Check the power and connection",
+        "how": "USB: unplug it and try a different port, without a hub. Wireless: change the battery, turn it off and on, then pair it again.",
+        "means": "If a different port works, the first port is the problem.",
+        "fixed": "fixing the device's power or connection"
+      },
+      "policy": {
+        "title": "Check if it's allowed",
+        "how": "Look for a message about a blocked device, and check if your company allows it.",
+        "means": "If it's blocked on purpose, don't go around it. Ask for approval."
+      },
+      "test": {
+        "title": "Swap it",
+        "how": "Try a keyboard or mouse you know works, or try this one on another computer.",
+        "means": "If the other one works, this device is broken and needs replacing.",
+        "fixed": "swapping the broken device"
+      }
+    }
+  },
+  "KB-118": {
+    "summary": "One app keeps crashing or won't open.",
+    "steps": {
+      "scope": {
+        "title": "Get the exact error",
+        "how": "Write down the app's name, the error, and when it started. Check that other apps open.",
+        "means": "If other apps crash too, it's the computer, so use the slow computer guide."
+      },
+      "save": {
+        "title": "Protect their work and try again",
+        "how": "Save what they can, then open the app again and see if it crashes at the same spot.",
+        "means": "If it only crashes with one file, that file is probably the problem.",
+        "fixed": "opening the app again"
+      },
+      "status": {
+        "title": "See if it's a known problem",
+        "how": "Check for a known issue or a new version, and ask if other people have it too.",
+        "means": "If everyone has it, link this to that problem and stop here."
+      },
+      "route": {
+        "title": "Update or repair it",
+        "how": "Restart the computer, then update the app. If that doesn't help, use your company's approved repair or reinstall.",
+        "means": "If it still crashes after that, pass it on with the error.",
+        "fixed": "updating or repairing the app"
+      }
+    }
+  },
+  "KB-119": {
+    "summary": "Make sure it's safe first. Then check the charger, then the computer, then the screen.",
+    "steps": {
+      "safety": {
+        "title": "Check that it's safe",
+        "how": "Look for a bulging case, a burning smell, heat or liquid. If you see any of these, unplug it only if it's safe to touch, and stop using it.",
+        "means": "A swollen battery can catch fire. Don't charge it or press on it. Pass it on right away."
+      },
+      "power": {
+        "title": "Check the power",
+        "how": "Plug the charger straight into a wall outlet that works, and push it in all the way. Look for a charging light. If you can, try another charger that's made for that computer.",
+        "means": "If a different charger works, the old one is broken. If there's a light, give it 15 minutes to charge.",
+        "fixed": "fixing the charger or power"
+      },
+      "reset": {
+        "title": "Force it off, then on",
+        "how": "Unplug docks and USB devices. Hold the power button down for about 15 seconds, let go, then press it once. Anything that wasn't saved may be lost.",
+        "means": "If it starts, it was frozen. Save their work and let any updates finish.",
+        "fixed": "forcing the computer off and starting it again"
+      },
+      "display": {
+        "title": "See if it's only the screen",
+        "how": "Listen for a fan and look for lights on the keyboard. Turn the brightness up and try plugging in another monitor.",
+        "means": "If the other monitor works, the computer is fine and the screen is the problem. If there's no sign of life, pass it on for repair."
+      }
+    }
+  },
+  "KB-120": {
+    "summary": "There's no sound from the speakers or headphones.",
+    "steps": {
+      "scope": {
+        "title": "Find out where it's silent",
+        "how": "Play something in two different apps, like a video in the browser and a system sound.",
+        "means": "If only one app is silent, check the volume inside that app.",
+        "fixed": "turning up the volume inside the app"
+      },
+      "output": {
+        "title": "Check the volume and the output",
+        "how": "Turn it up and make sure it's not muted. Windows: Settings, System, Sound. Mac: System Settings, Sound, Output. Pick the speakers or headphones they're using.",
+        "means": "Sound often goes to a monitor or an old headset that isn't being used anymore.",
+        "fixed": "switching the sound to the right device"
+      },
+      "connection": {
+        "title": "Reconnect the headphones",
+        "how": "Unplug them and plug them back in. For Bluetooth, turn them off and on and connect again. Then try the computer's own speakers.",
+        "means": "If the speakers work, the headphones or their connection is the problem.",
+        "fixed": "reconnecting the headphones"
+      },
+      "test": {
+        "title": "Restart and test",
+        "how": "Save their work, restart the computer and play a test sound.",
+        "means": "If it works, you're done. If it's still silent everywhere, pass it on.",
+        "fixed": "restarting the computer"
+      }
+    }
+  }
+}

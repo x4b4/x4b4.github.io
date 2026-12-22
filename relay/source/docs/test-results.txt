@@ -11,6 +11,12 @@ test_selected_model_validated_and_used (test_api.API.test_selected_model_validat
 test_tickets (test_api.API.test_tickets) ... ok
 test_untrusted_host_header (test_api.API.test_untrusted_host_header) ... ok
 test_workspace_codec_served (test_api.API.test_workspace_codec_served) ... ok
+test_every_step_says_how_and_what_it_means (test_engine.BeginnerTests.test_every_step_says_how_and_what_it_means) ... ok
+test_everyday_wording_finds_the_guide (test_engine.BeginnerTests.test_everyday_wording_finds_the_guide) ... ok
+test_hazard_is_urgent_and_says_stop (test_engine.BeginnerTests.test_hazard_is_urgent_and_says_stop) ... ok
+test_routine_guides_have_a_step_that_can_fix_it (test_engine.BeginnerTests.test_routine_guides_have_a_step_that_can_fix_it) ... ok
+test_ticket_text_is_redacted_for_the_handoff_note (test_engine.BeginnerTests.test_ticket_text_is_redacted_for_the_handoff_note) ... ok
+test_vague_tickets_ask_first (test_engine.BeginnerTests.test_vague_tickets_ask_first) ... ok
 test_all_fixture_retrieval (test_engine.RetrievalTests.test_all_fixture_retrieval) ... ok
 test_bearer_redaction (test_engine.RetrievalTests.test_bearer_redaction) ... ok
 test_empty (test_engine.RetrievalTests.test_empty) ... ok
@@ -44,9 +50,9 @@ test_model_discovery_blocks_remote (test_model.TestOllama.test_model_discovery_b
 test_model_discovery_failure (test_model.TestOllama.test_model_discovery_failure) ... ok
 
 ----------------------------------------------------------------------
-Ran 44 tests in 0.793s
+Ran 50 tests in 0.747s
 
 OK
 PASS portable workspace codec: touched cases, allowlist, malformed/large input, duplicate IDs and approval rejection.
-PASS 78 complete-output browser/Python parity scenarios, evaluation parity and validation.
+PASS 96 complete-output browser/Python parity scenarios, evaluation parity and validation.
 PASS in-memory UI workflow: sample load, analysis, citations, review lock, copy/export, edit invalidation, incident routing, KB and evaluation lab.

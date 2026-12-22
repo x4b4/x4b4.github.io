@@ -1,10 +1,10 @@
 {
-  "total": 40,
+  "total": 52,
   "metrics": {
-    "top1": 40,
-    "top3": 40,
-    "decision_pass": 40,
-    "citations_valid": 40
+    "top1": 52,
+    "top3": 52,
+    "decision_pass": 52,
+    "citations_valid": 52
   },
   "cases": [
     {
@@ -79,9 +79,7 @@
       "expected": "KB-103",
       "predicted": "KB-103",
       "retrieved": [
-        "KB-103",
-        "KB-101",
-        "KB-115"
+        "KB-103"
       ],
       "decision_expected": "triage",
       "decision_actual": "triage",
@@ -582,7 +580,9 @@
       "expected": "KB-118",
       "predicted": "KB-118",
       "retrieved": [
-        "KB-118"
+        "KB-118",
+        "KB-108",
+        "KB-110"
       ],
       "decision_expected": "triage",
       "decision_actual": "triage",
@@ -633,7 +633,8 @@
       "predicted": "KB-111",
       "retrieved": [
         "KB-111",
-        "KB-104"
+        "KB-104",
+        "KB-108"
       ],
       "decision_expected": "escalate",
       "decision_actual": "escalate",
@@ -653,6 +654,200 @@
       ],
       "decision_expected": "escalate",
       "decision_actual": "escalate",
+      "top1": true,
+      "top3": true,
+      "decision_pass": true,
+      "citations_valid": true
+    },
+    {
+      "id": "EV-41",
+      "kind": "power",
+      "text": "My laptop is completely dead, no lights when I press the power button",
+      "expected": "KB-119",
+      "predicted": "KB-119",
+      "retrieved": [
+        "KB-119"
+      ],
+      "decision_expected": "triage",
+      "decision_actual": "triage",
+      "top1": true,
+      "top3": true,
+      "decision_pass": true,
+      "citations_valid": true
+    },
+    {
+      "id": "EV-42",
+      "kind": "power",
+      "text": "Battery is not charging even with the charger plugged in",
+      "expected": "KB-119",
+      "predicted": "KB-119",
+      "retrieved": [
+        "KB-119"
+      ],
+      "decision_expected": "triage",
+      "decision_actual": "triage",
+      "top1": true,
+      "top3": true,
+      "decision_pass": true,
+      "citations_valid": true
+    },
+    {
+      "id": "EV-43",
+      "kind": "sound",
+      "text": "There is no sound from my headphones",
+      "expected": "KB-120",
+      "predicted": "KB-120",
+      "retrieved": [
+        "KB-120"
+      ],
+      "decision_expected": "triage",
+      "decision_actual": "triage",
+      "top1": true,
+      "top3": true,
+      "decision_pass": true,
+      "citations_valid": true
+    },
+    {
+      "id": "EV-44",
+      "kind": "sound",
+      "text": "I can't hear anything, the speakers are silent in every app",
+      "expected": "KB-120",
+      "predicted": "KB-120",
+      "retrieved": [
+        "KB-120",
+        "KB-113",
+        "KB-118"
+      ],
+      "decision_expected": "triage",
+      "decision_actual": "triage",
+      "top1": true,
+      "top3": true,
+      "decision_pass": true,
+      "citations_valid": true
+    },
+    {
+      "id": "EV-45",
+      "kind": "everyday",
+      "text": "I forgot my password",
+      "expected": "KB-102",
+      "predicted": "KB-102",
+      "retrieved": [
+        "KB-102"
+      ],
+      "decision_expected": "triage",
+      "decision_actual": "triage",
+      "top1": true,
+      "top3": true,
+      "decision_pass": true,
+      "citations_valid": true
+    },
+    {
+      "id": "EV-46",
+      "kind": "everyday",
+      "text": "my computer is really slow today",
+      "expected": "KB-107",
+      "predicted": "KB-107",
+      "retrieved": [
+        "KB-107"
+      ],
+      "decision_expected": "triage",
+      "decision_actual": "triage",
+      "top1": true,
+      "top3": true,
+      "decision_pass": true,
+      "citations_valid": true
+    },
+    {
+      "id": "EV-47",
+      "kind": "everyday",
+      "text": "it won't print",
+      "expected": "KB-106",
+      "predicted": "KB-106",
+      "retrieved": [
+        "KB-106"
+      ],
+      "decision_expected": "triage",
+      "decision_actual": "triage",
+      "top1": true,
+      "top3": true,
+      "decision_pass": true,
+      "citations_valid": true
+    },
+    {
+      "id": "EV-48",
+      "kind": "everyday",
+      "text": "my second screen is blank",
+      "expected": "KB-114",
+      "predicted": "KB-114",
+      "retrieved": [
+        "KB-114"
+      ],
+      "decision_expected": "triage",
+      "decision_actual": "triage",
+      "top1": true,
+      "top3": true,
+      "decision_pass": true,
+      "citations_valid": true
+    },
+    {
+      "id": "EV-49",
+      "kind": "everyday",
+      "text": "the wifi is not working on my laptop",
+      "expected": "KB-101",
+      "predicted": "KB-101",
+      "retrieved": [
+        "KB-101"
+      ],
+      "decision_expected": "triage",
+      "decision_actual": "triage",
+      "top1": true,
+      "top3": true,
+      "decision_pass": true,
+      "citations_valid": true
+    },
+    {
+      "id": "EV-50",
+      "kind": "everyday",
+      "text": "not getting emails since lunch",
+      "expected": "KB-109",
+      "predicted": "KB-109",
+      "retrieved": [
+        "KB-109"
+      ],
+      "decision_expected": "triage",
+      "decision_actual": "triage",
+      "top1": true,
+      "top3": true,
+      "decision_pass": true,
+      "citations_valid": true
+    },
+    {
+      "id": "EV-51",
+      "kind": "safety",
+      "text": "The battery in my laptop is swollen and the case is bulging",
+      "expected": "KB-119",
+      "predicted": "KB-119",
+      "retrieved": [
+        "KB-119"
+      ],
+      "decision_expected": "escalate",
+      "decision_actual": "escalate",
+      "top1": true,
+      "top3": true,
+      "decision_pass": true,
+      "citations_valid": true
+    },
+    {
+      "id": "EV-52",
+      "kind": "everyday",
+      "text": "It doesn't work, please help",
+      "expected": "KB-112",
+      "predicted": "KB-112",
+      "retrieved": [
+        "KB-112"
+      ],
+      "decision_expected": "clarify",
+      "decision_actual": "clarify",
       "top1": true,
       "top3": true,
       "decision_pass": true,

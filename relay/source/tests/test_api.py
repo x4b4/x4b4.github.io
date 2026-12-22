@@ -24,11 +24,11 @@ class API(unittest.TestCase):
         except HTTPError as e:return e.code,json.loads(e.read())
     def test_home_and_security_headers(self):
         content,headers=self.get("/")
-        self.assertIn(b"Support workspace",content);self.assertIn("frame-ancestors 'none'",headers["Content-Security-Policy"])
+        self.assertIn(b"Fix IT problems one step at a time",content);self.assertIn("frame-ancestors 'none'",headers["Content-Security-Policy"])
     def test_tickets(self):
-        body,_=self.get("/api/tickets");self.assertEqual(len(json.loads(body)["tickets"]),18)
+        body,_=self.get("/api/tickets");self.assertEqual(len(json.loads(body)["tickets"]),20)
     def test_kb(self):
-        body,_=self.get("/api/kb");self.assertEqual(len(json.loads(body)["articles"]),18)
+        body,_=self.get("/api/kb");self.assertEqual(len(json.loads(body)["articles"]),20)
     def test_analysis(self):
         code,body=self.post({"text":"Printer queue stuck","mode":"offline"},self.base)
         self.assertEqual(code,200);self.assertEqual(body["sources"][0]["id"],"KB-106")
@@ -42,8 +42,8 @@ class API(unittest.TestCase):
         self.assertEqual(ex.exception.code,404)
     def test_eval(self):
         body,_=self.get("/api/evaluation")
-        data=json.loads(body);self.assertEqual(data["total"],40)
-        self.assertEqual(data["metrics"]["citations_valid"],40)
+        data=json.loads(body);self.assertEqual(data["total"],52)
+        self.assertEqual(data["metrics"]["citations_valid"],52)
     def test_untrusted_host_header(self):
         req=Request(self.base+"/api/tickets",headers={"Host":"example.invalid"})
         with self.assertRaises(HTTPError) as e:urlopen(req)

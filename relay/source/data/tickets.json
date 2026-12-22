@@ -178,5 +178,25 @@
     "severity": "normal",
     "text": "Our reporting application crashes every time I launch it. Other applications work normally; it shows an error code.",
     "expected": "KB-118"
+  },
+  {
+    "id": "HD-2419",
+    "title": "Laptop won't turn on",
+    "requester": "Casey N.",
+    "team": "Sales",
+    "age": "12m",
+    "severity": "normal",
+    "text": "My laptop won't turn on this morning. The screen is black and nothing happens when I press the power button. It was fine yesterday.",
+    "expected": "KB-119"
+  },
+  {
+    "id": "HD-2420",
+    "title": "No sound from my computer",
+    "requester": "Robin P.",
+    "team": "Marketing",
+    "age": "20m",
+    "severity": "normal",
+    "text": "I have no sound on my computer. The volume is all the way up but I can't hear anything from videos or music. I unplugged my monitor yesterday.",
+    "expected": "KB-120"
   }
 ]

@@ -45,18 +45,18 @@ async function run(){
  const {elements:e,document,clipboard,files}=createHarness();
  // Allow the app's Promise.all and init() to complete.
  await new Promise(r=>setImmediate(r));
- assert.equal(e.queueCount.textContent,'18');
+ assert.equal(e.queueCount.textContent,'20');
  assert.equal(e.urgentCount.textContent,'3');
  assert.equal(e.ticketId.textContent,'HD-2401');
  await e.analyze.click();
  assert.ok(e.result.textContent.includes('KB-101'));
- assert.ok(e.result.textContent.includes('Suggested question'));
+ assert.ok(e.result.textContent.includes('Good question to ask'));
  assert.equal(e.analysisStatus.textContent,'REVIEW NEEDED');
- assert.equal(find(e.result,'button','Copy reviewed draft').disabled,true);
+ assert.equal(find(e.result,'button','Copy reply').disabled,true);
  await find(e.result,'button','KB-101').click();
  assert.equal(document.getElementById('source-KB-101').open,true);
  const check=document.getElementById('reviewCheck');check.checked=true;await check.fire('change');
- await find(e.result,'button','Mark reviewed').click();
+ await find(e.result,'button','Approve it').click();
  assert.equal(e.analysisStatus.textContent,'REVIEWED');
  assert.equal(e.reviewCount.textContent,'1');
  // Switch away and return: reviewed case and exact draft are preserved in memory.
@@ -64,40 +64,40 @@ async function run(){
  assert.equal(e.analysisStatus.textContent,'READY');
  await e.tickets.children.find(n=>n.textContent.includes('HD-2401')).click();
  assert.equal(e.analysisStatus.textContent,'REVIEWED');
- assert.equal(find(e.result,'button','Copy reviewed draft').disabled,false);
- await find(e.result,'button','Copy reviewed draft').click();
+ assert.equal(find(e.result,'button','Copy reply').disabled,false);
+ await find(e.result,'button','Copy reply').click();
  assert.ok(clipboard().includes('Thanks for reporting'));
- await find(e.result,'button','Export review').click();
+ await find(e.result,'button','Save as JSON').click();
  assert.equal(files(),1);
- const step = descendants(e.result).find(n=>n.attrs['aria-label']==='Mark step 1 checked');
+ const step = descendants(e.result).find(n=>n.attrs['aria-label']==='Step 1 done');
  step.checked=true;await step.fire('change');
- assert.equal(document.getElementById('stepProgress').textContent,'1 / 4 checked');
- assert.equal(find(e.result,'button','Export review').disabled,true);
+ assert.equal(document.getElementById('stepProgress').textContent,'1 of 4 done');
+ assert.equal(find(e.result,'button','Save as JSON').disabled,true);
  const notes=document.getElementById('analystNotes');notes.value='Fictional note';await notes.fire('input');
  const checkAgain=document.getElementById('reviewCheck');checkAgain.checked=true;await checkAgain.fire('change');
- await find(e.result,'button','Mark reviewed').click();await find(e.result,'button','Export Markdown').click();
+ await find(e.result,'button','Approve it').click();await find(e.result,'button','Save report').click();
  assert.equal(files(),2);
  document.getElementById('draft').value='Edited';
  await document.getElementById('draft').fire('input');
- assert.equal(find(e.result,'button','Copy reviewed draft').disabled,true);
+ assert.equal(find(e.result,'button','Copy reply').disabled,true);
  assert.equal(e.reviewCount.textContent,'0');
  await e.tickets.children.find(n=>n.textContent.includes('HD-2402')).click();
  await e.tickets.children.find(n=>n.textContent.includes('HD-2401')).click();
  assert.equal(document.getElementById('draft').value,'Edited');
  assert.equal(document.getElementById('analystNotes').value,'Fictional note');
- assert.equal(find(e.result,'button','Copy reviewed draft').disabled,true);
+ assert.equal(find(e.result,'button','Copy reply').disabled,true);
  const second=e.tickets.children.find(n=>n.textContent.includes('HD-2402'));
  await second.click();await e.analyze.click();
  assert.ok(e.result.textContent.includes('Possible security incident'));
  await e.kbButton.click();assert.equal(e.kbDialog.open,true);
- assert.equal(e.kbArticles.children.length,18);
+ assert.equal(e.kbArticles.children.length,20);
  e.kbSearch.value='KB-103';await e.kbSearch.fire('input');
  assert.equal(e.kbArticles.children.length,1);
  assert.ok(e.kbArticles.textContent.includes('Multi-factor authentication'));
  await e.closeKb.click();assert.equal(e.kbDialog.open,false);
  await e.evalButton.click();assert.equal(e.evalDialog.open,true);
  assert.equal(e.evalMetrics.children.length,4);
- assert.equal(e.evalCases.children.length,40);
+ assert.equal(e.evalCases.children.length,52);
  e.evalFailed.checked=true;await e.evalFailed.fire('change');
  assert.ok(e.evalCases.textContent.includes('No issues'));
  await e.evalRerun.click();
@@ -105,7 +105,7 @@ async function run(){
  await e.closeEval.click();assert.equal(e.evalDialog.open,false);
  await e.newTicket.click();
  assert.equal(e.ticketId.textContent,'HD-C01');
- assert.equal(e.queueCount.textContent,'19');
+ assert.equal(e.queueCount.textContent,'21');
  assert.ok(e.tickets.children[0].textContent.includes('HD-C01'));
  e.title.value='Custom printer';await e.title.fire('input');
  e.description.value='Printer paper jam and print queue stuck';await e.description.fire('input');
@@ -115,11 +115,34 @@ async function run(){
  await e.tickets.children.find(n=>n.textContent.includes('HD-C01')).click();
  assert.equal(e.description.value,'Printer paper jam and print queue stuck');
  assert.ok(e.result.textContent.includes('KB-106'));
+ // Say which step fixed it: the banner, handoff note and closing reply follow, and approval is still required.
+ const label=t=>descendants(e.result).find(n=>n.attrs['aria-label']===t);
+ assert.equal(document.getElementById('handoff').open,false);
+ await label('Step 2 fixed it').click();
+ assert.equal(document.getElementById('stepProgress').textContent,'1 of 4 done');
+ assert.ok(document.getElementById('outcome').textContent.includes('you fixed it'));
+ assert.ok(document.getElementById('handoffText').value.includes('(this fixed it)'));
+ await find(e.result,'button','Write the closing reply').click();
+ assert.ok(document.getElementById('draft').value.includes('clearing the error on the printer'));
+ assert.equal(find(e.result,'button','Copy reply').disabled,true);
+ assert.equal(label('Step 1 fixed it'),undefined,'asking a question cannot be the fix');
+ // Undo it, then run out of steps: Relay says to hand it off and the note lists what was tried.
+ await label('Step 2 fixed it').click();
+ for(let i=1;i<=4;i++){const b=label('Step '+i+' done');b.checked=true;await b.fire('change');}
+ assert.ok(document.getElementById('outcome').textContent.includes('time to hand it off'));
+ assert.equal(document.getElementById('handoff').open,true);
+ const note=document.getElementById('handoffText').value;
+ assert.ok(note.includes('Printer paper jam')&&note.includes('- Print a test page')&&!note.includes('Not done yet'));
+ await document.getElementById('copyHandoff').click();assert.equal(clipboard(),note);
+ // Editing the ticket clears what was tried.
+ e.description.value='Printer paper jam and print queue stuck again';await e.description.fire('input');await e.analyze.click();
+ assert.equal(document.getElementById('stepProgress').textContent,'0 of 4 done');
+ e.description.value='Printer paper jam and print queue stuck';await e.description.fire('input');await e.analyze.click();
  await e.workspaceButton.click();assert.equal(e.workspaceDialog.open,true);await e.saveWorkspace.click();
  assert.ok(e.workspaceStatus.textContent.includes('downloaded'));
  const snapshot={format:'relay-workspace',version:1,cases:[{original_id:'HD-C22',title:'Imported VPN ticket',description:'VPN connects but internal apps unavailable',urgency:'normal',notes:'Fictional note',draft:'Imported draft',reviewed:true,analysis:{fake:true}}]};
  e.workspaceFile.files=[{size:JSON.stringify(snapshot).length,text:async()=>JSON.stringify(snapshot)}];
- await e.workspaceFile.fire('change');assert.ok(e.workspaceStatus.textContent.includes('1 case(s) added'));
+ await e.workspaceFile.fire('change');assert.ok(e.workspaceStatus.textContent.includes('1 ticket added'));
  assert.equal(e.ticketId.textContent,'HD-C02');assert.equal(e.analysisStatus.textContent,'READY');
  await e.closeWorkspace.click();await e.analyze.click();
  assert.equal(document.getElementById('draft').value,'Imported draft');
@@ -128,7 +151,7 @@ async function run(){
  assert.ok(document.getElementById('draft').value.startsWith('Imported draft\n\n'));
  assert.equal(addQuestion.disabled,true);
  assert.equal(document.getElementById('analystNotes').value,'Fictional note');
- assert.equal(find(e.result,'button','Copy reviewed draft').disabled,true);
+ assert.equal(find(e.result,'button','Copy reply').disabled,true);
  // Delayed analysis must not overwrite another selected ticket; edits invalidate its response.
  const other=createHarness();await new Promise(r=>setImmediate(r));
  const base=other.context.fetch, o=other.elements;let release;

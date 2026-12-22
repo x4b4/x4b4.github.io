@@ -12,7 +12,7 @@ const tag = (text, cls = '') => el('span', 'tag ' + cls, text);
 const state = { tickets: [], cases: new Map(), kb: [], selected: null, filter: 'all', nextCustom: 1, models: [], modelStatus: 'Not checked', evaluationData:null, evaluating:false };
 
 function makeCase(ticket) {
-  return { ticket, title: ticket.title, description: ticket.text, urgency: ticket.severity, mode: 'offline', model: '', revision: 0, busy: false, controller:null, analysis: null, reply: '', pendingReply: '', restoredDraft: false, reviewed: false, reviewedAt: null, checkedSteps: new Set(), notes: '', error: '', custom: ticket.custom || false };
+  return { ticket, title: ticket.title, description: ticket.text, urgency: ticket.severity, mode: 'offline', model: '', revision: 0, busy: false, controller:null, analysis: null, reply: '', pendingReply: '', restoredDraft: false, reviewed: false, reviewedAt: null, checkedSteps: new Set(), solvedBy: '', notes: '', error: '', custom: ticket.custom || false };
 }
 const current = () => state.cases.get(state.selected);
 const active = c => c && state.selected === c.ticket.id;
@@ -65,7 +65,7 @@ function changeFilter(filter) {
 function clearResult() {
   $('analysisStatus').textContent = 'READY';
   const box = el('div', 'empty');
-  add(box, el('span', 'empty-logo', '↳'), el('h3', '', 'Ready when you are'), el('p', '', 'Analyze the ticket to see next steps and supporting evidence.'));
+  add(box, el('span', 'empty-logo'), el('h3', '', 'Ready when you are'), el('p', '', 'Press Get a plan and the steps will show up here.'));
   $('result').replaceChildren(box);
 }
 function showError(text) { $('error').textContent = text; $('error').hidden = !text; }
@@ -73,10 +73,10 @@ function updateEngine(c) {
   const local = c.mode === 'ollama';
   $('mode').value = c.mode;
   $('modelConfig').hidden = !local;
-  $('metricEngine').textContent = local ? 'Local AI' : 'Offline';
+  $('metricEngine').textContent = local ? 'Local AI' : 'Built-in guides';
   $('modeHelp').textContent = local
-    ? 'Uses a running Ollama model at localhost. Falls back safely if unavailable.'
-    : 'Uses local runbooks. No model or API key required.';
+    ? 'Needs Ollama running on this computer. If it isn\'t, Relay uses the built-in matching.'
+    : 'Built-in matching works without AI, an account or the internet.';
   const select = $('localModel');
   select.replaceChildren();
   if (!state.models.length) {
@@ -92,11 +92,11 @@ function renderPlan(c) {
   $('result').setAttribute('aria-busy',String(c.busy));
   $('analyze').disabled = c.busy;
   $('cancelAnalysis').hidden = !c.busy;
-  $('analyze').textContent = c.busy ? 'Analyzing…' : c.analysis ? 'Analyze again' : 'Analyze ticket';
+  $('analyze').textContent = c.busy ? 'Working on it…' : c.analysis ? 'Get a new plan' : 'Get a plan';
   showError(c.error);
   if (c.busy) {
     $('analysisStatus').textContent = 'ANALYZING';
-    $('result').replaceChildren(el('div', 'loading', 'Preparing a plan…'));
+    $('result').replaceChildren(el('div', 'loading', 'Finding the right guide…'));
   } else if (c.analysis) {
     showResult(c);
   } else {
@@ -114,7 +114,7 @@ function choose(c) {
   const meta = $('ticketMeta');
   meta.replaceChildren();
   add(meta, el('span', 'initials', c.custom ? '+' : t.requester.split(' ').map(w => w[0]).join('')),
-    el('strong', '', t.requester), el('span', 'quiet', c.custom ? 'Fictional request' : t.team + ' · ' + t.age + ' ago'));
+    el('strong', '', t.requester), el('span', 'quiet', c.custom ? 'Your own ticket' : t.team + ' · ' + t.age + ' ago'));
   updateCount();
   updateEngine(c);
   renderPlan(c);
@@ -122,9 +122,9 @@ function choose(c) {
   if (compactLayout()) queueExpanded(false);
 }
 function newTicket() {
-  if(state.cases.size>=200){showError('Workspace limit: 200 cases. Export your work and start a fresh session.');return;}
+  if(state.cases.size>=200){showError('That\'s the limit of 200 tickets. Save your work and start fresh.');return;}
   const id = 'HD-C' + String(state.nextCustom++).padStart(2, '0');
-  const t = { id, title: '', text: '', requester: 'Custom ticket', team: 'Lab', age: 'Now', severity: 'normal', custom: true };
+  const t = { id, title: '', text: '', requester: 'My ticket', team: 'Mine', age: 'Now', severity: 'normal', custom: true };
   const c = makeCase(t);
   state.cases.set(id, c);
   $('search').value = '';
@@ -138,7 +138,7 @@ function invalidate(c) {
   c.reply = ''; c.pendingReply=''; c.restoredDraft=false;
   c.reviewed = false;
   c.reviewedAt = null;
-  c.checkedSteps = new Set();
+  c.checkedSteps = new Set(); c.solvedBy = '';
   c.busy = false;
   c.error = '';
   if (active(c)) renderPlan(c);
@@ -151,6 +151,59 @@ function inputChanged(field, value) {
   invalidate(c);
 }
 
+function guideStep(doc, step) {
+  const g = doc.guide?.steps[step[0]];
+  return g ? add(el('li'), el('strong', '', g.title), el('div', '', g.how), el('div', 'means', g.means)) : el('li', '', step[1]);
+}
+/* A note the next person can use without asking the same questions again. */
+function handoffNote(c) {
+  const a = c.analysis, tried = a.steps.filter(s => c.checkedSteps.has(s.id)), left = a.steps.filter(s => !c.checkedSteps.has(s.id));
+  const lines = ['Ticket ' + c.ticket.id + ' (' + a.priority + ')', 'For: ' + a.route, '', "What's wrong:", a.ticket_text, ''];
+  if (a.flags.length) lines.push('Watch out: ' + a.flags.join(', '), '');
+  lines.push("What I've done:", ...(tried.length ? tried.map(s => '- ' + s.title + (c.solvedBy === s.id ? ' (this fixed it)' : '')) : ['- Nothing yet']));
+  if (left.length && !c.solvedBy) lines.push('', 'Not done yet:', ...left.map(s => '- ' + s.title));
+  if (c.notes.trim()) lines.push('', 'What I found:', c.notes.trim());
+  lines.push('', 'When to pass this on: ' + a.escalation);
+  return lines.join('\n');
+}
+const stuck = c => !c.solvedBy && c.analysis.steps.every(s => c.checkedSteps.has(s.id));
+function closingReply(c) {
+  const step = c.analysis.steps.find(s => s.id === c.solvedBy);
+  return "I'm glad it's working again. What fixed it was " + step.fixed + '. If it happens again, reply to this ticket and I\'ll take another look.';
+}
+const HANDOFF_REPLY = "Thanks for your patience. I've tried what I can from here, so I'm passing this to someone who can take a closer look. I sent them everything we've done so far, so you shouldn't have to start over.";
+/* Keeps the banner and the handoff note in step with what has been tried. */
+function renderProgress(c) {
+  const box = $('outcome'), note = $('handoffText'), panel = $('handoff');
+  if (note) note.value = handoffNote(c);
+  if (!box) return;
+  box.replaceChildren(); box.className = 'outcome';
+  const useReply = (label, text) => {
+    const b = el('button', 'btn', label);
+    b.addEventListener('click', () => { c.reply = text; const draft = $('draft'); if (draft) draft.value = text; invalidateReview(c); draft?.scrollIntoView({ block: 'center' }); draft?.focus(); });
+    return b;
+  };
+  if (c.solvedBy) {
+    box.className = 'outcome solved';
+    add(box, el('strong', '', 'Nice, you fixed it.'), el('p', '', 'Let the person know, then you can close the ticket.'), useReply('Write the closing reply', closingReply(c)));
+  } else if (stuck(c)) {
+    box.className = 'outcome stuck';
+    add(box, el('strong', '', "That's every step, so it's time to hand it off."), el('p', '', "The note below already says what you tried. That's not failing, it's how support is supposed to work."), useReply('Tell the person it\'s being passed on', HANDOFF_REPLY));
+    if (panel) panel.open = true;
+  }
+}
+function handoffPanel(c) {
+  const panel = el('details', 'handoff'); panel.id = 'handoff'; panel.open = c.analysis.decision === 'escalate' || stuck(c);
+  const text = el('textarea'); text.id = 'handoffText'; text.readOnly = true; text.setAttribute('aria-label', 'Handoff note'); text.value = handoffNote(c);
+  const info = el('span', 'quiet'); info.setAttribute('role', 'status');
+  const copy = el('button', 'btn', 'Copy handoff note'); copy.id = 'copyHandoff';
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(text.value); info.textContent = 'Copied. Read it over before you send it.'; }
+    catch { text.focus(); text.select(); info.textContent = 'Select the note and copy it.'; }
+  });
+  return add(panel, el('summary', '', 'Hand it off to someone else'), el('p', 'quiet', c.analysis.escalation), text, add(el('div', 'review-actions'), copy, info));
+}
+
 function evidence(source, runbook) {
   const details = el('details', 'source');
   details.id = 'source-' + source.id;
@@ -158,11 +211,11 @@ function evidence(source, runbook) {
   add(summary, el('span', 'source-id', source.id), el('strong', '', source.title));
   const info = el('div', 'info');
   add(info, el('div', '', source.summary), el('div', 'matches', source.score === null
-    ? 'Safety route · ' + source.matches.join(', ')
-    : 'Search relevance ' + source.score.toFixed(1) + ' · ' + (source.matches.length ? source.matches.join(', ') : 'Clarification fallback')));
+    ? 'Picked for safety, not by matching words'
+    : source.matches.length ? 'Matched these words: ' + source.matches.join(', ') : 'Used when nothing else fits'));
   if (runbook) {
     const list = el('ol', 'evidence-list');
-    for (const step of runbook.steps) list.append(el('li', '', step[1]));
+    for (const step of runbook.steps) list.append(guideStep(runbook, step));
     info.append(list);
   }
   return add(details, summary, info);
@@ -180,17 +233,16 @@ function invalidateReview(c) {
 
 function reportFor(c) {
   return { ticket_id: c.ticket.id, reviewed_at: c.reviewedAt, analysis: c.analysis,
-    checked_step_ids: [...c.checkedSteps], analyst_notes: c.notes, reviewed_reply: c.reply,
-    review_status: 'human-reviewed demo', external_action_taken: false };
+    checked_step_ids: [...c.checkedSteps], solved_by_step_id: c.solvedBy || null, handoff_note: handoffNote(c), analyst_notes: c.notes, reviewed_reply: c.reply,
+    review_status: 'human-reviewed', external_action_taken: false };
 }
 
 function reportMarkdown(report) {
   const {analysis:a}=report;
-  const lines=['# Relay review — '+report.ticket_id,'','Reviewed: '+report.reviewed_at,'',
-    'Route: '+a.route+' | Priority: '+a.priority+' | Engine: '+a.mode,
-    'Decision: '+a.decision,'','## Plan',a.summary,'',a.reason||'',''];
-  for (const step of a.steps) lines.push('- ['+(report.checked_step_ids.includes(step.id)?'x':' ')+'] '+step.text+' ('+step.source+')');
-  lines.push('','## Suggested question',a.question?.text||'None.',a.question?.source?'Source: '+a.question.source:'','','## Escalation',a.escalation,'','## Evidence',...a.sources.map(s=>'- '+s.id+': '+s.title),'','## Analyst notes',report.analyst_notes||'None.','','## Reviewed reply',report.reviewed_reply,'','Synthetic demo; no external action was taken.');
+  const lines=['# Ticket '+report.ticket_id,'','Reviewed: '+report.reviewed_at,'',
+    'Team: '+a.route+' | Priority: '+a.priority,'','## What happened',a.ticket_text,'','## Plan',a.headline,'',a.reason||'',''];
+  for (const step of a.steps) lines.push('- ['+(report.checked_step_ids.includes(step.id)?'x':' ')+'] '+step.title+' ('+step.source+')'+(report.solved_by_step_id===step.id?' **This fixed it.**':''));
+  lines.push('','## Question to ask',a.question?.text||'None.','','## When to hand it off',a.escalation,'','## Guides used',...a.sources.map(s=>'- '+s.id+': '+s.title),'','## Notes',report.analyst_notes||'None.','','## Reply',report.reviewed_reply,'','Relay did not send or change anything.');
   return lines.join('\n');
 }
 
@@ -200,43 +252,43 @@ function makeReview(c) {
   const draft = el('textarea'); draft.id = 'draft'; draft.value = c.reply; draft.setAttribute('aria-label', 'Editable reply draft');
   const label = el('label', 'review-label');
   const check = el('input'); check.type = 'checkbox'; check.id = 'reviewCheck'; check.checked = c.reviewed;
-  add(label, check, el('span', '', 'I reviewed the sources, proposed steps and draft reply.'));
-  const mark = el('button', 'btn primary', 'Mark reviewed'); mark.id='markReview'; mark.disabled = true;
-  const copy = el('button', 'btn', 'Copy reviewed draft'); copy.id='copyReply'; copy.disabled = !c.reviewed;
-  const exportBtn = el('button', 'btn', 'Export review'); exportBtn.id='exportJson'; exportBtn.disabled = !c.reviewed;
-  const markdown = el('button','btn','Export Markdown'); markdown.id='exportMd'; markdown.disabled=!c.reviewed;
+  add(label, check, el('span', '', 'I read this reply and it\'s right.'));
+  const mark = el('button', 'btn primary', 'Approve it'); mark.id='markReview'; mark.disabled = true;
+  const copy = el('button', 'btn', 'Copy reply'); copy.id='copyReply'; copy.disabled = !c.reviewed;
+  const exportBtn = el('button', 'btn', 'Save as JSON'); exportBtn.id='exportJson'; exportBtn.disabled = !c.reviewed;
+  const markdown = el('button','btn','Save report'); markdown.id='exportMd'; markdown.disabled=!c.reviewed;
   const info = el('div', 'review-status'); info.id='reviewStatus'; info.setAttribute('role', 'status');
-  if (c.reviewed) info.textContent = 'Review recorded in this session. Nothing was sent.';
-  else if(c.restoredDraft) info.textContent='Imported draft restored. Review it against the new plan.';
+  if (c.reviewed) info.textContent = 'Approved. You can copy it now.';
+  else if(c.restoredDraft) info.textContent='Your saved reply is back. Check that it still fits the new plan.';
   function resetApproval() { invalidateReview(c); }
   check.addEventListener('change', () => { if (!check.checked) resetApproval(); else { mark.disabled = !c.reply.trim(); if(!c.reply.trim()) info.textContent='Add a reply before reviewing.'; } });
   draft.addEventListener('input', () => { c.reply = draft.value; resetApproval(); const addQ=$('addQuestion');if(addQ)addQ.disabled=c.reply.includes(data.question?.text||''); });
   mark.addEventListener('click', () => {
     if (!check.checked || !c.reply.trim() || !active(c) || c.analysis !== data) return;
     c.reviewed = true; c.reviewedAt = new Date().toISOString(); mark.disabled = true; copy.disabled = false; exportBtn.disabled = false; markdown.disabled=false;
-    $('analysisStatus').textContent = 'REVIEWED'; info.textContent = 'Review recorded in this session. Nothing was sent.'; queue();
+    $('analysisStatus').textContent = 'REVIEWED'; info.textContent = 'Approved. You can copy it now.'; queue();
   });
   copy.addEventListener('click', async () => {
     if (!c.reviewed || !active(c) || c.analysis !== data) return;
-    try { await navigator.clipboard.writeText(c.reply); info.textContent = 'Reviewed draft copied. Nothing was sent.'; }
-    catch { draft.focus(); draft.select(); info.textContent = 'Select and copy the reviewed draft manually.'; }
+    try { await navigator.clipboard.writeText(c.reply); info.textContent = 'Reply copied. Paste it where you answer tickets.'; }
+    catch { draft.focus(); draft.select(); info.textContent = 'Select the reply and copy it.'; }
   });
   exportBtn.addEventListener('click', () => {
     if (!c.reviewed || !active(c) || c.analysis !== data) return;
     const report = reportFor(c);
     download(JSON.stringify(report, null, 2), 'application/json', c.ticket.id + '-relay-review.json');
-    info.textContent = 'Review exported locally.';
+    info.textContent = 'Saved to your downloads.';
   });
   markdown.addEventListener('click',()=>{
     if (!c.reviewed || !active(c) || c.analysis!==data) return;
     download(reportMarkdown(reportFor(c)), 'text/markdown', c.ticket.id+'-relay-review.md');
-    info.textContent='Markdown report exported locally.';
+    info.textContent='Report saved to your downloads.';
   });
-  const notes=el('textarea','notes');notes.id='analystNotes';notes.value=c.notes;notes.placeholder='Optional fictional findings or notes…';notes.setAttribute('aria-label','Analyst notes');
-  notes.addEventListener('input',()=>{c.notes=notes.value;invalidateReview(c);});
-  const notesDetails=add(el('details','notes-details'),el('summary','','Analyst notes'),notes);
+  const notes=el('textarea','notes');notes.id='analystNotes';notes.value=c.notes;notes.placeholder='Write down what you found, like error messages or what changed.';notes.setAttribute('aria-label','Your notes');
+  notes.addEventListener('input',()=>{c.notes=notes.value;invalidateReview(c);renderProgress(c);});
+  const notesDetails=add(el('details','notes-details'),el('summary','','Your notes'),notes);
   const actions = add(el('div', 'review-actions'), mark, copy, exportBtn, markdown);
-  return add(review, el('h3', '', 'Review reply'), el('p', '', 'Edit the suggested reply, then approve it to copy or export. Relay never sends it.'), notesDetails, draft, label, actions, info);
+  return add(review, el('h3', '', 'Reply to the person'), el('p', '', 'Change anything you want, then approve it to copy or save it. Relay never sends it for you.'), draft, label, actions, info, notesDetails);
 }
 function download(content, type, name) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -247,18 +299,19 @@ function showResult(c) {
   const data = c.analysis;
   $('analysisStatus').textContent = c.reviewed ? 'REVIEWED' : 'REVIEW NEEDED';
   const root = $('result'); root.replaceChildren();
-  const top = add(el('div', 'result-top'), tag(data.decision, data.decision === 'escalate' ? 'danger' : data.decision === 'clarify' ? 'warn' : ''),
-    tag(data.priority, data.priority === 'urgent' ? 'danger' : 'neutral'), tag(data.mode === 'ollama' ? 'LOCAL AI' : 'OFFLINE PLAN', 'neutral'));
-  add(root, top, el('h3', '', data.route), el('p', 'summary', data.summary));
+  const top = add(el('div', 'result-top'), tag({ triage: 'Try these steps', escalate: 'Hand this off', clarify: 'Need more info' }[data.decision], data.decision === 'escalate' ? 'danger' : data.decision === 'clarify' ? 'warn' : ''),
+    tag(data.priority, data.priority === 'urgent' ? 'danger' : 'neutral'));
+  if (data.mode === 'ollama') top.append(tag('Local AI', 'neutral'));
+  add(root, top, el('h3', 'plan-title', data.sources[0].title), el('p', 'summary', data.headline), el('p', 'tiny', 'Team: ' + data.route));
   for (const flag of data.flags) root.append(el('div', 'warning', flag));
   if (data.warning) root.append(el('div', 'warning', data.warning));
-  if (data.redactions) root.append(el('p', 'tiny', data.redactions + ' sensitive pattern(s) redacted before processing.'));
-  const explanation=add(el('details','explanation'),el('summary','','Why this plan?'),el('p','quiet',data.reason||data.summary));if(data.related_note)explanation.append(el('p','quiet',data.related_note));root.append(explanation);
+  if (data.redactions) root.append(el('p', 'tiny', 'Relay hid ' + data.redactions + ' private detail' + (data.redactions === 1 ? '' : 's') + ', like an email address or password.'));
+  const explanation=add(el('details','explanation'),el('summary','','Why did it pick this?'),el('p','quiet',data.reason||data.summary));if(data.related_note)explanation.append(el('p','quiet',data.related_note));root.append(explanation);
   if(data.question){
     const block=el('section','question-block');const title=el('div','question-top');
-    add(title,el('strong','','Suggested question'),tag(data.question.selection==='local_ai'?'AI selected':'Runbook','neutral'));
+    add(title,el('strong','','Good question to ask'));
     const question=el('p','',data.question.text);
-    const cite=el('button','citation',data.question.source);cite.setAttribute('aria-label','Evidence for suggested question '+data.question.source);
+    const cite=el('button','citation',data.question.source);cite.setAttribute('aria-label','Guide for this question '+data.question.source);
     cite.addEventListener('click',()=>{const node=$('source-'+data.question.source);if(node){node.open=true;node.scrollIntoView({block:'nearest'});node.querySelector('summary')?.focus();}});
     question.append(cite);
     const button=el('button','btn subtle','Add to reply');button.id='addQuestion';button.disabled=c.reply.includes(data.question.text);
@@ -270,32 +323,53 @@ function showResult(c) {
     });
     add(block,title,question,button);root.append(block);
   }
-  const progress=el('span','check-progress',c.checkedSteps.size+' / '+data.steps.length+' checked');progress.id='stepProgress';
-  add(root,add(el('div','steps-head'),el('h3','','Proposed next steps'),progress),el('p','tiny','Check steps off as you review the fictional case. Relay does not execute anything.'));
-  const steps = el('ol', 'steps');
+  const progress=el('span','check-progress',c.checkedSteps.size+' of '+data.steps.length+' done');progress.id='stepProgress';
+  add(root,add(el('div','steps-head'),el('h3','',data.decision==='escalate'?'Do this while you hand it off':'Do these in order'),progress),el('p','tiny',data.decision==='triage'?'Check off each step as you go. If one fixes it, say so and you can stop there.':'Check off each step as you go.'));
+  const steps = el('ol', 'steps'), rows = [];
+  const sync = () => {
+    progress.textContent = c.checkedSteps.size + ' of ' + data.steps.length + ' done';
+    for (const r of rows) {
+      const done = c.checkedSteps.has(r.step.id), fix = c.solvedBy === r.step.id;
+      r.checkbox.checked = done; r.li.className = fix ? 'fix' : done ? 'done' : '';
+      if (r.fixed) { r.fixed.textContent = fix ? '✓ This fixed it' : 'This fixed it'; r.fixed.setAttribute('aria-pressed', String(fix)); r.fixed.hidden = !!c.solvedBy && !fix; }
+    }
+    renderProgress(c);
+  };
   data.steps.forEach((step, i) => {
-    const desc = el('div', '', step.text + ' ');
-    const cite = el('button', 'citation', step.source); cite.type = 'button'; cite.setAttribute('aria-label', 'Open evidence ' + step.source);
+    const desc = el('div', 'step-body'), title = el('strong', 'step-title', step.title + ' ');
+    const cite = el('button', 'citation', step.source); cite.type = 'button'; cite.setAttribute('aria-label', 'Open guide ' + step.source);
     cite.addEventListener('click', () => {
       const node = $('source-' + step.source);
       if (node) { node.open = true; node.scrollIntoView({ block: 'nearest' }); node.querySelector('summary')?.focus(); }
     });
-    desc.append(cite);
+    title.append(cite);
+    add(desc, title, el('p', 'step-how', step.how), add(el('p', 'means'), el('b', '', 'What it tells you: '), el('span', '', step.means)));
     if (data.focus_ids?.includes(step.id)) {
-      const focus = el('span', 'focus-badge', 'AI focus'); focus.title = 'Selected by the local model; runbook order preserved'; desc.append(focus);
+      const focus = el('span', 'focus-badge', 'AI focus'); focus.title = 'Selected by the local model; runbook order preserved'; title.append(focus);
     }
     const checkbox=el('input','step-check');checkbox.type='checkbox';checkbox.checked=c.checkedSteps.has(step.id);
-    checkbox.setAttribute('aria-label','Mark step '+(i+1)+' checked');
+    checkbox.setAttribute('aria-label','Step '+(i+1)+' done');
     checkbox.addEventListener('change',()=>{
       if(checkbox.checked)c.checkedSteps.add(step.id);else c.checkedSteps.delete(step.id);
-      progress.textContent=c.checkedSteps.size+' / '+data.steps.length+' checked';
-      invalidateReview(c);
+      if(!checkbox.checked&&c.solvedBy===step.id)c.solvedBy='';
+      sync();invalidateReview(c);
     });
-    steps.append(add(el('li'),checkbox,desc));
+    const li=add(el('li'),checkbox,desc);
+    if(data.decision==='triage'&&step.fixed){
+      const fixed=el('button','btn subtle fixed','This fixed it');fixed.setAttribute('aria-label','Step '+(i+1)+' fixed it');
+      fixed.addEventListener('click',()=>{
+        c.solvedBy=c.solvedBy===step.id?'':step.id;
+        if(c.solvedBy)c.checkedSteps.add(step.id);
+        sync();invalidateReview(c);if(c.solvedBy)$('outcome')?.scrollIntoView({block:'nearest'});
+      });
+      desc.append(fixed);rows.push({li,checkbox,step,fixed});
+    } else rows.push({li,checkbox,step});
+    steps.append(li);
   });
-  add(root, steps, el('h3', '', 'Escalation'), el('p', 'summary', data.escalation), el('h3', '', 'Retrieved evidence'));
+  const outcome = el('div', 'outcome'); outcome.id = 'outcome'; outcome.setAttribute('role', 'status');
+  add(root, steps, outcome, handoffPanel(c), makeReview(c), el('h3', '', data.sources.length > 1 ? 'Guides that matched' : 'The guide it used'));
   for (const source of data.sources) root.append(evidence(source, state.kb.find(d => d.id === source.id)));
-  root.append(makeReview(c));
+  sync();
 }
 
 function stopWaiting(){
@@ -307,11 +381,11 @@ function stopWaiting(){
 async function analyze() {
   const c = current();
   if (!c || c.busy) return;
-  if (!c.description.trim()) { c.error = 'Enter a fictional ticket description before analyzing.'; showError(c.error); return; }
+  if (!c.description.trim()) { c.error = 'Describe the problem first, then get a plan.'; showError(c.error); return; }
   const text = [c.title.trim(), c.description.trim()].filter(Boolean).join('\n');
   const revision = ++c.revision;
   c.controller=typeof AbortController==='function'?new AbortController():null;
-  c.analysis = null; c.reviewed = false; c.reviewedAt = null; c.checkedSteps = new Set(); c.busy = true; c.error = '';
+  c.analysis = null; c.reviewed = false; c.reviewedAt = null; c.checkedSteps = new Set(); c.solvedBy = ''; c.busy = true; c.error = '';
   renderPlan(c); queue();
   try {
     const payload = { text, urgency: c.urgency, mode: c.mode, ...(c.mode === 'ollama' && c.model ? { model: c.model } : {}) };
@@ -338,18 +412,18 @@ async function analyze() {
 function renderKnowledge() {
   const body = $('kbArticles'); body.replaceChildren();
   const query=$('kbSearch').value.trim().toLowerCase();
-  for (const d of state.kb.filter(d=>!query || [d.id,d.title,d.area,d.summary,...(d.tags||[]),...d.steps.map(s=>s[1])].join(' ').toLowerCase().includes(query))) {
+  for (const d of state.kb.filter(d=>!query || [d.id,d.title,d.area,d.summary,...(d.tags||[]),...d.steps.map(s=>s[1]),...Object.values(d.guide?.steps||{}).flatMap(g=>[g.title,g.how])].join(' ').toLowerCase().includes(query))) {
     const item = el('details', 'source dialog-article');
     const head=add(el('summary'),el('span','source-id',d.id),el('strong','',d.title));
-    const list=el('ol');for(const step of d.steps)list.append(el('li','',step[1]));
-    const info=add(el('div','info'),el('p','',d.summary),list,el('p','','Escalation: '+d.escalate));
+    const list=el('ol');for(const step of d.steps)list.append(guideStep(d,step));
+    const info=add(el('div','info'),el('p','',d.guide?.summary||d.summary),list,el('p','','When to hand it off: '+d.escalate));
     add(item,head,info);body.append(item);
   }
-  if(!body.children.length)body.append(el('p','quiet','No runbooks match this search.'));
+  if(!body.children.length)body.append(el('p','quiet','No guides match that. Try a simpler word.'));
 }
 function openWorkspace(){
   const count=[...state.cases.values()].filter(WorkspaceCodec.touched).length;
-  $('workspaceCount').textContent=count+' touched case(s) ready to save.';$('saveWorkspace').disabled=count===0;
+  $('workspaceCount').textContent=count+(count===1?' ticket':' tickets')+' ready to save.';$('saveWorkspace').disabled=count===0;
   $('workspaceStatus').textContent='';
   $('workspaceDialog').showModal();
 }
@@ -357,13 +431,13 @@ function saveWorkspace(){
   try{
     const text=WorkspaceCodec.encode(state.cases.values());
     download(text,'application/json','relay-workspace.json');
-    $('workspaceStatus').textContent='Workspace downloaded locally. It contains fictional case data.';
+    $('workspaceStatus').textContent='Your work was downloaded. Open that file here next time.';
   }catch(err){$('workspaceStatus').textContent=err.message;}
 }
 async function importWorkspace(){
   const input=$('workspaceFile');
   const file=input.files?.[0];if(!file)return;
-  $('workspaceStatus').textContent='Reading local workspace…';
+  $('workspaceStatus').textContent='Opening your file…';
   try{
     if(file.size>WorkspaceCodec.MAX_BYTES)throw Error('Workspace file must be 500 KB or smaller.');
     const entries=WorkspaceCodec.decode(await file.text());
@@ -377,8 +451,8 @@ async function importWorkspace(){
       state.cases.set(id,c);if(!first)first=c;
     }
     $('search').value='';changeFilter('custom');choose(first);
-    $('workspaceStatus').textContent=entries.length+' case(s) added. Reanalyze and review before exporting.';
-    $('workspaceCount').textContent=[...state.cases.values()].filter(WorkspaceCodec.touched).length+' touched case(s) ready to save.';$('saveWorkspace').disabled=false;
+    $('workspaceStatus').textContent=entries.length+(entries.length===1?' ticket':' tickets')+' added. Get a new plan for each one.';
+    $('workspaceCount').textContent=[...state.cases.values()].filter(WorkspaceCodec.touched).length+' tickets ready to save.';$('saveWorkspace').disabled=false;
   }catch(err){$('workspaceStatus').textContent=err.message;}
   finally{input.value='';}
 }
@@ -405,21 +479,21 @@ function renderEvaluation() {
   const data=state.evaluationData; $('evalCases').replaceChildren();
   if(!data)return;
   const rows=data.cases.filter(item=>!$('evalFailed').checked || !(item.top1&&item.decision_pass&&item.citations_valid));
-  $('evalCount').textContent=rows.length+' of '+data.total+' cases';
+  $('evalCount').textContent=rows.length+' of '+data.total+' tickets';
   for(const item of rows){
     const pass=item.top1&&item.decision_pass&&item.citations_valid;
-    const head=add(el('summary'),el('span','source-id',item.id),el('strong','',item.kind),tag(pass?'PASS':'CHECK',pass?'':'warn'));
-    const info=add(el('div','info'),el('p','',item.text),el('p','','Expected '+item.expected+' / '+item.decision_expected),el('p','','Retrieved '+item.retrieved.join(', ')+' / '+item.decision_actual));
+    const head=add(el('summary'),el('span','source-id',item.id),el('strong','',item.kind),tag(pass?'Right':'Wrong',pass?'':'warn'));
+    const info=add(el('div','info'),el('p','',item.text),el('p','','Should pick '+item.expected),el('p','','Relay picked '+item.retrieved[0]));
     $('evalCases').append(add(el('details','source'),head,info));
   }
-  if(!rows.length)$('evalCases').append(el('p','quiet','No issues in this authored synthetic suite.'));
+  if(!rows.length)$('evalCases').append(el('p','quiet','No issues. Relay got all of these right.'));
 }
 async function runEvaluation(){
-  if(state.evaluating)return;state.evaluating=true;$('evalRerun').disabled=true;$('evalScope').textContent='Running synthetic scenarios…';$('evalMetrics').replaceChildren();$('evalCases').replaceChildren();$('evalCount').textContent='';
+  if(state.evaluating)return;state.evaluating=true;$('evalRerun').disabled=true;$('evalScope').textContent='Running the practice tickets…';$('evalMetrics').replaceChildren();$('evalCases').replaceChildren();$('evalCount').textContent='';
   try{
     const response=await fetch('/api/evaluation');if(!response.ok)throw Error('Evaluation unavailable');
-    const data=await response.json();state.evaluationData=data;$('evalScope').textContent=data.scope;
-    const names=[['top1','Top result'],['top3','Top three'],['decision_pass','Routing'],['citations_valid','Citations']];
+    const data=await response.json();state.evaluationData=data;$('evalScope').textContent='I wrote '+data.total+' practice tickets and the answer I expect for each one. This runs Relay on all of them. It shows that my changes didn\'t break anything, not how it would do on real tickets.';
+    const names=[['top1','Right guide'],['top3','In the top three'],['decision_pass','Right next move'],['citations_valid','Steps from a guide']];
     for(const [key,label] of names)$('evalMetrics').append(add(el('div','eval-stat'),el('span','label',label),el('strong','',data.metrics[key]+'/'+data.total)));
     renderEvaluation();
   }catch(err){state.evaluationData=null;$('evalScope').textContent=err.message;}finally{state.evaluating=false;$('evalRerun').disabled=false;}
