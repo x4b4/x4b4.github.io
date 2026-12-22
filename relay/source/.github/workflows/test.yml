@@ -15,5 +15,6 @@ jobs:
       - run: python -m relay.evaluate > evaluation.json
       - run: python build_preview.py
       - run: node --check web/app.js
+      - run: node tests/workspace_codec.cjs
       - run: node tests/browser_parity.cjs
       - run: node tests/ui_logic.cjs
