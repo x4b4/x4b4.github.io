@@ -130,6 +130,10 @@ def exercise(browser, options, base):
     moving(page)
     before = backdrop(page)
     verify_backdrop(before)
+    assert page.locator("#sheet").evaluate("el => getComputedStyle(el).visibility") == "hidden"
+    if page.evaluate("matchMedia('(pointer: coarse)').matches"):
+        assert page.locator(".bg").evaluate("el => getComputedStyle(el).backgroundColor") in ("transparent", "rgba(0, 0, 0, 0)")
+        assert page.evaluate("""() => [...document.querySelectorAll('meta[name="theme-color"]')].every(m => m.media && !matchMedia(m.media).matches)""")
     assert page.locator(".bubble.blur").first.evaluate(
         "el => { const s=getComputedStyle(el); return (s.backdropFilter || s.webkitBackdropFilter || 'none') === 'none'; }"
     )
@@ -152,6 +156,22 @@ def exercise(browser, options, base):
     hits = page.evaluate(BORDER_HITS)
     for name, squish in {"left": True, "right": True, "menu": False, "intro": False, "bottom": hits["bottomIsEdge"]}.items():
         assert hits[name] == {"squish": squish, "turned": True}, (name, hits)
+
+    # Named bubbles reserve space for the entire label when thrown downwards.
+    label_hit = page.evaluate("""() => {
+      const { B, step } = window.__bubbles, H = document.querySelector('.play').clientHeight;
+      const b = B.find(b => b.el.dataset.open === 'card-stride'), keep = B.map(o => ({...o}));
+      B.forEach(o => { o.gone = o !== b; });
+      Object.assign(b, {x: b.r + 10, y: H - b.r - b.labelSpace + 1, vx: 0, vy: 300, sq: 0, st: 9, hov: false});
+      step(1 / 120, 0);
+      const out = {room: H - b.y - b.r, label: b.el.querySelector('.name').offsetHeight, bounced: b.vy < 0};
+      B.forEach((o, i) => Object.assign(o, keep[i]));
+      return out;
+    }""")
+    assert label_hit["room"] >= label_hit["label"] + 2 and label_hit["bounced"], label_hit
+    assert page.locator(".stride-logo").evaluate("el => el.tagName.toLowerCase()") == "svg"
+    assert page.locator(".relay-logo").count() == 1
+    assert page.locator(".deck-logo").evaluate("el => getComputedStyle(el).objectFit") == "contain"
 
     # Keyboard access remains available for all the project bubbles.
     # Signal and Relay show real screenshots that load and can be enlarged.
