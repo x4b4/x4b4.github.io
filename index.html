@@ -287,16 +287,13 @@
   .technical { margin: 13px 0; color: var(--soft); }
   .technical summary { cursor: pointer; font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; }
   .technical p { font-size: .86rem; }
-  .stride .media { background: radial-gradient(circle at 35% 10%, #2c2b4e, #121527 80%); display: grid; place-items: center; padding: 16px; }
-  .arch { width: min(100%,390px); display: grid; gap: 8px; font-family: var(--mono); text-align: center; }
-  .arch-label { color: #a9c7ff; font-size: clamp(.58rem,1.1vw,.72rem); letter-spacing: .05em; }
-  .arch-node { border: 1px solid rgba(169,199,255,.27); background: rgba(14,19,37,.8); border-radius: 8px; padding: 8px; font-size: clamp(.72rem,1.4vw,.96rem); color: #dce8ff; }
-  .arch-node.primary { border-color: #a9c7ff; }
-  .arch-node small { display: block; margin-top: 3px; color: #a6b3ca; font: 400 clamp(.58rem,1vw,.72rem)/1.35 var(--sans); }
-  .arch-arrow { color: #a9c7ff; line-height: .8; }
-  .arch-branch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .stride h3, .stride .nums b { color: #a9c7ff; }
-  .stride .project-links a:first-child { background: #a9c7ff; color: #172039; }
+  /* Stride: cobalt and volt, from the app's own logo. */
+  .bubble.stride-bubble .art { background: radial-gradient(circle at 50% 42%, #2a48b8, #0a1133 75%); }
+  .bubble.stride-bubble .stride-logo { width: 62%; height: 62%; filter: drop-shadow(0 0 8px rgba(213,247,74,.3)); }
+  .stride .media { background: #e8ecf5; }
+  .stride .media img { width: 100%; height: 100%; object-fit: cover; object-position: left top; display: block; }
+  .stride h3, .stride .nums b { color: #d5f74a; }
+  .stride .project-links a:first-child { background: #d5f74a; color: #14204f; }
   .practice { padding: clamp(22px,4vw,36px); margin-top: 18px; border-radius: 28px; display: grid; grid-template-columns: 1fr 1.15fr; gap: 24px; }
   .practice h3 { font-size: clamp(1.4rem,2.7vw,2rem); line-height: 1.13; letter-spacing: -.035em; }
   .practice p:not(.k) { color: var(--soft); margin-top: 12px; }
@@ -330,8 +327,6 @@
     .hero-actions a { padding: 8px 13px; }
     .nums { gap: 13px; flex-wrap: wrap; }
     .featured .body { padding: 16px 9px 10px; }
-    .arch { gap: 5px; }
-    .arch-node { padding: 5px; }
     .cta-alt { margin: 12px 0 0; }
   }
 
@@ -375,6 +370,9 @@
     </button>
     <button class="bubble blur deck-bubble" data-open="card-decklab" data-size="lg" aria-label="Open Deck Lab">
       <span class="art"><img class="bubble-logo deck-logo" src="assets/decklab/orbit.svg" alt=""></span><span class="name">Deck Lab</span>
+    </button>
+    <button class="bubble blur stride-bubble" data-open="card-stride" data-size="lg" aria-label="Open Stride">
+      <span class="art"><img class="bubble-logo stride-logo" src="assets/stride/mark.svg" alt=""></span><span class="name">Stride</span>
     </button>
     <button class="bubble blur mirage-bubble" data-open="card-mirage" data-size="lg" aria-label="Open Mirage">
       <span class="art"><img class="mirage-logo" src="assets/mirage/logo.png" alt="" width="281" height="80"></span><span class="name">Mirage</span>
@@ -511,21 +509,18 @@
           </div>
         </article>
         <article class="card glass stride rv" id="card-stride">
-          <div class="media stride-diagram" role="img" aria-label="Stride architecture: React and TypeScript frontend to Supabase authentication, database with Row Level Security, and realtime updates">
-            <div class="arch">
-              <span class="arch-label">STRIDE · ARCHITECTURE</span>
-              <div class="arch-node primary">React + TypeScript<small>Accessible drag &amp; drop · guest UI</small></div>
-              <div class="arch-arrow" aria-hidden="true">↓</div>
-              <div class="arch-node">Supabase<small>Anonymous sign-in · typed API</small></div>
-              <div class="arch-branch"><div class="arch-node">Postgres<small>Row Level Security</small></div><div class="arch-node">Realtime<small>Cross-tab updates</small></div></div>
-            </div>
-          </div>
+          <div class="media"><img src="assets/stride/board.jpg" alt="Stride's board: tasks in columns, with progress, team and labels in the sidebar" width="1440" height="900" loading="lazy" decoding="async"></div>
           <div class="body">
-            <p class="project-eyebrow">FULL-STACK WEB APP</p>
-            <h3>Stride <small>TASK BOARD</small></h3>
-            <div class="project-links"><a href="https://github.com/x4b4/stride-task-board">View source &amp; setup</a></div>
-            <p class="project-lead">Stride is a task board I built with React and TypeScript. You can organize your tasks without having to create an account first, and your workspace is private.</p>
-            <ul class="proof"><li><b>Features:</b> Drag and drop tasks with a mouse, keyboard or touch. Add comments, labels, filters and more.</li><li><b>Backend:</b> I used Supabase for the database, secure guest workspaces and syncing changes between tabs.</li><li><b>Other details:</b> Loading states, error recovery, database permissions and a record of changes to tasks.</li></ul>
+            <p class="project-eyebrow">FULL-STACK WEB APP · PRODUCTIVITY</p>
+            <h3><img src="assets/stride/mark.svg" width="30" height="30" alt="">Stride <small>LIVE DEMO</small></h3>
+            <div class="project-links"><a href="/stride/">Try Stride</a><a href="https://github.com/x4b4/stride-task-board">View source</a></div>
+            <p class="project-lead">Stride is a task board I built with React and TypeScript. You can start organizing your tasks right away without creating an account.</p>
+            <ul class="proof">
+              <li><b>Features:</b> Drag tasks with a mouse, keyboard or touch. Add checklists, comments and labels, jump anywhere with a command menu, and undo mistakes.</li>
+              <li><b>Backend:</b> It can run on Supabase, with private guest workspaces and Row Level Security. The live demo saves to your browser instead.</li>
+              <li><b>Quality:</b> Changes show instantly and roll back if saving fails. It works in light and dark, and I checked it against WCAG AA accessibility rules.</li>
+            </ul>
+            <div class="nums"><div><b>23</b><span>automated tests</span></div><div><b>2</b><span>storage backends</span></div><div><b>0</b><span>accounts needed</span></div></div>
             <div class="tech-tags"><span>React</span><span>TypeScript</span><span>Supabase</span><span>PostgreSQL</span></div>
           </div>
         </article>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/stride/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f3f5fa" />
+    <meta name="description" content="Stride is a fast, friendly Kanban board. Drag, type or use the keyboard to plan your work. No account needed." />
+    <meta property="og:title" content="Stride: a task board that keeps you moving" />
+    <meta property="og:description" content="A fast, friendly Kanban board built with React and TypeScript. No account needed." />
+    <meta property="og:image" content="https://x4b4.github.io/stride/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="apple-touch-icon" href="/stride/icon-192.png" />
+    <link rel="manifest" href="/stride/site.webmanifest" />
+    <title>Stride: Task Board</title>
+    <script>
+      // Apply theme before first paint to avoid a light→dark flash.
+      try {
+        const t = localStorage.getItem('stride-theme');
+        if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.classList.add('dark');
+          document.querySelector('meta[name="theme-color"]').content = '#0c101c';
+        }
+      } catch {}
+    </script>
+    <script type="module" crossorigin src="/stride/assets/index-BQHocnUZ.js"></script>
+    <link rel="stylesheet" crossorigin href="/stride/assets/index-CJEG9QqZ.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
