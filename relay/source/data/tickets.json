@@ -1,14 +1,182 @@
 [
- {"id":"HD-2401","title":"Laptop connected to Wi-Fi, no internet","requester":"Alex M.","team":"Customer support","age":"12m","severity":"normal","text":"My laptop connects to the office Wi-Fi but says no internet. My coworker's laptop works on the same Wi-Fi. I started seeing this after returning from lunch.","expected":"KB-101"},
- {"id":"HD-2402","title":"Unexpected MFA approval prompts","requester":"Morgan R.","team":"Accounting","age":"18m","severity":"urgent","text":"I keep receiving MFA push notifications I didn't initiate on my authenticator. I have not approved them, but I'm worried someone is trying to sign in.","expected":"KB-103"},
- {"id":"HD-2403","title":"VPN connected, intranet will not load","requester":"Sam T.","team":"Operations","age":"31m","severity":"normal","text":"I'm working remotely. The VPN says connected and public websites work, but I cannot access our internal intranet site or internal apps.","expected":"KB-104"},
- {"id":"HD-2404","title":"Suspicious invoice attachment clicked","requester":"Taylor J.","team":"Finance","age":"41m","severity":"urgent","text":"I received a suspicious email with an unexpected invoice attachment. I opened the attachment before realizing it might be phishing. What should I do?","expected":"KB-105"},
- {"id":"HD-2405","title":"Cannot sign in after password attempts","requester":"Casey P.","team":"HR","age":"48m","severity":"normal","text":"I tried my password a few times and my account says locked out. I cannot sign in to the company portal.","expected":"KB-102"},
- {"id":"HD-2406","title":"Printer queue stuck on one job","requester":"Jamie L.","team":"Operations","age":"1h","severity":"normal","text":"My printer says offline and my print job is stuck in the print queue. Other people were printing earlier today.","expected":"KB-106"},
- {"id":"HD-2407","title":"Laptop freezes when opening applications","requester":"Drew K.","team":"Engineering","age":"1h","severity":"normal","text":"My computer is slow and applications keep freezing. Task Manager shows very high disk usage. It started this morning.","expected":"KB-107"},
- {"id":"HD-2408","title":"New employee cannot access shared folder","requester":"Riley D.","team":"HR","age":"2h","severity":"normal","text":"I'm a new employee and I get access denied opening the department shared folder. I need permission for my job.","expected":"KB-108"},
- {"id":"HD-2409","title":"Calendar update missing in Outlook","requester":"Quinn S.","team":"Sales","age":"2h","severity":"normal","text":"Outlook email and calendar stopped synchronizing on my desktop. Webmail still shows new messages.","expected":"KB-109"},
- {"id":"HD-2410","title":"Request to install diagramming software","requester":"Jordan B.","team":"Engineering","age":"3h","severity":"normal","text":"I need to install diagramming software for a work project, but the installer asks for admin rights. Is there an approved application?","expected":"KB-110"},
- {"id":"HD-2411","title":"Scheduling service unavailable for department","requester":"Blair N.","team":"Operations","age":"4h","severity":"urgent","text":"The scheduling service is unavailable for everyone in our department. Multiple users cannot access it and production work is blocked.","expected":"KB-111"},
- {"id":"HD-2412","title":"Something isn't working","requester":"Avery Z.","team":"Retail","age":"4h","severity":"normal","text":"It stopped working. Help.","expected":"KB-112"}
+  {
+    "id": "HD-2401",
+    "title": "Laptop connected to Wi-Fi, no internet",
+    "requester": "Alex M.",
+    "team": "Customer support",
+    "age": "12m",
+    "severity": "normal",
+    "text": "My laptop connects to the office Wi-Fi but says no internet. My coworker's laptop works on the same Wi-Fi. I started seeing this after returning from lunch.",
+    "expected": "KB-101"
+  },
+  {
+    "id": "HD-2402",
+    "title": "Unexpected MFA approval prompts",
+    "requester": "Morgan R.",
+    "team": "Accounting",
+    "age": "18m",
+    "severity": "urgent",
+    "text": "I keep receiving MFA push notifications I didn't initiate on my authenticator. I have not approved them, but I'm worried someone is trying to sign in.",
+    "expected": "KB-103"
+  },
+  {
+    "id": "HD-2403",
+    "title": "VPN connected, intranet will not load",
+    "requester": "Sam T.",
+    "team": "Operations",
+    "age": "31m",
+    "severity": "normal",
+    "text": "I'm working remotely. The VPN says connected and public websites work, but I cannot access our internal intranet site or internal apps.",
+    "expected": "KB-104"
+  },
+  {
+    "id": "HD-2404",
+    "title": "Suspicious invoice attachment clicked",
+    "requester": "Taylor J.",
+    "team": "Finance",
+    "age": "41m",
+    "severity": "urgent",
+    "text": "I received a suspicious email with an unexpected invoice attachment. I opened the attachment before realizing it might be phishing. What should I do?",
+    "expected": "KB-105"
+  },
+  {
+    "id": "HD-2405",
+    "title": "Cannot sign in after password attempts",
+    "requester": "Casey P.",
+    "team": "HR",
+    "age": "48m",
+    "severity": "normal",
+    "text": "I tried my password a few times and my account says locked out. I cannot sign in to the company portal.",
+    "expected": "KB-102"
+  },
+  {
+    "id": "HD-2406",
+    "title": "Printer queue stuck on one job",
+    "requester": "Jamie L.",
+    "team": "Operations",
+    "age": "1h",
+    "severity": "normal",
+    "text": "My printer says offline and my print job is stuck in the print queue. Other people were printing earlier today.",
+    "expected": "KB-106"
+  },
+  {
+    "id": "HD-2407",
+    "title": "Laptop freezes when opening applications",
+    "requester": "Drew K.",
+    "team": "Engineering",
+    "age": "1h",
+    "severity": "normal",
+    "text": "My computer is slow and applications keep freezing. Task Manager shows very high disk usage. It started this morning.",
+    "expected": "KB-107"
+  },
+  {
+    "id": "HD-2408",
+    "title": "New employee cannot access shared folder",
+    "requester": "Riley D.",
+    "team": "HR",
+    "age": "2h",
+    "severity": "normal",
+    "text": "I'm a new employee and I get access denied opening the department shared folder. I need permission for my job.",
+    "expected": "KB-108"
+  },
+  {
+    "id": "HD-2409",
+    "title": "Calendar update missing in Outlook",
+    "requester": "Quinn S.",
+    "team": "Sales",
+    "age": "2h",
+    "severity": "normal",
+    "text": "Outlook email and calendar stopped synchronizing on my desktop. Webmail still shows new messages.",
+    "expected": "KB-109"
+  },
+  {
+    "id": "HD-2410",
+    "title": "Request to install diagramming software",
+    "requester": "Jordan B.",
+    "team": "Engineering",
+    "age": "3h",
+    "severity": "normal",
+    "text": "I need to install diagramming software for a work project, but the installer asks for admin rights. Is there an approved application?",
+    "expected": "KB-110"
+  },
+  {
+    "id": "HD-2411",
+    "title": "Scheduling service unavailable for department",
+    "requester": "Blair N.",
+    "team": "Operations",
+    "age": "4h",
+    "severity": "urgent",
+    "text": "The scheduling service is unavailable for everyone in our department. Multiple users cannot access it and production work is blocked.",
+    "expected": "KB-111"
+  },
+  {
+    "id": "HD-2412",
+    "title": "Something isn't working",
+    "requester": "Avery Z.",
+    "team": "Retail",
+    "age": "4h",
+    "severity": "normal",
+    "text": "It stopped working. Help.",
+    "expected": "KB-112"
+  },
+  {
+    "id": "HD-2413",
+    "title": "Microphone not detected in meeting",
+    "requester": "Sage W.",
+    "team": "Sales",
+    "age": "5h",
+    "severity": "normal",
+    "text": "My microphone works elsewhere but the Teams meeting microphone is muted or not available. The webcam works.",
+    "expected": "KB-113"
+  },
+  {
+    "id": "HD-2414",
+    "title": "Second monitor no signal",
+    "requester": "Cameron F.",
+    "team": "Engineering",
+    "age": "5h",
+    "severity": "normal",
+    "text": "The second monitor connected through my docking station has no signal. Built-in screen is fine.",
+    "expected": "KB-114"
+  },
+  {
+    "id": "HD-2415",
+    "title": "Storage full warning",
+    "requester": "Jess N.",
+    "team": "Operations",
+    "age": "5h",
+    "severity": "normal",
+    "text": "My system drive says low disk space and I have almost no free space, but I don't know what is safe to remove.",
+    "expected": "KB-115"
+  },
+  {
+    "id": "HD-2416",
+    "title": "Managed Windows update failed",
+    "requester": "Lee V.",
+    "team": "Support",
+    "age": "5h",
+    "severity": "normal",
+    "text": "Windows Update reports an update failed and pending restart. I have work open and cannot reboot yet.",
+    "expected": "KB-116"
+  },
+  {
+    "id": "HD-2417",
+    "title": "USB keyboard not recognized",
+    "requester": "Robin Y.",
+    "team": "Customer support",
+    "age": "5h",
+    "severity": "normal",
+    "text": "My USB keyboard is no longer recognized on one port. The mouse works.",
+    "expected": "KB-117"
+  },
+  {
+    "id": "HD-2418",
+    "title": "Reporting application crashes",
+    "requester": "Dana H.",
+    "team": "Finance",
+    "age": "5h",
+    "severity": "normal",
+    "text": "Our reporting application crashes every time I launch it. Other applications work normally; it shows an error code.",
+    "expected": "KB-118"
+  }
 ]
