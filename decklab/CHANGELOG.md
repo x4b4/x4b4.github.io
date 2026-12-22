@@ -1,5 +1,12 @@
 # Deck Lab and portfolio changes
 
+## December 22, 2026: Signal and Relay logos
+
+- `8035592`: the Signal bubble shows its pulse line under a magnifying glass. It replaced the pulse line in a thin circle.
+- `81b0993`: the Relay bubble keeps its arrow, in the same lime green and dark background as the others. It was mint.
+
+Undo either with `git revert <commit>` and a push.
+
 ## December 22, 2026: portfolio bubbles
 
 `cab6f98` makes all five project bubbles the same size (Relay and Deck Lab were smaller) and adds tiny empty bubbles: 22 loose ones on larger screens, up from 6, and 10 on phones, up from 2. Undo with `git revert cab6f98` and a push.
