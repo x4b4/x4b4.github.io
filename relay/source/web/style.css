@@ -203,3 +203,30 @@ dialog::backdrop { background: #000b; }
 .switch-label { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); }
 .switch-label input { width: auto; margin: 0; accent-color: var(--accent); }
 @media(max-width: 760px) { .btn, .pill { min-height: 40px; } .queue-toggle { min-height: 44px; } .ticket-list .ticket { min-height: 70px; } }
+
+/* Keep the common path obvious; stack ticket and plan with quick return on smaller screens. */
+.new-ticket { white-space: nowrap; padding: 8px 11px; color: var(--accent); background: var(--accent-dark); border-color: #4a6b58; }
+.mobile-control { display: none; }
+@media(max-width:1200px){.mobile-control{display:inline-flex;margin-left:auto}.copilot .panel-head{flex-wrap:wrap}.copilot .chip{margin-left:0}}
+@media(max-width:760px){.mobile-control{font-size:12px;padding:7px 8px}.new-ticket{min-height:40px}}
+
+.workspace-actions { display:grid; gap:10px; margin:14px 0; }
+.workspace-actions > label.btn { cursor:pointer; }
+.workspace-actions > input:focus-visible + span { outline:2px solid var(--accent); }
+
+.question-block { padding: 11px 12px; border: 1px solid #45685a; border-radius: 8px; background: #23362e; margin: 11px 0; }
+.question-top { display:flex; justify-content:space-between; align-items:center; gap:7px; flex-wrap:wrap; }
+.question-top strong { color:var(--accent); font-size:13px; }
+.question-block p { margin:7px 0 9px; font-size:14px; color:var(--text); }
+.question-block .btn { padding:6px 9px; font-size:12px; }
+
+.tools-toggle { display:none; }
+.tools-menu { display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap; }
+.cancel-analysis { width:100%;margin-top:8px; }
+@media(max-width:760px){
+  .header-right{position:relative;}
+  .tools-toggle{display:inline-flex;min-height:42px;min-width:78px;}
+  .tools-menu{position:absolute;z-index:15;right:0;top:calc(100% + 7px);width:190px;display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:9px;border:1px solid #486055;background:#192721;border-radius:10px;box-shadow:0 8px 28px #0007;}
+  .tools-menu[data-collapsed="true"]{display:none;}
+  .tools-menu .btn{justify-content:flex-start;min-height:39px;}
+}

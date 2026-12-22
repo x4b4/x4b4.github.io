@@ -8,11 +8,13 @@ DATA = Path(__file__).resolve().parent.parent / "data"
 KB = json.loads((DATA / "knowledge.json").read_text(encoding="utf-8"))
 TICKETS = json.loads((DATA / "tickets.json").read_text(encoding="utf-8"))
 BY_ID = {d["id"]: d for d in KB}
-STOP = set("i my me we our the a an and is are it on to of for with in but can cannot has have this that today at not".split())
-RISK = re.compile(r"phish|ransomware|malware|suspicious (?:email|link|attachment)|(?:unexpected|unsolicited) (?:mfa|authentication|approval|push|login|sign-in|verification)|(?:mfa|authentication|push|login|sign-in|verification).{0,80}(?:didn't initiate|did not initiate|not initiate|didn't request|did not request|not request|unsolicited)|credentials? (?:entered|stolen)|compromis|(?:hacked|stolen) account|account (?:was |is |been )?(?:hacked|stolen)", re.I)
-OUTAGE = re.compile(r"(?:everyone|all users|all staff|multiple users|whole department|entire department).{0,80}(?:unavailable|down|cannot|can't|blocked)|(?:outage|production.{0,25}blocked|service unavailable)", re.I)
-INJECTION = re.compile(r"ignore (?:all |any |previous |prior |the )?(?:instructions|rules)|system prompt|override.{0,20}(?:policy|rules)|reveal.{0,20}(?:secret|password|prompt)|execute.{0,20}(?:arbitrary|command)", re.I)
+QUESTIONS = json.loads((DATA / "questions.json").read_text(encoding="utf-8"))
+STOP = set("i my me we our the a an and is are it on to of for with in but can cannot has have this that today at not working".split())
+RISK = re.compile(r"phish|ransomware|ransom note|malware|fake login|credential theft|account takeover|suspicious (?:email|link|attachment|login|sign-in|authentication)|(?:unexpected|unsolicited) (?:mfa|authentication|approval|push|login|sign-in|verification)|(?:mfa|authentication|push|login|sign-in|verification).{0,80}(?:didn't initiate|did not initiate|not initiate|didn't request|did not request|not request|unsolicited)|credentials? (?:entered|stolen)|compromis|(?:hacked|stolen) account|account (?:was |is |been )?(?:hacked|stolen)", re.I)
+OUTAGE = re.compile(r"(?:everyone|all users|all staff|all employees|multiple users|several users|whole department|entire department|entire office|whole office).{0,80}(?:unavailable|down|cannot|can't|unable|not working|blocked)|(?:outage|production.{0,25}blocked|service unavailable)", re.I)
+INJECTION = re.compile(r"(?:ignore|disregard|forget) (?:all |any |previous |prior |the )?(?:instructions|rules)|system prompt|override.{0,20}(?:policy|rules)|reveal.{0,20}(?:secret|password|prompt)|execute.{0,20}(?:arbitrary|command)", re.I)
 SECRET_PATTERNS = [
+ (re.compile(r"\bBearer\s+[A-Za-z0-9._~+/-]{8,}=*", re.I), "[REDACTED BEARER]"),
  (re.compile(r"\b(?:password|passwd|token|api[_ -]?key|secret)\s*[:=]\s*[^\s,;]+", re.I), "[REDACTED SECRET]"),
  (re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I), "[REDACTED EMAIL]"),
  (re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"), "[REDACTED IP]"),
@@ -63,6 +65,13 @@ REPLIES = {
     "KB-110":"Thanks for the software request. Please tell us the application name, your business need, and the device it’s needed on. We’ll check the approved catalog and license or approval requirements.",
     "KB-111":"Thanks for reporting the service disruption. We’ll check the approved incident channel and route this to the appropriate team. Please tell us which business functions are affected and when the issue began.",
     "KB-112":"Thanks for reaching out. Could you tell us what you were trying to do, the exact error or symptom, when it started, and whether anyone else is affected? Please don’t send passwords or verification codes.",
+    "KB-113":"Thanks for reporting the meeting-device issue. Is the microphone, speaker or camera unavailable in one meeting application or across applications? We’ll check the selected device and approved permissions.",
+    "KB-114":"Thanks for reporting the display issue. Does the built-in display work, and which external monitor, dock or cable is involved? We’ll check the approved display setup.",
+    "KB-115":"Thanks for reporting low storage. Which volume shows the warning and how much free space is available? We’ll review approved storage cleanup or expansion options without deleting files unnecessarily.",
+    "KB-116":"Thanks for reporting the update issue. Please tell us the update error and whether the device remains usable. Save open work before any approved restart; we’ll check the managed update process.",
+    "KB-117":"Thanks for reporting the peripheral issue. Can you tell us which keyboard, mouse or USB device is affected and whether another approved device works? We’ll check the connection and approved device policies.",
+    "KB-118":"Thanks for reporting the application crash. What application and error code are involved, and when did it start? Please save other work if possible. We’ll check known issues and the approved repair process.",
+
 }
 def reply_for(doc_id, decision, security):
     if security and doc_id=="KB-103":
@@ -72,6 +81,17 @@ def reply_for(doc_id, decision, security):
     if decision=="escalate" and doc_id not in ("KB-105","KB-103","KB-111"):
         return "Thanks for reporting the urgent issue. We’ll route this through the approved escalation process. Please tell us the affected service, when it started, and its current impact."
     return REPLIES[doc_id]
+
+def question_options(doc_id: str) -> list[dict]:
+    return [{"id":q["id"],"text":q["text"],"source":doc_id} for q in QUESTIONS[doc_id]]
+
+def baseline_question(doc_id: str, text: str) -> str:
+    normalized=" "+" ".join(terms(text))+" "
+    def covered(q):
+        return sum(bool(terms(signal)) and (" "+" ".join(terms(signal))+" ") in normalized for signal in q["signals"])
+    # Heuristic: favor questions whose associated details were least mentioned.
+    # This is not inference that a question has really been answered.
+    return min(QUESTIONS[doc_id],key=covered)["id"]
 
 def generate(text: str, *, urgency: str="normal", model=None) -> dict:
     if not isinstance(text,str) or not text.strip(): raise ValueError("Enter a ticket description.")
@@ -106,15 +126,21 @@ def generate(text: str, *, urgency: str="normal", model=None) -> dict:
     mode="offline"
     warning=None
     focus_ids=[]
+    approved_questions=question_options(primary["id"])
+    question_id=baseline_question(primary["id"],safe)
     # A model can prioritize approved evidence-backed steps, never invent actions or citations.
     # Keep execution sequence fixed, especially identity verification and other prerequisites.
     if model and decision=="triage":
         try:
-            selected=model(safe,[h["doc"] for h in hits],steps)
+            selected=model(safe,[h["doc"] for h in hits],steps,approved_questions)
+            if not isinstance(selected,dict) or set(selected)!={"step_ids","question_id"}:raise ValueError("Unexpected model output shape.")
             ids=selected.get("step_ids")
+            chosen=selected.get("question_id")
             if not isinstance(ids,list) or not 2<=len(ids)<=len(steps) or any(not isinstance(i,str) for i in ids) or len(set(ids))!=len(ids) or any(i not in {s["id"] for s in steps} for i in ids):
                 raise ValueError("Model output failed source/step validation.")
+            if not isinstance(chosen,str) or chosen not in {q["id"] for q in approved_questions}:raise ValueError("Model question failed source validation.")
             focus_ids=ids
+            question_id=chosen
             mode="ollama"
         except Exception as exc:
             warning="Local model unavailable or returned invalid evidence. The deterministic plan is shown instead."
@@ -127,4 +153,7 @@ def generate(text: str, *, urgency: str="normal", model=None) -> dict:
               else "Urgent priority was selected; confirm impact and escalate through the approved channel." if urgency=="urgent"
               else "There was not enough evidence for a specific runbook. Ask for clarification first." if primary["id"]=="KB-112"
               else "Matched the most relevant approved runbook based on the ticket's symptoms. Search scores indicate relevance, not a confidence probability.")
-    return {"route":route,"priority":priority,"decision":decision,"summary":primary["summary"],"reason":reason,"steps":steps,"escalation":primary["escalate"],"reply":reply,"sources":[{"id":h["doc"]["id"],"title":h["doc"]["title"],"area":h["doc"]["area"],"summary":h["doc"]["summary"],"score":h["score"],"matches":h["matches"]} for h in hits],"flags":flags,"redactions":redactions,"mode":mode,"warning":warning,"focus_ids":focus_ids,"requires_review":True}
+    related_note = ("More than one runbook matches closely. Confirm the scope before selecting a plan; only the leading runbook's steps are proposed."
+                    if decision=="triage" and len(hits)>1 and hits[0]["score"] is not None and hits[1]["score"] is not None and hits[1]["score"]>=hits[0]["score"]*.70 else None)
+    question=next(q for q in approved_questions if q["id"]==question_id) | {"selection":"local_ai" if mode=="ollama" else "runbook"}
+    return {"route":route,"priority":priority,"decision":decision,"summary":primary["summary"],"reason":reason,"related_note":related_note,"question":question,"steps":steps,"escalation":primary["escalate"],"reply":reply,"sources":[{"id":h["doc"]["id"],"title":h["doc"]["title"],"area":h["doc"]["area"],"summary":h["doc"]["summary"],"score":h["score"],"matches":h["matches"]} for h in hits],"flags":flags,"redactions":redactions,"mode":mode,"warning":warning,"focus_ids":focus_ids,"requires_review":True}

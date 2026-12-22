@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');
+const codec=require('../web/workspace.js');
+const create=(id,custom=false)=>({ticket:{id,title:'Sample',text:'Initial text',severity:'normal'},custom,title:'Sample',description:'Initial text',urgency:'normal',notes:'',reply:'',analysis:null});
+const base=create('HD-2401'), custom=create('HD-C01',true);
+assert.equal(codec.touched(base),false);assert.equal(codec.touched(custom),true);
+base.notes='Fictional findings';base.reply='Edited draft';base.reviewed=true;base.analysis={untrusted:'not serialized'};
+const json=codec.encode([base,custom],'2026-12-22T00:00:00Z');
+const decoded=codec.decode(json);
+assert.equal(decoded.length,2);assert.equal(decoded[0].notes,'Fictional findings');assert.equal(decoded[0].draft,'Edited draft');assert.equal(decoded[0].reviewed,undefined);assert.equal(decoded[0].analysis,undefined);
+const x=JSON.parse(json);x.cases[0].reviewed=true;x.cases[0].analysis={fake:true};x.cases[0].model='malicious:cloud';assert.equal(codec.decode(JSON.stringify(x))[0].analysis,undefined);
+x.cases.push(x.cases[0]);assert.throws(()=>codec.decode(JSON.stringify(x)),/duplicate/);
+assert.throws(()=>codec.decode('not json'),/not a valid/);
+assert.throws(()=>codec.decode('{}'),/Unsupported/);
+assert.throws(()=>codec.decode('x'.repeat(codec.MAX_BYTES+1)),/500 KB/);
+assert.throws(()=>codec.decode('🌟'.repeat(150000)),/500 KB/);
+const malformed=JSON.parse(json);malformed.cases[0].title='x'.repeat(121);assert.throws(()=>codec.decode(JSON.stringify(malformed)),/Invalid/);
+console.log('PASS portable workspace codec: touched cases, allowlist, malformed/large input, duplicate IDs and approval rejection.');

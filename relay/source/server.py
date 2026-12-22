@@ -8,7 +8,7 @@ from relay.model import ollama_select,local_models,safe_model_name
 from relay.evaluate import evaluate
 
 WEB=Path(__file__).resolve().parent/"web"
-STATIC={"/":"index.html","/app.js":"app.js","/style.css":"style.css","/icon.svg":"icon.svg"}
+STATIC={"/":"index.html","/app.js":"app.js","/workspace.js":"workspace.js","/style.css":"style.css","/icon.svg":"icon.svg"}
 class Handler(BaseHTTPRequestHandler):
     def end_headers(self):
         self.send_header("X-Content-Type-Options","nosniff")
@@ -50,12 +50,12 @@ class Handler(BaseHTTPRequestHandler):
             if mode not in ("offline","ollama"): raise ValueError("Unknown engine mode.")
             name=obj.get("model")
             if name is not None and not safe_model_name(name):raise ValueError("Choose a valid local model name (cloud models are not supported).")
-            def local_ranker(ticket,docs,steps):
+            def local_ranker(ticket,docs,steps,questions):
                 available=local_models()
                 selected=name or available["default"]
                 if not available["available"] or selected not in available["models"]:
                     raise ValueError("Selected model is not installed locally.")
-                return ollama_select(ticket,docs,steps,model_name=selected)
+                return ollama_select(ticket,docs,steps,questions,model_name=selected)
             return self.json(generate(obj.get("text"),urgency=obj.get("urgency","normal"),model=local_ranker if mode=="ollama" else None))
         except (ValueError,TypeError,UnicodeError) as exc:
             return self.json({"error":str(exc)},400)

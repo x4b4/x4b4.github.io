@@ -1,5 +1,5 @@
-# Relay | IT support copilot v0.9
+# Relay | IT support copilot v1.4
 
 [Try Relay online](https://x4b4.github.io/relay/) · [Full desktop source](source/)
 
-The web version now analyzes custom synthetic tickets entirely offline in the browser. The local desktop app supports optional Ollama AI. Five refinement passes added a simpler interface, case state, review workflow, browser/Python parity, and a searchable evaluation lab. See [setup and validation](source/README.md) and [the portfolio case study](source/docs/PROJECT-NOTES.md).
+A browser-only offline planner and local desktop app with optional Ollama AI. Ten refinement passes added custom cases, per-ticket state, portable workspaces, 18 synthetic runbooks, approved next questions, audited review, cross-runtime parity and a 40-case evaluation. Read [setup and validation](source/README.md) or [the case study](source/docs/PROJECT-NOTES.md). The browser demo is deterministic, not a live LLM.

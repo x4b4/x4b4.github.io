@@ -4,7 +4,7 @@ from relay.model import ollama_select
 class FakeResponse:
     def __enter__(self):return self
     def __exit__(self,*args):pass
-    def read(self,*args):return json.dumps({"message":{"content":json.dumps({"step_ids":["KB-104:scope","KB-104:dns"]})}}).encode()
+    def read(self,*args):return json.dumps({"message":{"content":json.dumps({"step_ids":["KB-104:scope","KB-104:dns"],"question_id":"KB-104:q1"})}}).encode()
 class FakeOpener:
     def open(self,req,timeout):
         self.req=req;self.timeout=timeout;return FakeResponse()
@@ -12,17 +12,19 @@ class FakeOpener:
 class TestOllama(unittest.TestCase):
     def test_local_request_and_schema(self):
         opener=FakeOpener()
-        output=ollama_select("VPN problem",[{"id":"KB-104","title":"VPN","summary":"Approved steps"}],[{"id":"KB-104:scope","text":"Scope"},{"id":"KB-104:dns","text":"DNS"}],opener=opener)
+        output=ollama_select("VPN problem",[{"id":"KB-104","title":"VPN","summary":"Approved steps"}],[{"id":"KB-104:scope","text":"Scope"},{"id":"KB-104:dns","text":"DNS"}],[{"id":"KB-104:q1","text":"Which resource?"}],opener=opener)
         payload=json.loads(opener.req.data)
         self.assertEqual(opener.req.full_url,"http://127.0.0.1:11434/api/chat")
         self.assertFalse(payload["stream"])
         self.assertIn("approved_steps",payload["messages"][1]["content"])
         self.assertEqual(payload["format"]["properties"]["step_ids"]["items"]["enum"],["KB-104:scope","KB-104:dns"])
         self.assertEqual(output["step_ids"],["KB-104:scope","KB-104:dns"])
+        self.assertEqual(payload["format"]["properties"]["question_id"]["enum"],["KB-104:q1"])
+        self.assertEqual(output["question_id"],"KB-104:q1")
     def test_bad_model_name(self):
-        with self.assertRaises(ValueError):ollama_select("",[],[],model_name="foo\nbar",opener=FakeOpener())
+        with self.assertRaises(ValueError):ollama_select("",[],[],[],model_name="foo\nbar",opener=FakeOpener())
     def test_cloud_name_rejected(self):
-        with self.assertRaises(ValueError):ollama_select("",[],[],model_name="example:cloud",opener=FakeOpener())
+        with self.assertRaises(ValueError):ollama_select("",[],[],[],model_name="example:cloud",opener=FakeOpener())
     def test_model_discovery_blocks_remote(self):
         from relay.model import local_models
         class Response(FakeResponse):

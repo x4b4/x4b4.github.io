@@ -10,9 +10,13 @@ test_path_traversal (test_api.API.test_path_traversal) ... ok
 test_selected_model_validated_and_used (test_api.API.test_selected_model_validated_and_used) ... ok
 test_tickets (test_api.API.test_tickets) ... ok
 test_untrusted_host_header (test_api.API.test_untrusted_host_header) ... ok
+test_workspace_codec_served (test_api.API.test_workspace_codec_served) ... ok
 test_all_fixture_retrieval (test_engine.RetrievalTests.test_all_fixture_retrieval) ... ok
+test_bearer_redaction (test_engine.RetrievalTests.test_bearer_redaction) ... ok
 test_empty (test_engine.RetrievalTests.test_empty) ... ok
+test_every_question_has_primary_citation (test_engine.RetrievalTests.test_every_question_has_primary_citation) ... ok
 test_invalid_input_type (test_engine.RetrievalTests.test_invalid_input_type) ... ok
+test_invalid_model_question_rejected (test_engine.RetrievalTests.test_invalid_model_question_rejected) ... ok
 test_model_duplicate_ids_rejected (test_engine.RetrievalTests.test_model_duplicate_ids_rejected) ... ok
 test_model_fabricated_citations_rejected (test_engine.RetrievalTests.test_model_fabricated_citations_rejected) ... ok
 test_model_failure_transparent (test_engine.RetrievalTests.test_model_failure_transparent) ... ok
@@ -39,8 +43,9 @@ test_model_discovery_blocks_remote (test_model.TestOllama.test_model_discovery_b
 test_model_discovery_failure (test_model.TestOllama.test_model_discovery_failure) ... ok
 
 ----------------------------------------------------------------------
-Ran 39 tests in 0.600s
+Ran 43 tests in 0.779s
 
 OK
-PASS 56 complete-output browser/Python parity scenarios, evaluation parity and validation.
+PASS portable workspace codec: touched cases, allowlist, malformed/large input, duplicate IDs and approval rejection.
+PASS 78 complete-output browser/Python parity scenarios, evaluation parity and validation.
 PASS in-memory UI workflow: sample load, analysis, citations, review lock, copy/export, edit invalidation, incident routing, KB and evaluation lab.

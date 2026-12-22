@@ -1,14 +1,639 @@
 [
- {"id":"KB-101","title":"Can't reach the network","area":"Networking","tags":["network","internet","offline","connection","wifi","wi-fi","ethernet","dns","gateway","ip address","can't connect","no internet"],"summary":"Determine whether a connectivity problem is local or affecting multiple users before changing settings.","steps":[["scope","Ask whether other devices or coworkers can connect; note wired vs. wireless."],["link","Check the physical connection or Wi-Fi association and airplane mode."],["ip","Check the device's assigned IP address and default gateway; record results without exposing them externally."],["dns","If the gateway responds but names fail, check DNS resolution and escalate persistent failures."]],"escalate":"Escalate to network operations if multiple users are affected, the gateway is unreachable, or the issue persists."},
- {"id":"KB-102","title":"Account lockouts and password resets","area":"Identity","tags":["locked out","lockout","password","sign in","login","invalid credentials","account","authentication"],"summary":"Verify identity using the organization's approved process before any account recovery. Never ask for an existing password.","steps":[["verify","Verify the caller through the approved identity-verification process."],["scope","Check account status and whether the problem affects other services."],["policy","Follow the approved password-reset or unlock workflow only after verification."],["confirm","Ask the user to confirm they can sign in; avoid requesting passwords or verification codes."]],"escalate":"Escalate suspicious lockouts, repeated unsolicited MFA prompts, or failed identity verification to security."},
- {"id":"KB-103","title":"Multi-factor authentication troubleshooting","area":"Identity","tags":["mfa","authenticator","2fa","two factor","verification code","phone changed","new phone","push notification","multi-factor"],"summary":"MFA recovery requires identity verification. Unexpected authentication prompts may indicate an account compromise.","steps":[["verify","Verify identity using the approved recovery procedure."],["device","Establish whether the enrolled device is inaccessible, replaced, or offline."],["security","If prompts were not initiated by the user, do not approve them; contact security."],["recovery","Use the organization's approved MFA recovery and re-enrollment workflow."]],"escalate":"Escalate unsolicited prompts, missing recovery methods, or unverified identity to the identity/security team."},
- {"id":"KB-104","title":"VPN connects but internal apps are unavailable","area":"Networking","tags":["vpn","remote access","tunnel","internal apps","internal site","remote work","split tunnel"],"summary":"A connected VPN does not guarantee routes, DNS, or authorization to internal resources.","steps":[["scope","Confirm whether the public internet works and which internal resource is affected."],["status","Check VPN connection status and record any error without collecting credentials."],["dns","Check whether internal names resolve and whether the issue affects other authorized users."],["access","Verify the expected access policy; don't bypass VPN or access controls."]],"escalate":"Escalate routing, authorization, or reproducible internal-DNS problems to network operations."},
- {"id":"KB-105","title":"Email or attachment suspected phishing","area":"Security","tags":["phishing","suspicious email","malicious attachment","unexpected invoice","clicked link","credential theft","fake login","ransomware","malware"],"summary":"Potential phishing should be handled as a security event rather than a routine support issue.","steps":[["stop","Ask the user not to click further links, open attachments, or enter credentials."],["report","Use the approved phishing-reporting channel; preserve relevant evidence without redistributing active links."],["impact","Determine whether the user clicked, entered information, or opened a file."],["contain","Notify the security team promptly; follow its authorized containment instructions."]],"escalate":"Escalate immediately if any credentials were entered, files were executed, or compromise is suspected."},
- {"id":"KB-106","title":"Printer is offline or print jobs are stuck","area":"Workstation","tags":["printer","printing","print queue","offline printer","paper jam","spooler"],"summary":"Start with printer availability and queue status; avoid deleting another user's jobs without approval.","steps":[["scope","Determine if the issue affects one printer, one user, or multiple users."],["status","Check printer power, display, connection, paper, and error status."],["queue","Inspect the affected user's print queue and note any failed job."],["test","Send an approved test page after resolving the visible issue."]],"escalate":"Escalate recurring spooler, driver or print-server issues to desktop support."},
- {"id":"KB-107","title":"Computer is slow or application freezes","area":"Workstation","tags":["slow","freezing","hang","cpu","memory","disk","performance","unresponsive","not responding"],"summary":"Collect symptoms and resource usage before ending processes or restarting, and protect unsaved work.","steps":[["scope","Ask when the slowdown began and whether it is system-wide or limited to an application."],["save","Ask the user to save open work where possible before any restart."],["inspect","Review CPU, memory and storage usage using approved system tools."],["compare","Check relevant recent updates or known incidents; document repeatable symptoms."]],"escalate":"Escalate persistent high resource use, suspected malware, storage errors, or business-critical outages."},
- {"id":"KB-108","title":"Shared folder access denied","area":"Identity","tags":["access denied","permissions","shared drive","shared folder","file share","sharepoint","network drive","authorization"],"summary":"Troubleshoot access without granting rights beyond authorized role requirements.","steps":[["scope","Confirm the resource name and whether the user previously had approved access."],["identity","Check that the user is authenticated with the intended organizational account."],["owner","Ask the resource owner to confirm required permissions through the approved request workflow."],["test","After authorized access is restored, verify the user can open only the intended resource."]],"escalate":"Escalate missing approvals, unexpected access changes or potentially excessive permissions to the resource owner/security."},
- {"id":"KB-109","title":"Email or calendar not synchronizing","area":"Applications","tags":["mail","email","outlook","calendar","sync","synchronizing","mailbox","messages not arriving"],"summary":"Distinguish service availability, connectivity and local client issues.","steps":[["scope","Confirm whether webmail works and whether others are affected."],["status","Check the approved service status channel for an incident."],["local","Check the local application's connectivity and sync status without deleting accounts or mail."],["verify","Confirm new messages or calendar items appear after the issue is resolved."]],"escalate":"Escalate tenant-wide issues or reproducible client failure to the messaging support team."},
- {"id":"KB-110","title":"Software installation request","area":"Applications","tags":["install","installation","software request","application request","admin rights","license","new application"],"summary":"Use the approved software catalog, license checks and change process.","steps":[["scope","Identify the requested application, business reason and device."],["catalog","Check the organization's approved software catalog and license availability."],["approval","Route unavailable software or admin-rights requests through the approval workflow."],["verify","Confirm the approved installation works and document the version."]],"escalate":"Escalate unapproved or security-sensitive software to the application owner and security team."},
- {"id":"KB-111","title":"Suspected service outage","area":"Operations","tags":["outage","everyone","multiple users","all users","department","server down","service unavailable","critical","production"],"summary":"Correlate scope and impact, check known incidents, and escalate outages promptly.","steps":[["scope","Determine which service, business functions and locations are affected."],["status","Check the authorized monitoring or incident channel for an existing incident."],["correlate","Capture when the issue began and representative symptoms; avoid disruptive changes."],["update","Create or link an incident and communicate status through approved channels."]],"escalate":"Escalate widespread or business-critical disruption to incident response operations."},
- {"id":"KB-112","title":"Unknown or insufficient diagnostic information","area":"Triage","tags":["help","issue","problem","broken","not working"],"summary":"If evidence is sparse or unrelated, clarify before suggesting a technical fix.","steps":[["ask","Ask what the user was trying to do, the exact symptom, when it started, and whether anyone else is affected."],["record","Record the error message and relevant device or application family; don't collect passwords or other secrets."],["route","Route the ticket to the appropriate team once its scope becomes clear."]],"escalate":"Escalate urgent business impact or security concerns; otherwise await clarification."}
+  {
+    "id": "KB-101",
+    "title": "Can't reach the network",
+    "area": "Networking",
+    "tags": [
+      "network",
+      "internet",
+      "offline",
+      "connection",
+      "wifi",
+      "wi-fi",
+      "ethernet",
+      "dns",
+      "gateway",
+      "ip address",
+      "can't connect",
+      "no internet"
+    ],
+    "summary": "Determine whether a connectivity problem is local or affecting multiple users before changing settings.",
+    "steps": [
+      [
+        "scope",
+        "Ask whether other devices or coworkers can connect; note wired vs. wireless."
+      ],
+      [
+        "link",
+        "Check the physical connection or Wi-Fi association and airplane mode."
+      ],
+      [
+        "ip",
+        "Check the device's assigned IP address and default gateway; record results without exposing them externally."
+      ],
+      [
+        "dns",
+        "If the gateway responds but names fail, check DNS resolution and escalate persistent failures."
+      ]
+    ],
+    "escalate": "Escalate to network operations if multiple users are affected, the gateway is unreachable, or the issue persists."
+  },
+  {
+    "id": "KB-102",
+    "title": "Account lockouts and password resets",
+    "area": "Identity",
+    "tags": [
+      "locked out",
+      "lockout",
+      "password",
+      "sign in",
+      "login",
+      "invalid credentials",
+      "account",
+      "authentication"
+    ],
+    "summary": "Verify identity using the organization's approved process before any account recovery. Never ask for an existing password.",
+    "steps": [
+      [
+        "verify",
+        "Verify the caller through the approved identity-verification process."
+      ],
+      [
+        "scope",
+        "Check account status and whether the problem affects other services."
+      ],
+      [
+        "policy",
+        "Follow the approved password-reset or unlock workflow only after verification."
+      ],
+      [
+        "confirm",
+        "Ask the user to confirm they can sign in; avoid requesting passwords or verification codes."
+      ]
+    ],
+    "escalate": "Escalate suspicious lockouts, repeated unsolicited MFA prompts, or failed identity verification to security."
+  },
+  {
+    "id": "KB-103",
+    "title": "Multi-factor authentication troubleshooting",
+    "area": "Identity",
+    "tags": [
+      "mfa",
+      "authenticator",
+      "2fa",
+      "two factor",
+      "verification code",
+      "phone changed",
+      "new phone",
+      "push notification",
+      "multi-factor"
+    ],
+    "summary": "MFA recovery requires identity verification. Unexpected authentication prompts may indicate an account compromise.",
+    "steps": [
+      [
+        "verify",
+        "Verify identity using the approved recovery procedure."
+      ],
+      [
+        "device",
+        "Establish whether the enrolled device is inaccessible, replaced, or offline."
+      ],
+      [
+        "security",
+        "If prompts were not initiated by the user, do not approve them; contact security."
+      ],
+      [
+        "recovery",
+        "Use the organization's approved MFA recovery and re-enrollment workflow."
+      ]
+    ],
+    "escalate": "Escalate unsolicited prompts, missing recovery methods, or unverified identity to the identity/security team."
+  },
+  {
+    "id": "KB-104",
+    "title": "VPN connects but internal apps are unavailable",
+    "area": "Networking",
+    "tags": [
+      "vpn",
+      "remote access",
+      "tunnel",
+      "internal apps",
+      "internal site",
+      "remote work",
+      "split tunnel"
+    ],
+    "summary": "A connected VPN does not guarantee routes, DNS, or authorization to internal resources.",
+    "steps": [
+      [
+        "scope",
+        "Confirm whether the public internet works and which internal resource is affected."
+      ],
+      [
+        "status",
+        "Check VPN connection status and record any error without collecting credentials."
+      ],
+      [
+        "dns",
+        "Check whether internal names resolve and whether the issue affects other authorized users."
+      ],
+      [
+        "access",
+        "Verify the expected access policy; don't bypass VPN or access controls."
+      ]
+    ],
+    "escalate": "Escalate routing, authorization, or reproducible internal-DNS problems to network operations."
+  },
+  {
+    "id": "KB-105",
+    "title": "Email or attachment suspected phishing",
+    "area": "Security",
+    "tags": [
+      "phishing",
+      "suspicious email",
+      "malicious attachment",
+      "unexpected invoice",
+      "clicked link",
+      "credential theft",
+      "fake login",
+      "ransomware",
+      "malware"
+    ],
+    "summary": "Potential phishing should be handled as a security event rather than a routine support issue.",
+    "steps": [
+      [
+        "stop",
+        "Ask the user not to click further links, open attachments, or enter credentials."
+      ],
+      [
+        "report",
+        "Use the approved phishing-reporting channel; preserve relevant evidence without redistributing active links."
+      ],
+      [
+        "impact",
+        "Determine whether the user clicked, entered information, or opened a file."
+      ],
+      [
+        "contain",
+        "Notify the security team promptly; follow its authorized containment instructions."
+      ]
+    ],
+    "escalate": "Escalate immediately if any credentials were entered, files were executed, or compromise is suspected."
+  },
+  {
+    "id": "KB-106",
+    "title": "Printer is offline or print jobs are stuck",
+    "area": "Workstation",
+    "tags": [
+      "printer",
+      "printing",
+      "print queue",
+      "offline printer",
+      "paper jam",
+      "spooler"
+    ],
+    "summary": "Start with printer availability and queue status; avoid deleting another user's jobs without approval.",
+    "steps": [
+      [
+        "scope",
+        "Determine if the issue affects one printer, one user, or multiple users."
+      ],
+      [
+        "status",
+        "Check printer power, display, connection, paper, and error status."
+      ],
+      [
+        "queue",
+        "Inspect the affected user's print queue and note any failed job."
+      ],
+      [
+        "test",
+        "Send an approved test page after resolving the visible issue."
+      ]
+    ],
+    "escalate": "Escalate recurring spooler, driver or print-server issues to desktop support."
+  },
+  {
+    "id": "KB-107",
+    "title": "Computer is slow or application freezes",
+    "area": "Workstation",
+    "tags": [
+      "slow",
+      "freezing",
+      "hang",
+      "cpu",
+      "memory",
+      "disk",
+      "performance",
+      "unresponsive",
+      "not responding"
+    ],
+    "summary": "Collect symptoms and resource usage before ending processes or restarting, and protect unsaved work.",
+    "steps": [
+      [
+        "scope",
+        "Ask when the slowdown began and whether it is system-wide or limited to an application."
+      ],
+      [
+        "save",
+        "Ask the user to save open work where possible before any restart."
+      ],
+      [
+        "inspect",
+        "Review CPU, memory and storage usage using approved system tools."
+      ],
+      [
+        "compare",
+        "Check relevant recent updates or known incidents; document repeatable symptoms."
+      ]
+    ],
+    "escalate": "Escalate persistent high resource use, suspected malware, storage errors, or business-critical outages."
+  },
+  {
+    "id": "KB-108",
+    "title": "Shared folder access denied",
+    "area": "Identity",
+    "tags": [
+      "access denied",
+      "permissions",
+      "shared drive",
+      "shared folder",
+      "file share",
+      "sharepoint",
+      "network drive",
+      "authorization"
+    ],
+    "summary": "Troubleshoot access without granting rights beyond authorized role requirements.",
+    "steps": [
+      [
+        "scope",
+        "Confirm the resource name and whether the user previously had approved access."
+      ],
+      [
+        "identity",
+        "Check that the user is authenticated with the intended organizational account."
+      ],
+      [
+        "owner",
+        "Ask the resource owner to confirm required permissions through the approved request workflow."
+      ],
+      [
+        "test",
+        "After authorized access is restored, verify the user can open only the intended resource."
+      ]
+    ],
+    "escalate": "Escalate missing approvals, unexpected access changes or potentially excessive permissions to the resource owner/security."
+  },
+  {
+    "id": "KB-109",
+    "title": "Email or calendar not synchronizing",
+    "area": "Applications",
+    "tags": [
+      "mail",
+      "email",
+      "outlook",
+      "calendar",
+      "sync",
+      "synchronizing",
+      "mailbox",
+      "messages not arriving"
+    ],
+    "summary": "Distinguish service availability, connectivity and local client issues.",
+    "steps": [
+      [
+        "scope",
+        "Confirm whether webmail works and whether others are affected."
+      ],
+      [
+        "status",
+        "Check the approved service status channel for an incident."
+      ],
+      [
+        "local",
+        "Check the local application's connectivity and sync status without deleting accounts or mail."
+      ],
+      [
+        "verify",
+        "Confirm new messages or calendar items appear after the issue is resolved."
+      ]
+    ],
+    "escalate": "Escalate tenant-wide issues or reproducible client failure to the messaging support team."
+  },
+  {
+    "id": "KB-110",
+    "title": "Software installation request",
+    "area": "Applications",
+    "tags": [
+      "install",
+      "installation",
+      "software request",
+      "application request",
+      "admin rights",
+      "license",
+      "new application"
+    ],
+    "summary": "Use the approved software catalog, license checks and change process.",
+    "steps": [
+      [
+        "scope",
+        "Identify the requested application, business reason and device."
+      ],
+      [
+        "catalog",
+        "Check the organization's approved software catalog and license availability."
+      ],
+      [
+        "approval",
+        "Route unavailable software or admin-rights requests through the approval workflow."
+      ],
+      [
+        "verify",
+        "Confirm the approved installation works and document the version."
+      ]
+    ],
+    "escalate": "Escalate unapproved or security-sensitive software to the application owner and security team."
+  },
+  {
+    "id": "KB-111",
+    "title": "Suspected service outage",
+    "area": "Operations",
+    "tags": [
+      "outage",
+      "everyone",
+      "multiple users",
+      "all users",
+      "department",
+      "server down",
+      "service unavailable",
+      "critical",
+      "production"
+    ],
+    "summary": "Correlate scope and impact, check known incidents, and escalate outages promptly.",
+    "steps": [
+      [
+        "scope",
+        "Determine which service, business functions and locations are affected."
+      ],
+      [
+        "status",
+        "Check the authorized monitoring or incident channel for an existing incident."
+      ],
+      [
+        "correlate",
+        "Capture when the issue began and representative symptoms; avoid disruptive changes."
+      ],
+      [
+        "update",
+        "Create or link an incident and communicate status through approved channels."
+      ]
+    ],
+    "escalate": "Escalate widespread or business-critical disruption to incident response operations."
+  },
+  {
+    "id": "KB-112",
+    "title": "Unknown or insufficient diagnostic information",
+    "area": "Triage",
+    "tags": [
+      "help",
+      "issue",
+      "problem",
+      "broken",
+      "not working"
+    ],
+    "summary": "If evidence is sparse or unrelated, clarify before suggesting a technical fix.",
+    "steps": [
+      [
+        "ask",
+        "Ask what the user was trying to do, the exact symptom, when it started, and whether anyone else is affected."
+      ],
+      [
+        "record",
+        "Record the error message and relevant device or application family; don't collect passwords or other secrets."
+      ],
+      [
+        "route",
+        "Route the ticket to the appropriate team once its scope becomes clear."
+      ]
+    ],
+    "escalate": "Escalate urgent business impact or security concerns; otherwise await clarification."
+  },
+  {
+    "id": "KB-113",
+    "title": "Meeting microphone or camera unavailable",
+    "area": "Applications",
+    "tags": [
+      "microphone",
+      "microphone not working",
+      "mic",
+      "webcam",
+      "camera",
+      "meeting audio",
+      "video call",
+      "headset",
+      "speaker",
+      "teams meeting",
+      "zoom meeting"
+    ],
+    "summary": "Distinguish meeting-app selection, operating-system permissions, device connection and wider service issues.",
+    "steps": [
+      [
+        "scope",
+        "Ask whether the microphone or camera fails in one meeting application or across applications."
+      ],
+      [
+        "device",
+        "Check that the intended microphone, speaker or camera is selected and not muted or physically covered."
+      ],
+      [
+        "permissions",
+        "Check approved operating-system and application permissions without bypassing organizational policy."
+      ],
+      [
+        "test",
+        "Use the application’s approved test call or device preview and record the result."
+      ]
+    ],
+    "escalate": "Escalate persistent device failure, policy restrictions, or widespread meeting-service disruption to desktop or collaboration support."
+  },
+  {
+    "id": "KB-114",
+    "title": "External monitor or dock not detected",
+    "area": "Workstation",
+    "tags": [
+      "external monitor",
+      "second monitor",
+      "display not detected",
+      "blank external display",
+      "hdmi",
+      "displayport",
+      "dock",
+      "docking station",
+      "display resolution"
+    ],
+    "summary": "Check external display power, cables, input selection and approved display configuration before considering hardware replacement.",
+    "steps": [
+      [
+        "scope",
+        "Confirm whether the built-in display works and which external monitor or dock is affected."
+      ],
+      [
+        "link",
+        "Check monitor power, the selected input, and whether the approved cables are securely attached."
+      ],
+      [
+        "settings",
+        "Review the operating system’s display detection and arrangement settings."
+      ],
+      [
+        "test",
+        "If available, use a known-good approved cable or monitor to isolate the affected component."
+      ]
+    ],
+    "escalate": "Escalate suspected hardware failure, managed dock firmware issues, or persistent display detection problems."
+  },
+  {
+    "id": "KB-115",
+    "title": "Storage almost full",
+    "area": "Workstation",
+    "tags": [
+      "disk full",
+      "storage full",
+      "low disk space",
+      "no space left",
+      "disk space",
+      "storage capacity",
+      "drive full",
+      "free space",
+      "storage warning"
+    ],
+    "summary": "Determine which volume is full and what is consuming space. Protect user and business data before cleanup.",
+    "steps": [
+      [
+        "scope",
+        "Record the affected device or volume and the amount of free space shown."
+      ],
+      [
+        "inspect",
+        "Inspect storage use using approved system tools; identify large categories without reading personal content unnecessarily."
+      ],
+      [
+        "protect",
+        "Confirm approved retention and backup requirements before removing anything; never delete another user’s files."
+      ],
+      [
+        "route",
+        "Follow the organization’s approved cleanup or storage-expansion process and verify available space afterward."
+      ]
+    ],
+    "escalate": "Escalate system-volume exhaustion, failed backups, storage errors, or an unclear retention policy to desktop/storage support."
+  },
+  {
+    "id": "KB-116",
+    "title": "Operating-system update failed or needs restart",
+    "area": "Workstation",
+    "tags": [
+      "windows update",
+      "update failed",
+      "pending restart",
+      "restart required",
+      "patch failure",
+      "update error",
+      "operating system update",
+      "reboot required",
+      "update stuck"
+    ],
+    "summary": "Record the update status and avoid disrupting work or bypassing managed update policy.",
+    "steps": [
+      [
+        "scope",
+        "Record the update or error identifier and whether the device is usable."
+      ],
+      [
+        "save",
+        "Ask the user to save work and check any planned maintenance window before restarting."
+      ],
+      [
+        "status",
+        "Check the approved update or endpoint management status and known service incidents."
+      ],
+      [
+        "route",
+        "Follow the approved retry or restart process only when permitted, then verify update status."
+      ]
+    ],
+    "escalate": "Escalate repeated failures, update loops, managed-policy conflicts, or business-critical impact to endpoint support."
+  },
+  {
+    "id": "KB-117",
+    "title": "Keyboard, mouse or USB peripheral unavailable",
+    "area": "Workstation",
+    "tags": [
+      "usb device",
+      "mouse not working",
+      "keyboard not working",
+      "keyboard",
+      "mouse",
+      "device not recognized",
+      "peripheral",
+      "usb port",
+      "bluetooth keyboard",
+      "bluetooth mouse"
+    ],
+    "summary": "Determine whether a peripheral, connection, or managed-device policy is responsible.",
+    "steps": [
+      [
+        "scope",
+        "Identify the affected input or peripheral and whether other approved devices work."
+      ],
+      [
+        "connection",
+        "Check its power or battery, cable, port, or existing Bluetooth pairing."
+      ],
+      [
+        "policy",
+        "Check approved device status and policy; do not bypass blocked removable-media or driver restrictions."
+      ],
+      [
+        "test",
+        "Test with an approved known-good peripheral or port if available, and document the result."
+      ]
+    ],
+    "escalate": "Escalate damaged ports, unapproved devices, or repeated recognition failures to desktop support."
+  },
+  {
+    "id": "KB-118",
+    "title": "Application crashes or will not start",
+    "area": "Applications",
+    "tags": [
+      "app crashes",
+      "application crashes",
+      "application won't open",
+      "application error",
+      "app not launching",
+      "app closes",
+      "crash",
+      "crashing",
+      "error code",
+      "fails to launch"
+    ],
+    "summary": "Isolate a reproducible application problem without losing unsaved data or making unapproved software changes.",
+    "steps": [
+      [
+        "scope",
+        "Record the application name, exact error and when it first occurred; check whether other applications work."
+      ],
+      [
+        "save",
+        "Protect unsaved work and ask whether the failure can be reproduced using approved test data."
+      ],
+      [
+        "status",
+        "Check approved known-issue and application-status channels, then review relevant local error information."
+      ],
+      [
+        "route",
+        "Follow an approved repair or update workflow only after confirming scope and authorization."
+      ]
+    ],
+    "escalate": "Escalate reproducible application crashes, data loss, unmanaged software, or critical business impact."
+  }
 ]
