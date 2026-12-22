@@ -66,7 +66,7 @@ def exercise(browser, options, base):
     assert page.get_by_role("button", name="Animate bubbles").count() == 0
     assert page.get_by_role("button", name="Pause bubbles").count() == 0
     assert page.locator("[data-open='card-relay']").count() == 1
-    assert page.locator(".bubble[data-open]").count() == 8
+    assert page.locator(".bubble[data-open]").count() == 9
     assert page.locator("[data-open='card-mirage']").count() == 1
     geometry = page.evaluate("""() => ({
       width: innerWidth, height: innerHeight,
@@ -96,6 +96,8 @@ def exercise(browser, options, base):
     assert page.locator("#card-relay a[href*='/relay/']").count() >= 1
     assert page.locator("#card-decklab a[href='/decklab/']").count() == 1
     assert page.locator("#card-mirage .project-links a").count() == 1
+    assert page.locator("[data-open='card-stride']").count() == 1
+    assert page.locator("#card-stride a[href='/stride/']").count() == 1
     # Live backdrop blur is what made scrolling slow; the frost is a pre-blurred image.
     assert page.evaluate("""() => [...document.querySelectorAll('.glass, .box')].every(el => {
       const s = getComputedStyle(el); return (s.backdropFilter || s.webkitBackdropFilter || 'none') === 'none'; })""")
