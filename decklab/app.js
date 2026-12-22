@@ -130,10 +130,18 @@
     const d = S.decks.find(x => x.id === +id); if (!d) return missing('Deck not found', 'types', 'Deck Types');
     const e = ev(d), all = [d.main, d.extra, d.side].flatMap(m => [...m]); let total = 0, priced = 0, copies = 0, points = 0, partial = false;
     for (const [i, n] of all) { const c = S.byId.get(i); copies += n; if (c?.price != null) { total += c.price * n; priced += n; } if (c?.points != null) points += c.points * n; else partial = true; }
-    const pill = (k, v) => v ? `<span><b>${k}:</b> ${esc(v)}</span>` : '', sec = (label, m) => m.size ? `<section class="deck-section"><h3 class="section-heading">${label} · ${L.size(m)} cards</h3>${deckGrid(m, e.format, d.images)}</section>` : '';
+    const mix = m => { const n = { monster: 0, spell: 0, trap: 0 }; for (const [i, k] of m) { const t = S.byId.get(i)?.type || ''; n[/Spell/.test(t) ? 'spell' : /Trap/.test(t) ? 'trap' : 'monster'] += k; } return m === d.main ? `<small>${Object.entries(n).filter(x => x[1]).map(([k, v]) => count(v, k)).join(' · ')}</small>` : ''; };
+    const pill = (k, v) => v ? `<span><b>${k}:</b> ${esc(v)}</span>` : '', sec = (label, m) => m.size ? `<section class="deck-section"><h3 class="section-heading">${label} · ${L.size(m)} cards${mix(m)}</h3>${deckGrid(m, e.format, d.images)}</section>` : '';
     set(`<a class="btn back" href="#event/${d.event}">← Back to ${esc(e.name)}</a><div class="deck-header"${art(d.headArt)}><h2>${esc(d.player || 'Unknown player')} — ${esc(d.archetype)} · ${e.format}</h2>
       <div class="deck-meta">${pill('Tournament', e.name)}${pill('Date', date(e.date))}${pill('Placement', d.placement)}${e.format === 'Genesys' ? pill('Genesys points', points + (partial ? ' (partial)' : '')) : ''}${pill('Deck price', priced ? money(total) + (priced < copies ? ' (partial)' : '') : 'Unavailable')}</div>
-      <div class="links"><a class="btn" href="${typeHref(d.archetype, e.format)}">Deck type: ${esc(d.archetype)}</a>${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">View on YGOPRODeck ↗</a>` : ''}</div></div>${sec('Main Deck', d.main)}${sec('Extra Deck', d.extra)}${sec('Side Deck', d.side)}`);
+      <div class="links"><a class="btn" href="${typeHref(d.archetype, e.format)}">Deck type: ${esc(d.archetype)}</a>${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">View on YGOPRODeck ↗</a>` : ''}<button class="btn" id="copy">Copy decklist</button><button class="btn" id="ydk">Download .ydk</button></div></div>${sec('Main Deck', d.main)}${sec('Extra Deck', d.extra)}${sec('Side Deck', d.side)}`);
+    const parts = [['Main Deck', d.main], ['Extra Deck', d.extra], ['Side Deck', d.side]], list = parts.filter(p => p[1].size).map(([label, m]) => `${label} (${L.size(m)})\n` + [...m].map(([i, n]) => `${n} ${nameOf(i)}`).join('\n')).join('\n\n');
+    $('#copy').onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(list); b.textContent = 'Copied'; } catch (_) { b.textContent = 'Copy failed'; } setTimeout(() => { b.textContent = 'Copy decklist'; }, 2000); };
+    $('#ydk').onclick = () => {
+      const ids = m => [...m].flatMap(([i, n]) => Array(n).fill(i)).join('\n'), a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([`#created by Deck Lab\n#main\n${ids(d.main)}\n#extra\n${ids(d.extra)}\n!side\n${ids(d.side)}\n`], { type: 'text/plain' }));
+      a.download = `${L.normalize([d.archetype, d.player].join(' ')).replace(/ /g, '-') || 'deck'}.ydk`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
   }
 
   /* ---- tournaments ---- */
