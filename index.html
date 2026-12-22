@@ -367,10 +367,10 @@
         </svg>
       </span><span class="name">Signal</span>
     </button>
-    <button class="bubble blur relay-bubble" data-open="card-relay" data-size="md" aria-label="Open Relay">
+    <button class="bubble blur relay-bubble" data-open="card-relay" data-size="lg" aria-label="Open Relay">
       <span class="art"><svg class="bubble-logo relay-logo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><rect x="22" y="22" width="76" height="76" rx="22" fill="#a6f0cb"/><path d="M43 38v28q0 7 7 7h30m-13-13 13 13-13 13" fill="none" stroke="#17382a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="name">Relay</span>
     </button>
-    <button class="bubble blur deck-bubble" data-open="card-decklab" data-size="md" aria-label="Open Deck Lab">
+    <button class="bubble blur deck-bubble" data-open="card-decklab" data-size="lg" aria-label="Open Deck Lab">
       <span class="art"><svg class="bubble-logo deck-logo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><path d="M48 18h24M52 20v26L27 88q-5 13 9 13h48q14 0 9-13L68 46V20" fill="#17382a" stroke="#79b987" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 74h40l9 15q3 7-5 7H36q-8 0-5-7Z" fill="#79b987"/><rect x="45" y="50" width="28" height="40" rx="5" fill="#c9f9a4" transform="rotate(12 59 70)"/><path d="M59 58q2 10 10 12-8 2-10 12-2-10-10-12 8-2 10-12Z" fill="#17382a" transform="rotate(12 59 70)"/></svg></span><span class="name">Deck Lab</span>
     </button>
     <button class="bubble blur mirage-bubble" data-open="card-mirage" data-size="md" aria-label="Open Mirage">
@@ -727,6 +727,7 @@
     if (kind === 'lg') return Math.round(Math.max(s ? 54 : 74, Math.min(120, m * (s ? .14 : .12))));
     if (kind === 'md') return Math.round(Math.max(s ? 38 : 48, Math.min(72, m * .075)));
     if (kind === 'sm') return Math.round(Math.max(s ? 34 : 42, Math.min(62, m * .065)));
+    if (kind === 'tiny') return Math.round(6 + Math.random() * (s ? 6 : 9));
     return Math.round(9 + Math.random() * (s ? 14 : 22));
   };
   const measure = () => {
@@ -734,7 +735,8 @@
     const p = play.getBoundingClientRect(), h = hero.getBoundingClientRect();
     ob = { x: h.left - p.left, y: h.top - p.top, w: h.width, h: h.height };
   };
-  const setSize = (b, keep) => { if (!(keep && b.kind === 'deco')) b.r = size(b.kind); b.el.style.width = b.el.style.height = b.r * 2 + 'px'; };
+  const loose = b => b.kind === 'deco' || b.kind === 'tiny';
+  const setSize = (b, keep) => { if (!(keep && b.r && loose(b))) b.r = size(b.kind); b.el.style.width = b.el.style.height = b.r * 2 + 'px'; };
   const clearOf = (x, y, r) => {
     const cx = Math.max(ob.x, Math.min(x, ob.x + ob.w)), cy = Math.max(ob.y, Math.min(y, ob.y + ob.h));
     return Math.hypot(x - cx, y - cy) > r + 10 && !B.some(o => !o.gone && Math.hypot(o.x - x, o.y - y) < o.r + r + 8);
@@ -751,13 +753,15 @@
   };
   const add = (el, kind) => {
     const b = { el, kind, r: 0, x: 0, y: 0, vx: 0, vy: 0, sq: 0, st: 9, sa: 0, ph: Math.random() * 6.28, drag: null, gone: false, hov: false, tx: '' };
-    setSize(b); Object.assign(b, spot(b.r, W <= 560 && B.length < 3 && kind !== 'deco' ? window.innerHeight : H));
+    setSize(b); Object.assign(b, spot(b.r, W <= 560 && B.length < 3 && !loose({ kind }) ? window.innerHeight : H));
     const a = Math.random() * 6.28, sp = 24 + Math.random() * 18; b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp;
     B.push(b); return b;
   };
   measure();
   host.querySelectorAll('.bubble').forEach(el => add(el, el.dataset.size));
-  for (let i = 0, n = W <= 560 ? 2 : W < 600 ? 4 : 6; i < n; i++) { const el = document.createElement('button'); el.className = 'bubble deco'; el.tabIndex = -1; el.setAttribute('aria-hidden', 'true'); host.appendChild(el); add(el, 'deco'); }
+  // Loose empty bubbles: a few mid-sized ones, then mostly tiny ones.
+  const mids = W <= 560 ? 2 : W < 600 ? 4 : 6, tinies = W <= 560 ? 8 : W < 600 ? 10 : 16;
+  for (let i = 0; i < mids + tinies; i++) { const el = document.createElement('button'); el.className = 'bubble deco'; el.tabIndex = -1; el.setAttribute('aria-hidden', 'true'); host.appendChild(el); add(el, i < mids ? 'deco' : 'tiny'); }
 
   const squash = (b, amt, ang) => { if (amt > .02 && amt > b.sq * Math.exp(-b.st * 6)) { b.sq = Math.min(.14, amt); b.st = 0; b.sa = ang; } };
   const render = b => {
@@ -921,10 +925,10 @@
       const d = b.drag, moved = Math.hypot(e.clientX - d.sx, e.clientY - d.sy), tap = moved < 7 && performance.now() - d.t < 400 && e.type === 'pointerup';
       b.drag = null; holding = Math.max(0, holding - 1);
       // Throw with the spring's velocity (already smooth), capped by the speed limit in step()
-      if (tap) { b.vx = b.vy = 0; b.kind === 'deco' ? pop(b) : open(b); }
+      if (tap) { b.vx = b.vy = 0; loose(b) ? pop(b) : open(b); }
     };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-    el.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && b.kind !== 'deco') { e.preventDefault(); open(b); } });
+    el.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !loose(b)) { e.preventDefault(); open(b); } });
   });
 
   function pop(b) {
@@ -932,7 +936,7 @@
     const fx = (cls, x, y, s, frames, dur) => { const n = document.createElement('div'); n.className = 'fx ' + cls; Object.assign(n.style, { left: x + 'px', top: y + 'px', width: s + 'px', height: s + 'px' }); host.appendChild(n); n.animate(frames, { duration: dur, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => n.remove(); };
     fx('ring', b.x - b.r, b.y - b.r, b.r * 2, [{ transform: 'scale(1)', opacity: .9 }, { transform: 'scale(1.8)', opacity: 0 }], 420);
     for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + Math.random() * .5, dd = b.r + 16 + Math.random() * 22; fx('drop', b.x - 3, b.y - 3, 6, [{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * dd}px,${Math.sin(a) * dd + 10}px) scale(.3)`, opacity: 0 }], 520); }
-    setTimeout(() => { b.el.classList.remove('popping'); b.r = size('deco'); setSize(b, true); b.x = b.r + Math.random() * (W - 2 * b.r); b.y = H + b.r; b.vx = (Math.random() - .5) * 30; b.vy = -(80 + Math.random() * 50); b.tx = ''; b.gone = false; render(b); }, 2400 + Math.random() * 1800);
+    setTimeout(() => { b.el.classList.remove('popping'); b.r = size(b.kind); setSize(b, true); b.x = b.r + Math.random() * (W - 2 * b.r); b.y = H + b.r; b.vx = (Math.random() - .5) * 30; b.vy = -(80 + Math.random() * 50); b.tx = ''; b.gone = false; render(b); }, 2400 + Math.random() * 1800);
   }
 
   /* ---------- Bubble → sheet morph ---------- */

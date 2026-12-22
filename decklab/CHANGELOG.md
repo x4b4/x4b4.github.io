@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 22, 2026: portfolio bubbles
+
+`cab6f98` makes all five project bubbles the same size (Relay and Deck Lab were smaller) and adds tiny empty bubbles: 22 loose ones on larger screens, up from 6, and 10 on phones, up from 2. Undo with `git revert cab6f98` and a push.
+
 ## December 22, 2026: portfolio links moved up
 
 `2876979` puts each project's links right under its title. They were at the bottom, below the fold on laptops and phones. Undo with `git revert 2876979` and a push.

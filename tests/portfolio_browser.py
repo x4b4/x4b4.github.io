@@ -73,11 +73,13 @@ def exercise(browser, options, base):
       playHeight: document.querySelector('.play').clientHeight,
       hero: document.querySelector('.hero').getBoundingClientRect().toJSON(),
       decorations: document.querySelectorAll('.bubble.deco').length,
+      projectWidths: [...new Set([...document.querySelectorAll('.bubble[data-open]:not([data-open="card-about"]):not([data-open="card-contact"])')].map(e => e.offsetWidth))],
       largeWidth: document.querySelector('.bubble[data-size="lg"]').offsetWidth
     })""")
+    assert len(geometry["projectWidths"]) == 1, geometry
     if geometry["width"] <= 560:
         assert geometry["playHeight"] >= max(1000, geometry["height"] * 1.2), geometry
-        assert geometry["decorations"] == 2, geometry
+        assert geometry["decorations"] == 10, geometry
         assert geometry["largeWidth"] >= 108, geometry
         assert geometry["hero"]["bottom"] <= geometry["height"], geometry
         assert page.locator(".hint").is_hidden()
@@ -87,7 +89,7 @@ def exercise(browser, options, base):
         assert hint["y"] >= actions["y"] + actions["height"], (hint, actions)
         assert hint["y"] + hint["height"] <= geometry["hero"]["bottom"] + 1, (hint, geometry)
     elif geometry["width"] > 820:
-        assert geometry["decorations"] == 6, geometry
+        assert geometry["decorations"] == 22, geometry
         assert page.locator(".hint").is_visible()
         assert page.locator(".mobile-hint").is_hidden()
         assert abs(geometry["playHeight"] - geometry["height"]) <= 1, geometry
