@@ -95,7 +95,7 @@
     set(`<a class="btn back" href="#cards">← Back to Card Search</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614">${c.price != null ? `<div class="detail-price">${money(c.price)}</div>` : ''}</div>
       <div><h1>${esc(c.name)}</h1><p class="caption">${esc(facts)}</p><p class="card-text" id="t">Loading card text…</p>
       <div class="card-statuses">${FORMATS.map(f => `<div class="card-status">${f} ${badge(c, f, true) || 'Not available'}</div>`).join('')}</div></div></div>
-      <h2 class="sub">Decks using this card</h2><div id="out"></div>`);
+      <h2 class="sub">Decks using this card</h2>${using.length ? `<p class="caption" style="margin:-8px 0 16px">${FORMATS.map(f => { const p = popular(f), n = p.seen.get(c.id); return n ? `In ${Math.round(n / p.total * 100) || 'under 1'}% of ${f} lists (${n.toLocaleString('en-US')})` : ''; }).filter(Boolean).join(' · ')}</p>` : ''}<div id="out"></div>`);
     const state = { page: 0 }, groups = grouped(using), draw = () => { $('#out').innerHTML = groups.length ? typeTiles(groups.slice(state.page * 12, state.page * 12 + 12)) + pager(state, groups.length, 12) : '<p class="caption">No tournament list here uses this card.</p>'; step($('#out'), state, draw); }; draw();
     const t = $('#t'); try { t.textContent = (await texts())[c.id] || 'No card text recorded.'; } catch (_) { t.textContent = 'Card text could not be loaded.'; }
   }
