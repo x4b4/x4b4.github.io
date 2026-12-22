@@ -1,0 +1,89 @@
+/* Carried over from the Deck Lab app's theme. */
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#f0f7ff;font:400 1rem/1.55 Manrope,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+.wrap{width:min(1450px,100% - 48px);margin:0 auto}
+a{color:#93c5fd}button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}main:focus{outline:none}
+h1,h2,h3{letter-spacing:-.035em;margin:0;text-wrap:balance}p{margin:0}
+.home-title{display:block;text-align:center;font-family:Sora,sans-serif;font-weight:800;font-size:clamp(2rem,4.2vw,3.5rem);line-height:1.18;letter-spacing:-.055em;padding:34px 0 30px;color:#f0f7ff;text-decoration:none}
+.home-title:hover{color:#93c5fd}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+nav a{display:grid;place-items:center;min-height:51px;padding:6px;border:1px solid #334c6a;border-radius:12px;background:#14243a;color:#f0f7ff;font:700 1rem Outfit,sans-serif;text-decoration:none;text-align:center;transition:background .15s,border-color .15s}
+nav a:hover{background:#203954;border-color:#6a9cc7}nav a[aria-current]{background:#263d5c;border-color:#77b7f3;color:#b8dcff}
+main{padding:22px 0 50px;min-height:75vh}
+.caption{color:#9aafc7;font-size:.88rem;line-height:1.6}
+.filters{display:grid;grid-template-columns:1fr 2fr;gap:16px;margin-bottom:24px}
+.field{display:block;font-size:.88rem;font-weight:600;color:#cfe0f3}
+.field input,.field select{display:block;width:100%;height:46px;margin-top:6px;padding:0 14px;background:#16263b;border:1px solid #334962;border-radius:9px;font-weight:500;font-size:1rem}
+.field input::placeholder{color:#8fa6c1}.field input:focus,.field select:focus{outline:none;border-color:#69b7ff;box-shadow:0 0 0 2px rgba(67,153,242,.24)}
+.btn{display:inline-block;padding:9px 15px;border:1px solid #3b5470;border-radius:9px;background:#16263b;color:#e5f0fc;font-weight:600;font-size:.92rem;text-decoration:none;cursor:pointer}
+.btn:hover:not(:disabled){border-color:#93c5fd}.btn:disabled{opacity:.4;cursor:default}
+.back{margin-bottom:18px}
+.pager{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:28px}
+/* news */
+.news-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin:14px 0}
+.news-tile{display:flex;flex-direction:column;background:#132238;border:1px solid #304661;border-radius:17px;overflow:hidden;color:#edf5ff;text-decoration:none;transition:transform .18s,border-color .18s}
+.news-tile:hover{transform:translateY(-3px);border-color:#7ab8f4}
+.news-art{height:190px;background:linear-gradient(135deg,#1a3654,#101d31);overflow:hidden}.news-art img{width:100%;height:100%;object-fit:cover;display:block}
+.news-copy{padding:20px;flex:1;display:flex;flex-direction:column}.news-meta{color:#8bacca;font-size:.78rem}
+.news-copy h3{font:700 1.16rem/1.4 Outfit,sans-serif;margin:12px 0}.news-copy p{color:#a7b8cc;font-size:.88rem;line-height:1.6;overflow-wrap:anywhere}
+.news-read{color:#87bdff;font-size:.85rem;font-weight:700;margin-top:auto;padding-top:12px}
+/* artwork tiles */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.tile{display:flex;align-items:flex-end;min-height:178px;padding:18px;border:1px solid #354966;border-radius:13px;color:#fff;text-decoration:none;overflow:hidden;background:#192d46 center 35%/cover no-repeat;background-image:linear-gradient(0deg,rgba(8,17,31,.96),rgba(12,23,42,.62) 55%,rgba(12,23,42,.2)),var(--art,none);background-position:center,center 35%;transition:transform .16s,border-color .16s}
+.tile:hover{border-color:#93c5fd;transform:translateY(-2px)}
+.tile span{min-width:0;font:600 .92rem/1.45 Outfit,sans-serif;color:#d5e9ff;text-shadow:0 2px 8px #07101d;overflow-wrap:anywhere}
+.tile b{display:block;font-weight:800;font-size:1.1rem;line-height:1.3;color:#fff;margin-bottom:3px}
+.tile.type{height:220px}
+.tile.row{min-height:82px;align-items:center;padding:16px 18px;margin-bottom:12px;background-image:linear-gradient(90deg,rgba(8,17,31,.96) 0%,rgba(12,23,42,.81) 42%,rgba(12,23,42,.3) 100%),var(--art,none);background-position:center,center 38%}
+.tile.row b{font-size:1.15rem}
+.tournament-placement-group{font:800 1.02rem Sora,sans-serif;letter-spacing:.13em;text-transform:uppercase;color:#a8c9f0;margin:30px 0 17px;padding:8px 2px 11px;border-bottom:2px solid #40658e}
+.event-heading{margin:6px 0 24px}.event-heading h2{font:700 clamp(1.65rem,2.5vw,2.3rem)/1.2 Sora,sans-serif;margin-bottom:7px}.event-heading div{font-size:1.12rem;color:#b7d5f5;font-weight:700}
+.sub{font:700 1.25rem Outfit,sans-serif;margin:30px 0 16px}
+/* card grids */
+.ygo-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:14px 11px;margin-bottom:24px;align-items:start}
+.ygo-item{min-width:0;text-decoration:none;color:inherit;display:block}
+.ygo-art{display:block;aspect-ratio:421/614;position:relative;overflow:hidden;border-radius:7px;background:#202635;border:1px solid #3c4456}
+.ygo-art img{display:block;width:100%;height:100%}.ygo-item:hover .ygo-art{border-color:#8ecaff}
+.ygo-qty{position:absolute;right:7px;bottom:6px;color:#fff;font:700 clamp(15px,1.6vw,20px)/1 'Space Grotesk',sans-serif;letter-spacing:-.03em;text-shadow:0 1px 2px #000,0 0 4px #000}
+.ygo-rank{position:absolute;right:5px;bottom:5px;background:#cce7ff;color:#10253d;font-weight:800;padding:2px 7px;border-radius:7px;font-size:12px;border:1px solid #89bbec;box-shadow:0 2px 8px #07132299;min-width:26px;text-align:center}
+.ygo-name{display:block;font:500 .79rem/1.4 Outfit,sans-serif;color:#c3d4e8;padding-top:7px;overflow-wrap:anywhere}
+.usage-label{display:block;color:#8eb7de;font-size:.75rem;margin-top:5px}
+.ban-badge{position:absolute;top:5px;right:5px;display:flex;align-items:center;justify-content:center;width:27px;height:27px;border-radius:50%;font:800 15px Sora,sans-serif;color:#fff;border:2px solid #fff;box-shadow:0 2px 8px #000b;background:#d63546}
+.ban-badge.pts{font-size:12px}.ban-badge.b1{background:#b87a10}.ban-badge.b2{background:#3778d4}.ban-badge.b3{background:#477f64}
+/* decks */
+.deck-header{border:1px solid #354966;border-radius:18px;padding:24px;margin-bottom:22px;background:#17263b;background-image:linear-gradient(90deg,#101e33e8,#101e3399),var(--art,none);background-size:cover;background-position:center 35%}
+.deck-header h2{font:700 1.45rem/1.3 Sora,sans-serif;margin-bottom:18px}
+.deck-meta{display:flex;flex-wrap:wrap;gap:9px;color:#cbd5e1;font-size:.88rem;margin-bottom:16px}.deck-meta span{padding:5px 10px;background:#262d3b;border-radius:7px}
+.deck-section{background:#142237;border:1px solid #2c405a;border-radius:16px;padding:20px 22px 5px;margin:18px 0 24px}
+.section-heading{font-size:1.03rem;font-weight:700;margin:0 0 14px}
+.sample-deck{background:linear-gradient(145deg,#203c5d 0%,#172c47 50%,#14243a 100%);border:1px solid #4776a5;border-radius:20px;padding:24px 26px 8px;margin-bottom:30px;box-shadow:0 12px 40px #07132255}
+.sample-top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px}.sample-top h2{color:#96cafa;font:800 clamp(1.6rem,3vw,2.2rem)/1.2 Outfit,sans-serif;letter-spacing:.02em}
+.sample-info{flex:none;color:#c0d8ef;font-size:.82rem;border:1px solid #486a8b;background:#203f60;padding:8px 12px;border-radius:20px}
+.sample-label{display:flex;align-items:center;gap:12px;font-weight:700;font-size:.95rem;color:#e0efff;margin:0 0 14px}.sample-label span{color:#9db9d6;font-size:.78rem;font-weight:400}
+.sample-section+.sample-section{border-top:1px solid #3a5572;padding-top:18px}
+.sample-deck .ygo-grid{grid-template-columns:repeat(10,minmax(0,1fr));gap:12px 9px}.sample-deck .ygo-name{font-size:.72rem;line-height:1.3}
+/* hover preview */
+.card-peek{display:none;position:fixed;z-index:1000;width:min(530px,85vw);max-height:min(66vh,600px);overflow:hidden;padding:15px;background:#17263b;border:1px solid #7398c4;box-shadow:0 16px 40px #000b;border-radius:12px;pointer-events:none}
+.card-peek.on{display:flex;gap:14px;align-items:flex-start}
+.peek-left{flex:0 0 120px}.peek-left img{width:100%;border-radius:5px;display:block}.card-price{text-align:center;margin-top:8px;color:#b6dcff;font-weight:800}
+.peek-copy{flex:1;min-width:0;font-size:.85rem;color:#e5efff;line-height:1.5;overflow-wrap:anywhere}.peek-copy b{display:block;font:800 1.18rem/1.3 Outfit,sans-serif;margin-bottom:6px;color:#f3f8ff}.peek-copy i{display:block;font:600 .95rem Outfit,sans-serif;color:#c5ddff;margin-bottom:9px}.peek-copy p{white-space:pre-line}
+/* card page */
+.card-page{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:34px;align-items:start}
+.card-page img{width:100%;max-width:421px;height:auto;display:block;margin:0 auto;border-radius:10px}
+.detail-price{font:800 1.45rem Outfit,sans-serif;text-align:center;color:#b6dcff;margin:12px 0}
+.card-page h1{font:700 clamp(1.7rem,3.6vw,3.05rem)/1.15 Sora,sans-serif;letter-spacing:-.055em;margin-bottom:12px}
+.card-text{white-space:pre-line;margin-top:18px;line-height:1.7;overflow-wrap:anywhere;max-width:80ch}
+.card-statuses{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}.card-status{display:flex;align-items:center;gap:10px;background:#172c43;border:1px solid #355473;border-radius:14px;padding:10px 14px;color:#c3d4e8}.card-status .ban-badge{position:static}
+/* market */
+.scroll{overflow-x:auto;border:1px solid #2c405a;border-radius:12px;margin:14px 0}
+table{width:100%;border-collapse:collapse;font-size:.95rem}th,td{padding:10px 14px;text-align:left;border-bottom:1px solid #24364e}tr:last-child td{border-bottom:0}th{background:#142237;color:#9db9d6;font-weight:600;font-size:.86rem}.num{text-align:right;font-variant-numeric:tabular-nums}
+.links{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:.85rem}footer p+p{margin-top:8px}
+@media(max-width:1100px){.sample-deck .ygo-grid{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media(max-width:1000px){.ygo-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.news-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:750px){.wrap{width:calc(100% - 32px)}nav{grid-template-columns:repeat(2,minmax(0,1fr))}.home-title{padding:24px 0 20px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tile{padding:14px}.tile b{font-size:1rem}.tile.type{height:190px}.sample-deck{padding:18px 15px 4px}.sample-deck .ygo-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.sample-top{align-items:flex-start;flex-direction:column}.card-page{grid-template-columns:1fr;gap:20px}.card-page img{max-width:260px}.filters{gap:10px}}
+@media(max-width:650px){.ygo-grid,.sample-deck .ygo-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px}.news-grid{grid-template-columns:1fr}.deck-section{padding:16px 13px 2px}.ygo-name{font-size:.72rem}.ban-badge{width:23px;height:23px;font-size:12px}th,td{padding:9px 10px}}
+@media(hover:none){.card-peek{display:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

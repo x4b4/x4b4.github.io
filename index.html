@@ -155,14 +155,10 @@
   /* Deck Lab: the app's navy panels and card-frame colors. */
   .bubble.deck-bubble .art { background: radial-gradient(circle at 50% 35%, #2f5a85, #0b1626 78%); }
   .bubble.deck-bubble .deck-logo { width: 80%; height: 80%; filter: drop-shadow(0 0 8px rgba(131,184,230,.4)); }
-  .decklab .media { background: radial-gradient(circle at 35% 15%, #254767, #0b1220 80%); display: grid; place-items: center; padding: 18px; }
+  .decklab .media { background: #0b1220; }
   .decklab h3, .decklab .nums b { color: #a5cef1; }
   .decklab .project-links a:first-child { background: #a5cef1; color: #0b1a2c; }
-  .deck-mock { width: min(100%,440px); display: grid; gap: 10px; font: 500 clamp(.66rem,1.3vw,.84rem)/1.4 var(--sans); color: #dceafa; }
-  .deck-mock-q { border: 1px solid rgba(131,184,230,.4); background: rgba(11,18,32,.75); border-radius: 10px; padding: 11px 13px; }
-  .deck-mock-q b { background: #2d5a85; border-radius: 4px; padding: 1px 4px; font-weight: 600; }
-  .deck-mock-cards { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
-  .deck-mock-cards span { aspect-ratio: 5 / 6; border-radius: 7px; padding: 7px; font-size: .86em; line-height: 1.25; font-weight: 600; color: #fff; background: linear-gradient(180deg, var(--c), #0f1a2c 160%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+  .decklab .media img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
   .signal .media { background: radial-gradient(circle at 50% 20%, #1d3326, #07110c 80%); display: grid; place-items: center; padding: 18px; }
   .signal h3 { color: #c9ef89; }
   .signal .nums b { color: #c9ef89; }
@@ -404,23 +400,19 @@
           </div>
         </article>
         <article class="card glass decklab featured rv" id="card-decklab">
-          <div class="media" role="img" aria-label="Deck Lab: a ruling question with two card names recognized, above the cards from a deck">
-            <div class="deck-mock">
-              <div class="deck-mock-q">Can I chain <b>Called by the Grave</b> to <b>Ash Blossom &amp; Joyous Spring</b>?</div>
-              <div class="deck-mock-cards"><span style="--c:#17705f">Called by the Grave</span><span style="--c:#8a5a34">Ash Blossom &amp; Joyous Spring</span><span style="--c:#94742c">Dark Magician</span><span style="--c:#8d346b">Infinite Imperm&shy;anence</span></div>
-            </div>
-          </div>
+          <div class="media"><img src="assets/decklab/tournaments.jpg" alt="Deck Lab's tournament results, with card artwork behind each event" width="1200" height="825" loading="lazy" decoding="async"></div>
           <div class="body">
-            <p class="project-eyebrow">APPLIED AI · YU-GI-OH!</p>
+            <p class="project-eyebrow">DATA &amp; WEB APP · YU-GI-OH!</p>
             <h3>Deck Lab <small>LIVE DEMO</small></h3>
-            <p class="project-lead">Deck Lab is a Yu-Gi-Oh! assistant I built in Python. It uses a local AI model to answer ruling questions from real card text, and it tracks which decks are doing well at tournaments.</p>
-            <div class="nums"><div><b>14,606</b><span>cards</span></div><div><b>2,243</b><span>tournament lists</span></div><div><b>470</b><span>automated tests</span></div></div>
+            <p class="project-lead">Deck Lab is a Yu-Gi-Oh! app I built in Python for following the competitive scene. You can look through tournament results, see which decks are doing well and search every card.</p>
+            <div class="nums"><div><b>4,688</b><span>tournament decks</span></div><div><b>845</b><span>events</span></div><div><b>14,900+</b><span>cards</span></div></div>
             <ul class="proof">
-              <li><b>Rulings:</b> It finds the cards in a plain-English question, then gathers their text and related Q&amp;A records before the model answers.</li>
-              <li><b>Decks:</b> Paste a list to check it against the ban list, compare it with tournament decks and see your opening odds.</li>
-              <li><b>Browser version:</b> The live demo finds the evidence but doesn't give a verdict. The AI model only runs in the desktop app.</li>
+              <li><b>Tournaments:</b> Search by player, deck or event, then open any list to see its cards, price and placement.</li>
+              <li><b>Deck types:</b> Each one has a typical list, built from the cards and copy counts players actually use.</li>
+              <li><b>Cards:</b> See card text, prices and ban list status for TCG, OCG and Genesys, plus the decks using each card.</li>
             </ul>
-            <div class="tech-tags"><span>Python</span><span>Streamlit</span><span>SQLite</span><span>Ollama</span><span>JavaScript</span></div>
+            <div class="tech-tags"><span>Python</span><span>Streamlit</span><span>SQLite</span><span>JavaScript</span></div>
+            <p class="source-note">The original app runs on Streamlit. The live demo is a browser version with a saved copy of its data.</p>
             <div class="project-links"><a href="/decklab/">Try Deck Lab</a><a href="https://github.com/x4b4/x4b4.github.io/tree/main/decklab">View demo source</a></div>
           </div>
         </article>
