@@ -128,6 +128,21 @@
   .gh .nums b { color: var(--phosphor); }
   .gh h3 { font-family: var(--mono); font-size: 1.3rem; color: var(--phosphor); }
 
+
+  /* Relay copilot: the same mint mark and dark workspace as the live app. */
+  .bubble.relay-bubble .art { background: radial-gradient(circle at 50% 35%, #38654f, #10271e 78%); }
+  .bubble.relay-bubble .relay-logo { width: 85%; height: 85%; filter: drop-shadow(0 0 9px rgba(166,240,203,.34)); }
+  .relay .media { background: radial-gradient(circle at 35% 20%, #31554b, #111c20 78%); display:grid; place-items:center; padding: 20px; }
+  .relay h3, .relay .nums b { color:#a6f0cb; }
+  .relay .project-links a:first-child { background:#a6f0cb; color:#183526; }
+  .relay-mock { width:min(100%,460px); display:grid; gap:8px; font:500 clamp(.62rem,1.3vw,.81rem)/1.35 var(--mono); color:#d7eade; }
+  .relay-mock-head { display:flex; align-items:center; gap:9px; font-weight:700; font-family:var(--sans); font-size:clamp(.9rem,2vw,1.25rem); }
+  .relay-mock-head svg { width:30px;height:30px;flex:none; }
+  .relay-mock-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .relay-mock-panel { min-width:0; border:1px solid rgba(166,240,203,.25); background:rgba(15,26,27,.78); border-radius:10px; padding:12px; }
+  .relay-mock-panel b { color:#a6f0cb; display:block; margin-bottom:5px; font-size:clamp(.67rem,1.4vw,.9rem); }
+  .relay-mock-panel span { display:block; color:#c3d7cd; }
+  .relay-mock-review { border:1px solid #a6f0cb80; color:#a6f0cb; border-radius:8px; background:#1c3329; padding:7px 10px; text-align:center; }
   .signal .media { background: radial-gradient(circle at 50% 20%, #1d3326, #07110c 80%); display: grid; place-items: center; padding: 18px; }
   .signal h3 { color: #c9ef89; }
   .signal .nums b { color: #c9ef89; }
@@ -318,6 +333,9 @@
         </svg>
       </span><span class="name">Signal</span>
     </button>
+    <button class="bubble blur relay-bubble" data-open="card-relay" data-size="md" aria-label="Open Relay">
+      <span class="art"><svg class="bubble-logo relay-logo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><rect x="22" y="22" width="76" height="76" rx="22" fill="#a6f0cb"/><path d="M43 38v28q0 7 7 7h30m-13-13 13 13-13 13" fill="none" stroke="#17382a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="name">Relay</span>
+    </button>
     <button class="bubble blur" data-open="card-about" data-size="md" aria-label="Open about">
       <span class="word">About</span>
     </button>
@@ -334,7 +352,7 @@
     <div class="wrap">
       <p class="k rv">WORK</p>
       <h2 class="rv">My projects</h2>
-      <p class="section-intro rv">These are a few of the projects I've worked on in my free time. They range from a game I've been developing to tools for cybersecurity and managing tasks.</p>
+      <p class="section-intro rv">These are a few of the projects I've worked on in my free time. They range from a game I've been developing to tools for cybersecurity, AI-assisted IT support and managing tasks.</p>
       <div class="projects">
         <article class="card glass gh featured rv" id="card-gh">
           <div class="media" data-gallery><img src="assets/ghost/maze-floor.png" alt="ECHO.EXE maze gameplay" width="1280" height="720" style="width:100%;height:100%;object-fit:cover"></div>
@@ -351,6 +369,30 @@
             <div class="tech-tags"><span>Python</span><span>pygame-ce</span><span>pytest</span><span>GitHub Actions</span></div>
             <p class="source-note">The source code is private for now, but you can check out screenshots of the game here.</p>
             <div class="project-links"><a href="mailto:joshua.tsche@gmail.com?subject=ECHO.EXE%20project%20walkthrough">Request a walkthrough</a></div>
+          </div>
+        </article>
+        <article class="card glass relay rv" id="card-relay">
+          <div class="media" role="img" aria-label="Relay workspace: a fictional VPN ticket is matched to a runbook, and a human reviews the proposed response">
+            <div class="relay-mock">
+              <div class="relay-mock-head"><svg class="relay-card-logo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><rect x="22" y="22" width="76" height="76" rx="22" fill="#a6f0cb"/><path d="M43 38v28q0 7 7 7h30m-13-13 13 13-13 13" fill="none" stroke="#17382a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg> Relay <small style="margin-left:auto;color:#b9cdbe;font:600 .65rem var(--mono)">LOCAL-FIRST</small></div>
+              <div class="relay-mock-row">
+                <div class="relay-mock-panel"><b>HD-2403</b><span>VPN connected, internal site unavailable.</span></div>
+                <div class="relay-mock-panel"><b>KB-104</b><span>Source-backed troubleshooting plan.</span></div>
+              </div>
+              <div class="relay-mock-review">Evidence reviewed · No automatic actions</div>
+            </div>
+          </div>
+          <div class="body">
+            <p class="project-eyebrow">APPLIED AI · IT SUPPORT</p>
+            <h3>Relay <small>LIVE DEMO</small></h3>
+            <p class="project-lead">I wanted to explore how AI could help with everyday IT tickets, so I used AI to build and iterate on Relay. It turns fictional support requests into troubleshooting plans with runbook citations and an editable reply.</p>
+            <ul class="proof">
+              <li><b>Local AI:</b> The desktop app can use Ollama to highlight approved steps. Relay validates the model's choices and never executes commands or sends replies.</li>
+              <li><b>Workflow:</b> Try a custom ticket in the browser, check off steps, review the sources and export a report. The browser demo runs its offline planner without a model.</li>
+              <li><b>Testing:</b> 39 Python tests, 56 cross-runtime parity cases, and a 24-case synthetic evaluation suite. No production accuracy claims.</li>
+            </ul>
+            <div class="tech-tags"><span>Python</span><span>JavaScript</span><span>Ollama</span><span>Grounded retrieval</span></div>
+            <div class="project-links"><a href="/relay/">Try Relay</a><a href="https://github.com/x4b4/x4b4.github.io/tree/main/relay/source">View source</a></div>
           </div>
         </article>
         <article class="card glass xz rv" id="card-xz">
