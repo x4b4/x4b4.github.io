@@ -1,5 +1,5 @@
-# Relay | IT support copilot
+# Relay | IT support copilot v0.9
 
-[Try the interactive demo](https://x4b4.github.io/relay/) · [Full desktop source](source/)
+[Try Relay online](https://x4b4.github.io/relay/) · [Full desktop source](source/)
 
-The browser demo is a sample-only offline preview. Run the Python desktop source for custom synthetic tickets and optional local Ollama inference. No account credentials or real company tickets are included. See [setup and project notes](source/README.md).
+The web version now analyzes custom synthetic tickets entirely offline in the browser. The local desktop app supports optional Ollama AI. Five refinement passes added a simpler interface, case state, review workflow, browser/Python parity, and a searchable evaluation lab. See [setup and validation](source/README.md) and [the portfolio case study](source/docs/PROJECT-NOTES.md).
