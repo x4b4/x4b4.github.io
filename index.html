@@ -88,7 +88,7 @@
   .bubble:focus-visible { box-shadow: 0 0 0 3px #fff; }
   .bubble .art { position: absolute; inset: 8%; border-radius: 50%; overflow: hidden; pointer-events: none; display: grid; place-items: center; }
   .bubble .art img { width: 100%; height: 100%; object-fit: cover; }
-  .bubble.signal-bubble .art { background: radial-gradient(circle at 50% 42%, #294a31, #07140c 75%); }
+  .bubble.signal-bubble .art { background: radial-gradient(circle at 50% 42%, #183266, #060b19 75%); }
   .bubble .bubble-logo { display: block; width: 76%; height: 76%; overflow: visible; pointer-events: none; }
   .bubble.signal-bubble .signal-logo { filter: drop-shadow(0 0 8px rgba(130,255,164,.32)); }
   /* The supplied X-Zombies artwork is embedded unmodified; background positioning
@@ -140,7 +140,7 @@
 
   /* Relay copilot: the same mint mark and dark workspace as the live app. */
   .bubble.relay-bubble .art { background: radial-gradient(circle at 50% 42%, #294a31, #07140c 75%); }
-  .bubble.relay-bubble .relay-logo { width: 85%; height: 85%; filter: drop-shadow(0 0 8px rgba(130,255,164,.36)); }
+  .bubble.relay-bubble .relay-logo { width: 85%; height: 85%; filter: drop-shadow(0 0 8px rgba(42,106,255,.32)); }
   .relay .media { background: radial-gradient(circle at 35% 20%, #31554b, #111c20 78%); display:grid; place-items:center; padding: 20px; }
   .relay h3, .relay .nums b { color:#a6f0cb; }
   .relay .project-links a:first-child { background:#a6f0cb; color:#183526; }
@@ -152,7 +152,7 @@
   .relay-mock-panel b { color:#a6f0cb; display:block; margin-bottom:5px; font-size:clamp(.67rem,1.4vw,.9rem); }
   .relay-mock-panel span { display:block; color:#c3d7cd; }
   .relay-mock-review { border:1px solid #a6f0cb80; color:#a6f0cb; border-radius:8px; background:#1c3329; padding:7px 10px; text-align:center; }
-  /* Deck Lab: a green bubble to match the others, and the app's navy for its card. */
+  /* Deck Lab: orbital logo on navy. */
   .bubble.deck-bubble .art { background: radial-gradient(circle at 50% 42%, #294a31, #07140c 75%); }
   .bubble.deck-bubble .deck-logo { width: 82%; height: 82%; filter: drop-shadow(0 0 8px rgba(130,255,164,.36)); }
   /* Mirage: the game's own chrome logo, lit by its neon. */
@@ -368,7 +368,7 @@
       <span class="art"><svg class="bubble-logo relay-logo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><rect x="22" y="22" width="76" height="76" rx="22" fill="#c9f9a4"/><path d="M43 38v28q0 7 7 7h30m-13-13 13 13-13 13" fill="none" stroke="#17382a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="name">Relay</span>
     </button>
     <button class="bubble blur deck-bubble" data-open="card-decklab" data-size="lg" aria-label="Open Deck Lab">
-      <span class="art"><svg class="bubble-logo deck-logo" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><path d="M48 18h24M52 20v26L27 88q-5 13 9 13h48q14 0 9-13L68 46V20" fill="#17382a" stroke="#79b987" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 74h40l9 15q3 7-5 7H36q-8 0-5-7Z" fill="#79b987"/><rect x="45" y="50" width="28" height="40" rx="5" fill="#c9f9a4" transform="rotate(12 59 70)"/><path d="M59 58q2 10 10 12-8 2-10 12-2-10-10-12 8-2 10-12Z" fill="#17382a" transform="rotate(12 59 70)"/></svg></span><span class="name">Deck Lab</span>
+      <span class="art"><img class="bubble-logo deck-logo" src="assets/decklab/orbit.svg" alt=""></span><span class="name">Deck Lab</span>
     </button>
     <button class="bubble blur mirage-bubble" data-open="card-mirage" data-size="lg" aria-label="Open Mirage">
       <span class="art"><img class="mirage-logo" src="assets/mirage/logo.png" alt="" width="281" height="80"></span><span class="name">Mirage</span>
@@ -411,7 +411,7 @@
           <div class="media"><img src="assets/decklab/tournaments.jpg" alt="Deck Lab's tournament results, with card artwork behind each event" width="1200" height="825" loading="lazy" decoding="async"></div>
           <div class="body">
             <p class="project-eyebrow">DATA &amp; WEB APP · YU-GI-OH!</p>
-            <h3>Deck Lab <small>LIVE DEMO</small></h3>
+            <h3><img src="assets/decklab/orbit.svg" width="38" height="30" alt="" style="vertical-align:middle;margin-right:.3em">Deck Lab <small>LIVE DEMO</small></h3>
             <div class="project-links"><a href="/decklab/">Try Deck Lab</a><a href="https://github.com/x4b4/x4b4.github.io/tree/main/decklab">View demo source</a></div>
             <p class="project-lead">Deck Lab is a Yu-Gi-Oh! app I built in Python for following the competitive scene. You can look through tournament results, see which decks are doing well and search every card.</p>
             <div class="nums"><div><b>4,688</b><span>tournament decks</span></div><div><b>845</b><span>events</span></div><div><b>14,900+</b><span>cards</span></div></div>
