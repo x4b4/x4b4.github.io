@@ -28,6 +28,8 @@ test_redaction (test_engine.RetrievalTests.test_redaction) ... ok
 test_security_escalation_and_model_not_called (test_engine.RetrievalTests.test_security_escalation_and_model_not_called) ... ok
 test_unknown (test_engine.RetrievalTests.test_unknown) ... ok
 test_urgent_user_priority (test_engine.RetrievalTests.test_urgent_user_priority) ... ok
+test_tailored_reply_and_reason (test_evaluate.AnswerGroundingTests.test_tailored_reply_and_reason) ... ok
+test_unknown_clarifies_rather_than_confidence (test_evaluate.AnswerGroundingTests.test_unknown_clarifies_rather_than_confidence) ... ok
 test_evaluation_disclaimer (test_evaluate.EvaluationTests.test_evaluation_disclaimer) ... ok
 test_synthetic_suite (test_evaluate.EvaluationTests.test_synthetic_suite) ... ok
 test_bad_model_name (test_model.TestOllama.test_bad_model_name) ... ok
@@ -37,7 +39,8 @@ test_model_discovery_blocks_remote (test_model.TestOllama.test_model_discovery_b
 test_model_discovery_failure (test_model.TestOllama.test_model_discovery_failure) ... ok
 
 ----------------------------------------------------------------------
-Ran 37 tests in 0.614s
+Ran 39 tests in 0.600s
 
 OK
+PASS 56 complete-output browser/Python parity scenarios, evaluation parity and validation.
 PASS in-memory UI workflow: sample load, analysis, citations, review lock, copy/export, edit invalidation, incident routing, KB and evaluation lab.

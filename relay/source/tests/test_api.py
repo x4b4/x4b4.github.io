@@ -24,7 +24,7 @@ class API(unittest.TestCase):
         except HTTPError as e:return e.code,json.loads(e.read())
     def test_home_and_security_headers(self):
         content,headers=self.get("/")
-        self.assertIn(b"Ticket triage",content);self.assertIn("frame-ancestors 'none'",headers["Content-Security-Policy"])
+        self.assertIn(b"Support workspace",content);self.assertIn("frame-ancestors 'none'",headers["Content-Security-Policy"])
     def test_tickets(self):
         body,_=self.get("/api/tickets");self.assertEqual(len(json.loads(body)["tickets"]),12)
     def test_kb(self):

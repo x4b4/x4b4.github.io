@@ -1,94 +1,106 @@
-# Relay — Local IT Support Copilot
+# Relay — evidence-backed IT support copilot
 
-A portfolio prototype for the intersection of AI product development, IT support and cybersecurity. Relay turns a synthetic help-desk ticket into a **source-backed triage plan**, evidence citations, escalation guidance and an editable customer reply. A reviewer must approve the proposal before exporting or copying a reply. It does not execute commands, update accounts, send emails or interact with production infrastructure.
+**[Try Relay online](https://x4b4.github.io/relay/)** · [Desktop source](https://github.com/x4b4/x4b4.github.io/tree/main/relay/source)
 
-## Try it in under a minute
+Relay is a local-first support workspace for triaging fictional IT requests. It retrieves approved synthetic runbooks, explains its routing decision, proposes a plan with source citations, and prepares an editable reply. It deliberately keeps the analyst in control.
 
-**No account, API key, paid service or dependencies required for the core app.** Python 3.10+ works on Windows, macOS and Linux.
+## What you can do
+
+- **Try the browser demo:** choose a sample or create your own fictional ticket. Retrieval and evaluation run in JavaScript entirely in your browser. No AI API, login, or installation needed.
+- **Run the desktop app:** use the same workflow with a local Python service and optional Ollama AI. No paid API or external requests from Relay.
+- **Review evidence:** see why the plan was selected, open each runbook citation, check off steps, record notes and edit the reply.
+- **Keep working across tickets:** switch cases without losing your plan or draft. Edits invalidate approval; each case retains its own state until you reload.
+- **Export reviewed work:** copy the response or save JSON and Markdown reports. Nothing is sent automatically.
+- **Inspect quality:** the Evaluation lab reruns 24 authored synthetic cases, displays retrieval and routing results, and lets you filter unexpected results.
+
+## Run locally
+
+Python 3.10+ is enough for the core app. The browser demo also works as a single HTML file offline: open `docs/Relay-Interactive-Demo.html`.
 
 ```sh
 python launch.py
 ```
 
-On Windows you can double-click `Start-Relay.bat` instead. A browser opens to `http://127.0.0.1:8787`. To use another port: `python launch.py --port 8788`.
+On Windows, double-click `Start-Relay.bat`. The app opens at `http://127.0.0.1:8787`. On Mac, use `python3 launch.py` or the included `Start-Relay.command`.
 
-For a standalone **desktop window** (optional):
+For a native desktop window, optionally install PyWebView:
 
 ```sh
 python -m pip install -r requirements-desktop.txt
 python launch.py
 ```
 
-PyWebView opens a native window when installed; use `--browser` to use your existing browser instead. Linux may require PyWebView's platform-specific GUI dependencies. See [PyWebView installation](https://pywebview.flowrl.com/guide/installation.html). The main app and API require only Python's standard library.
+Use `--browser` to use the default browser instead. See [PyWebView's installation guide](https://pywebview.flowrl.com/guide/installation.html) for platform dependencies. No GUI package is required for the core browser-based local app.
 
-For just an interactive sample-only preview, open `docs/Relay-Interactive-Demo.html`. It works offline with 12 precomputed sample outcomes and has no backend or model calls. Run the full desktop app to analyze any custom synthetic ticket.
-
-## Optional local AI (Ollama)
+## Add the local AI model
 
 1. Install [Ollama](https://ollama.com/download) locally.
-2. Run `ollama pull qwen2.5:3b` (or choose another locally installed model).
-3. Start Ollama, then launch Relay and choose **Ollama · local model** in the engine selector. Relay discovers installed local models and lets you choose one without editing configuration.
+2. Pull a local model, for example `ollama pull qwen2.5:3b`.
+3. Start Ollama, launch Relay, open **Engine settings**, choose **Ollama · local model**, and select an installed model.
 
-Use `RELAY_MODEL` to choose a different installed model. macOS/Linux example: `RELAY_MODEL=qwen2.5:3b python launch.py`. Windows PowerShell: `$env:RELAY_MODEL="qwen2.5:3b"; python launch.py`.
+Relay discovers models at loopback only and filters explicit cloud or remote listings. For defense in depth, [disable Ollama cloud features](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features) when starting Ollama. The default model can be selected through `RELAY_MODEL` (e.g. `RELAY_MODEL=qwen2.5:3b python launch.py` on macOS/Linux; PowerShell: `$env:RELAY_MODEL="qwen2.5:3b"; python launch.py`).
 
-The optional local LLM ranks **existing runbook step IDs** with an Ollama JSON schema. The app validates every ID against the retrieved article's approved steps and preserves the runbook's sequence, including safety prerequisites. The model cannot author new commands or change escalations. A local-model failure is visible and falls back to the deterministic plan. Security/outage, ambiguous, and prompt-injection-like requests are routed for human action without calling the model.
+The local LLM ranks existing runbook step IDs using a [JSON schema](https://docs.ollama.com/capabilities/structured-outputs). Relay validates every ID against approved steps and preserves the authoritative runbook order. The model cannot invent executable actions or change security escalations. If a model is unavailable or invalid, Relay visibly falls back to the offline planner. The public browser demo does **not** run an LLM.
 
-Reference: [Ollama API quickstart](https://docs.ollama.com/quickstart), [structured outputs](https://docs.ollama.com/capabilities/structured-outputs). No remote model endpoint or API key is configured. Explicit cloud-tagged model names and remote-tagged model listings are excluded; choose a model actually installed on your own machine. For defense in depth, [disable Ollama cloud features](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features) using `OLLAMA_NO_CLOUD=1` when starting Ollama.
+Real Ollama inference and PyWebView GUI must be verified on a computer with those components installed; this build validates the HTTP/schema contract with mocks, rejection of unsafe model outputs, and offline fallback.
 
-> **Verification boundary:** the real Ollama model and native PyWebView window require a computer with those dependencies. The project tests the HTTP/schema contract with a mock, malformed model outputs and deterministic fallback. No claim is made that the real model was executed in this environment.
-
-## Demo flow
-
-1. Open a sample ticket or create a fictional request.
-2. Click **Analyze ticket**.
-3. Inspect recommended steps, clickable knowledge base citations, routing and escalation.
-4. Review the editable reply and check the human-review attestation.
-5. Copy the approved draft or download a review JSON. Nothing is sent.
-6. Open the **Evaluation lab** to inspect the reproducible offline benchmark.
-
-## Architecture
+## Design and engineering
 
 ```text
-   Desktop shell / browser        Python HTTP API (loopback only)
-  ┌─────────────────┐    JSON    ┌───────────────────────────────┐
-  │ Queue + request ├───────────►│ Redact common sensitive data    │
-  │ Evidence & plan │            │ Safety / insufficiency routing │
-  │ Human review    │◄───────────┤ Keyword + IDF retrieval        │
-  └─────────────────┘            │ Approved runbook planner       │
-                                 │ Optional local Ollama ranker  │──► localhost only
-                                 │ Validate IDs; preserve order   │
-                                 └─────────────────┬─────────────┘
-                                                   ▼
-                                       12 synthetic KB runbooks
+   Browser demo (JavaScript)          Desktop app (Python, loopback API)
+           │                                  │
+           ├──── shared runbooks, patterns ───┤
+           ▼                                  ▼
+   redact → classify → retrieve       redact → classify → retrieve
+           │                                  │
+           │                    optional local LLM: rank approved step IDs
+           │                                  │  validate IDs, preserve order
+           └─────────── source-backed plan ────┘
+                                  │
+                     checklist · notes · review
+                                  │
+                        copy or export locally
 ```
 
-- **Retrieval:** token frequency weighting, exact multiword tag matches, deterministic ranking and low-evidence fallback. This is lexical retrieval, not embedding/vector search.
-- **Grounding:** each proposed action is a verbatim approved synthetic runbook step with its article ID. Retrieved evidence displays match terms and scores; scores are relevance heuristics, not confidence probabilities.
-- **Safety:** conservative escalation, fixed action order, no execution or outbound messages, model output allowlist, input size validation and loopback-only API with origin/host checks. The model sees ticket text after pattern-based redaction, never logs.
-- **Privacy:** demo data is synthetic. No persistent history, credentials, analytics or third-party API endpoints. Ticket and review state exist in memory; the user can export an analysis after review. Pattern redaction is **not** comprehensive PII or secrets detection; do not paste actual company tickets.
-- **Testing:** automated unit tests cover retrieval, safety, model contract, malformed outputs, HTTP routes, review provenance and adversarial inputs. The offline evaluation is a distinct handcrafted synthetic suite, not a production benchmark or independent held-out validation.
+- **Retrieval:** lexical search with document-frequency weighting and exact phrase matches, tested against two runtime implementations. Relevance scores are not calibrated confidence.
+- **Grounding:** each step maps to a runbook ID; compare it against the source. The model can highlight relevant steps, not invent commands.
+- **Safety:** deterministic security/outage escalation and prompt-injection-like text handling; bounded input, pattern-based redaction, fixed action order, local host/origin protections, and an explicit human review gate.
+- **Privacy:** no persistent ticket history or analytics. Use **fictional data only**. Regex redaction is a limited demonstration, not a comprehensive privacy control or authorization boundary.
+- **UX:** responsive, keyboard-friendly workflow, search and filters, progressive disclosure, per-case session state, review invalidation after edits, and downloadable reports.
 
-## Evaluation & development
+## Validation
 
 ```sh
 python -m unittest discover -s tests -v
 python -m relay.evaluate
 python build_preview.py
 node --check web/app.js
+node tests/browser_parity.cjs
 node tests/ui_logic.cjs
 ```
 
-Optional browser smoke test:
+The test suite records 39 Python tests, 56 complete-output browser/Python parity scenarios (12 sample cases, 24 authored benchmark cases, 20 additional awkward/adversarial cases), and an in-memory UI interaction harness. The 24-case synthetic benchmark passes top-one retrieval, top-three retrieval, routing, and citation validation. These are authored regression cases, **not** independent or production accuracy measurements.
+
+The optional full browser smoke test is under `tests/browser_smoke.py`. Install Playwright and Chromium to run it:
+
 ```sh
 python -m pip install playwright
 python -m playwright install chromium
 python tests/browser_smoke.py
 ```
 
-Set `CHROMIUM_EXECUTABLE` if using a system browser. The smoke test exercises queue selection, sources, review gating and export, model failure and mobile sizing. The browser executable was unavailable in the build environment, and its download was denied; this optional browser test is supplied but was not executed to completion here. Core API and model-contract tests and a separate in-memory JavaScript UI-workflow harness are verified. The harness checks interaction logic, not visual layout.
+The build environment had no local Chromium executable; its download was unavailable. Browser/Python parity, API tests, and in-memory UI tests run independently. The deployed GitHub Pages preview can be tested directly.
 
-The current synthetic suite is 24 cases across network, identity, security, workstation, applications, incident routing, ambiguity and injection-like text. See [docs/evaluation.json](docs/evaluation.json) for the measured offline results and [docs/PROJECT-NOTES.md](docs/PROJECT-NOTES.md) for tradeoffs and a short interview walkthrough.
+## Five-pass improvement log
 
-## Scope / next iteration
+1. **Simpler UI:** compact ticket list, larger type, clearer sections, responsive mobile queue and progressive engine settings.
+2. **Smoother workflow:** per-case draft and review state; async results belong to the initiating case and cannot overwrite edits.
+3. **Useful support workflow:** checkable steps, case notes, tailored reply templates, routing explanation, human-reviewed JSON/Markdown reports.
+4. **Interactive public demo:** client-side custom-ticket analysis, shared rule/runbook inputs, live browser evaluation, 56 complete-output runtime parity cases.
+5. **Quality and usability:** searchable runbooks, filterable and rerunnable evaluation, mobile plan focus, keyboard shortcut, model refresh safety, improved asynchronous and review-invalidation tests.
 
-Relay is a prototype, not a production service desk. Before using real tickets: replace synthetic policies with approved internal runbooks; add access control and audit logs; evaluate on independently annotated redacted tickets; improve robust privacy and adversarial handling; test model quality and latency on the target machine. The project deliberately never claims to fix or send anything automatically.
+See [project notes](docs/PROJECT-NOTES.md) for design tradeoffs and the interview walkthrough; [evaluation results](docs/evaluation.json) are reproducible offline.
+
+## Scope
+
+Relay is a prototype, not a production service desk or safety guarantee. Before using real tickets, replace synthetic policies with approved internal knowledge, add access control and audit logs, test on independently annotated redacted tickets, strengthen privacy controls, and evaluate the installed model and native window on the actual deployment machine. Relay never claims to fix or send anything automatically.

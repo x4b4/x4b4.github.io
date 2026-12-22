@@ -49,6 +49,30 @@ def retrieve(text: str, limit: int=3) -> list[dict]:
 def referenced_step(doc: dict, pair: list[str]) -> dict:
     return {"id":doc["id"]+":"+pair[0],"text":pair[1],"source":doc["id"]}
 
+# Customer replies are grounded, human-editable templates. No model writes arbitrary actions.
+REPLIES = {
+    "KB-101":"Thanks for reporting the connection issue. Is anyone nearby having the same problem, and are you connected by Wi-Fi or Ethernet? Please tell us what error you see. We’ll use that to narrow down the cause.",
+    "KB-102":"Thanks for reporting the sign-in problem. We’ll follow the approved identity verification and account recovery process. Please don’t send your existing password or verification codes.",
+    "KB-103":"Thanks for reporting the MFA problem. Please confirm whether you changed or lost access to your enrolled device. Don’t send verification codes. If you’re getting prompts you didn’t request, don’t approve them.",
+    "KB-104":"Thanks for reporting the remote access issue. Can you confirm whether public websites work and which internal resource fails while the VPN is connected? We’ll check the authorized support process.",
+    "KB-105":"Thanks for reporting the suspicious message. Please avoid interacting further with links or attachments and use the approved phishing-reporting channel. Tell us whether you clicked, opened anything, or entered credentials, but don’t share the credentials themselves.",
+    "KB-106":"Thanks for reporting the printing issue. Please tell us which printer is affected, whether its display shows an error, and whether other people can print. We’ll check the printer and queue.",
+    "KB-107":"Thanks for reporting the slowdown. Is it happening across your computer or just one application? Please save any open work if possible and tell us when the issue started.",
+    "KB-108":"Thanks for reporting the access issue. Please identify the shared resource and whether you previously had approved access. We’ll follow the resource owner’s permission approval process.",
+    "KB-109":"Thanks for reporting the sync issue. Is webmail working, and are new messages or calendar updates missing only from your desktop client? We’ll check service availability and client status.",
+    "KB-110":"Thanks for the software request. Please tell us the application name, your business need, and the device it’s needed on. We’ll check the approved catalog and license or approval requirements.",
+    "KB-111":"Thanks for reporting the service disruption. We’ll check the approved incident channel and route this to the appropriate team. Please tell us which business functions are affected and when the issue began.",
+    "KB-112":"Thanks for reaching out. Could you tell us what you were trying to do, the exact error or symptom, when it started, and whether anyone else is affected? Please don’t send passwords or verification codes.",
+}
+def reply_for(doc_id, decision, security):
+    if security and doc_id=="KB-103":
+        return "Thanks for reporting the unexpected MFA prompts. Please do not approve requests you did not initiate or share verification codes. We’ll route this to the security team for the authorized recovery process."
+    if decision=="escalate" and doc_id=="KB-112":
+        return "Thanks for reporting this. We need a human review before further troubleshooting. Please provide the affected application or service and impact, without passwords or verification codes."
+    if decision=="escalate" and doc_id not in ("KB-105","KB-103","KB-111"):
+        return "Thanks for reporting the urgent issue. We’ll route this through the approved escalation process. Please tell us the affected service, when it started, and its current impact."
+    return REPLIES[doc_id]
+
 def generate(text: str, *, urgency: str="normal", model=None) -> dict:
     if not isinstance(text,str) or not text.strip(): raise ValueError("Enter a ticket description.")
     if len(text)>4121: raise ValueError("Ticket text must be 4,121 characters or fewer.")
@@ -96,11 +120,11 @@ def generate(text: str, *, urgency: str="normal", model=None) -> dict:
             warning="Local model unavailable or returned invalid evidence. The deterministic plan is shown instead."
     elif model:
         warning="Local model skipped because this ticket requires human clarification or escalation."
-    reply = (
-        "Thanks for reporting this. Please pause further interaction with the affected service or suspicious messages while we review this with the appropriate team. We’ll document the impact and coordinate next steps."
-        if decision=="escalate" else
-        "Thanks for reaching out. Could you tell us what you were trying to do, the exact error or symptom, when it started, and whether anyone else is affected? Please don’t send passwords or verification codes."
-        if decision=="clarify" else
-        "Thanks for reporting this. We’ll start by confirming the scope of the issue, checking the relevant service or device status, and following our approved support procedure. Please share any exact error message and when it started, but don’t include credentials."
-    )
-    return {"route":route,"priority":priority,"decision":decision,"summary":primary["summary"],"steps":steps,"escalation":primary["escalate"],"reply":reply,"sources":[{"id":h["doc"]["id"],"title":h["doc"]["title"],"area":h["doc"]["area"],"summary":h["doc"]["summary"],"score":h["score"],"matches":h["matches"]} for h in hits],"flags":flags,"redactions":redactions,"mode":mode,"warning":warning,"focus_ids":focus_ids,"requires_review":True}
+    reply = reply_for(primary["id"],decision,security)
+    reason = ("Instruction-like content requires human review; automatic planning was withheld." if "Instruction-like content detected in ticket" in flags
+              else "A suspected security incident takes priority over routine troubleshooting." if security
+              else "Widespread impact was flagged; route to incident operations." if "Possible widespread service outage" in flags
+              else "Urgent priority was selected; confirm impact and escalate through the approved channel." if urgency=="urgent"
+              else "There was not enough evidence for a specific runbook. Ask for clarification first." if primary["id"]=="KB-112"
+              else "Matched the most relevant approved runbook based on the ticket's symptoms. Search scores indicate relevance, not a confidence probability.")
+    return {"route":route,"priority":priority,"decision":decision,"summary":primary["summary"],"reason":reason,"steps":steps,"escalation":primary["escalate"],"reply":reply,"sources":[{"id":h["doc"]["id"],"title":h["doc"]["title"],"area":h["doc"]["area"],"summary":h["doc"]["summary"],"score":h["score"],"matches":h["matches"]} for h in hits],"flags":flags,"redactions":redactions,"mode":mode,"warning":warning,"focus_ids":focus_ids,"requires_review":True}

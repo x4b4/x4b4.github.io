@@ -1,30 +1,39 @@
-# Relay build notes
+# Relay: portfolio case study
 
-## Why this belongs in a tech portfolio
+## Problem
 
-A basic chat interface is easy to reproduce. Relay demonstrates a product workflow: retrieval, prioritized triage, constrained model integration, tool safety, evidence, an explicit review stage, reproducible evaluation and a no-cost local deployment path. It connects help-desk knowledge to software engineering and applied AI.
+IT support requests often arrive as short, incomplete descriptions. A useful tool must help the analyst find a grounded next step without confusing a plausible reply with proof that an issue is resolved.
 
-### A 90-second demo
+## Approach
 
-- Select HD-2401 and analyze the Wi-Fi ticket. Show ranked KB-101, its source-backed steps, and why a single affected device changes the triage plan.
-- Click a citation and show the actual synthetic runbook evidence.
-- Edit the draft, mark it reviewed, then export a JSON review. Emphasize that it never sends messages.
-- Select HD-2402. Show that unexpected MFA approval prompts escalate rather than sending account recovery instructions to a model.
-- Open the Evaluation lab. Explain the 24-case synthetic regression suite, what it measures and what it cannot prove.
-- On a computer with Ollama running, enable the local AI engine; show AI focus badges. Explain that the model recommends only approved IDs and never changes safety ordering. If model execution is unavailable, demonstrate the explicit fallback and say why.
+Relay uses a small synthetic knowledge corpus, deterministic lexical retrieval, explicit security/incident routing, and source-backed step selection. A local LLM can identify which approved steps merit focus, but cannot change critical step order, invent citations, execute commands, or send messages. The public web demo provides the same offline engine in JavaScript so recruiters can test custom fictional tickets without installing a model.
 
-## Engineering choices and limitations
+## Five deliberate passes
 
-1. **No fantasy confidence number.** Lexical relevance scores are retrieval scores, not calibrated probabilities.
-2. **Model is bounded.** The deterministic engine owns routing, knowledge selection and step sequence. The optional LLM only prioritizes approved step IDs; malformed, hallucinated and duplicate IDs fall back safely.
-3. **Human review.** The app gates local copy/export; editing a reviewed draft invalidates that review. The check is a UI control, not a cryptographic signature or a production access-control mechanism.
-4. **Data minimization.** Ticket processing and optional model are local. Regex redaction is a starter safeguard and may miss secrets or sensitive data. Never use real tickets in this prototype.
-5. **Tradeoffs.** The deliberately small corpus is easy to audit and evaluate, but generalization to unfamiliar support requests is not known. Production would require authorized internal sources, versioned citations, authentication, audit logging and independent evaluation.
+| Pass | What could be better? | Change + validation |
+|---|---|---|
+| 1: Interface | Three dense columns, four metric cards and prominent engine configuration distracted from the action. | Compact identity/queue, clearer hierarchy, larger type, collapsible mobile queue, engine settings disclosure. Existing 37 tests and UI harness passed. |
+| 2: Workflow | Changing tickets discarded the proposed response, and request state was global. | Per-ticket session drafts, plans, and review; revision tokens isolate delayed requests and edits. Existing 37 tests and updated interaction harness passed. |
+| 3: Function | Generic replies and JSON-only export were less useful for a real help-desk process. | Checkable steps, notes, contextual reply templates, decision reasons, reviewed JSON/Markdown exports. 39 Python tests and expanded UI harness passed. |
+| 4: Product demo | Static precomputed sample-only preview was not representative of a working app. | Implemented a dependency-free browser planner with shared safety configuration; free-form fictional tickets and real browser evaluation. 56 complete-output cross-runtime parity cases and UI harness passed. |
+| 5: Quality | Long reference lists, review friction, mobile navigation, and status race conditions could reduce trust. | Search runbooks, filter/rerun benchmark, mobile focus and keyboard shortcut, prevent blank reviewed replies and stale models, validate asynchronous isolation, document tradeoffs. Full regression suite passed. |
 
-## Iterations
+## 90-second interview demo
 
-- **v0.1 Foundation:** 12 synthetic runbooks, 12 sample tickets, local HTTP API; offline lexical retrieval, citations, safety routes and customer reply.
-- **v0.2 Product workflow:** responsive three-pane interface, queue search and filters, clickable citation details, edited reply review and local JSON export.
-- **v0.3 AI and quality:** optional local Ollama JSON-schema selection, validated IDs, fixed runbook ordering, transparent fallback; 24-case synthetic evaluation, local host/origin protections, desktop window launcher and interactive offline preview.
+1. Enter a custom fictional ticket: “I connected to the VPN, but our internal site won't load while public websites work.” Analyze and point out KB-104, the reason, and its cited steps.
+2. Check an example step, add a fictional note, and edit the reply. Show that export remains disabled until review. Export Markdown or JSON; nothing is sent.
+3. Switch to an unexpected MFA sample. Explain why safety routing takes priority and why the model is skipped.
+4. Open the Evaluation lab. Explain the authored synthetic test cases, retrieval metrics and what 56 complete-output cross-runtime parity cases establish—and what they don't.
+5. If local Ollama is available, run the desktop app and choose a local model. Show its validated focus selections; preserve the sequence and explain the fallback. The web demo is offline rules, not an LLM.
 
-- **v0.4 Local model operations:** installed-model discovery, cloud-tagged model blocking, endpoint-level model checks, a portable sample-only interactive preview, and an in-memory JavaScript workflow harness.
+## Portfolio highlights and limitations
+
+- **Product design:** moved from a dense prototype to a task-focused, progressive layout with a browsable queue and case workspace.
+- **Engineering:** state isolation, structured outputs, allowlisted evidence, two matching execution paths, repeatable evaluation, local-only transport and failure recovery.
+- **Testing:** 39 Python tests, 56 full-output cross-runtime cases, UI workflow and delayed-result regression checks. Synthetic benchmark is not independent validation or a production quality claim.
+- **Ownership and review:** the app is AI-assisted work. A candidate should run it, read the code, verify the architecture, and explain what they learned before making claims in an interview.
+- **Real-world limits:** the corpus is fictional. A real deployment needs approved policies, audit/security controls, independent redacted evaluations, more robust privacy protections, and measured local-model quality/latency. No native GUI or real Ollama execution was verified during the build.
+
+## Suggested next development topic
+
+Add an independently labeled set of difficult, multi-issue tickets and measure retrieval recall and escalation errors. Compare a vector retrieval adapter against lexical retrieval under the same dataset, and document when the added complexity is worth it.
