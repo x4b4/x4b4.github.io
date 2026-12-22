@@ -1,0 +1,74 @@
+{
+  "KB-101": [
+    {"id":"KB-101:q1","text":"Does any other device on the same network have the same problem?","signals":["coworker","other devices","other people","everyone","only my"]},
+    {"id":"KB-101:q2","text":"Are you connected over Wi-Fi or Ethernet, and what error do you see?","signals":["wifi","wi-fi","ethernet","error"]}
+  ],
+  "KB-102": [
+    {"id":"KB-102:q1","text":"Is the sign-in problem limited to one service or all approved services?","signals":["portal","service","application","all"]},
+    {"id":"KB-102:q2","text":"What exact account status or error is displayed, without sharing a password?","signals":["locked out","expired","invalid credentials","error"]}
+  ],
+  "KB-103": [
+    {"id":"KB-103:q1","text":"Did you approve any unexpected authentication requests? Please do not share verification codes.","signals":["approved","did not approve","declined"]},
+    {"id":"KB-103:q2","text":"Can you still access your enrolled device or approved recovery method?","signals":["new phone","lost","device","enrolled","recovery"]}
+  ],
+  "KB-104": [
+    {"id":"KB-104:q1","text":"Which authorized internal resource fails while the VPN is connected?","signals":["internal","intranet","app","resource"]},
+    {"id":"KB-104:q2","text":"Can you still access public websites with the VPN connected?","signals":["public","internet works","website works","external"]}
+  ],
+  "KB-105": [
+    {"id":"KB-105:q1","text":"Did you click a link, open an attachment, or enter information? Do not send credentials.","signals":["clicked","opened","entered","submitted","executed"]},
+    {"id":"KB-105:q2","text":"Is the suspicious message still available to report through the approved security channel?","signals":["reported","deleted","forwarded","report"]}
+  ],
+  "KB-106": [
+    {"id":"KB-106:q1","text":"Which printer is affected, and what does its display show?","signals":["printer display","paper jam","offline","error"]},
+    {"id":"KB-106:q2","text":"Can other people print to the same printer?","signals":["other","coworker","everyone"]}
+  ],
+  "KB-107": [
+    {"id":"KB-107:q1","text":"Is the slowdown system-wide or limited to a single application?","signals":["system-wide","application","program","all"]},
+    {"id":"KB-107:q2","text":"When did the problem begin, and what were you doing at the time?","signals":["today","morning","started","began","after"]}
+  ],
+  "KB-108": [
+    {"id":"KB-108:q1","text":"Which approved shared resource is inaccessible?","signals":["folder","drive","share","resource"]},
+    {"id":"KB-108:q2","text":"Did you previously have authorized access to it?","signals":["previously","new employee","before","used to"]}
+  ],
+  "KB-109": [
+    {"id":"KB-109:q1","text":"Do the latest messages or calendar items appear in webmail?","signals":["webmail","browser","web"]},
+    {"id":"KB-109:q2","text":"Is the issue limited to one device, or is it affecting others too?","signals":["desktop","phone","device","other","everyone"]}
+  ],
+  "KB-110": [
+    {"id":"KB-110:q1","text":"What is the requested software and its business purpose?","signals":["application","software","work project","business"]},
+    {"id":"KB-110:q2","text":"Which managed device needs the approved software?","signals":["device","laptop","desktop","workstation"]}
+  ],
+  "KB-111": [
+    {"id":"KB-111:q1","text":"Which business functions, locations or users are affected?","signals":["department","locations","everyone","production","business"]},
+    {"id":"KB-111:q2","text":"When did the service first become unavailable?","signals":["today","started","began","morning","since"]}
+  ],
+  "KB-112": [
+    {"id":"KB-112:q1","text":"What were you trying to do, and what exact symptom did you see?","signals":["error","application","device","trying"]},
+    {"id":"KB-112:q2","text":"When did it start, and is anyone else affected?","signals":["started","today","other","everyone"]}
+  ],
+  "KB-113": [
+    {"id":"KB-113:q1","text":"Does the meeting device fail in one application or every application?","signals":["teams","zoom","another app","elsewhere","all"]},
+    {"id":"KB-113:q2","text":"Which microphone, speaker, or camera is selected in the meeting settings?","signals":["selected","microphone","speaker","camera","headset"]}
+  ],
+  "KB-114": [
+    {"id":"KB-114:q1","text":"Does the built-in display work when the external monitor is disconnected?","signals":["built-in","laptop screen","built in"]},
+    {"id":"KB-114:q2","text":"Which approved cable, dock, input and monitor are involved?","signals":["hdmi","displayport","dock","cable","input"]}
+  ],
+  "KB-115": [
+    {"id":"KB-115:q1","text":"Which volume is nearly full and how much free space does it show?","signals":["drive","volume","gb","free space","system drive"]},
+    {"id":"KB-115:q2","text":"Are any retention or backup requirements known for files on this device?","signals":["backup","retention","files"]}
+  ],
+  "KB-116": [
+    {"id":"KB-116:q1","text":"What error identifier or update status is displayed?","signals":["error code","update failed","pending","restart required"]},
+    {"id":"KB-116:q2","text":"Can you still use the device, and is there a suitable approved maintenance window?","signals":["usable","work","unsaved","reboot","maintenance"]}
+  ],
+  "KB-117": [
+    {"id":"KB-117:q1","text":"Is only one peripheral or port affected?","signals":["one port","one device","other","mouse works","keyboard works"]},
+    {"id":"KB-117:q2","text":"Does an approved alternative device work in the same connection?","signals":["known-good","another device","other port"]}
+  ],
+  "KB-118": [
+    {"id":"KB-118:q1","text":"Which application fails and what is its exact error code?","signals":["application","error code","reporting","crashes"]},
+    {"id":"KB-118:q2","text":"Do other applications work and can the crash be reproduced with fictional test data?","signals":["other apps","other applications","every time","reproduce"]}
+  ]
+}
