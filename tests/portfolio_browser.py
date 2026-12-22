@@ -1,0 +1,125 @@
+"""Browser regressions for the public portfolio's interactive hero.
+
+Run from the repository root after installing Playwright browsers:
+    python tests/portfolio_browser.py chromium
+    python tests/portfolio_browser.py webkit
+"""
+import functools
+import http.server
+import pathlib
+import sys
+import threading
+
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def positions(page):
+    return page.evaluate("window.__bubbles.B.map(b => [b.x, b.y])")
+
+
+def moving(page):
+    initial = positions(page)
+    page.wait_for_function(
+        """initial => window.__bubbles.B.some((b, i) =>
+           Math.hypot(b.x - initial[i][0], b.y - initial[i][1]) > 2)""",
+        arg=initial,
+        timeout=4000,
+    )
+
+
+def backdrop(page):
+    return page.locator(".bg").evaluate("""bg => {
+      const r = bg.getBoundingClientRect(), s = getComputedStyle(bg);
+      return {left:r.left, top:r.top, width:r.width, height:r.height,
+              viewportWidth:innerWidth, viewportHeight:innerHeight,
+              position:s.position, image:s.backgroundImage, scrollWidth:document.documentElement.scrollWidth};
+    }""")
+
+
+def verify_backdrop(info):
+    assert info["position"] == "fixed"
+    assert info["left"] == 0 and info["top"] == 0, info
+    assert info["width"] >= info["viewportWidth"] - 1, info
+    assert info["height"] >= info["viewportHeight"] - 1, info
+    assert "liquid.jpg" in info["image"], info
+    assert info["scrollWidth"] <= info["viewportWidth"] + 1, info
+
+
+def exercise(browser, options, base):
+    ctx = browser.new_context(**options)
+    # Old visitors who hit Pause must animate again after this release.
+    ctx.add_init_script("localStorage.setItem('portfolio-bubble-motion', 'off')")
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.goto(base + "/?debug", wait_until="domcontentloaded")
+    page.wait_for_function("window.__bubbles && window.__bubbles.B.length >= 10")
+    page.wait_for_timeout(500)
+    assert page.locator("#motion-toggle").count() == 0
+    assert page.get_by_role("button", name="Animate bubbles").count() == 0
+    assert page.get_by_role("button", name="Pause bubbles").count() == 0
+    assert page.locator("[data-open='card-relay']").count() == 1
+    assert page.locator("#card-relay a[href*='/relay/']").count() >= 1
+    moving(page)
+    before = backdrop(page)
+    verify_backdrop(before)
+    assert page.locator(".bubble.blur").first.evaluate(
+        "el => { const s=getComputedStyle(el); return (s.backdropFilter || s.webkitBackdropFilter || 'none') === 'none'; }"
+    )
+
+    # Keep the same backdrop while scrolling, and skip offscreen physics.
+    page.evaluate("window.scrollTo({top:document.querySelector('.play').offsetHeight + 200,behavior:'instant'})")
+    page.wait_for_function("scrollY > document.querySelector('.play').offsetHeight")
+    page.wait_for_timeout(350)
+    after = backdrop(page)
+    verify_backdrop(after)
+    assert (before["width"], before["height"], before["top"]) == (after["width"], after["height"], after["top"]), (before, after)
+    stationary = positions(page)
+    page.wait_for_timeout(250)
+    assert stationary == positions(page), "offscreen animation still running"
+    page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
+    page.wait_for_function("scrollY === 0")
+    moving(page)
+
+    # Keyboard access remains available for all the project bubbles.
+    relay = page.get_by_role("button", name="Open Relay")
+    relay.focus()
+    relay.press("Enter")
+    page.wait_for_selector(".sheet.open .inner .relay")
+    page.wait_for_function("getComputedStyle(document.querySelector('.sheet .inner')).opacity === '1'")
+    assert page.locator(".sheet .inner a[href*='/relay/']").count() >= 1
+    page.keyboard.press("Escape")
+    page.wait_for_function("document.querySelector('.sheet').getAttribute('aria-hidden') === 'true'")
+    moving(page)
+    assert not errors, errors
+    ctx.close()
+
+
+def main(engine):
+    server = http.server.ThreadingHTTPServer(
+        ("127.0.0.1", 0), functools.partial(Handler, directory=str(ROOT))
+    )
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with sync_playwright() as p:
+            browser = getattr(p, engine).launch()
+            base = f"http://127.0.0.1:{server.server_port}"
+            # WebKit uses the iPhone profile; desktop Chromium/WebKit cover
+            # non-touch interaction and reduced-motion legacy state.
+            exercise(browser, p.devices["iPhone 13"], base)
+            exercise(browser, {"viewport": {"width": 1440, "height": 900}, "reduced_motion": "reduce"}, base)
+            browser.close()
+            print(f"{engine}: mobile and desktop animation, backdrop, scroll, and Relay navigation passed")
+    finally:
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else "chromium")
