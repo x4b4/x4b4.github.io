@@ -1,0 +1,18 @@
+name: Relay tests
+on: [push, pull_request]
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m unittest discover -s tests -v
+      - run: python -m relay.evaluate > evaluation.json
+      - run: python build_preview.py
+      - run: node --check web/app.js
+      - run: node tests/ui_logic.cjs
