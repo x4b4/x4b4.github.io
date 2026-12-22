@@ -68,14 +68,24 @@
     return popularity.get(fmt);
   }
   const inPool = (c, fmt) => (fmt === 'TCG' ? c.tcg : fmt === 'OCG' ? c.ocg : c.points) != null;
+  const EXTRA = /Fusion|Synchro|XYZ|Link/i, KINDS = { Monsters: c => /Monster/.test(c.type) && !EXTRA.test(c.type), 'Extra Deck': c => /Monster/.test(c.type) && EXTRA.test(c.type), Spells: c => /Spell/.test(c.type), Traps: c => /Trap/.test(c.type) };
+  const SORTS = { 'Most played': null, 'Name A–Z': (a, b) => a.name.localeCompare(b.name), 'Price: high to low': (a, b) => (b.price ?? -1) - (a.price ?? -1), 'Price: low to high': (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9) };
   function cards() {
     const st = S.ui.cards; set(filters(st, 'Search cards', 'Card name'));
-    bind(st, () => {
-      const q = L.normalize(st.q), pop = popular(st.fmt), out = $('#out');
-      if (!q) { out.innerHTML = `<div class="ygo-grid">${pop.ranked.slice(0, 32).map(([id, n], i) => item(id, st.fmt, `<span class="ygo-rank">#${i + 1}</span>`, `<span class="usage-label">${count(n, 'deck')} · ${Math.round(n / pop.total * 100)}%</span>`)).join('')}</div>`; return; }
-      const f = S.cards.filter(c => c.norm.includes(q) && inPool(c, st.fmt)).sort((a, b) => (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || (pop.seen.get(b.id) || 0) - (pop.seen.get(a.id) || 0) || a.name.localeCompare(b.name));
-      out.innerHTML = `<p class="caption" role="status" style="margin-bottom:14px">${f.length > 80 ? `Showing 80 of ${f.length.toLocaleString('en-US')} cards` : count(f.length, 'card')}</p><div class="ygo-grid">${f.slice(0, 80).map(c => item(c.id, st.fmt, '')).join('')}</div>`;
-    });
+    const pick = (id, label, all, now) => `<label class="field">${label}<select id="${id}">${all.map(k => `<option${k === now ? ' selected' : ''}>${k}</option>`).join('')}</select></label>`;
+    $('.filters').insertAdjacentHTML('afterend', `<div class="refine">${pick('kind', 'Card type', ['All cards', ...Object.keys(KINDS)], st.kind)}${pick('sort', 'Sort by', Object.keys(SORTS), st.sort)}</div>`);
+    const draw = () => {
+      const q = L.normalize(st.q), pop = popular(st.fmt), out = $('#out'), kind = KINDS[st.kind], sort = SORTS[st.sort], shown = 80 * ((st.page || 0) + 1);
+      const mark = id => { const n = pop.seen.get(id); return n ? `<span class="usage-label">${count(n, 'deck')} · ${Math.max(1, Math.round(n / pop.total * 100))}%</span>` : ''; };
+      if (!q && !kind && !sort) { out.innerHTML = `<h2 class="sub" style="margin-top:0">Most played in ${st.fmt} tournaments</h2><div class="ygo-grid">${pop.ranked.slice(0, 32).map(([id], i) => item(id, st.fmt, `<span class="ygo-rank">#${i + 1}</span>`, mark(id))).join('')}</div>`; return; }
+      const played = (a, b) => (pop.seen.get(b.id) || 0) - (pop.seen.get(a.id) || 0) || a.name.localeCompare(b.name);
+      const f = S.cards.filter(c => c.norm.includes(q) && inPool(c, st.fmt) && (!kind || kind(c))).sort((a, b) => sort ? sort(a, b) || played(a, b) : q ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
+      const price = c => /^Price/.test(st.sort) ? `<span class="usage-label">${c.price != null ? money(c.price) : 'No price'}</span>` : mark(c.id);
+      out.innerHTML = `<p class="caption" role="status" style="margin-bottom:14px">${f.length > shown ? `Showing ${shown} of ${f.length.toLocaleString('en-US')} cards` : f.length ? count(f.length, 'card') : `No ${st.fmt} cards match. Try fewer letters, another format or all card types.`}</p><div class="ygo-grid">${f.slice(0, shown).map(c => item(c.id, st.fmt, '', price(c))).join('')}</div>${f.length > shown ? '<div class="pager"><button class="btn" id="more">Show more cards</button></div>' : ''}`;
+      if ($('#more')) $('#more').onclick = () => { st.page = (st.page || 0) + 1; draw(); view.querySelectorAll('#out .ygo-item')[shown]?.focus({ preventScroll: true }); };
+    };
+    for (const k of ['kind', 'sort']) $('#' + k).onchange = e => { st[k] = e.target.value; st.page = 0; draw(); };
+    bind(st, draw);
   }
   async function card(id) {
     const c = S.byId.get(+id); if (!c) return missing('Card not found', 'cards', 'Card Search');

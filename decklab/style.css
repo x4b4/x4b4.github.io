@@ -52,6 +52,7 @@ main{padding:22px 0 50px;min-height:75vh}
 .event-heading{margin:6px 0 24px}.event-heading h2{font:700 clamp(1.65rem,2.5vw,2.3rem)/1.2 Sora,sans-serif;margin-bottom:7px}.event-heading div{font-size:1.12rem;color:#b7d5f5;font-weight:700}
 .sub{font:700 1.25rem Outfit,sans-serif;margin:30px 0 16px}
 /* card grids */
+.refine{display:flex;gap:16px;margin:-8px 0 24px}.refine .field{flex:0 1 230px;min-width:0}
 .ygo-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:14px 11px;margin-bottom:24px;align-items:start}
 .ygo-item{min-width:0;text-decoration:none;color:inherit;display:block}
 .ygo-art{display:block;aspect-ratio:421/614;position:relative;overflow:hidden;border-radius:7px;background:#202635;border:1px solid #3c4456}
@@ -111,6 +112,6 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 
 /* phones */
 
-@media(max-width:650px){.ygo-grid,.sample-deck .ygo-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px}.news-grid{grid-template-columns:1fr}.deck-section{padding:16px 13px 2px}.ygo-name{font-size:.72rem}.ban-badge{width:23px;height:23px;font-size:12px}th,td{padding:9px 10px}}
+@media(max-width:650px){.ygo-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px}.deck-section .ygo-grid,.sample-deck .ygo-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px}.news-grid{grid-template-columns:1fr}.deck-section{padding:16px 13px 2px}.ygo-name{font-size:.72rem}.ban-badge{width:23px;height:23px;font-size:12px}th,td{padding:9px 10px}}
 @media(hover:none){.card-peek{display:none!important}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
