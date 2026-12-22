@@ -96,6 +96,12 @@ def exercise(browser, options, base):
     assert page.locator("#card-relay a[href*='/relay/']").count() >= 1
     assert page.locator("#card-decklab a[href='/decklab/']").count() == 1
     assert page.locator("#card-mirage .project-links a").count() == 1
+    # Every ECHO.EXE gallery picture and the Mirage logo must exist and decode.
+    pictures = page.evaluate("""async () => Promise.all([...document.querySelectorAll('#card-gh .shots img, .mirage-logo')].map(async i => {
+      const probe = new Image(); probe.src = i.src;
+      return [i.getAttribute('src'), await probe.decode().then(() => true, () => false)];
+    }))""")
+    assert len(pictures) == 7 and all(ok for _, ok in pictures), pictures
     assert page.locator("a[href*='x4b4/mirage']").count() == 0, "Mirage's repository is private"
     moving(page)
     before = backdrop(page)
