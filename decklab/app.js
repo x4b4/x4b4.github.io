@@ -50,9 +50,9 @@
   addEventListener('scroll', hidePeek, { passive: true });
   view.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
 
-  const filters = (state, label, hint, all) => `<div class="filters"><label class="field">Format<select id="fmt">${[...FORMATS, ...(all ? ['All'] : [])].map(f => `<option${f === state.fmt ? ' selected' : ''}>${f}</option>`).join('')}</select></label><label class="field">${label}<input type="search" id="q" placeholder="${hint}" value="${esc(state.q)}" maxlength="128"></label></div><div id="out"></div>`;
+  const filters = (state, label, hint, all) => `<div class="filters"><div class="field">Format<div class="seg" role="group" aria-label="Format">${[...FORMATS, ...(all ? ['All'] : [])].map(f => `<button data-fmt="${f}" aria-pressed="${f === state.fmt}">${f}</button>`).join('')}</div></div><label class="field">${label}<input type="search" id="q" placeholder="${hint}" value="${esc(state.q)}" maxlength="128"></label></div><div id="out"></div>`;
   const bind = (state, draw) => {
-    $('#fmt').onchange = e => { state.fmt = e.target.value; state.page = 0; draw(); };
+    const fmts = view.querySelectorAll('[data-fmt]'); fmts.forEach(b => b.onclick = () => { state.fmt = b.dataset.fmt; state.page = 0; fmts.forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); });
     $('#q').oninput = e => { state.q = e.target.value; state.page = 0; draw(); }; draw();
   };
   const pager = (state, total, per) => { const n = Math.ceil(total / per); return n > 1 ? `<div class="pager"><button class="btn" data-step="-1" ${state.page ? '' : 'disabled'}>← Previous</button><span class="caption">Page ${state.page + 1} of ${n}</span><button class="btn" data-step="1" ${state.page + 1 < n ? '' : 'disabled'}>Next →</button></div>` : ''; };

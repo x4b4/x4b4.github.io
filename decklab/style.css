@@ -17,7 +17,9 @@ nav .short{display:none}#out{scroll-margin-top:90px}
 @media(max-width:850px){.topbar{top:-58px}.topbar .wrap{display:block;min-height:0;padding-bottom:7px}.home-title{justify-content:center;height:58px}nav{gap:2px}nav a{flex:1 1 auto;padding:6px 4px;font-size:.94rem}nav .long{display:none}nav .short{display:inline}}
 main{padding:22px 0 50px;min-height:75vh}
 .caption{color:#9aafc7;font-size:.88rem;line-height:1.6}
-.filters{display:grid;grid-template-columns:1fr 2fr;gap:16px;margin-bottom:24px}
+.filters{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;margin-bottom:24px}
+.seg{display:flex;height:46px;margin-top:6px;padding:4px;gap:3px;background:#16263b;border:1px solid #334962;border-radius:10px}.seg button{flex:1;padding:0 16px;border:0;border-radius:7px;background:none;color:#b9cce2;font-weight:600;font-size:.95rem;cursor:pointer}.seg button:hover{color:#fff}.seg [aria-pressed=true]{background:#2f5580;color:#fff}
+@media(max-width:750px){.filters{grid-template-columns:minmax(0,1fr)}.seg button{padding:0 8px}}
 .field{display:block;font-size:.88rem;font-weight:600;color:#cfe0f3}
 .field input,.field select{display:block;width:100%;height:46px;margin-top:6px;padding:0 14px;background:#16263b;border:1px solid #334962;border-radius:9px;font-weight:500;font-size:1rem}
 .field input::placeholder{color:#8fa6c1}.field input:focus,.field select:focus{outline:none;border-color:#69b7ff;box-shadow:0 0 0 2px rgba(67,153,242,.24)}
