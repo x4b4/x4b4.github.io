@@ -7,6 +7,7 @@
   <title>Relay · IT Support Copilot</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
+  <script src="/workspace.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -14,28 +15,32 @@
     <a class="brand" href="#workspace" aria-label="Relay workspace"><span class="mark" aria-hidden="true">↳</span><span>relay<span class="accent">.</span></span></a>
     <nav class="header-right" aria-label="Relay resources">
       <span class="status"><span class="status-dot"></span>Local workspace</span>
-      <button id="kbButton" class="btn subtle">Runbooks <span id="kbCount" class="num">12</span></button>
+      <button id="toolsToggle" class="btn subtle tools-toggle" aria-expanded="false" aria-controls="toolsMenu">Tools</button>
+      <div id="toolsMenu" class="tools-menu" data-collapsed="true">
+      <button id="kbButton" class="btn subtle">Runbooks <span id="kbCount" class="num">18</span></button>
       <button id="evalButton" class="btn subtle">Evaluation</button>
+      <button id="workspaceButton" class="btn subtle">Workspace</button>
       <span class="avatar" title="Demo analyst">JT</span>
+      </div>
     </nav>
   </header>
   <main id="workspace">
     <div class="intro">
-      <div><h1>Support workspace<span class="accent">.</span></h1><p>Turn a ticket into a grounded troubleshooting plan and reviewable reply.</p></div>
+      <div><h1>Support workspace<span class="accent">.</span></h1><p>Pick a sample or create a ticket, then analyze, review, and export.</p></div>
       <div class="intro-meta"><span class="badge"><i></i> Synthetic data</span><span class="quiet">No automatic actions</span></div>
     </div>
     <div class="layout">
       <section class="panel queue" aria-label="Ticket queue">
-        <div class="panel-head"><div><h2>Tickets <span id="queueCount" class="num">—</span></h2><p class="queue-status"><span id="urgentCount">—</span> urgent · <span id="reviewCount">0</span> reviewed</p></div><button id="newTicket" class="btn icon" aria-label="New custom ticket" title="New custom ticket">+</button></div>
+        <div class="panel-head"><div><h2>Tickets <span id="queueCount" class="num">—</span></h2><p class="queue-status"><span id="urgentCount">—</span> urgent · <span id="reviewCount">0</span> reviewed</p></div><button id="newTicket" class="btn new-ticket" aria-label="New custom ticket" title="New custom ticket">＋ New</button></div>
         <button id="queueToggle" class="btn queue-toggle" aria-expanded="false" aria-controls="queueBody">Browse tickets</button>
         <div id="queueBody" class="queue-body">
-          <div class="queue-filter"><label class="sr" for="search">Search tickets</label><input type="search" id="search" placeholder="Search tickets…"><div class="pills" id="filters"><button class="pill active" data-filter="all">All</button><button class="pill" data-filter="urgent">Urgent</button><button class="pill" data-filter="reviewed">Reviewed</button></div></div>
+          <div class="queue-filter"><label class="sr" for="search">Search tickets</label><input type="search" id="search" placeholder="Search tickets…"><div class="pills" id="filters"><button class="pill active" data-filter="all">All</button><button class="pill" data-filter="custom">Custom</button><button class="pill" data-filter="urgent">Urgent</button><button class="pill" data-filter="reviewed">Reviewed</button></div></div>
           <div class="ticket-list" id="tickets" role="list"><span class="placeholder">Loading tickets…</span></div>
         </div>
       </section>
       <div class="case-workspace">
         <section class="panel ticket-panel" aria-label="Selected ticket">
-          <div class="panel-head"><h2 id="ticketHeading">Ticket</h2><span id="ticketId" class="mono chip">—</span></div>
+          <div class="panel-head"><h2 id="ticketHeading" tabindex="-1">Ticket</h2><span id="ticketId" class="mono chip">—</span></div>
           <div class="ticket-main">
             <div id="ticketMeta" class="ticket-meta"></div>
             <label for="title">Subject</label><input id="title" maxlength="120" placeholder="What is the issue?">
@@ -44,19 +49,21 @@
             <div class="row-controls"><div><label for="urgency">Priority</label><select id="urgency"><option value="normal">Normal</option><option value="urgent">Urgent</option></select></div><div class="engine-indicator"><span class="label">Engine</span><strong id="metricEngine">Offline</strong></div></div>
             <details class="engine-settings"><summary>Engine settings</summary><div class="engine-box"><div><label for="mode">Processing engine</label><select id="mode"><option value="offline">Offline · deterministic</option><option value="ollama">Ollama · local model</option></select><div id="modelConfig" hidden><div class="model-control"><label for="localModel">Installed local model</label><button id="refreshModels" class="btn subtle" type="button">Refresh</button></div><select id="localModel" aria-label="Installed local model"><option value="">Default (configured)</option></select><p id="modelStatus" class="quiet" aria-live="polite">Not checked</p></div><p id="modeHelp">No model or API key required. Uses your local knowledge base and a deterministic planner.</p></div></div></details>
             <button id="analyze" class="btn primary" title="Analyze ticket (Ctrl or Command + Enter)" aria-keyshortcuts="Control+Enter Meta+Enter">Analyze ticket</button>
+            <button id="cancelAnalysis" class="btn subtle cancel-analysis" hidden>Stop waiting</button>
             <p class="tiny">Ctrl/⌘ + Enter to analyze. No automatic actions.</p>
             <div id="error" class="error" role="alert" hidden></div>
           </div>
         </section>
         <section class="panel copilot" aria-label="Copilot response">
-          <div class="panel-head"><h2 id="planHeading" tabindex="-1">Proposed plan</h2><span class="chip" id="analysisStatus" role="status" aria-live="polite">READY</span></div>
-          <div id="result" class="result" aria-busy="false"><div class="empty"><span class="empty-logo" aria-hidden="true">↳</span><h3>Ready when you are</h3><p>Choose a ticket and analyze it to see recommended steps and supporting evidence.</p></div></div>
+          <div class="panel-head"><h2 id="planHeading" tabindex="-1">Proposed plan</h2><button id="backToTicket" class="btn subtle mobile-control" title="Return to ticket">Ticket</button><span class="chip" id="analysisStatus" role="status" aria-live="polite">READY</span></div>
+          <div id="result" class="result" aria-busy="false"><div class="empty"><span class="empty-logo" aria-hidden="true">↳</span><h3>Ready when you are</h3><p>Start with a sample ticket or create your own fictional request. Your plan will appear here.</p></div></div>
         </section>
       </div>
     </div>
-    <footer><span>Relay · v0.9</span><span>Local-first · grounded in evidence · human review</span></footer>
+    <footer><span>Relay · v1.4</span><span>Local-first · grounded in evidence · human review</span></footer>
   </main>
-  <dialog id="kbDialog"><div class="dialog-head"><div><h2>Runbooks</h2><p class="quiet">12 fictional support procedures</p></div><button class="btn icon" id="closeKb" aria-label="Close knowledge base">×</button></div><p class="quiet">These are synthetic demo policies, not a replacement for your organization's approved procedures.</p><label class="sr" for="kbSearch">Search runbooks</label><input type="search" id="kbSearch" placeholder="Search runbooks by topic, ID or keyword"><div id="kbArticles"></div></dialog>
+  <dialog id="kbDialog"><div class="dialog-head"><div><h2>Runbooks</h2><p class="quiet">Fictional support procedures</p></div><button class="btn icon" id="closeKb" aria-label="Close knowledge base">×</button></div><p class="quiet">These are synthetic demo policies, not a replacement for your organization's approved procedures.</p><label class="sr" for="kbSearch">Search runbooks</label><input type="search" id="kbSearch" placeholder="Search runbooks by topic, ID or keyword"><div id="kbArticles"></div></dialog>
   <dialog id="evalDialog"><div class="dialog-head"><div><h2>Evaluation lab</h2><p class="quiet">Synthetic regression benchmark</p></div><button class="btn icon" id="closeEval" aria-label="Close evaluation">×</button></div><p id="evalScope" class="quiet">Running synthetic scenarios against the offline engine…</p><div id="evalMetrics" class="eval-metrics"></div><div class="eval-toolbar"><span id="evalCount" class="quiet"></span><label class="switch-label"><input id="evalFailed" type="checkbox"> Show issues only</label><button id="evalRerun" class="btn subtle">Run again</button></div><div id="evalCases" class="eval-cases"></div></dialog>
+  <dialog id="workspaceDialog"><div class="dialog-head"><div><h2>Workspace</h2><p class="quiet">Keep fictional cases between sessions</p></div><button class="btn icon" id="closeWorkspace" aria-label="Close workspace">×</button></div><p class="quiet">Nothing is stored automatically. A workspace file contains your edited tickets, notes and drafts. Importing adds new cases and requires a fresh analysis and review; it never restores approvals.</p><div class="workspace-actions"><button id="saveWorkspace" class="btn primary">Download workspace</button><button id="importWorkspaceButton" class="btn">Import workspace JSON</button><input id="workspaceFile" type="file" accept=".json,application/json" hidden aria-label="Import workspace JSON"><span id="workspaceCount" class="quiet"></span></div><p id="workspaceStatus" role="status" class="quiet"></p></dialog>
 </body>
 </html>
