@@ -28,7 +28,8 @@ BORDER_HITS = """() => {
   B.forEach(o => { o.gone = o !== b; });
   const hit = (name, x, y, vx, vy) => { Object.assign(b, { x, y, vx, vy, sq: 0, st: 9, hov: false }); step(1 / 120, 0); out[name] = { squish: b.sq > 0, turned: vx ? b.vx * vx < 0 : b.vy * vy < 0 }; };
   hit('left', r + 1, H - r - 5, -300, 0); hit('right', W - r - 1, H - r - 5, 300, 0);
-  hit('menu', r + 5, 66 + r + 1, 0, -300); hit('bottom', r + 5, H - r - 1, 0, 300);
+  const top = Math.max(66, document.querySelector('nav').getBoundingClientRect().bottom + 6);
+  hit('menu', r + 5, top + r + 1, 0, -300); hit('bottom', r + 5, H - r - 1, 0, 300);
   hit('intro', h.left - p.left + h.width / 2, h.bottom - p.top + r + 1, 0, -300);
   B.forEach((o, i) => Object.assign(o, keep[i]));
   out.bottomIsEdge = Math.abs(H - scrollY - innerHeight) <= 2;
@@ -98,6 +99,8 @@ def exercise(browser, options, base):
         assert geometry["decorations"] == 10, geometry
         assert geometry["largeWidth"] >= 108, geometry
         assert geometry["hero"]["bottom"] <= geometry["height"], geometry
+        nav = page.locator("nav").bounding_box()
+        assert geometry["hero"]["top"] >= nav["y"] + nav["height"] + 8, (nav, geometry)
         assert page.locator(".hint").is_hidden()
         assert page.locator("#hero .mobile-hint").is_visible()
         hint = page.locator(".mobile-hint").bounding_box()
@@ -172,6 +175,35 @@ def exercise(browser, options, base):
     ctx.close()
 
 
+def exercise_iphone_sizes(browser, iphone, base):
+    """Short portrait viewport, larger safe areas, and landscape must not clip the title."""
+    ctx = browser.new_context(**iphone, reduced_motion="reduce")
+    page = ctx.new_page()
+    page.goto(base + "/?debug", wait_until="domcontentloaded")
+    page.wait_for_function("window.__bubbles && window.__bubbles.B.length >= 8")
+    # Browser emulators report zero insets; inject a realistic notch/home
+    # indicator to exercise the same CSS variables on both engines.
+    page.add_style_tag(content=":root { --safe-top: 47px; --safe-bottom: 34px; }")
+    for width, height in ((320, 568), (375, 667), (390, 660), (390, 844), (844, 390)):
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_timeout(200)
+        nav = page.locator("nav").bounding_box()
+        title = page.locator("h1").bounding_box()
+        hero = page.locator("#hero").bounding_box()
+        assert title["y"] >= nav["y"] + nav["height"] + 8, (width, height, title, nav)
+        assert title["x"] >= 0 and title["x"] + title["width"] <= width + 1
+        if width <= 560:
+            assert hero["y"] + hero["height"] <= height + 1, (width, height, hero)
+        verify_backdrop(backdrop(page))
+        before = backdrop(page)
+        page.evaluate("window.scrollTo({top:200, behavior:'instant'})")
+        page.wait_for_function("scrollY >= 199")
+        verify_backdrop(backdrop(page))
+        assert backdrop(page)["height"] == before["height"]
+        page.evaluate("window.scrollTo({top:0, behavior:'instant'})")
+        page.wait_for_function("scrollY === 0")
+    ctx.close()
+
 def main(engine):
     server = http.server.ThreadingHTTPServer(
         ("127.0.0.1", 0), functools.partial(Handler, directory=str(ROOT))
@@ -184,6 +216,7 @@ def main(engine):
             # WebKit uses the iPhone profile; desktop Chromium/WebKit cover
             # non-touch interaction and reduced-motion legacy state.
             exercise(browser, p.devices["iPhone 13"], base)
+            exercise_iphone_sizes(browser, p.devices["iPhone 13"], base)
             exercise(browser, {"viewport": {"width": 1440, "height": 900}, "reduced_motion": "reduce"}, base)
             browser.close()
             print(f"{engine}: mobile and desktop animation, backdrop, scroll, and Relay navigation passed")
