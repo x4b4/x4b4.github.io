@@ -157,12 +157,22 @@
     } catch (_) { set('<p class="caption">News could not be loaded. Reload the page to try again.</p>'); }
   }
   async function market() {
-    set('<p class="caption">Loading rankings…</p>'); const here = location.hash;
-    try { const { market: m } = await home(); if (here !== location.hash) return;
-      set(`<h2 class="sub" style="margin-top:6px">TCGplayer best-selling Yu-Gi-Oh! cards</h2><label class="field">Average sale price range<select id="band">${m.bands.map((b, i) => `<option value="${i}"${i === S.ui.band ? ' selected' : ''}>${esc(b.label)}</option>`).join('')}</select></label><div id="out"></div>`);
+    const here = location.hash; if (!S.home) set('<p class="caption">Loading rankings…</p>');
+    try { const { market: m } = S.home || await home(); if (here !== location.hash) return;
       const byName = new Map(S.cards.map(c => [c.norm, c.id]));
-      const draw = () => { const b = m.bands[S.ui.band]; $('#out').innerHTML = `<p class="caption" style="margin-top:14px">${esc(m.period)} · Ranked by copies sold within this price range</p><div class="scroll"><table><thead><tr><th class="num">Rank</th><th>Card</th><th>Set</th><th class="num">Average sale price</th></tr></thead><tbody>${b.cards.map(([r, n, s, p]) => { const id = byName.get(L.normalize(n)) ?? byName.get(L.normalize(n.replace(/\s*\([^)]*\)\s*$/, ''))); return `<tr><td class="num">${r}</td><td>${id ? `<a href="#card/${id}" data-card="${id}" data-img="${id}">${esc(n)}</a>` : esc(n)}</td><td>${esc(s)}</td><td class="num">${money(p)}</td></tr>`; }).join('')}</tbody></table></div><p class="caption">Cards from different sets are ranked separately. Conditions and printings are combined, and cards under $1 are excluded.</p><div class="links">${m.report ? `<a class="btn" href="${esc(m.report)}" target="_blank" rel="noopener">View TCGplayer report ↗</a>` : ''}${b.csv ? `<a class="btn" href="${esc(b.csv)}">Download sales report</a>` : ''}</div>`; };
-      $('#band').onchange = e => { S.ui.band = +e.target.value; draw(); }; draw();
+      if (!m.bands[S.ui.band]) S.ui.band = 0;
+      set(`<h2 class="sub" style="margin-top:6px">TCGplayer best-selling Yu-Gi-Oh! cards</h2><p class="caption">${esc(m.period)} · Ranked by copies sold</p><div class="bands" role="group" aria-label="Average sale price range">${m.bands.map((b, i) => `<button class="btn" data-band="${i}">${esc(b.label)}</button>`).join('')}</div><div id="out"></div>`);
+      const sale = ([r, full, setName, price], i) => {
+        // "Name (Starlight Rare)" is a printing of a card, so look the card up without it.
+        const print = byName.has(L.normalize(full)) ? '' : full.match(/\s*\(([^)]*)\)\s*$/)?.[1] || '', name = print ? full.replace(/\s*\([^)]*\)\s*$/, '') : full, id = byName.get(L.normalize(name)), top = i < 3;
+        const body = `<span class="sale-rank">${r}</span><span class="sale-pic">${id ? `<img src="${IMG}cards_small/${id}.jpg" alt="" width="168" height="246"${top ? '' : ' loading="lazy"'} decoding="async">` : ''}</span><span class="sale-copy"><b>${esc(name)}</b>${print ? `<em>${esc(print)}</em>` : ''}<span>${esc(setName)}</span></span><span class="sale-price">${money(price)}</span>`;
+        return `<li${top ? ' class="top"' : ''}>${id ? `<a class="sale" href="#card/${id}" data-card="${id}" data-img="${id}"${top ? art(id) : ''}>${body}</a>` : `<div class="sale">${body}</div>`}</li>`;
+      };
+      const draw = () => {
+        const b = m.bands[S.ui.band]; view.querySelectorAll('[data-band]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.band === S.ui.band));
+        $('#out').innerHTML = `<ol class="sales">${b.cards.map(sale).join('')}</ol><p class="caption">Prices are average sale prices. Cards from different sets are ranked separately, conditions and printings are combined, and cards under $1 are excluded. Pictures show the standard card, so special printings may look different.</p><div class="links">${m.report ? `<a class="btn" href="${esc(m.report)}" target="_blank" rel="noopener">View TCGplayer report ↗</a>` : ''}${b.csv ? `<a class="btn" href="${esc(b.csv)}">Download sales report</a>` : ''}</div>`;
+      };
+      view.querySelectorAll('[data-band]').forEach(x => x.onclick = () => { S.ui.band = +x.dataset.band; draw(); }); draw();
     } catch (_) { set('<p class="caption">Rankings could not be loaded. Reload the page to try again.</p>'); }
   }
   function missing(title, route, label) { set(`<h2 class="sub">${title}</h2><a class="btn" href="#${route}">Go to ${label}</a>`); }

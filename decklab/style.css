@@ -77,8 +77,22 @@ main{padding:22px 0 50px;min-height:75vh}
 .card-text{white-space:pre-line;margin-top:18px;line-height:1.7;overflow-wrap:anywhere;max-width:80ch}
 .card-statuses{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}.card-status{display:flex;align-items:center;gap:10px;background:#172c43;border:1px solid #355473;border-radius:14px;padding:10px 14px;color:#c3d4e8}.card-status .ban-badge{position:static}
 /* market */
-.scroll{overflow-x:auto;border:1px solid #2c405a;border-radius:12px;margin:14px 0}
-table{width:100%;border-collapse:collapse;font-size:.95rem}th,td{padding:10px 14px;text-align:left;border-bottom:1px solid #24364e}tr:last-child td{border-bottom:0}th{background:#142237;color:#9db9d6;font-weight:600;font-size:.86rem}.num{text-align:right;font-variant-numeric:tabular-nums}
+.bands{display:flex;flex-wrap:wrap;gap:9px;margin:16px 0 20px}.bands [aria-pressed=true]{background:#263d5c;border-color:#77b7f3;color:#b8dcff}
+.sales{list-style:none;margin:0 0 18px;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}.sales li{grid-column:span 3}.sales li.top{grid-column:span 2}
+.sale{display:flex;align-items:center;gap:14px;height:100%;padding:10px 16px 10px 12px;background:#132238;border:1px solid #2c405a;border-radius:13px;color:#f0f7ff;text-decoration:none;transition:transform .16s,border-color .16s}
+a.sale:hover{border-color:#93c5fd;transform:translateY(-2px)}
+.sale-rank{flex:none;width:30px;text-align:center;font:800 1.05rem Sora,sans-serif;color:#9db9d6}
+.sale-pic{flex:none;width:58px;aspect-ratio:421/614;border-radius:5px;overflow:hidden;background:#202635}.sale-pic img{display:block;width:100%;height:100%}
+.sale-copy{flex:1;min-width:0;overflow-wrap:anywhere;font-size:.86rem;color:#a7b8cc}.sale-copy>*{display:block}.sale-copy b{font:700 1.02rem/1.35 Outfit,sans-serif;color:#f0f7ff}
+.sale-copy em{width:fit-content;margin:5px 0 3px;padding:1px 8px;border:1px solid #6d6330;border-radius:6px;background:#332e18;color:#f1dd8b;font:600 .75rem/1.6 Outfit,sans-serif}
+.sale-price{flex:none;font:800 1.1rem Outfit,sans-serif;color:#b6dcff;font-variant-numeric:tabular-nums}
+.top .sale{position:relative;flex-wrap:wrap;align-content:center;padding:20px;background:#192d46 center 30%/cover no-repeat;background-image:linear-gradient(90deg,rgba(8,17,31,.95),rgba(12,23,42,.74)),var(--art,none);border-color:#4776a5}
+.top .sale-pic{width:116px;border-radius:7px;box-shadow:0 8px 24px #000a}.top .sale-copy{flex:1 1 130px;color:#c9dbee}.top .sale-copy b{font-size:1.2rem}
+.top .sale-rank{position:absolute;left:3px;top:3px;z-index:1;width:32px;line-height:32px;border-radius:50%;background:#f0c75a;color:#2b2005;box-shadow:0 2px 8px #000b}
+.top:nth-child(2) .sale-rank{background:#cfd9e4;color:#1c2733}.top:nth-child(3) .sale-rank{background:#d99a68;color:#2f1805}
+.top .sale-price{position:absolute;right:18px;bottom:14px;font-size:1.35rem;text-shadow:0 2px 8px #07101d}.top .sale-copy{padding-bottom:30px}
+@media(max-width:1000px){.sales li,.sales li.top{grid-column:1/-1}}
+@media(max-width:650px){.sale{gap:10px;padding:9px 12px 9px 8px}.sale-rank{width:24px}.top .sale{padding:16px}.top .sale-pic{width:92px}}
 .links{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:.85rem}footer p+p{margin-top:8px}
 @media(max-width:1100px){.sample-deck .ygo-grid{grid-template-columns:repeat(8,minmax(0,1fr))}}
