@@ -66,7 +66,8 @@ def exercise(browser, options, base):
     assert page.get_by_role("button", name="Animate bubbles").count() == 0
     assert page.get_by_role("button", name="Pause bubbles").count() == 0
     assert page.locator("[data-open='card-relay']").count() == 1
-    assert page.locator(".bubble[data-open]").count() == 7
+    assert page.locator(".bubble[data-open]").count() == 8
+    assert page.locator("[data-open='card-mirage']").count() == 1
     geometry = page.evaluate("""() => ({
       width: innerWidth, height: innerHeight,
       playHeight: document.querySelector('.play').clientHeight,
@@ -92,6 +93,8 @@ def exercise(browser, options, base):
         assert abs(geometry["playHeight"] - geometry["height"]) <= 1, geometry
     assert page.locator("#card-relay a[href*='/relay/']").count() >= 1
     assert page.locator("#card-decklab a[href='/decklab/']").count() == 1
+    assert page.locator("#card-mirage .project-links a").count() == 1
+    assert page.locator("a[href*='x4b4/mirage']").count() == 0, "Mirage's repository is private"
     moving(page)
     before = backdrop(page)
     verify_backdrop(before)
