@@ -296,9 +296,11 @@
     .box .card, .box .about { background: none; }
   }
   @media(max-width:560px) {
-    .play { min-height: 700px; }
-    .hero { top: 34%; }
-    .hint { bottom: 22px; }
+    /* A taller playground gives full-size project bubbles room to drift below
+       the introduction. The first screen still shows the name and links. */
+    .play { min-height: 1000px; min-height: max(1000px, 128svh); }
+    .hero { top: 260px; top: clamp(220px, 30svh, 300px); }
+    .hint { top: calc(100svh - 32px); bottom: auto; }
     .hero-note { font-size: .85rem; }
     .hero .status { margin-top: 12px; font-size: .72rem; }
     .hero-actions { margin-top: 10px; }
@@ -679,19 +681,25 @@
     const cx = Math.max(ob.x, Math.min(x, ob.x + ob.w)), cy = Math.max(ob.y, Math.min(y, ob.y + ob.h));
     return Math.hypot(x - cx, y - cy) > r + 10 && !B.some(o => !o.gone && Math.hypot(o.x - x, o.y - y) < o.r + r + 8);
   };
-  const spot = r => {
-    for (let k = 0; k < 300; k++) { const x = r + Math.random() * (W - 2 * r), y = TOP + r + Math.random() * (H - TOP - 2 * r); if (clearOf(x, y, r)) return { x, y }; }
+  const spot = (r, ceiling = H) => {
+    // Favor the first viewport for the initial project bubbles, falling back
+    // to the full playground when there isn't a collision-free placement.
+    for (let k = 0; k < 300; k++) {
+      const bottom = k < 150 ? Math.min(H, ceiling) : H;
+      const x = r + Math.random() * (W - 2 * r), y = TOP + r + Math.random() * Math.max(0, bottom - TOP - 2 * r);
+      if (clearOf(x, y, r)) return { x, y };
+    }
     return { x: r + Math.random() * (W - 2 * r), y: H - r };
   };
   const add = (el, kind) => {
     const b = { el, kind, r: 0, x: 0, y: 0, vx: 0, vy: 0, sq: 0, st: 9, sa: 0, ph: Math.random() * 6.28, drag: null, gone: false, hov: false, tx: '' };
-    setSize(b); Object.assign(b, spot(b.r));
+    setSize(b); Object.assign(b, spot(b.r, W <= 560 && B.length < 3 && kind !== 'deco' ? window.innerHeight : H));
     const a = Math.random() * 6.28, sp = 24 + Math.random() * 18; b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp;
     B.push(b); return b;
   };
   measure();
   host.querySelectorAll('.bubble').forEach(el => add(el, el.dataset.size));
-  for (let i = 0, n = W < 600 ? 4 : 6; i < n; i++) { const el = document.createElement('button'); el.className = 'bubble deco'; el.tabIndex = -1; el.setAttribute('aria-hidden', 'true'); host.appendChild(el); add(el, 'deco'); }
+  for (let i = 0, n = W <= 560 ? 2 : W < 600 ? 4 : 6; i < n; i++) { const el = document.createElement('button'); el.className = 'bubble deco'; el.tabIndex = -1; el.setAttribute('aria-hidden', 'true'); host.appendChild(el); add(el, 'deco'); }
 
   const squash = (b, amt, ang) => { if (amt > .02 && amt > b.sq * Math.exp(-b.st * 6)) { b.sq = Math.min(.14, amt); b.st = 0; b.sa = ang; } };
   const render = b => {
