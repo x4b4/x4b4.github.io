@@ -744,6 +744,9 @@
   for (let i = 0; i < mids + tinies; i++) { const el = document.createElement('button'); el.className = 'bubble deco'; el.tabIndex = -1; el.setAttribute('aria-hidden', 'true'); host.appendChild(el); add(el, i < mids ? 'deco' : 'tiny'); }
 
   const squash = (b, amt, ang) => { if (amt > .02 && amt > b.sq * Math.exp(-b.st * 6)) { b.sq = Math.min(.14, amt); b.st = 0; b.sa = ang; } };
+  // Bubbles only squish against something you can see: each other, or the edge of
+  // the screen. The bottom of the playground counts only while it lines up with it.
+  const bottomIsEdge = () => Math.abs(H - window.scrollY - window.innerHeight) <= 2;
   const render = b => {
     const s = b.st < 1.2 ? b.sq * Math.cos(b.st * 17) * Math.exp(-b.st * 6) : 0, k = b.hov ? 1.06 : 1;
     const x = (b.x - b.r).toFixed(1), y = (b.y - b.r).toFixed(1);
@@ -782,15 +785,15 @@
       b.x += b.vx * dt; b.y += b.vy * dt;
       if (b.x < b.r) { b.x = b.r; squash(b, Math.abs(b.vx) / 900, 0); b.vx = Math.abs(b.vx) * .85; }
       else if (b.x > W - b.r) { b.x = W - b.r; squash(b, Math.abs(b.vx) / 900, 0); b.vx = -Math.abs(b.vx) * .85; }
-      if (b.y < TOP + b.r) { b.y = TOP + b.r; squash(b, Math.abs(b.vy) / 900, 1.5708); b.vy = Math.abs(b.vy) * .85; }
-      else if (b.y > H - b.r) { b.y = H - b.r; squash(b, Math.abs(b.vy) / 900, 1.5708); b.vy = -Math.abs(b.vy) * .85; }
+      if (b.y < TOP + b.r) { b.y = TOP + b.r; b.vy = Math.abs(b.vy) * .85; }
+      else if (b.y > H - b.r) { b.y = H - b.r; if (bottomIsEdge()) squash(b, Math.abs(b.vy) / 900, 1.5708); b.vy = -Math.abs(b.vy) * .85; }
       const cx = Math.max(ob.x, Math.min(b.x, ob.x + ob.w)), cy = Math.max(ob.y, Math.min(b.y, ob.y + ob.h));
       let dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy);
       if (d < b.r) {
         if (d < .01) { dx = 0; dy = b.y < ob.y + ob.h / 2 ? -1 : 1; d = 1; b.y = dy < 0 ? ob.y - b.r : ob.y + ob.h + b.r; }
         else { b.x = cx + dx / d * b.r; b.y = cy + dy / d * b.r; }
         const nx = dx / d, ny = dy / d, vn = b.vx * nx + b.vy * ny;
-        if (vn < 0) { b.vx -= 1.8 * vn * nx; b.vy -= 1.8 * vn * ny; squash(b, -vn / 900, Math.atan2(ny, nx)); }
+        if (vn < 0) { b.vx -= 1.8 * vn * nx; b.vy -= 1.8 * vn * ny; }
       }
     }
     for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {

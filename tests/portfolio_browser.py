@@ -20,6 +20,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+BORDER_HITS = """() => {
+  // One bubble at a time, thrown at each border. No frame runs in between.
+  const { B, step } = window.__bubbles, play = document.getElementById('top'), W = play.clientWidth, H = play.clientHeight;
+  const p = play.getBoundingClientRect(), h = document.getElementById('hero').getBoundingClientRect();
+  const keep = B.map(b => ({ ...b })), b = B[B.length - 1], r = b.r, out = {};
+  B.forEach(o => { o.gone = o !== b; });
+  const hit = (name, x, y, vx, vy) => { Object.assign(b, { x, y, vx, vy, sq: 0, st: 9, hov: false }); step(1 / 120, 0); out[name] = { squish: b.sq > 0, turned: vx ? b.vx * vx < 0 : b.vy * vy < 0 }; };
+  hit('left', r + 1, H - r - 5, -300, 0); hit('right', W - r - 1, H - r - 5, 300, 0);
+  hit('menu', r + 5, 66 + r + 1, 0, -300); hit('bottom', r + 5, H - r - 1, 0, 300);
+  hit('intro', h.left - p.left + h.width / 2, h.bottom - p.top + r + 1, 0, -300);
+  B.forEach((o, i) => Object.assign(o, keep[i]));
+  out.bottomIsEdge = Math.abs(H - scrollY - innerHeight) <= 2;
+  return out;
+}"""
+
+
 def positions(page):
     return page.evaluate("window.__bubbles.B.map(b => [b.x, b.y])")
 
@@ -128,6 +144,11 @@ def exercise(browser, options, base):
     page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
     page.wait_for_function("scrollY === 0")
     moving(page)
+
+    # Bubbles squish on the edges of the screen, never on an invisible border.
+    hits = page.evaluate(BORDER_HITS)
+    for name, squish in {"left": True, "right": True, "menu": False, "intro": False, "bottom": hits["bottomIsEdge"]}.items():
+        assert hits[name] == {"squish": squish, "turned": True}, (name, hits)
 
     # Keyboard access remains available for all the project bubbles.
     # Signal and Relay show real screenshots that load and can be enlarged.
