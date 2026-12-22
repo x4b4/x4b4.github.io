@@ -11,7 +11,7 @@
   const version = new URL(document.currentScript.src).search; // set by source/stamp.py
   const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
   let textJob; const texts = () => textJob ||= json('data/text.json').catch(e => { textJob = null; throw e; });
-  let homeJob; const home = () => homeJob ||= json('data/home.json').catch(e => { homeJob = null; throw e; });
+  let homeJob; const home = () => homeJob ||= json('data/home.json').then(h => S.home = h).catch(e => { homeJob = null; throw e; });
   const $ = s => view.querySelector(s), set = html => { view.innerHTML = html; };
   const nameOf = id => S.byId.get(id)?.name ?? `Card #${id}`;
   const art = id => id ? ` style="--art:url('${IMG}cards_cropped/${+id}.jpg')"` : '';
@@ -127,13 +127,18 @@
   }
 
   /* ---- tournaments ---- */
+  function eventTile(i, ds) {
+    const e = S.events[i], best = ds.reduce((m, d) => rank(d.placement) < rank(m.placement) ? d : m);
+    return `<a class="tile" href="#event/${i}"${art(best.tileArt || ds.find(d => d.tileArt)?.tileArt)}><span><b>${esc(e.name)}</b>${e.format === 'TCG' ? '' : e.format + ' · '}${date(e.date)} · ${count(ds.length, 'deck')}</span></a>`;
+  }
+
   function events() {
     const st = S.ui.events; set(filters(st, 'Search player, deck, or tournament', 'Search results', true));
     bind(st, function draw() {
       const q = L.normalize(st.q), by = new Map(), out = $('#out');
       for (const d of S.decks) { const e = ev(d); if ((st.fmt !== 'All' && e.format !== st.fmt) || (q && !d.search.includes(q))) continue; if (!by.has(d.event)) by.set(d.event, []); by.get(d.event).push(d); }
       const list = [...by].sort((a, b) => S.events[b[0]].date.localeCompare(S.events[a[0]].date) || b[1].length - a[1].length || S.events[b[0]].name.localeCompare(S.events[a[0]].name));
-      out.innerHTML = (q ? `<p class="caption" style="margin-bottom:14px">${count(list.length, 'tournament')}</p>` : '') + (list.length ? `<div class="tiles">${list.slice(st.page * 24, st.page * 24 + 24).map(([i, ds]) => { const e = S.events[i], best = ds.reduce((m, d) => rank(d.placement) < rank(m.placement) ? d : m); return `<a class="tile" href="#event/${i}"${art(best.tileArt || ds.find(d => d.tileArt)?.tileArt)}><span><b>${esc(e.name)}</b>${e.format === 'TCG' ? '' : e.format + ' · '}${date(e.date)} · ${count(ds.length, 'deck')}</span></a>`; }).join('')}</div>` + pager(st, list.length, 24) : '<p class="caption">No tournaments match your filters.</p>'); step(out, st, draw);
+      out.innerHTML = (q ? `<p class="caption" style="margin-bottom:14px">${count(list.length, 'tournament')}</p>` : '') + (list.length ? `<div class="tiles">${list.slice(st.page * 24, st.page * 24 + 24).map(([i, ds]) => eventTile(i, ds)).join('')}</div>` + pager(st, list.length, 24) : '<p class="caption">No tournaments match your filters.</p>'); step(out, st, draw);
     });
   }
   function eventPage(i) {
@@ -165,6 +170,9 @@
   /* ---- routing: Back returns to the same filters, page and scroll position ---- */
   const routes = { home: news, cards, card, types, type, deck, events, event: eventPage, market }, parent = { card: 'cards', type: 'types', deck: 'events', event: 'events' };
   const scrolls = new Map(); let current = null;
+  const titles = { cards: 'Card Search', types: 'Deck Types', events: 'Tournaments', market: 'Market' };
+  try { const saved = JSON.parse(sessionStorage.getItem('decklab-ui') || '{}'); for (const k in S.ui) if (typeof saved[k] === typeof S.ui[k]) S.ui[k] = typeof saved[k] === 'object' ? { ...S.ui[k], ...saved[k] } : saved[k]; } catch (_) {}
+  addEventListener('pagehide', () => { try { sessionStorage.setItem('decklab-ui', JSON.stringify(S.ui)); } catch (_) {} });
   history.scrollRestoration = 'manual';
   addEventListener('scroll', () => { if (current != null) scrolls.set(current, scrollY); }, { passive: true });
   let clicked = false; document.addEventListener('click', e => { const a = e.target.closest?.('a[href^="#"]'); clicked = !!a && !a.matches('.back'); });
@@ -173,6 +181,7 @@
     document.querySelectorAll('nav a').forEach(a => { if (a.hash === '#' + (parent[name] || name)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     let arg = rest.join('/'); try { arg = decodeURIComponent(arg); } catch (_) {}
     current = null; routes[name](arg);
+    const heading = titles[name] || (name !== 'home' && $('h1,h2')?.textContent); document.title = (heading ? heading + ' · ' : '') + 'Yu-Gi-Oh! Deck Lab';
     if (moved) { view.focus({ preventScroll: true }); scrollTo(0, clicked ? 0 : scrolls.get(location.hash) || 0); }
     current = location.hash; clicked = false;
   }
