@@ -2,7 +2,7 @@
 
 ## December 22, 2026: edge-to-edge mobile backdrop and marks
 
-- On modern touch browsers, a scroll-linked document layer keeps the artwork stable rather than a fixed layer reaching the status bar. This avoids a known trigger for an opaque Safari top extension. Native chrome appearance remains browser-controlled.
+- On modern touch browsers, a scroll-linked document layer keeps the artwork stable rather than a fixed layer reaching the status bar. This avoids a known trigger for an opaque Safari top extension. Native chrome appearance remains browser-controlled. A scalar scroll-offset fallback keeps the artwork anchored when a browser's scroll timeline fails to advance.
 - Replaced the Stride board and Relay routing illustrations with simplified, high-contrast S and R brand marks.
 
 ## December 22, 2026: portfolio bubble icons and labels

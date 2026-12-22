@@ -226,6 +226,13 @@ def exercise_iphone_sizes(browser, iphone, base):
         assert backdrop(page)["height"] == before["height"]
         page.evaluate("window.scrollTo({top:0, behavior:'instant'})")
         page.wait_for_function("scrollY === 0")
+    # Force a stalled scroll timeline and confirm that the document layer
+    # remains anchored through the scalar-offset fallback.
+    if page.locator("html").evaluate("el => el.classList.contains('scroll-backdrop')"):
+        page.add_style_tag(content=".bg { animation: none !important; }")
+        page.evaluate("document.documentElement.classList.remove('backdrop-manual'); window.scrollTo({top:300, behavior:'instant'})")
+        page.wait_for_function("document.documentElement.classList.contains('backdrop-manual') && Math.abs(document.querySelector('.bg').getBoundingClientRect().top) <= 2")
+        verify_backdrop(backdrop(page))
     ctx.close()
 
 def main(engine):

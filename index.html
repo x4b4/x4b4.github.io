@@ -67,6 +67,10 @@
     animation-timeline: scroll(root block);
     animation-duration: auto !important;
   }
+  html.scroll-backdrop.backdrop-manual .bg {
+    animation: none;
+    transform: translate3d(0, var(--backdrop-offset, 0px), 0);
+  }
   @keyframes hold-backdrop {
     from { transform: translate3d(0, 0, 0); }
     to { transform: translate3d(0, var(--backdrop-travel, 0px), 0); }
@@ -621,8 +625,9 @@
 (() => {
   const doc = document.documentElement; doc.classList.add('js');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // No per-scroll JavaScript: measure the document's travel only when the
-  // viewport or content resizes. Scroll-driven transforms keep the image stable.
+  // Measure travel only on resize. Prefer the compositor's scroll timeline;
+  // if WebKit reports support but fails to advance it, use the same transform
+  // driven by one scalar scroll offset instead of allowing the artwork to vanish.
   if (matchMedia('(hover: none) and (pointer: coarse)').matches &&
       CSS.supports('animation-timeline', 'scroll(root block)') && 'ResizeObserver' in window) {
     const root = document.documentElement;
@@ -631,7 +636,25 @@
       const scroller = document.scrollingElement || root;
       root.style.setProperty('--backdrop-travel', Math.max(0, scroller.scrollHeight - scroller.clientHeight) + 'px');
     };
+    const backdrop = document.querySelector('.bg');
+    let verifyTimer = 0;
+    const syncBackdropOffset = () => {
+      root.style.setProperty('--backdrop-offset', Math.max(0, window.scrollY) + 'px');
+      if (root.classList.contains('backdrop-manual') || verifyTimer) return;
+      // Give asynchronous scroll timelines time to catch up. Broken timelines
+      // can otherwise leave the entire absolute backdrop above the viewport.
+      verifyTimer = window.setTimeout(() => {
+        verifyTimer = 0;
+        if (Math.abs(backdrop.getBoundingClientRect().top) > 4) {
+          root.classList.add('backdrop-manual');
+          root.style.setProperty('--backdrop-offset', Math.max(0, window.scrollY) + 'px');
+        }
+      }, 80);
+    };
     updateBackdropTravel();
+    syncBackdropOffset();
+    window.addEventListener('scroll', syncBackdropOffset, { passive: true });
+    window.addEventListener('pageshow', syncBackdropOffset);
     new ResizeObserver(updateBackdropTravel).observe(document.body);
     window.addEventListener('resize', updateBackdropTravel, { passive: true });
     window.visualViewport?.addEventListener('resize', updateBackdropTravel, { passive: true });
