@@ -12,7 +12,7 @@ const tag = (text, cls = '') => el('span', 'tag ' + cls, text);
 const state = { tickets: [], cases: new Map(), kb: [], selected: null, filter: 'all', nextCustom: 1, models: [], modelStatus: 'Not checked', evaluationData:null, evaluating:false };
 
 function makeCase(ticket) {
-  return { ticket, title: ticket.title, description: ticket.text, urgency: ticket.severity, mode: 'offline', model: '', revision: 0, busy: false, controller:null, analysis: null, reply: '', pendingReply: '', restoredDraft: false, reviewed: false, reviewedAt: null, checkedSteps: new Set(), solvedBy: '', notes: '', error: '', custom: ticket.custom || false };
+  return { ticket, title: ticket.title, description: ticket.text, urgency: ticket.severity, mode: 'offline', model: '', revision: 0, guide: '', busy: false, controller:null, analysis: null, reply: '', pendingReply: '', restoredDraft: false, reviewed: false, reviewedAt: null, checkedSteps: new Set(), solvedBy: '', notes: '', error: '', custom: ticket.custom || false };
 }
 const current = () => state.cases.get(state.selected);
 const active = c => c && state.selected === c.ticket.id;
@@ -75,7 +75,7 @@ function updateEngine(c) {
   $('modelConfig').hidden = !local;
   $('metricEngine').textContent = local ? 'Local AI' : 'Built-in guides';
   $('modeHelp').textContent = local
-    ? 'Needs Ollama running on this computer. If it isn\'t, Relay uses the built-in matching.'
+    ? 'The AI reads the ticket and picks a guide from Relay\'s list. It needs Ollama running on this computer. If it isn\'t, Relay uses the built-in matching.'
     : 'Built-in matching works without AI, an account or the internet.';
   const select = $('localModel');
   select.replaceChildren();
@@ -96,7 +96,7 @@ function renderPlan(c) {
   showError(c.error);
   if (c.busy) {
     $('analysisStatus').textContent = 'ANALYZING';
-    $('result').replaceChildren(el('div', 'loading', 'Finding the right guide…'));
+    $('result').replaceChildren(el('div', 'loading', c.mode === 'ollama' && !c.guide ? 'The AI is reading the ticket. The first one can take a little longer…' : 'Finding the right guide…'));
   } else if (c.analysis) {
     showResult(c);
   } else {
@@ -138,7 +138,7 @@ function invalidate(c) {
   c.reply = ''; c.pendingReply=''; c.restoredDraft=false;
   c.reviewed = false;
   c.reviewedAt = null;
-  c.checkedSteps = new Set(); c.solvedBy = '';
+  c.checkedSteps = new Set(); c.solvedBy = ''; c.guide = '';
   c.busy = false;
   c.error = '';
   if (active(c)) renderPlan(c);
@@ -204,14 +204,14 @@ function handoffPanel(c) {
   return add(panel, el('summary', '', 'Hand it off to someone else'), el('p', 'quiet', c.analysis.escalation), text, add(el('div', 'review-actions'), copy, info));
 }
 
-function evidence(source, runbook) {
+function evidence(source, runbook, pickedBy) {
   const details = el('details', 'source');
   details.id = 'source-' + source.id;
   const summary = el('summary');
   add(summary, el('span', 'source-id', source.id), el('strong', '', source.title));
   const info = el('div', 'info');
   add(info, el('div', '', source.summary), el('div', 'matches', source.score === null
-    ? 'Picked for safety, not by matching words'
+    ? ({ you: 'You picked this one', ai: 'The local AI picked this one' })[pickedBy] || 'Picked for safety, not by matching words'
     : source.matches.length ? 'Matched these words: ' + source.matches.join(', ') : 'Used when nothing else fits'));
   if (runbook) {
     const list = el('ol', 'evidence-list');
@@ -295,6 +295,20 @@ function download(content, type, name) {
   const a = el('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+/* Matching words can get it wrong, so the person can always choose another guide. */
+function guidePicker(c) {
+  const data = c.analysis, unsure = data.decision === 'clarify', used = data.sources[0].id;
+  const box = el('details', 'explanation guide-picker'); box.id = 'guidePicker'; box.open = unsure;
+  const select = el('select'); select.id = 'guideChoice'; select.setAttribute('aria-label', 'Choose a guide');
+  const first = el('option', '', 'Choose a guide…'); first.value = ''; select.append(first);
+  for (const d of state.kb.filter(d => d.id !== 'KB-112' && d.id !== used).sort((a, b) => a.title.localeCompare(b.title))) { const o = el('option', '', d.title); o.value = d.id; select.append(o); }
+  select.value = '';
+  const go = el('button', 'btn subtle', 'Use this guide'); go.id = 'useGuide'; go.disabled = true;
+  select.addEventListener('change', () => { go.disabled = !select.value; });
+  go.addEventListener('click', () => { if (select.value && active(c) && c.analysis === data) return analyze(select.value); });
+  return add(box, el('summary', '', unsure ? 'Know what it is? Pick a guide' : 'Not the right guide? Pick another'),
+    el('p', 'quiet', unsure ? "If you already know what's wrong, you can go straight to the steps." : 'Relay can get this wrong. Picking another guide starts the steps over.'), add(el('div', 'picker-row'), select, go));
+}
 function showResult(c) {
   const data = c.analysis;
   $('analysisStatus').textContent = c.reviewed ? 'REVIEWED' : 'REVIEW NEEDED';
@@ -307,6 +321,7 @@ function showResult(c) {
   if (data.warning) root.append(el('div', 'warning', data.warning));
   if (data.redactions) root.append(el('p', 'tiny', 'Relay hid ' + data.redactions + ' private detail' + (data.redactions === 1 ? '' : 's') + ', like an email address or password.'));
   const explanation=add(el('details','explanation'),el('summary','','Why did it pick this?'),el('p','quiet',data.reason||data.summary));if(data.related_note)explanation.append(el('p','quiet',data.related_note));root.append(explanation);
+  if(data.picked_by!=='safety')root.append(guidePicker(c));
   if(data.question){
     const block=el('section','question-block');const title=el('div','question-top');
     add(title,el('strong','','Good question to ask'));
@@ -368,7 +383,7 @@ function showResult(c) {
   });
   const outcome = el('div', 'outcome'); outcome.id = 'outcome'; outcome.setAttribute('role', 'status');
   add(root, steps, outcome, handoffPanel(c), makeReview(c), el('h3', '', data.sources.length > 1 ? 'Guides that matched' : 'The guide it used'));
-  for (const source of data.sources) root.append(evidence(source, state.kb.find(d => d.id === source.id)));
+  for (const source of data.sources) root.append(evidence(source, state.kb.find(d => d.id === source.id), data.picked_by));
   sync();
 }
 
@@ -378,9 +393,10 @@ function stopWaiting(){
   renderPlan(c);queue();
 }
 
-async function analyze() {
+async function analyze(guide = '') {
   const c = current();
   if (!c || c.busy) return;
+  c.guide = guide;
   if (!c.description.trim()) { c.error = 'Describe the problem first, then get a plan.'; showError(c.error); return; }
   const text = [c.title.trim(), c.description.trim()].filter(Boolean).join('\n');
   const revision = ++c.revision;
@@ -388,7 +404,7 @@ async function analyze() {
   c.analysis = null; c.reviewed = false; c.reviewedAt = null; c.checkedSteps = new Set(); c.solvedBy = ''; c.busy = true; c.error = '';
   renderPlan(c); queue();
   try {
-    const payload = { text, urgency: c.urgency, mode: c.mode, ...(c.mode === 'ollama' && c.model ? { model: c.model } : {}) };
+    const payload = { text, urgency: c.urgency, mode: c.mode, ...(guide ? { guide } : {}), ...(c.mode === 'ollama' && c.model ? { model: c.model } : {}) };
     const response = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), ...(c.controller?{signal:c.controller.signal}:{}) });
     const data = await response.json();
     if (revision !== c.revision) return;
@@ -527,7 +543,7 @@ $('mode').addEventListener('change', () => {
 });
 $('localModel').addEventListener('change', () => inputChanged('model', $('localModel').value));
 $('refreshModels').addEventListener('click', refreshModels);
-$('analyze').addEventListener('click', analyze);
+$('analyze').addEventListener('click', () => analyze());
 $('cancelAnalysis').addEventListener('click',stopWaiting);
 $('backToTicket').addEventListener('click',()=>{$('ticketHeading').focus({preventScroll:true});$('ticketHeading').scrollIntoView({block:'start'});});
 $('workspaceButton').addEventListener('click',openWorkspace);

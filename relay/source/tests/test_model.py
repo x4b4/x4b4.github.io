@@ -21,6 +21,23 @@ class TestOllama(unittest.TestCase):
         self.assertEqual(output["step_ids"],["KB-104:scope","KB-104:dns"])
         self.assertEqual(payload["format"]["properties"]["question_id"]["enum"],["KB-104:q1"])
         self.assertEqual(output["question_id"],"KB-104:q1")
+    def test_recommended_model(self):
+        from relay.model import recommended
+        self.assertEqual(recommended(["gemma3:4b","qwen3:8b"]),"qwen3:8b")
+        self.assertEqual(recommended(["other:1b"]),"other:1b")
+    def test_pick_can_only_return_a_listed_guide(self):
+        from relay.model import ollama_pick
+        sent=[]
+        class Reply:
+            def __enter__(self):return self
+            def __exit__(self,*a):return False
+            def read(self,n):return json.dumps({"message":{"content":json.dumps({"guide_id":"KB-1"})}}).encode()
+        class Web:
+            def open(self,req,timeout):sent.append(req);return Reply()
+        self.assertEqual(ollama_pick("x",[{"id":"KB-1","title":"T","summary":"S"}],model_name="m",opener=Web()),"KB-1")
+        body=json.loads(sent[0].data)
+        self.assertEqual(body["format"]["properties"]["guide_id"]["enum"],["KB-1","none"])
+        self.assertTrue(sent[0].full_url.startswith("http://127.0.0.1:11434/"))
     def test_bad_model_name(self):
         with self.assertRaises(ValueError):ollama_select("",[],[],[],model_name="foo\nbar",opener=FakeOpener())
     def test_cloud_name_rejected(self):

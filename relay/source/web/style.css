@@ -254,3 +254,6 @@ dialog::backdrop { background: #000b; }
 .source li { margin: 9px 0; } .source li strong { color: var(--text); }
 @media(max-width: 1200px) { .intro { flex-direction: column; align-items: flex-start; } .how { flex-wrap: wrap; } }
 @media(max-width: 760px) { .how { flex-direction: column; gap: 10px; } }
+
+.picker-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.picker-row select { flex: 1 1 210px; min-width: 0; width: auto; }

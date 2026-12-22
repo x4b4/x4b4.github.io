@@ -21,7 +21,7 @@ window.fetch = async function(path, options={}) {
         else if(path==='/api/analyze'){
             const obj=JSON.parse(options.body);
             if(obj.mode!=='offline')throw Error('Local model mode is available in the desktop app. The browser demo uses offline retrieval.');
-            value=BROWSER_ENGINE.generate(obj.text,obj.urgency);
+            value=BROWSER_ENGINE.generate(obj.text,obj.urgency,obj.guide??null);
         }else throw Error('Unavailable in the offline browser demo.');
         return {ok:true,json:async()=>JSON.parse(JSON.stringify(value))};
     } catch (err) {

@@ -1,0 +1,50 @@
+Model: qwen3:8b
+right KB-119  AI KB-119  words KB-119  My screen is totally black when I press the button on the front
+right KB-101  AI KB-101  words KB-106  I moved desks and now nothing loads, not even google
+right KB-103  AI KB-103  words KB-103  It keeps asking me for the six digit number and I got a new phone
+right KB-113  AI KB-113  words KB-113  People on the call say they can only see my initials, not my face
+right KB-107  AI KB-107  words KB-112  The machine takes ages to do anything after lunch
+right KB-108  AI KB-108  words KB-108  It says I don't have permission when I open the budget folder
+right KB-106  AI KB-106  words KB-106  Nothing comes out on paper when I click it
+right KB-114  AI KB-114  words KB-114  My second screen just says no signal
+right KB-117  AI KB-117  words KB-112  The letter e doesn't type anymore
+right KB-110  AI KB-110  words KB-112  Can I get photoshop for the brochure project
+right KB-109  AI KB-109  words KB-106  My inbox stopped at yesterday, nothing new since
+right KB-118  AI KB-118  words KB-108  Excel closes itself as soon as I open a file
+right KB-120  AI KB-120  words KB-113  I can't hear anyone in videos
+right KB-115  AI KB-115  words KB-115  It says there's no room left to save my file
+right KB-116  AI KB-116  words KB-119  Stuck at 30 percent please don't turn off your computer
+right KB-102  AI KB-102  words KB-112  I typed it wrong too many times and now it won't let me in
+right KB-112  AI KB-112  words KB-113  Hi, can you call me back?
+right KB-112  AI KB-112  words KB-112  It's doing the thing again
+right KB-112  AI KB-112  words KB-112  When is the office party?
+right KB-112  AI KB-112  words KB-112  Need help asap
+right KB-112  AI KB-112  words KB-112  My chair is broken
+WRONG KB-117  AI KB-101  words KB-112  The letter e does not type anymore
+right KB-117  AI KB-117  words KB-106  Half the letters on my laptop do nothing when I press them
+right KB-117  AI KB-117  words KB-107  Clicker for my mouse stopped responding
+right KB-101  AI KB-101  words KB-112  Web pages just spin and never load on my laptop
+right KB-101  AI KB-101  words KB-101  It is connected to the wifi but there is no internet
+right KB-102  AI KB-102  words KB-102  Forgot what I set my login to
+right KB-103  AI KB-103  words KB-102  The approve button never shows up on my phone when I sign in
+right KB-104  AI KB-104  words KB-104  I am connected from home but the staff site won't open
+right KB-105  AI KB-105  words KB-102  Got a weird message saying I won a gift card and need to log in
+right KB-106  AI KB-106  words KB-102  Paper comes out blank
+right KB-107  AI KB-107  words KB-112  Everything is laggy and the fan is loud
+right KB-108  AI KB-108  words KB-108  Can someone let me into the finance drive
+right KB-109  AI KB-109  words KB-103  My calendar on my phone doesn't match my computer
+right KB-110  AI KB-110  words KB-113  I need Zoom put on my computer
+right KB-111  AI KB-111  words KB-114  The whole second floor lost their phones and computers
+right KB-113  AI KB-113  words KB-113  They can't hear me when I talk in Teams
+right KB-114  AI KB-114  words KB-114  Plugged into the dock and the big screen stays dark
+right KB-115  AI KB-115  words KB-115  Computer says disk is full
+right KB-116  AI KB-116  words KB-112  Keeps restarting and saying undoing changes
+right KB-118  AI KB-118  words KB-112  The accounting program disappears right after it opens
+right KB-119  AI KB-119  words KB-119  Laptop is dead even when it's plugged in
+right KB-120  AI KB-120  words KB-120  My headphones are silent
+right KB-112  AI KB-112  words KB-112  Thanks for fixing it yesterday!
+right KB-112  AI KB-112  words KB-112  Computer problem
+right KB-112  AI KB-112  words KB-112  Who do I ask about parking?
+right KB-112  AI KB-112  words KB-112  Something popped up
+Right guide: AI 46 of 47, word matching 24 of 47. Typical wait: 0.8 seconds.
+I wrote these tickets myself, so this compares the two methods. It isn't proof of how either would do on real tickets.

@@ -7,7 +7,7 @@ import build_preview
 
 ROOT=Path(__file__).resolve().parent
 PAGE=ROOT.parent/"index.html"
-VERSION="1.5"
+VERSION="1.6"
 SOURCE="https://github.com/x4b4/x4b4.github.io/tree/main/relay/source"
 SKIP={"__pycache__",".DS_Store"}
 

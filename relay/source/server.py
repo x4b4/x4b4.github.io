@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 from relay.engine import KB,TICKETS,generate
-from relay.model import ollama_select,local_models,safe_model_name
+from relay.model import ollama_select, ollama_pick,local_models,safe_model_name
 from relay.evaluate import evaluate
 
 WEB=Path(__file__).resolve().parent/"web"
@@ -50,13 +50,17 @@ class Handler(BaseHTTPRequestHandler):
             if mode not in ("offline","ollama"): raise ValueError("Unknown engine mode.")
             name=obj.get("model")
             if name is not None and not safe_model_name(name):raise ValueError("Choose a valid local model name (cloud models are not supported).")
-            def local_ranker(ticket,docs,steps,questions):
+            def installed():
                 available=local_models()
                 selected=name or available["default"]
                 if not available["available"] or selected not in available["models"]:
                     raise ValueError("Selected model is not installed locally.")
-                return ollama_select(ticket,docs,steps,questions,model_name=selected)
-            return self.json(generate(obj.get("text"),urgency=obj.get("urgency","normal"),model=local_ranker if mode=="ollama" else None))
+                return selected
+            def local_ranker(ticket,docs,steps,questions):
+                return ollama_select(ticket,docs,steps,questions,model_name=installed())
+            def local_picker(ticket,guides):
+                return ollama_pick(ticket,guides,model_name=installed())
+            return self.json(generate(obj.get("text"),urgency=obj.get("urgency","normal"),model=local_ranker if mode=="ollama" else None,picker=local_picker if mode=="ollama" else None,guide=obj.get("guide")))
         except (ValueError,TypeError,UnicodeError) as exc:
             return self.json({"error":str(exc)},400)
         except Exception:return self.json({"error":"Analysis failed. No action was taken."},500)

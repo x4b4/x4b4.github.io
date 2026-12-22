@@ -1,0 +1,237 @@
+[
+ {
+  "id": "AI-01",
+  "text": "My screen is totally black when I press the button on the front",
+  "expected": "KB-119"
+ },
+ {
+  "id": "AI-02",
+  "text": "I moved desks and now nothing loads, not even google",
+  "expected": "KB-101"
+ },
+ {
+  "id": "AI-03",
+  "text": "It keeps asking me for the six digit number and I got a new phone",
+  "expected": "KB-103"
+ },
+ {
+  "id": "AI-04",
+  "text": "People on the call say they can only see my initials, not my face",
+  "expected": "KB-113"
+ },
+ {
+  "id": "AI-05",
+  "text": "The machine takes ages to do anything after lunch",
+  "expected": "KB-107"
+ },
+ {
+  "id": "AI-06",
+  "text": "It says I don't have permission when I open the budget folder",
+  "expected": "KB-108"
+ },
+ {
+  "id": "AI-07",
+  "text": "Nothing comes out on paper when I click it",
+  "expected": "KB-106"
+ },
+ {
+  "id": "AI-08",
+  "text": "My second screen just says no signal",
+  "expected": "KB-114"
+ },
+ {
+  "id": "AI-09",
+  "text": "The letter e doesn't type anymore",
+  "expected": "KB-117"
+ },
+ {
+  "id": "AI-10",
+  "text": "Can I get photoshop for the brochure project",
+  "expected": "KB-110"
+ },
+ {
+  "id": "AI-11",
+  "text": "My inbox stopped at yesterday, nothing new since",
+  "expected": "KB-109"
+ },
+ {
+  "id": "AI-12",
+  "text": "Excel closes itself as soon as I open a file",
+  "expected": "KB-118"
+ },
+ {
+  "id": "AI-13",
+  "text": "I can't hear anyone in videos",
+  "expected": "KB-120"
+ },
+ {
+  "id": "AI-14",
+  "text": "It says there's no room left to save my file",
+  "expected": "KB-115"
+ },
+ {
+  "id": "AI-15",
+  "text": "Stuck at 30 percent please don't turn off your computer",
+  "expected": "KB-116"
+ },
+ {
+  "id": "AI-16",
+  "text": "I typed it wrong too many times and now it won't let me in",
+  "expected": "KB-102"
+ },
+ {
+  "id": "AI-17",
+  "text": "Hi, can you call me back?",
+  "expected": "KB-112"
+ },
+ {
+  "id": "AI-18",
+  "text": "It's doing the thing again",
+  "expected": "KB-112"
+ },
+ {
+  "id": "AI-19",
+  "text": "When is the office party?",
+  "expected": "KB-112"
+ },
+ {
+  "id": "AI-20",
+  "text": "Need help asap",
+  "expected": "KB-112"
+ },
+ {
+  "id": "AI-21",
+  "text": "My chair is broken",
+  "expected": "KB-112"
+ },
+ {
+  "id": "AI-22",
+  "text": "The letter e does not type anymore",
+  "expected": "KB-117"
+ },
+ {
+  "id": "AI-23",
+  "text": "Half the letters on my laptop do nothing when I press them",
+  "expected": "KB-117"
+ },
+ {
+  "id": "AI-24",
+  "text": "Clicker for my mouse stopped responding",
+  "expected": "KB-117"
+ },
+ {
+  "id": "AI-25",
+  "text": "Web pages just spin and never load on my laptop",
+  "expected": "KB-101"
+ },
+ {
+  "id": "AI-26",
+  "text": "It is connected to the wifi but there is no internet",
+  "expected": "KB-101"
+ },
+ {
+  "id": "AI-27",
+  "text": "Forgot what I set my login to",
+  "expected": "KB-102"
+ },
+ {
+  "id": "AI-28",
+  "text": "The approve button never shows up on my phone when I sign in",
+  "expected": "KB-103"
+ },
+ {
+  "id": "AI-29",
+  "text": "I am connected from home but the staff site won't open",
+  "expected": "KB-104"
+ },
+ {
+  "id": "AI-30",
+  "text": "Got a weird message saying I won a gift card and need to log in",
+  "expected": "KB-105"
+ },
+ {
+  "id": "AI-31",
+  "text": "Paper comes out blank",
+  "expected": "KB-106"
+ },
+ {
+  "id": "AI-32",
+  "text": "Everything is laggy and the fan is loud",
+  "expected": "KB-107"
+ },
+ {
+  "id": "AI-33",
+  "text": "Can someone let me into the finance drive",
+  "expected": "KB-108"
+ },
+ {
+  "id": "AI-34",
+  "text": "My calendar on my phone doesn't match my computer",
+  "expected": "KB-109"
+ },
+ {
+  "id": "AI-35",
+  "text": "I need Zoom put on my computer",
+  "expected": "KB-110"
+ },
+ {
+  "id": "AI-36",
+  "text": "The whole second floor lost their phones and computers",
+  "expected": "KB-111"
+ },
+ {
+  "id": "AI-37",
+  "text": "They can't hear me when I talk in Teams",
+  "expected": "KB-113"
+ },
+ {
+  "id": "AI-38",
+  "text": "Plugged into the dock and the big screen stays dark",
+  "expected": "KB-114"
+ },
+ {
+  "id": "AI-39",
+  "text": "Computer says disk is full",
+  "expected": "KB-115"
+ },
+ {
+  "id": "AI-40",
+  "text": "Keeps restarting and saying undoing changes",
+  "expected": "KB-116"
+ },
+ {
+  "id": "AI-41",
+  "text": "The accounting program disappears right after it opens",
+  "expected": "KB-118"
+ },
+ {
+  "id": "AI-42",
+  "text": "Laptop is dead even when it's plugged in",
+  "expected": "KB-119"
+ },
+ {
+  "id": "AI-43",
+  "text": "My headphones are silent",
+  "expected": "KB-120"
+ },
+ {
+  "id": "AI-44",
+  "text": "Thanks for fixing it yesterday!",
+  "expected": "KB-112"
+ },
+ {
+  "id": "AI-45",
+  "text": "Computer problem",
+  "expected": "KB-112"
+ },
+ {
+  "id": "AI-46",
+  "text": "Who do I ask about parking?",
+  "expected": "KB-112"
+ },
+ {
+  "id": "AI-47",
+  "text": "Something popped up",
+  "expected": "KB-112"
+ }
+]

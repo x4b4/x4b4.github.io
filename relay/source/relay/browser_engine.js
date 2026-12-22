@@ -48,19 +48,27 @@ function createBrowserEngine(config) {
     const ranked=config.questions[id].map((q,i)=>({q,i,covered:q.signals.reduce((count,s)=>count+(terms(s).length&&normalized.includes(' '+terms(s).join(' ')+' ')?1:0),0)})).sort((a,b)=>a.covered-b.covered||a.i-b.i);
     return {id:ranked[0].q.id,text:ranked[0].q.text,source:id,selection:'runbook'};
   }
-  function generate(text, urgency = 'normal') {
+  function generate(text, urgency = 'normal', guide = null) {
     if (typeof text !== 'string' || !text.trim()) throw Error('Enter a ticket description.');
     if ([...text].length > 4121) throw Error('Ticket text must be 4,121 characters or fewer.');
     if (!['normal', 'urgent'].includes(urgency)) throw Error('Select normal or urgent priority.');
+    if (guide !== null && (!Object.hasOwn(byId, guide) || guide === 'KB-112')) throw Error('Choose a guide from the list.');
     const [safe, redactions] = redact(text.trim());
     const flags = [];
-    const security = risk.test(safe), widespread = outage.test(safe), injected = injection.test(safe), hazard = hazardous.test(safe);
+    let security = risk.test(safe), widespread = outage.test(safe), injected = injection.test(safe), hazard = hazardous.test(safe);
     if (security) flags.push('Possible security incident');
     if (widespread) flags.push('Possible widespread service outage');
     if (hazard) flags.push('Possible safety hazard');
     if (injected) flags.push('Instruction-like content detected in ticket');
-    let hits = retrieve(safe), primary = hits[0].doc;
-    if (security) {
+    let hits = retrieve(safe);
+    const picked = flags.length ? 'safety' : guide ? 'you' : 'words';
+    if (picked === 'you') {
+      if (hits[0].doc.id !== guide) hits = [{ doc: byId[guide], score: null, matches: [] }, ...hits.filter(h => ![guide, 'KB-112'].includes(h.doc.id)).slice(0, 2)];
+      if (guide === 'KB-105') { security = true; flags.push('Possible security incident'); }
+      if (guide === 'KB-111') { widespread = true; flags.push('Possible widespread service outage'); }
+    }
+    let primary = hits[0].doc;
+    if (security && picked === 'safety') {
       const id = /mfa|authenticator|push notif|login approval|verification code|sign-in prompt/i.test(safe) && !/phish|attachment|invoice/i.test(safe) ? 'KB-103' : 'KB-105';
       if (primary.id !== id) {
         primary = byId[id];
@@ -88,12 +96,13 @@ function createBrowserEngine(config) {
       : widespread ? 'It sounds like a lot of people are affected, so it should go to the team that handles outages.'
       : urgency === 'urgent' ? "You marked this urgent, so find out how much it's affecting and hand it off."
       : primary.id === 'KB-112' ? "The ticket doesn't say enough to pick a guide, so ask a few questions first."
+      : picked === 'you' ? "You picked this guide yourself."
       : "This guide matched the most words in the ticket. That makes it the best place to start, but it isn't a guarantee.";
     const related_note=decision==='triage'&&hits.length>1&&hits[0].score!==null&&hits[1].score!==null&&hits[1].score>=hits[0].score*.70?"Another guide was close too. If these steps don't fit, look at the other guides below.":null;
     const steps = primary.steps.map(pair => ({ id: primary.id + ':' + pair[0], text: pair[1], source: primary.id, title: primary.guide.steps[pair[0]].title, how: primary.guide.steps[pair[0]].how, means: primary.guide.steps[pair[0]].means, fixed: primary.guide.steps[pair[0]].fixed ?? null }));
     return { ticket_text: safe, headline: primary.guide.summary, route, priority, decision, summary: primary.summary, reason, related_note, question:questionFor(primary.id,safe), steps, escalation: primary.escalate,
       reply: replyFor(primary.id, decision, security, hazard), sources: hits.map(h => ({ id: h.doc.id, title: h.doc.title, area: h.doc.area, summary: h.doc.summary, score: h.score, matches: h.matches })),
-      flags, redactions, mode: 'offline', warning: null, focus_ids: [], requires_review: true };
+      flags, redactions, mode: 'offline', picked_by: picked, warning: null, focus_ids: [], requires_review: true };
   }
   function evaluate(cases) {
     const rows = cases.map(c => {

@@ -115,6 +115,12 @@ async function run(){
  await e.tickets.children.find(n=>n.textContent.includes('HD-C01')).click();
  assert.equal(e.description.value,'Printer paper jam and print queue stuck');
  assert.ok(e.result.textContent.includes('KB-106'));
+ // Relay picked wrong: choose another guide, and editing the ticket goes back to automatic.
+ const choice=document.getElementById('guideChoice');assert.equal(document.getElementById('useGuide').disabled,true);
+ assert.ok(!choice.children.some(o=>['KB-106','KB-112'].includes(o.value)));
+ choice.value='KB-120';await choice.fire('change');await document.getElementById('useGuide').click();
+ assert.ok(e.result.textContent.includes('You picked this guide yourself.'));assert.ok(e.result.textContent.includes('KB-120'));
+ await e.analyze.click();assert.ok(e.result.textContent.includes('KB-106'));
  // Say which step fixed it: the banner, handoff note and closing reply follow, and approval is still required.
  const label=t=>descendants(e.result).find(n=>n.attrs['aria-label']===t);
  assert.equal(document.getElementById('handoff').open,false);

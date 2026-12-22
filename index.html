@@ -448,9 +448,9 @@
               <li><b>You're in charge:</b> Relay only gives advice. It never changes anything on a computer, and it never sends a reply for you.</li>
             </ul>
             <details class="technical"><summary>More technical details</summary>
-            <p>The website matches words in the ticket to the right guide and doesn't use an AI model. The desktop version can also use a local model through Ollama to highlight steps, but it can only pick from steps that are already in the guide. The same matching runs in Python and JavaScript, and I test that both give the same answer on 96 tickets. The tickets and company rules are made up.</p>
+            <p>The website matches words in the ticket to a guide and doesn't use an AI model. In the desktop version, a local model running in Ollama can read the ticket and pick the guide. It can only choose from guides and steps that are already there, and the safety rules run before it. On 47 practice tickets I wrote in everyday words, matching got 24 right and the AI (qwen3:8b) got 46. The rest of the logic runs in both Python and JavaScript, and I test that both make the same plan 153 times. The tickets and company rules are made up.</p>
             </details>
-            <div class="nums"><div><b>20</b><span>step-by-step guides</span></div><div><b>52</b><span>practice tickets tested</span></div><div><b>50</b><span>automated tests</span></div></div>
+            <div class="nums"><div><b>20</b><span>step-by-step guides</span></div><div><b>52</b><span>practice tickets tested</span></div><div><b>59</b><span>automated tests</span></div></div>
             <div class="tech-tags"><span>Python</span><span>JavaScript</span><span>Ollama</span><span>Troubleshooting</span></div>
           </div>
         </article>
@@ -478,13 +478,13 @@
             </div>
             <ul class="proof">
               <li><b>Why it helps:</b> Logs are hard to read, especially when you're starting out. Signal gives you the answer first and then shows you how it got there.</li>
-              <li><b>What it does:</b> It finds things like password guessing, puts them in order and gives you a list of what to do next. You can save it all as a report.</li>
+              <li><b>What it does:</b> It finds things like password guessing, puts them in order and gives you a list of what to do next. You can save it all as a report. It also shows you how to check your own Windows, Mac or Linux computer.</li>
               <li><b>You can check it:</b> Every finding shows the exact log lines behind it, and you decide what's a real problem. Your logs stay in your browser unless you turn on the optional AI review.</li>
             </ul>
             <details class="technical"><summary>More technical details</summary>
             <p>Signal can read SSH, web, firewall, sudo, Windows, JSON identity, CloudTrail, Kubernetes audit and Linux auditd logs. The Simple view gives you the answer. The Expert view adds MITRE ATT&amp;CK mapping, custom rules, Sigma imports and exports, guided threat hunts and a lab for testing rules. It can link activity from different IPs and compare it with logs from a normal day. You can also ask Claude for a second opinion. Signal hides private details first and checks what Claude says against the logs.</p>
             </details>
-            <div class="nums"><div><b>32</b><span>checks for attacks</span></div><div><b>10</b><span>practice cases</span></div><div><b>45</b><span>automated tests</span></div></div>
+            <div class="nums"><div><b>32</b><span>checks for attacks</span></div><div><b>10</b><span>practice cases</span></div><div><b>49</b><span>automated tests</span></div></div>
             <div class="tech-tags"><span>JavaScript</span><span>Log analysis</span><span>MITRE ATT&amp;CK</span><span>Claude integration</span></div>
           </div>
         </article>

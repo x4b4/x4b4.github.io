@@ -17,6 +17,7 @@ Relay only gives advice. It doesn't change anything on a computer or send anythi
 - **20 guides** for things like Wi-Fi, passwords, printers, VPN, slow computers, no sound and computers that won't turn on. You can search and read them without a ticket.
 - **It knows when to stop.** Scams, big outages, and safety problems like a swollen battery get handed off right away.
 - **It asks first when a ticket is vague.** "It's broken, help" gets a question, not a guess.
+- **You can pick the guide yourself.** If Relay gets it wrong, choose another one and the steps start over.
 - **It hides private details** it recognizes, like email addresses and passwords, in the notes it writes. It can miss some, so use made-up tickets here.
 - **You can save your work** to a file and open it later. Nothing is saved unless you do that.
 - **You can check my testing.** The **Test results** button runs Relay on 52 practice tickets and shows if it picked the right guide.
@@ -43,14 +44,26 @@ Use `--browser` to use the default browser instead. See [PyWebView's installatio
 ## Use a local AI model (optional)
 
 1. Install [Ollama](https://ollama.com/download) locally.
-2. Pull a local model, for example `ollama pull qwen2.5:3b`.
+2. Pull a local model, for example `ollama pull qwen3:8b` (about 5 GB).
 3. Start Ollama, launch Relay, open **Advanced: use local AI**, choose **Ollama**, and select an installed model.
 
-Relay discovers models at loopback only and filters explicit cloud or remote listings. For defense in depth, [disable Ollama cloud features](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features) when starting Ollama. The default model can be selected through `RELAY_MODEL` (e.g. `RELAY_MODEL=qwen2.5:3b python launch.py` on macOS/Linux; PowerShell: `$env:RELAY_MODEL="qwen2.5:3b"; python launch.py`).
+Relay discovers models at loopback only and filters explicit cloud or remote listings. For defense in depth, [disable Ollama cloud features](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features) when starting Ollama. The default model can be selected through `RELAY_MODEL` (e.g. `RELAY_MODEL=qwen3:8b python launch.py` on macOS/Linux; PowerShell: `$env:RELAY_MODEL="qwen3:8b"; python launch.py`).
 
-The local LLM ranks existing runbook step IDs and selects one curated clarification question using a [JSON schema](https://docs.ollama.com/capabilities/structured-outputs). Relay validates each step and question ID against the retrieved runbook and preserves the authoritative runbook order. The model cannot invent executable actions, questions, or change security escalations. If a model is unavailable or invalid, Relay visibly falls back to the offline planner. The public browser demo does **not** run an LLM.
+With the AI on, it reads the ticket and picks one guide from Relay's list, or says that none of them fit. That helps a lot when a ticket doesn't use the usual words. I wrote 47 tickets in everyday language and tried both ways on my Mac:
 
-Real Ollama inference and PyWebView GUI must be verified on a computer with those components installed; this build validates the HTTP/schema contract with mocks, rejection of unsafe model outputs, and offline fallback.
+| | Right guide |
+|---|---|
+| Built-in word matching | 24 of 47 |
+| `qwen3:8b` | 46 of 47 |
+| `gemma3:4b` (first 21 tickets only) | 14 of 21 |
+
+It still got one wrong: it sent "the letter e does not type anymore" to the network guide. You can see every answer in [ai-check.txt](docs/ai-check.txt), or run it yourself with `python -m relay.ai_check`. I wrote the tickets myself, so this compares the two ways. It doesn't show how either would do on real tickets.
+
+The safety rules always run before the AI. It can't turn off a handoff for a scam, an outage or a swollen battery.
+
+The local LLM also ranks existing runbook step IDs and selects one curated clarification question using a [JSON schema](https://docs.ollama.com/capabilities/structured-outputs). Relay validates each step and question ID against the retrieved runbook and preserves the authoritative runbook order. The model cannot invent executable actions, questions, or change security escalations. If a model is unavailable or invalid, Relay visibly falls back to the offline planner. The public browser demo does **not** run an LLM.
+
+I tested this with real Ollama models on a Mac. I haven't tested the PyWebView desktop window yet.
 
 ## How it works
 
@@ -61,7 +74,7 @@ Real Ollama inference and PyWebView GUI must be verified on a computer with thos
            ▼                                  ▼
    redact → classify → retrieve       redact → classify → retrieve
            │                                  │
-           │                    optional local LLM: rank steps + choose question
+           │                    optional local LLM: guide, steps, question
            │                                  │  validate IDs, preserve order
            └─────────── source-backed plan ────┘
                                   │
@@ -88,12 +101,12 @@ node tests/browser_parity.cjs
 node tests/ui_logic.cjs
 ```
 
-There are 50 Python tests, 96 tickets that have to give the same full answer in Python and in the browser, and a test that clicks through the whole workflow. `tests/browser_smoke.py` does the same in a real browser and needs Playwright. They all [run on GitHub](https://github.com/x4b4/x4b4.github.io/actions/workflows/relay-tests.yml) when I change something.
+There are 59 Python tests, 153 plans that have to match exactly in Python and in the browser, and a test that clicks through the whole workflow. `tests/browser_smoke.py` does the same in a real browser and needs Playwright. They all [run on GitHub](https://github.com/x4b4/x4b4.github.io/actions/workflows/relay-tests.yml) when I change something.
 
 Relay gets all 52 practice tickets right, but I wrote those tickets myself. That shows my changes didn't break anything. It doesn't show how it would do on real ones.
 
 ## What it isn't
 
-Relay is a project, not something a company should run as it is. The tickets and company rules are made up. Before using it for real, you'd want your own guides, logins, a record of who did what, and testing on real tickets. I also haven't tested the desktop window or a real Ollama model with this build.
+Relay is a project, not something a company should run as it is. The tickets and company rules are made up. Before using it for real, you'd want your own guides, logins, a record of who did what, and testing on real tickets. I also haven't tested the desktop window with this build.
 
 More about how it changed over time is in the [project notes](docs/PROJECT-NOTES.md).

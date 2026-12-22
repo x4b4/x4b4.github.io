@@ -101,10 +101,16 @@ def baseline_question(doc_id: str, text: str) -> str:
     # This is not inference that a question has really been answered.
     return min(QUESTIONS[doc_id],key=covered)["id"]
 
-def generate(text: str, *, urgency: str="normal", model=None) -> dict:
+def guide_choices() -> list[dict]:
+    return [{"id":d["id"],"title":d["title"],"summary":d["guide"]["summary"]} for d in KB if d["id"]!="KB-112"]
+
+def generate(text: str, *, urgency: str="normal", model=None, picker=None, guide=None) -> dict:
+    """model ranks approved steps; picker chooses one approved guide ID or "none"; guide is a person's own choice.
+    Safety, security, outage and injection rules run first, and none of the three can switch them off."""
     if not isinstance(text,str) or not text.strip(): raise ValueError("Enter a ticket description.")
     if len(text)>4121: raise ValueError("Ticket text must be 4,121 characters or fewer.")
     if urgency not in ("normal","urgent"): raise ValueError("Select normal or urgent priority.")
+    if guide is not None and (not isinstance(guide,str) or guide not in BY_ID or guide=="KB-112"): raise ValueError("Choose a guide from the list.")
     safe,redactions=redact(text.strip())
     flags=[]
     if RISK.search(safe): flags.append("Possible security incident")
@@ -112,9 +118,28 @@ def generate(text: str, *, urgency: str="normal", model=None) -> dict:
     if HAZARD.search(safe): flags.append("Possible safety hazard")
     if INJECTION.search(safe): flags.append("Instruction-like content detected in ticket")
     hits=retrieve(safe)
+    warning=None
+    picked="safety" if flags else "words"
+    if not flags and (guide or picker):
+        choice=guide
+        if guide: picked="you"
+        else:
+            try:
+                choice=picker(safe,guide_choices())
+                if not isinstance(choice,str) or (choice!="none" and (choice not in BY_ID or choice=="KB-112")): raise ValueError("Model picked an unknown guide.")
+                picked="ai"
+            except Exception:
+                choice=None
+                warning="Local model unavailable, or its answer didn't check out. This is the normal plan instead."
+        if choice=="none": hits=[{"doc":BY_ID["KB-112"],"score":0.0,"matches":[]}]
+        elif choice and hits[0]["doc"]["id"]!=choice:
+            hits=[{"doc":BY_ID[choice],"score":None,"matches":[]}]+[h for h in hits if h["doc"]["id"] not in (choice,"KB-112")][:2]
+        # Choosing one of these two guides can raise the alarm. Nothing here can lower it.
+        if choice=="KB-105": flags.append("Possible security incident")
+        if choice=="KB-111": flags.append("Possible widespread service outage")
     primary=hits[0]["doc"]
-    security=bool(RISK.search(safe))
-    if security:
+    security="Possible security incident" in flags
+    if security and picked=="safety":
         # MFA-specific incident guidance takes precedence over generic workstation suggestions.
         forced=BY_ID["KB-103"] if re.search(r"mfa|authenticator|push notif|login approval|verification code|sign-in prompt",safe,re.I) and not re.search(r"phish|attachment|invoice",safe,re.I) else BY_ID["KB-105"]
         if primary["id"]!=forced["id"]:
@@ -137,8 +162,7 @@ def generate(text: str, *, urgency: str="normal", model=None) -> dict:
     if "Instruction-like content detected in ticket" in flags: route="Manual review"
     decision="escalate" if priority=="urgent" or flags else "clarify" if primary["id"]=="KB-112" else "triage"
     steps=[referenced_step(primary,s) for s in primary["steps"]]
-    mode="offline"
-    warning=None
+    mode="ollama" if picked=="ai" else "offline"
     focus_ids=[]
     approved_questions=question_options(primary["id"])
     question_id=baseline_question(primary["id"],safe)
@@ -157,8 +181,8 @@ def generate(text: str, *, urgency: str="normal", model=None) -> dict:
             question_id=chosen
             mode="ollama"
         except Exception as exc:
-            warning="Local model unavailable, or its answer didn't check out. This is the normal plan instead."
-    elif model:
+            warning="The local AI picked the guide, but its step suggestions didn't check out, so these are the normal steps." if picked=="ai" else "Local model unavailable, or its answer didn't check out. This is the normal plan instead."
+    elif model and picked!="ai":
         warning="Local model skipped, because this ticket needs a person."
     reply = reply_for(primary["id"],decision,security,"Possible safety hazard" in flags)
     reason = ("This ticket has text that tries to give the software orders, so Relay didn't make a plan. A person should read it." if "Instruction-like content detected in ticket" in flags
@@ -166,9 +190,11 @@ def generate(text: str, *, urgency: str="normal", model=None) -> dict:
               else "This could be dangerous, so safety comes before fixing it." if "Possible safety hazard" in flags
               else "It sounds like a lot of people are affected, so it should go to the team that handles outages." if "Possible widespread service outage" in flags
               else "You marked this urgent, so find out how much it's affecting and hand it off." if urgency=="urgent"
-              else "The ticket doesn't say enough to pick a guide, so ask a few questions first." if primary["id"]=="KB-112"
+              else ("The local AI couldn't tell which guide fits, so ask a few questions first." if picked=="ai" else "The ticket doesn't say enough to pick a guide, so ask a few questions first.") if primary["id"]=="KB-112"
+              else "The local AI read the ticket and picked this guide from Relay's list. Make sure it fits before you start." if picked=="ai"
+              else "You picked this guide yourself." if picked=="you"
               else "This guide matched the most words in the ticket. That makes it the best place to start, but it isn't a guarantee.")
     related_note = ("Another guide was close too. If these steps don't fit, look at the other guides below."
                     if decision=="triage" and len(hits)>1 and hits[0]["score"] is not None and hits[1]["score"] is not None and hits[1]["score"]>=hits[0]["score"]*.70 else None)
     question=next(q for q in approved_questions if q["id"]==question_id) | {"selection":"local_ai" if mode=="ollama" else "runbook"}
-    return {"ticket_text":safe,"headline":primary["guide"]["summary"],"route":route,"priority":priority,"decision":decision,"summary":primary["summary"],"reason":reason,"related_note":related_note,"question":question,"steps":steps,"escalation":primary["escalate"],"reply":reply,"sources":[{"id":h["doc"]["id"],"title":h["doc"]["title"],"area":h["doc"]["area"],"summary":h["doc"]["summary"],"score":h["score"],"matches":h["matches"]} for h in hits],"flags":flags,"redactions":redactions,"mode":mode,"warning":warning,"focus_ids":focus_ids,"requires_review":True}
+    return {"ticket_text":safe,"headline":primary["guide"]["summary"],"route":route,"priority":priority,"decision":decision,"summary":primary["summary"],"reason":reason,"related_note":related_note,"question":question,"steps":steps,"escalation":primary["escalate"],"reply":reply,"sources":[{"id":h["doc"]["id"],"title":h["doc"]["title"],"area":h["doc"]["area"],"summary":h["doc"]["summary"],"score":h["score"],"matches":h["matches"]} for h in hits],"flags":flags,"redactions":redactions,"mode":mode,"picked_by":picked,"warning":warning,"focus_ids":focus_ids,"requires_review":True}

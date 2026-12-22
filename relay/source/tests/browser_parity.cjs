@@ -7,7 +7,7 @@ const {createBrowserEngine}=require('../relay/browser_engine.js');
 const repo=path.resolve(__dirname,'..');
 const script=`
 import json
-from relay.engine import TICKETS,DATA,generate
+from relay.engine import KB,TICKETS,DATA,generate
 from relay.browser_config import browser_config
 from relay.evaluate import evaluate
 cases=[(t["id"],t["title"]+"\\n"+t["text"],t["severity"]) for t in TICKETS]
@@ -39,16 +39,18 @@ cases += [
  ("custom-23","Everyone says the internet is down and there is smoke coming from the router","normal"),
  ("custom-24","it doesn't work","normal")
 ]
-print(json.dumps({"config":browser_config(),"cases":[{"id":i,"text":t,"urgency":u,"expected":generate(t,urgency=u)} for i,t,u in cases],"eval_cases":evaluation,"eval_expected":evaluate()}))
+print(json.dumps({"config":browser_config(),"cases":[{"id":i,"text":t,"urgency":u,"expected":generate(t,urgency=u)} for i,t,u in cases],"picked":[{"text":t,"guide":g,"expected":generate(t,guide=g)} for g in [d["id"] for d in KB if d["id"]!="KB-112"] for t in ("Hi, can you call me back?","Printer offline and VPN down","Battery is swollen")],"eval_cases":evaluation,"eval_expected":evaluate()}))
 `;
 const task=spawnSync(process.env.PYTHON||'python3',['-c',script],{cwd:repo,encoding:'utf8'});
 assert.equal(task.status,0,task.stderr);
 const data=JSON.parse(task.stdout), engine=createBrowserEngine(data.config);
 for(const c of data.cases) assert.deepEqual(engine.generate(c.text,c.urgency),c.expected,'Parity mismatch '+c.id);
+for(const c of data.picked) assert.deepEqual(engine.generate(c.text,'normal',c.guide),c.expected,'Picked guide mismatch '+c.guide);
+assert.throws(()=>engine.generate('help','normal','KB-112'),/guide/);
 const evalResult=engine.evaluate(data.eval_cases);
 assert.deepEqual(evalResult.metrics,data.eval_expected.metrics);
 assert.deepEqual(evalResult.cases,data.eval_expected.cases);
 assert.throws(()=>engine.generate('  '),/description/);
 assert.throws(()=>engine.generate('x'.repeat(4122)),/4,121/);
 assert.throws(()=>engine.generate('help','high'),/priority/);
-console.log('PASS '+data.cases.length+' complete-output browser/Python parity scenarios, evaluation parity and validation.');
+console.log('PASS '+data.cases.length+' automatic and '+data.picked.length+' hand-picked complete-output browser/Python parity scenarios, evaluation parity and validation.');
