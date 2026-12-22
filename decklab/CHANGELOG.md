@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 22, 2026: new portfolio icon
+
+`fdd1a69` changes the Deck Lab bubble to a card back with a spiral. It replaced the fanned cards from `8c67a5a`. To bring those back, run `git revert fdd1a69` and push. Undo this one before undoing `8c67a5a`.
+
 ## December 22, 2026: Market pictures and polish
 
 The version before these changes is tagged `decklab-before-polish`.
