@@ -52,21 +52,36 @@ def moving(page):
 
 
 def backdrop(page):
-    return page.locator(".bg").evaluate("""bg => {
-      const r = bg.getBoundingClientRect(), s = getComputedStyle(bg);
-      return {left:r.left, top:r.top, width:r.width, height:r.height,
-              viewportWidth:innerWidth, viewportHeight:innerHeight,
-              position:s.position, scrollDriven:document.documentElement.classList.contains('scroll-backdrop'), image:s.backgroundImage, scrollWidth:document.documentElement.scrollWidth};
+    return page.evaluate("""() => {
+      const bg = document.querySelector('.bg'), halves = [...document.querySelectorAll('.bg-half')];
+      const mobile = getComputedStyle(bg).display === 'none';
+      const layers = mobile ? halves : [bg];
+      const boxes = layers.map(el => {
+        const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+        const paint = mobile ? getComputedStyle(el, '::before') : s;
+        return {left:r.left, top:r.top, right:r.right, width:r.width, height:r.height,
+                position:s.position, image:paint.backgroundImage, paintWidth:parseFloat(paint.width)};
+      });
+      return {left:boxes[0].left, top:boxes[0].top, width:boxes.reduce((n,b)=>n+b.width,0),
+              height:Math.min(...boxes.map(b=>b.height)), viewportWidth:innerWidth,
+              viewportHeight:innerHeight, scrollWidth:document.documentElement.scrollWidth,
+              layers:boxes, mobile};
     }""")
 
 
 def verify_backdrop(info):
-    assert info["position"] == ("absolute" if info["scrollDriven"] else "fixed"), info
-    assert abs(info["left"]) <= 1 and abs(info["top"]) <= 2, info
+    assert abs(info["left"]) <= 1 and abs(info["top"]) <= 1, info
     assert info["width"] >= info["viewportWidth"] - 1, info
     assert info["height"] >= info["viewportHeight"] - 1, info
-    assert "liquid.jpg" in info["image"], info
     assert info["scrollWidth"] <= info["viewportWidth"] + 1, info
+    for box in info["layers"]:
+        assert box["position"] == "fixed" and abs(box["top"]) <= 1, info
+        assert "liquid.jpg" in box["image"], info
+    if info["mobile"]:
+        left, right = info["layers"]
+        assert abs(left["right"] - right["left"]) <= 1, info
+        assert all(b["width"] < info["viewportWidth"] * .6 for b in (left, right)), info
+        assert all(abs(b["paintWidth"] - info["viewportWidth"]) <= 2 for b in (left, right)), info
 
 
 def exercise(browser, options, base):
@@ -132,7 +147,8 @@ def exercise(browser, options, base):
     verify_backdrop(before)
     assert page.locator("#sheet").evaluate("el => getComputedStyle(el).visibility") == "hidden"
     if page.evaluate("matchMedia('(pointer: coarse)').matches"):
-        assert page.locator(".bg").evaluate("el => getComputedStyle(el).backgroundColor") in ("transparent", "rgba(0, 0, 0, 0)")
+        assert page.locator(".bg").is_hidden()
+        assert page.locator(".bg-half").count() == 2
         assert page.evaluate("""() => [...document.querySelectorAll('meta[name="theme-color"]')].every(m => m.media && !matchMedia(m.media).matches)""")
     assert page.locator(".bubble.blur").first.evaluate(
         "el => { const s=getComputedStyle(el); return (s.backdropFilter || s.webkitBackdropFilter || 'none') === 'none'; }"
@@ -144,8 +160,7 @@ def exercise(browser, options, base):
     page.wait_for_timeout(350)
     after = backdrop(page)
     verify_backdrop(after)
-    assert (before["width"], before["height"]) == (after["width"], after["height"]), (before, after)
-    assert abs(before["top"] - after["top"]) <= 2, (before, after)
+    assert (before["width"], before["height"], before["top"]) == (after["width"], after["height"], after["top"]), (before, after)
     stationary = positions(page)
     page.wait_for_timeout(250)
     assert stationary == positions(page), "offscreen animation still running"
@@ -215,13 +230,10 @@ def exercise_iphone_sizes(browser, iphone, base):
         assert title["x"] >= 0 and title["x"] + title["width"] <= width + 1
         if width <= 560:
             assert hero["y"] + hero["height"] <= height + 1, (width, height, hero)
-        if page.evaluate("matchMedia('(hover: none) and (pointer: coarse)').matches && CSS.supports('animation-timeline', 'scroll(root block)')"):
-            assert page.locator(".bg").evaluate("el => getComputedStyle(el).position") == "absolute"
         verify_backdrop(backdrop(page))
         before = backdrop(page)
         page.evaluate("window.scrollTo({top:200, behavior:'instant'})")
         page.wait_for_function("scrollY >= 199")
-        page.wait_for_function("Math.abs(document.querySelector('.bg').getBoundingClientRect().top) <= 2")
         verify_backdrop(backdrop(page))
         assert backdrop(page)["height"] == before["height"]
         page.evaluate("window.scrollTo({top:0, behavior:'instant'})")
