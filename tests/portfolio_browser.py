@@ -130,6 +130,10 @@ def exercise(browser, options, base):
     moving(page)
     before = backdrop(page)
     verify_backdrop(before)
+    assert page.locator("#sheet").evaluate("el => getComputedStyle(el).visibility") == "hidden"
+    if page.evaluate("matchMedia('(pointer: coarse)').matches"):
+        assert page.locator(".bg").evaluate("el => getComputedStyle(el).backgroundColor") in ("transparent", "rgba(0, 0, 0, 0)")
+        assert page.evaluate("""() => [...document.querySelectorAll('meta[name="theme-color"]')].every(m => m.media && !matchMedia(m.media).matches)""")
     assert page.locator(".bubble.blur").first.evaluate(
         "el => { const s=getComputedStyle(el); return (s.backdropFilter || s.webkitBackdropFilter || 'none') === 'none'; }"
     )
