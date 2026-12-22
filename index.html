@@ -50,30 +50,29 @@
       #120d33 url(assets/bg/liquid.jpg) center / cover no-repeat;
   }
 
-  /* A full-width fixed layer can trigger Safari's opaque top color extension.
-     On modern touch browsers, move a document-positioned backdrop in sync
-     with the root scroll timeline instead. The artwork remains still on
-     screen; neither edge needs a viewport-fixed colored element. */
+  /* Safari can infer an opaque top-bar tint from a viewport-wide fixed
+     layer. Paint the same image in two narrower clipped fixed pieces on
+     touch devices, without a full-width fixed renderer at the top edge.
+     Each pseudo-element uses the full viewport's image geometry, so the
+     halves meet without a seam and remain stable while scrolling. */
   .bg-track { display: contents; }
-  html.scroll-backdrop body { position: relative; }
-  html.scroll-backdrop .bg-track {
-    display: block; position: absolute; inset: 0; z-index: -1;
-    overflow: clip; pointer-events: none;
-  }
-  html.scroll-backdrop .bg {
-    position: absolute; inset: 0 0 auto; height: 100lvh; min-height: 100lvh;
-    z-index: auto; background-color: transparent;
-    animation: hold-backdrop auto linear both;
-    animation-timeline: scroll(root block);
-    animation-duration: auto !important;
-  }
-  html.scroll-backdrop.backdrop-manual .bg {
-    animation: none;
-    transform: translate3d(0, var(--backdrop-offset, 0px), 0);
-  }
-  @keyframes hold-backdrop {
-    from { transform: translate3d(0, 0, 0); }
-    to { transform: translate3d(0, var(--backdrop-travel, 0px), 0); }
+  .bg-half { display: none; }
+  @media (hover: none), (pointer: coarse) {
+    .bg { display: none; }
+    .bg-half {
+      display: block; position: fixed; top: 0; bottom: 0; width: 50%;
+      min-height: 100vh; min-height: 100lvh; z-index: -1;
+      overflow: hidden; pointer-events: none; transform: translateZ(0);
+    }
+    .bg-half.left { left: 0; }
+    .bg-half.right { right: 0; }
+    .bg-half::before {
+      content: ""; position: absolute; top: 0; bottom: 0; width: 200%;
+      background: linear-gradient(180deg, rgba(10,8,34,.25), rgba(10,8,34,.6) 60%, rgba(10,8,34,.8)),
+        url(assets/bg/liquid.jpg) center / cover no-repeat;
+    }
+    .bg-half.left::before { left: 0; }
+    .bg-half.right::before { right: 0; }
   }
 
   /* Glass. The frost is a small copy of the backdrop that is already blurred,
@@ -377,7 +376,7 @@
 </style>
 </head>
 <body>
-<div class="bg-track" aria-hidden="true"><div class="bg"></div></div>
+<div class="bg-track" aria-hidden="true"><div class="bg"></div><div class="bg-half left"></div><div class="bg-half right"></div></div>
 
 <nav class="glass">
   <a href="#top" class="me">Joshua</a>
@@ -625,41 +624,6 @@
 (() => {
   const doc = document.documentElement; doc.classList.add('js');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // Measure travel only on resize. Prefer the compositor's scroll timeline;
-  // if WebKit reports support but fails to advance it, use the same transform
-  // driven by one scalar scroll offset instead of allowing the artwork to vanish.
-  if (matchMedia('(hover: none) and (pointer: coarse)').matches &&
-      CSS.supports('animation-timeline', 'scroll(root block)') && 'ResizeObserver' in window) {
-    const root = document.documentElement;
-    root.classList.add('scroll-backdrop');
-    const updateBackdropTravel = () => {
-      const scroller = document.scrollingElement || root;
-      root.style.setProperty('--backdrop-travel', Math.max(0, scroller.scrollHeight - scroller.clientHeight) + 'px');
-    };
-    const backdrop = document.querySelector('.bg');
-    let verifyTimer = 0;
-    const syncBackdropOffset = () => {
-      root.style.setProperty('--backdrop-offset', Math.max(0, window.scrollY) + 'px');
-      if (root.classList.contains('backdrop-manual') || verifyTimer) return;
-      // Give asynchronous scroll timelines time to catch up. Broken timelines
-      // can otherwise leave the entire absolute backdrop above the viewport.
-      verifyTimer = window.setTimeout(() => {
-        verifyTimer = 0;
-        if (Math.abs(backdrop.getBoundingClientRect().top) > 4) {
-          root.classList.add('backdrop-manual');
-          root.style.setProperty('--backdrop-offset', Math.max(0, window.scrollY) + 'px');
-        }
-      }, 80);
-    };
-    updateBackdropTravel();
-    syncBackdropOffset();
-    window.addEventListener('scroll', syncBackdropOffset, { passive: true });
-    window.addEventListener('pageshow', syncBackdropOffset);
-    new ResizeObserver(updateBackdropTravel).observe(document.body);
-    window.addEventListener('resize', updateBackdropTravel, { passive: true });
-    window.visualViewport?.addEventListener('resize', updateBackdropTravel, { passive: true });
-    window.addEventListener('pageshow', updateBackdropTravel);
-  }
   document.getElementById('yr').textContent = new Date().getFullYear();
   const templates = {};
   document.querySelectorAll('[id^="card-"]').forEach(el => templates[el.id] = { html: el.innerHTML, cls: el.className.replace(/\brv\b|\bglass\b/g, '') });
