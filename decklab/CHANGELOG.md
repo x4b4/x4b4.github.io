@@ -1,0 +1,46 @@
+# Deck Lab and portfolio changes
+
+## December 22, 2026: Market pictures and polish
+
+The version before these changes is tagged `decklab-before-polish`.
+
+| Commit | What changed | What it replaced |
+| --- | --- | --- |
+| `2fa11bd` | **Market:** card pictures, with the top three shown large. Each card opens its page, and special printings such as Starlight Rare have a label. Buttons pick the price range. | A plain table and a dropdown |
+| `5c63ec6` | **Menu:** one compact bar that stays on screen, with a logo and a Home link | A large centered title above four wide buttons |
+| `08fe527` | **Home:** one search for cards, decks, players and tournaments, then the latest tournaments, most played decks and news | News only |
+| `1c064b6` | **Format:** TCG, OCG, Genesys and All are buttons | A dropdown |
+| `3976af1` | **Card Search:** card type filter, sorting by name, price or play, and "Show more cards". Three cards per row on phones. | Name search only, stopping at 80 cards. Four per row on phones. |
+| `9f00672` | **Card pages:** how often tournament lists play the card | Not shown |
+| `39a7b44` | **Deck pages:** copy the decklist, download it as `.ydk`, and see the monster, spell and trap counts | Not available |
+| `9b895fb` | **Tournaments:** each tile names the winning deck, and each event lists its deck types | Not shown |
+| `8828360` | **Shortcuts:** a back to top button, and `/` to jump to search | Not available |
+| `8c67a5a` | **Portfolio icon:** fanned cards in the same glowing green as the other project bubbles | Two blue cards on navy |
+| `af6f134` | **Portfolio picture:** new screenshot of the Tournaments page | The earlier screenshot |
+| `26af340` | **Groundwork:** filters survive a reload, Back returns to the same spot on Market and Home, and each page has its own browser title. The other changes build on this one. | |
+
+## Undo one change
+
+Any commit above except the groundwork can be undone on its own:
+
+```sh
+git revert <commit>
+python3 decklab/source/stamp.py
+git commit -am "Update Deck Lab asset version"
+git push
+```
+
+Each was tested this way, one at a time. Undoing several can cause a conflict where they touch the same lines; undo the newest first, in the order `git log` lists them.
+
+Undoing the menu or tournament change leaves the portfolio picture showing the newer look. Undo `af6f134` as well to match.
+
+## Undo everything
+
+```sh
+git checkout decklab-before-polish -- decklab index.html assets/decklab
+python3 decklab/source/stamp.py
+git commit -am "Restore Deck Lab from before the December 22 polish"
+git push
+```
+
+This also puts back the portfolio's `index.html` as it was, so any later portfolio edits in that file would be lost.

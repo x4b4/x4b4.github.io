@@ -8,6 +8,8 @@ Tournament results, deck types, card search and TCGplayer sales rankings for TCG
 - `engine.js` ports the app's sample-deck builder.
 - `data/` is a snapshot exported from the app's database. It doesn't update on its own.
 
+[CHANGELOG.md](CHANGELOG.md) lists what changed and how to undo it.
+
 ## Refresh the data
 
 ```sh
