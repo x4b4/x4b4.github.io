@@ -1,0 +1,43 @@
+test_analysis (test_api.API.test_analysis) ... ok
+test_api_rejects_cloud_model (test_api.API.test_api_rejects_cloud_model) ... ok
+test_bad_body (test_api.API.test_bad_body) ... ok
+test_eval (test_api.API.test_eval) ... ok
+test_external_origin (test_api.API.test_external_origin) ... ok
+test_home_and_security_headers (test_api.API.test_home_and_security_headers) ... ok
+test_kb (test_api.API.test_kb) ... ok
+test_model_unavailable_fallback (test_api.API.test_model_unavailable_fallback) ... ok
+test_path_traversal (test_api.API.test_path_traversal) ... ok
+test_selected_model_validated_and_used (test_api.API.test_selected_model_validated_and_used) ... ok
+test_tickets (test_api.API.test_tickets) ... ok
+test_untrusted_host_header (test_api.API.test_untrusted_host_header) ... ok
+test_all_fixture_retrieval (test_engine.RetrievalTests.test_all_fixture_retrieval) ... ok
+test_empty (test_engine.RetrievalTests.test_empty) ... ok
+test_invalid_input_type (test_engine.RetrievalTests.test_invalid_input_type) ... ok
+test_model_duplicate_ids_rejected (test_engine.RetrievalTests.test_model_duplicate_ids_rejected) ... ok
+test_model_fabricated_citations_rejected (test_engine.RetrievalTests.test_model_fabricated_citations_rejected) ... ok
+test_model_failure_transparent (test_engine.RetrievalTests.test_model_failure_transparent) ... ok
+test_model_focus_and_fixed_runbook_order (test_engine.RetrievalTests.test_model_focus_and_fixed_runbook_order) ... ok
+test_models_skipped_on_insufficient_evidence (test_engine.RetrievalTests.test_models_skipped_on_insufficient_evidence) ... ok
+test_outage_escalation (test_engine.RetrievalTests.test_outage_escalation) ... ok
+test_oversize (test_engine.RetrievalTests.test_oversize) ... ok
+test_paraphrases (test_engine.RetrievalTests.test_paraphrases) ... ok
+test_priority_validation (test_engine.RetrievalTests.test_priority_validation) ... ok
+test_prompt_injection_manual_review (test_engine.RetrievalTests.test_prompt_injection_manual_review) ... ok
+test_redacted_model_input (test_engine.RetrievalTests.test_redacted_model_input) ... ok
+test_redaction (test_engine.RetrievalTests.test_redaction) ... ok
+test_security_escalation_and_model_not_called (test_engine.RetrievalTests.test_security_escalation_and_model_not_called) ... ok
+test_unknown (test_engine.RetrievalTests.test_unknown) ... ok
+test_urgent_user_priority (test_engine.RetrievalTests.test_urgent_user_priority) ... ok
+test_evaluation_disclaimer (test_evaluate.EvaluationTests.test_evaluation_disclaimer) ... ok
+test_synthetic_suite (test_evaluate.EvaluationTests.test_synthetic_suite) ... ok
+test_bad_model_name (test_model.TestOllama.test_bad_model_name) ... ok
+test_cloud_name_rejected (test_model.TestOllama.test_cloud_name_rejected) ... ok
+test_local_request_and_schema (test_model.TestOllama.test_local_request_and_schema) ... ok
+test_model_discovery_blocks_remote (test_model.TestOllama.test_model_discovery_blocks_remote) ... ok
+test_model_discovery_failure (test_model.TestOllama.test_model_discovery_failure) ... ok
+
+----------------------------------------------------------------------
+Ran 37 tests in 0.614s
+
+OK
+PASS in-memory UI workflow: sample load, analysis, citations, review lock, copy/export, edit invalidation, incident routing, KB and evaluation lab.
