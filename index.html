@@ -119,9 +119,20 @@
   .gh .nums b { color: var(--phosphor); }
   .gh h3 { font-family: var(--mono); font-size: 1.3rem; color: var(--phosphor); }
 
-  .signal .media { background: radial-gradient(circle at 50% 35%, #243f31, #07110c 78%); display: grid; place-items: center; padding: 26px; }
-  .signal-logo { color: #c9ef89; font: 700 clamp(7rem, 18vw, 12rem)/1 var(--sans); text-shadow: 0 0 32px rgba(201,239,137,.35); }
+  .signal .media { background: radial-gradient(circle at 50% 20%, #1d3326, #07110c 80%); display: grid; place-items: center; padding: 18px; }
   .signal h3 { color: #c9ef89; }
+  .signal .nums b { color: #c9ef89; }
+  .sig-mock { width: 100%; max-width: 420px; font: 500 clamp(.6rem, 1.15vw, .78rem)/1.3 var(--mono); color: #cfdccb; }
+  .sig-top { display: flex; justify-content: space-between; margin-bottom: 10px; }
+  .sig-brand { color: #c9ef89; font-weight: 700; } .sig-ip { color: #8fa597; }
+  .sig-chain { list-style: none; display: flex; gap: 3px; margin: 0 0 12px; padding: 0; }
+  .sig-chain li { flex: 1; text-align: center; padding: 6px 1px; border-radius: 4px; background: #0e1a13; color: #4b5e51; font-size: .85em; animation: sigOn 6s infinite; }
+  .sig-chain li:nth-child(2) { animation-delay: .5s } .sig-chain li:nth-child(3) { animation-delay: 1s } .sig-chain li:nth-child(4) { animation-delay: 1.5s } .sig-chain li:nth-child(5) { animation-delay: 2s } .sig-chain li:nth-child(6) { animation-delay: 2.5s }
+  @keyframes sigOn { 0%, 4% { background: #0e1a13; color: #4b5e51; box-shadow: none } 10%, 85% { background: #3a2a1c; color: #ffe3c4; box-shadow: inset 0 -2px 0 #ff9f5a } 100% { background: #0e1a13; color: #4b5e51 } }
+  .sig-steps { list-style: none; margin: 0; padding: 0 0 0 10px; border-left: 2px solid #2c3a31; display: grid; gap: 7px; }
+  .sig-steps li { display: flex; align-items: center; gap: 8px; }
+  .sig-steps i { width: 8px; height: 8px; border-radius: 2px; flex: none; } .sig-steps .s2 { background: #f3d66b } .sig-steps .s3 { background: #ff9f5a } .sig-steps .s4 { background: #ff5f6d }
+  @media (prefers-reduced-motion: reduce) { .sig-chain li { animation: none; background: #3a2a1c; color: #ffe3c4; } }
   .project-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
   .project-links a { display: inline-flex; align-items: center; justify-content: center; padding: 9px 15px; border-radius: 99px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px var(--line); font-size: .83rem; font-weight: 700; transition: background .2s; }
   .project-links a:first-child { background: #c9ef89; color: #102015; }
@@ -256,11 +267,22 @@
         </article>
         <article class="card glass signal rv" style="--d:.12s" id="card-signal">
           <div class="media" aria-hidden="true">
-            <span class="signal-logo">✳</span>
+            <div class="sig-mock">
+              <div class="sig-top"><span class="sig-brand">✳ Signal</span><span class="sig-ip">203.0.113.42</span></div>
+              <ol class="sig-chain"><li>Recon</li><li>Discovery</li><li>Credential</li><li>Access</li><li>Priv Esc</li><li>Persist</li></ol>
+              <ul class="sig-steps">
+                <li><i class="s2"></i>Port sweep · 8 ports</li>
+                <li><i class="s3"></i>Web scan · /.env /.git</li>
+                <li><i class="s3"></i>Password spray · 6 accounts</li>
+                <li><i class="s4"></i>Login succeeded after 9 failures</li>
+                <li><i class="s4"></i>sudo · curl | useradd sysupdate</li>
+              </ul>
+            </div>
           </div>
           <div class="body">
             <h3>Signal <small>SECURITY TOOL</small></h3>
-            <p>A browser-based log investigator that detects suspicious patterns, maps source activity, and builds evidence-backed reports. Optional AI summaries run through a local helper.</p>
+            <p>An evidence-first log investigation workspace. It parses SSH, web, firewall, sudo, and Windows logs, runs detections mapped to MITRE ATT&amp;CK, links an attacker's steps into storylines, and leaves the verdict to the analyst. Everything runs in the browser.</p>
+            <div class="nums"><div><b>12</b><span>ATT&amp;CK detections</span></div><div><b>7</b><span>log formats</span></div><div><b>0</b><span>bytes uploaded</span></div></div>
             <div class="project-links"><a href="https://x4b4.github.io/signal-log-investigator/">Try Signal</a><a href="https://github.com/x4b4/signal-log-investigator">View source</a></div>
           </div>
         </article>
