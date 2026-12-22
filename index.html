@@ -212,7 +212,9 @@
   .hero-actions { margin-top: 14px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; pointer-events: auto; }
   .hero-actions a { font-size: .86rem; font-weight: 700; padding: 10px 16px; border-radius: 99px; background: rgba(255,255,255,.12); border: 1px solid var(--line); }
   .hero-actions a:first-child { background: #fff; color: #140d38; }
-  .hero-actions a:focus-visible, .cta:focus-visible, .technical summary:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+  .hero-actions a:focus-visible, .cta:focus-visible, .technical summary:focus-visible, .motion-toggle:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+  .motion-toggle { position: absolute; right: 16px; bottom: 12px; z-index: 7; border: 0; border-radius: 999px; padding: 9px 13px; font: 500 .73rem/1.2 var(--sans); cursor: pointer; color: #fff; }
+  .motion-toggle[hidden] { display: none; }
   .section-intro { max-width: 700px; margin: -12px 0 26px; color: var(--soft); }
   main section { scroll-margin-top: 55px; }
   .projects article { scroll-margin-top: 90px; }
@@ -255,7 +257,10 @@
   .box .featured .media { aspect-ratio: 16 / 10; }
   @media(max-width:820px) { .featured, .practice { grid-template-columns: 1fr; } .featured .media { aspect-ratio: 16 / 10; } }
   @media(max-width:560px) {
+    .play { min-height: 700px; }
     .hero { top: 34%; }
+    .hint { bottom: 52px; }
+    .motion-toggle { left: 50%; right: auto; transform: translateX(-50%); bottom: 12px; }
     .hero-note { font-size: .85rem; }
     .hero .status { margin-top: 12px; font-size: .72rem; }
     .hero-actions { margin-top: 10px; }
@@ -305,6 +310,7 @@
     </button>
   </div>
   <div class="hint">drag · throw · tap</div>
+  <button type="button" class="motion-toggle glass" id="motion-toggle" aria-pressed="false" hidden>Animate bubbles</button>
 </header>
 
 <main>
@@ -571,6 +577,10 @@
   const play = document.getElementById('top'), hero = document.getElementById('hero'), host = document.getElementById('bubbles');
   const B = [];
   let W = 0, H = 0, ob = null;
+  const motionToggle = document.getElementById('motion-toggle');
+  let preference = null;
+  try { preference = localStorage.getItem('portfolio-bubble-motion'); } catch (_) {}
+  let motionOn = preference === 'on' || (preference !== 'off' && !reduce);
   const TOP = 66;
   const size = kind => {
     const m = Math.min(W, H), s = W < 600;
@@ -596,7 +606,7 @@
   const add = (el, kind) => {
     const b = { el, kind, r: 0, x: 0, y: 0, vx: 0, vy: 0, sq: 0, st: 9, sa: 0, ph: Math.random() * 6.28, drag: null, gone: false, hov: false, tx: '' };
     setSize(b); Object.assign(b, spot(b.r));
-    const a = Math.random() * 6.28, sp = 16 + Math.random() * 18; b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp;
+    const a = Math.random() * 6.28, sp = 24 + Math.random() * 18; b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp;
     B.push(b); return b;
   };
   measure();
@@ -634,7 +644,10 @@
       const sp = Math.hypot(b.vx, b.vy);
       if (sp > 420) { b.vx *= 420 / sp; b.vy *= 420 / sp; }
       else if (sp > 50) { const d = Math.exp(-.9 * dt); b.vx *= d; b.vy *= d; }
-      else if (sp < 12 && sp > 0) { b.vx *= 1 + dt; b.vy *= 1 + dt; }
+      else if (sp < 20) {
+        if (sp < .01) { b.vx = Math.cos(b.ph) * 20; b.vy = Math.sin(b.ph) * 20; }
+        else { b.vx *= 1 + dt; b.vy *= 1 + dt; }
+      }
       b.x += b.vx * dt; b.y += b.vy * dt;
       if (b.x < b.r) { b.x = b.r; squash(b, Math.abs(b.vx) / 900, 0); b.vx = Math.abs(b.vx) * .85; }
       else if (b.x > W - b.r) { b.x = W - b.r; squash(b, Math.abs(b.vx) / 900, 0); b.vx = -Math.abs(b.vx) * .85; }
@@ -694,15 +707,42 @@
     for (const b of B) if (!b.gone) render(b);
     raf = requestAnimationFrame(loop);
   };
-  if (reduce) B.forEach(render);
-  else new IntersectionObserver(([e]) => {
-    if (e.isIntersecting && !raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
-    else if (!e.isIntersecting) { cancelAnimationFrame(raf); raf = 0; }
-  }).observe(play);
+  // Honor the OS preference on first visit; let visitors explicitly enable animation.
+  // Resume after Safari/tab restoration or visibility changes rather than relying
+  // exclusively on IntersectionObserver to start the animation.
+  const syncMotion = () => {
+    const r = play.getBoundingClientRect();
+    const visible = r.bottom > 0 && r.top < window.innerHeight && r.width > 0 && r.height > 0;
+    const shouldRun = motionOn && !document.hidden && visible;
+    if (shouldRun && !raf) {
+      last = performance.now(); acc = 0;
+      raf = requestAnimationFrame(loop);
+    } else if (!shouldRun && raf) {
+      cancelAnimationFrame(raf); raf = 0; acc = 0;
+    }
+  };
+  const updateMotionButton = () => {
+    motionToggle.textContent = motionOn ? 'Pause bubbles' : 'Animate bubbles';
+    motionToggle.setAttribute('aria-pressed', String(motionOn));
+  };
+  motionToggle.hidden = false;
+  updateMotionButton();
+  motionToggle.addEventListener('click', () => {
+    motionOn = !motionOn;
+    try { localStorage.setItem('portfolio-bubble-motion', motionOn ? 'on' : 'off'); } catch (_) {}
+    updateMotionButton(); B.forEach(render); syncMotion();
+  });
+  if ('IntersectionObserver' in window) new IntersectionObserver(syncMotion).observe(play);
+  document.addEventListener('visibilitychange', syncMotion);
+  window.addEventListener('pageshow', syncMotion);
+  window.addEventListener('scroll', syncMotion, { passive: true });
+  window.addEventListener('resize', syncMotion, { passive: true });
+  B.forEach(render);
+  syncMotion();
   // Re-measure whenever the header changes size. If it had no real size before
   // (page opened in a hidden or background tab), spread the bubbles out afresh.
   let laidOut = W > 200 && H > 200;
-  new ResizeObserver(() => {
+  const bubbleLayout = new ResizeObserver(() => {
     const wasLaidOut = laidOut;
     measure(); laidOut = W > 200 && H > 200;
     if (!laidOut) return;
@@ -712,7 +752,10 @@
       b.x = Math.min(Math.max(b.r, b.x), W - b.r); b.y = Math.min(Math.max(TOP + b.r, b.y), H - b.r);
       b.tx = ''; render(b);
     });
-  }).observe(play);
+    syncMotion();
+  });
+  bubbleLayout.observe(play);
+  bubbleLayout.observe(hero);
 
   B.forEach(b => {
     const el = b.el;
@@ -730,7 +773,7 @@
       const r = play.getBoundingClientRect();
       b.drag.tx = Math.min(Math.max(b.r, e.clientX - r.left - b.drag.ox), W - b.r);
       b.drag.ty = Math.min(Math.max(TOP + b.r, e.clientY - r.top - b.drag.oy), H - b.r);
-      if (reduce) { b.x = b.drag.tx; b.y = b.drag.ty; render(b); }
+      if (!motionOn) { b.x = b.drag.tx; b.y = b.drag.ty; render(b); }
     });
     const end = e => {
       if (!b.drag) return;
@@ -748,7 +791,7 @@
     const fx = (cls, x, y, s, frames, dur) => { const n = document.createElement('div'); n.className = 'fx ' + cls; Object.assign(n.style, { left: x + 'px', top: y + 'px', width: s + 'px', height: s + 'px' }); host.appendChild(n); n.animate(frames, { duration: dur, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => n.remove(); };
     fx('ring', b.x - b.r, b.y - b.r, b.r * 2, [{ transform: 'scale(1)', opacity: .9 }, { transform: 'scale(1.8)', opacity: 0 }], 420);
     for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + Math.random() * .5, dd = b.r + 16 + Math.random() * 22; fx('drop', b.x - 3, b.y - 3, 6, [{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * dd}px,${Math.sin(a) * dd + 10}px) scale(.3)`, opacity: 0 }], 520); }
-    setTimeout(() => { b.el.classList.remove('popping'); b.r = size('deco'); setSize(b, true); b.x = b.r + Math.random() * (W - 2 * b.r); b.y = H + b.r; b.vx = (Math.random() - .5) * 30; b.vy = -(80 + Math.random() * 50); b.tx = ''; b.gone = false; }, 2400 + Math.random() * 1800);
+    setTimeout(() => { b.el.classList.remove('popping'); b.r = size('deco'); setSize(b, true); b.x = b.r + Math.random() * (W - 2 * b.r); b.y = H + b.r; b.vx = (Math.random() - .5) * 30; b.vy = -(80 + Math.random() * 50); b.tx = ''; b.gone = false; if (!motionOn) { Object.assign(b, spot(b.r)); render(b); } }, 2400 + Math.random() * 1800);
   }
 
   /* ---------- Bubble → sheet morph ---------- */
