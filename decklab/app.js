@@ -237,6 +237,15 @@
     current = location.hash; clicked = false;
   }
 
+  /* ---- back to top, and "/" to search ---- */
+  const topBtn = document.getElementById('top');
+  addEventListener('scroll', () => { topBtn.hidden = scrollY < 900; }, { passive: true });
+  topBtn.onclick = () => { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); view.focus({ preventScroll: true }); };
+  addEventListener('keydown', e => {
+    if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input,select,textarea')) return;
+    const box = $('input[type=search]'); if (box) { e.preventDefault(); box.focus(); box.select(); }
+  });
+
   (async () => {
     try {
       const [c, k] = await Promise.all([json('data/cards.json'), json('data/decks.json')]);
