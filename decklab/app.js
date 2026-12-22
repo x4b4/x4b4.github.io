@@ -150,11 +150,34 @@
   }
 
   /* ---- home and market ---- */
-  async function news() {
-    set('<p class="caption">Loading news…</p>'); const here = location.hash;
-    try { const { news } = await home(); if (here !== location.hash) return;
-      set(`<div class="news-grid">${news.map(([title, url, summary, image, day]) => `<a class="news-tile" href="${esc(url)}" target="_blank" rel="noopener"><div class="news-art">${image ? `<img src="${esc(image)}" alt="" loading="lazy" decoding="async">` : ''}</div><div class="news-copy"><span class="news-meta">YGOrganization${day ? ' · ' + date(day) : ''}</span><h3>${esc(title)}</h3><p>${esc(summary)}</p><span class="news-read">Read article ↗</span></div></a>`).join('')}</div>`);
-    } catch (_) { set('<p class="caption">News could not be loaded. Reload the page to try again.</p>'); }
+  const newsTiles = list => `<div class="news-grid">${list.map(([title, url, summary, image, day]) => `<a class="news-tile" href="${esc(url)}" target="_blank" rel="noopener"><div class="news-art">${image ? `<img src="${esc(image)}" alt="" loading="lazy" decoding="async">` : ''}</div><div class="news-copy"><span class="news-meta">YGOrganization${day ? ' · ' + date(day) : ''}</span><h3>${esc(title)}</h3><p>${esc(summary)}</p><span class="news-read">Read article ↗</span></div></a>`).join('')}</div>`;
+  const heading = (title, route, more, q) => `<div class="home-head"><h2>${title}</h2><a href="#${route}"${q == null ? '' : ` data-find="${esc(q)}"`}>${more} →</a></div>`;
+  const byEvent = ds => { const m = new Map(); for (const d of ds) { if (!m.has(d.event)) m.set(d.event, []); m.get(d.event).push(d); } return [...m].sort((a, b) => S.events[b[0]].date.localeCompare(S.events[a[0]].date) || b[1].length - a[1].length || S.events[b[0]].name.localeCompare(S.events[a[0]].name)); };
+  function findAll(text) {
+    const q = L.normalize(text), seen = popular('TCG').seen;
+    const cs = S.cards.filter(c => c.norm.includes(q)).sort((a, b) => (b.norm === q) - (a.norm === q) || (seen.get(b.id) || 0) - (seen.get(a.id) || 0) || a.name.localeCompare(b.name));
+    const ts = grouped(S.decks.filter(d => L.normalize(d.archetype).includes(q))), es = byEvent(S.decks.filter(d => d.search.includes(q)));
+    return (cs.length ? heading('Cards', 'cards', 'See all matching cards', text) + `<div class="ygo-grid">${cs.slice(0, 8).map(c => item(c.id, 'TCG', '')).join('')}</div>` : '')
+      + (ts.length ? `<div class="home-head"><h2>Deck types</h2></div>${typeTiles(ts.slice(0, 4))}` : '')
+      + (es.length ? heading('Tournaments', 'events', `See ${count(es.length, 'tournament')}`, text) + `<div class="tiles">${es.slice(0, 4).map(([i, ds]) => eventTile(i, ds)).join('')}</div>` : '')
+      || '<p class="caption">Nothing matches. Try part of a card, deck, player or tournament name.</p>';
+  }
+  function news() {
+    set(`<section class="home-find"><h1>What do you want to look up?</h1><input type="search" id="find" aria-label="Search cards, decks, players and tournaments" placeholder="Card, deck, player or tournament" value="${esc(S.ui.find || '')}" maxlength="128" autocomplete="off"></section><div id="out"></div>`);
+    const since = new Date(new Date(S.latest + 'T12:00:00Z') - 30 * 864e5).toISOString().slice(0, 10), tcg = S.decks.filter(d => ev(d).format === 'TCG');
+    const overview = heading('Latest tournaments', 'events', 'All tournaments') + `<div class="tiles">${byEvent(tcg).slice(0, 4).map(([i, ds]) => eventTile(i, ds)).join('')}</div>`
+      + heading('Most played decks this month', 'types', 'All deck types') + typeTiles(grouped(tcg.filter(d => ev(d).date >= since)).slice(0, 4))
+      + '<div class="home-head"><h2>Card news</h2></div><div id="news"><p class="caption">Loading news…</p></div>';
+    const fill = () => { const box = $('#news'); if (box) box.innerHTML = newsTiles(S.home.news); };
+    const draw = () => {
+      if (L.normalize(S.ui.find)) { $('#out').innerHTML = findAll(S.ui.find); return; }
+      $('#out').innerHTML = overview;
+      if (S.home) fill(); else home().then(h => { S.home = h; fill(); }).catch(() => { const box = $('#news'); if (box) box.innerHTML = '<p class="caption">News could not be loaded. Reload the page to try again.</p>'; });
+    };
+    $('#find').oninput = e => { S.ui.find = e.target.value; draw(); };
+    // "See all" carries the search over to the full page.
+    $('#out').onclick = e => { const a = e.target.closest('[data-find]'); if (!a) return; const st = S.ui[a.hash.slice(1)]; st.q = a.dataset.find; st.page = 0; delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
+    draw();
   }
   async function market() {
     const here = location.hash; if (!S.home) set('<p class="caption">Loading rankings…</p>');

@@ -33,6 +33,10 @@ main{padding:22px 0 50px;min-height:75vh}
 .news-copy{padding:20px;flex:1;display:flex;flex-direction:column}.news-meta{color:#8bacca;font-size:.78rem}
 .news-copy h3{font:700 1.16rem/1.4 Outfit,sans-serif;margin:12px 0}.news-copy p{color:#a7b8cc;font-size:.88rem;line-height:1.6;overflow-wrap:anywhere}
 .news-read{color:#87bdff;font-size:.85rem;font-weight:700;margin-top:auto;padding-top:12px}
+/* home */
+.home-find{text-align:center;padding:26px 0 8px}.home-find h1{font:800 clamp(1.7rem,3.4vw,2.7rem)/1.2 Sora,sans-serif;letter-spacing:-.05em;margin-bottom:18px}
+.home-find input{width:min(720px,100%);height:56px;padding:0 20px;background:#16263b;border:1px solid #4a678a;border-radius:14px;font-size:1.08rem}.home-find input::placeholder{color:#8fa6c1}.home-find input:focus{outline:none;border-color:#69b7ff;box-shadow:0 0 0 3px rgba(67,153,242,.28)}
+.home-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:34px 0 14px}.home-head h2{font:700 1.3rem Outfit,sans-serif}.home-head a{flex:none;font-weight:600;font-size:.92rem;text-decoration:none}.home-head a:hover{text-decoration:underline}
 /* artwork tiles */
 .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
 .tile{display:flex;align-items:flex-end;min-height:178px;padding:18px;border:1px solid #354966;border-radius:13px;color:#fff;text-decoration:none;overflow:hidden;background:#192d46 center 35%/cover no-repeat;background-image:linear-gradient(0deg,rgba(8,17,31,.96),rgba(12,23,42,.62) 55%,rgba(12,23,42,.2)),var(--art,none);background-position:center,center 35%;transition:transform .16s,border-color .16s}
