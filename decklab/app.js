@@ -8,7 +8,8 @@
   const FORMATS = ['TCG', 'OCG', 'Genesys'], IMG = 'https://images.ygoprodeck.com/images/';
   const S = { cards: [], byId: new Map(), aliases: {}, decks: [], events: [], latest: '',
     ui: { cards: { fmt: 'TCG', q: '' }, types: { fmt: 'TCG', q: '', page: 0 }, events: { fmt: 'TCG', q: '', page: 0 }, band: 0 } };
-  const json = async url => { const r = await fetch(url); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
+  const version = new URL(document.currentScript.src).search; // set by source/stamp.py
+  const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
   let textJob; const texts = () => textJob ||= json('data/text.json').catch(e => { textJob = null; throw e; });
   let homeJob; const home = () => homeJob ||= json('data/home.json').catch(e => { homeJob = null; throw e; });
   const $ = s => view.querySelector(s), set = html => { view.innerHTML = html; };

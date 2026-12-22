@@ -13,8 +13,9 @@ Tournament results, deck types, card search and TCGplayer sales rankings for TCG
 ```sh
 python decklab/source/build_data.py /path/to/YugiohAI decklab/data
 python decklab/source/parity.py /path/to/YugiohAI
+python decklab/source/stamp.py
 ```
 
-Both scripts need the app's requirements, and `parity.py` also needs Node. It checks `engine.js` against the original Python.
+Run `stamp.py` after any change here, so browsers don't mix old and new files. The other two scripts need the app's requirements, and `parity.py` also needs Node. It checks `engine.js` against the original Python.
 
 Card data, images and deck lists come from YGOPRODeck, news from YGOrganization, and sales rankings from TCGplayer. Unofficial fan project, not affiliated with Konami.
