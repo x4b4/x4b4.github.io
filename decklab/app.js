@@ -65,7 +65,8 @@
     return statusBadge('b' + n, `${['Banned', 'Limited', 'Semi-Limited', 'Unlimited'][n]} in ${fmt}`, n || '⊘');
   }
   const item = (id, fmt, mark, label = '', image = id) => `<a class="ygo-item" href="#card/${id}" data-card="${id}" data-img="${image}"><span class="ygo-art"><img src="${IMG}cards_small/${image}.jpg" alt="" width="168" height="246" loading="lazy" decoding="async">${badge(S.byId.get(id), fmt)}${mark}</span><span class="ygo-name">${esc(nameOf(id))}${label}</span></a>`;
-  const deckGrid = (m, fmt, images) => `<div class="ygo-grid">${[...m].map(([id, n]) => item(id, fmt, `<span class="ygo-qty">${n}x</span>`, '', images?.get(id))).join('')}</div>`;
+  const shareLabel = share => share == null ? '' : `<span class="usage-label">${share < 1 ? Math.min(99, Math.round(share * 100)) : 100}%</span>`;
+  const deckGrid = (m, fmt, images, shares) => `<div class="ygo-grid">${[...m].map(([id, n]) => item(id, fmt, `<span class="ygo-qty">${n}x</span>`, shareLabel(shares?.get(id)), images?.get(id))).join('')}</div>`;
 
   const editGrid = (m, fmt, images, section, total) => `<div class="ygo-grid">${[...m].map(([id, n]) => `<div>${item(id, fmt, '', '', images.get(id))}<div class="copies"><button data-edit="${section}-${id}-less" aria-label="Remove one ${esc(nameOf(id))}">−</button><b>${n}</b><button data-edit="${section}-${id}-more" aria-label="Add one ${esc(nameOf(id))}"${total(id) >= 3 ? ' disabled' : ''}>+</button></div></div>`).join('')}</div>`;
 
@@ -369,8 +370,11 @@
     if (!ds.length) return missing('Deck type not found', 'types', 'Deck Types');
     const cap = id => { const c = S.byId.get(id), n = statusValue(c, fmt); if (fmt === 'Genesys') return !c || n == null || /Link|Pendulum|Token/.test(c.type) ? 0 : 3; return n ?? 3; };
     const s = L.sampleDeck(ds, cap, nameOf), title = esc(name) + (fmt === 'TCG' ? '' : ' · ' + fmt), state = { page: 0 };
-    const sec = (label, m) => m.size ? `<div class="sample-section"><div class="sample-label">${label}<span>${L.size(m)} cards</span></div>${deckGrid(m, fmt)}</div>` : '';
-    set(`<a class="btn back" href="#types">← Decks</a>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><p class="caption" style="margin:-12px 0 20px">Common cards across ${count(s.lists, 'list')}</p>${sec('Main Deck', s.main)}${sec('Extra Deck', s.extra)}</section>` : `<h2 class="sub">${title}</h2>`}<h3 class="sub">Tournament decks</h3><div id="out"></div>`);
+    const use = L.cardShares(ds, s, cap, nameOf), ydk = s ? L.formatYdk([[...s.main].flat(), [...s.extra].flat(), []], S.byId, S.aliases).text : null;
+    const sec = (label, m, key) => m.size ? `<div class="sample-section"><div class="sample-label">${label}<span>${L.size(m)} cards</span></div>${deckGrid(m, fmt, null, use?.shares[key])}</div>` : '';
+    const more = (label, cards) => cards?.length ? `<div class="sample-section"><div class="sample-label">${label}</div>${deckGrid(cards.map(c => [c.id, c.typical]), fmt, null, new Map(cards.map(c => [c.id, c.usage])))}</div>` : '';
+    set(`<a class="btn back" href="#types">← Decks</a>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><div class="sample-bar"><p class="caption">${use ? `% of ${s.lists} lists that play each card` : `Common cards across ${count(s.lists, 'list')}`}</p>${ydk ? '<button class="btn" id="edit-copy">Edit a copy</button>' : ''}</div>${sec('Main Deck', s.main, 'main')}${sec('Extra Deck', s.extra, 'extra')}${more('Also played', use?.others)}${more('Side Deck picks', use?.side)}</section>` : `<h2 class="sub">${title}</h2>`}<h3 class="sub">Tournament decks</h3><div id="out"></div>`);
+    if (ydk) $('#edit-copy').onclick = () => editCopy(ydk, fmt);
     const draw = () => { $('#out').innerHTML = `<div class="tiles">${ds.slice(state.page * 12, state.page * 12 + 12).map(d => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.player || 'Unknown player')}</b>${esc(d.placement || '')}${d.placement ? ' · ' : ''}${esc(ev(d).name)}<br>${date(ev(d).date)}</span></a>`).join('')}</div>` + pager(state, ds.length, 12); step($('#out'), state, draw); }; draw();
   }
   function downloadYdk(text, filename) {
