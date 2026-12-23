@@ -376,5 +376,11 @@
       .filter(c => c.share >= .4 && allowed(c.id))
       .sort((a, b) => b.share - a.share || (seen.get(a.id) || 0) - (seen.get(b.id) || 0) || a.id - b.id).slice(0, limit);
   }
-  return { readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
+  /** Copies of each card kind, as [kind, copies]. Cards missing from the catalog are left out. */
+  function typeMix(section, cards) {
+    const n = { monster: 0, spell: 0, trap: 0 };
+    for (const [id, copies] of section) { const t = cards.get(id)?.type; if (t) n[/Spell/.test(t) ? 'spell' : /Trap/.test(t) ? 'trap' : 'monster'] += copies; }
+    return Object.entries(n).filter(kind => kind[1]);
+  }
+  return { typeMix, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
 });
