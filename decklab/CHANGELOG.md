@@ -1,5 +1,10 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: daily TCGplayer Market prices
+
+- Show exact per-product and per-edition market prices from a dated TCGCSV snapshot first, with separate historical bestseller rank and report average. Card detail shows matching products in ranked sets, their set number, rarity, edition and TCGplayer link. Missing or stale quotes are explicit; no historical price is substituted.
+- Add a once-daily operator cache exporter with exact matching, small generated price data, and offline/browser regressions.
+
 ## December 23, 2026: remove closed overlay from Safari edge sampling
 
 - Closed project sheets and image dialogs no longer create a fixed renderer, which reduces the chance of Safari retaining the dark toolbar tint after tapping a bubble. Open/close animation and touch safeguards stay intact.

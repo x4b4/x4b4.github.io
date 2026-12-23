@@ -3,6 +3,8 @@ Run with Python Playwright and Chromium; DECKLAB_CHROMIUM optionally selects exe
 Real local JSON is used; external artwork and fonts are stubbed.
 """
 import functools
+from datetime import datetime, timedelta
+import unicodedata
 import json
 import os
 from pathlib import Path
@@ -13,6 +15,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = json.loads((ROOT / "decklab/data/cards.json").read_text())["cards"]
 REPORT = json.loads((ROOT / "decklab/data/home.json").read_text())["market"]
+SNAPSHOT = json.loads((ROOT / "decklab/data/market_prices.json").read_text())
 CARD_BY_ID = {row[0]: row for row in CATALOG}
 FAKE_ART = '<svg xmlns="http://www.w3.org/2000/svg" width="168" height="246"><rect width="168" height="246" fill="#293a50"/></svg>'
 
@@ -35,6 +38,16 @@ def usd(value):
     return "$" + f"{value:,.2f}"
 
 
+def exact_rows(full, set_name):
+    def norm(x):
+        return " ".join(unicodedata.normalize("NFC", x).split()).casefold()
+    return [r for r in SNAPSHOT["rows"] if norm(r["product_name"]) == norm(full) and norm(r["set_name"]) == norm(set_name)]
+
+
+def maybe_usd(value):
+    return usd(value) if value is not None else "Unavailable"
+
+
 def read_price(locator):
     return locator.inner_text().strip().splitlines()[-1]
 
@@ -47,6 +60,9 @@ def check_market(page, url, mobile=False):
     page.goto(url + "#market")
     page.locator(".sales .sale").first.wait_for()
     assert REPORT["period"] in page.locator("#view").inner_text()
+    assert "TCGplayer via TCGCSV" in page.locator(".market-snapshot").inner_text()
+    assert "daily snapshot, not live" in page.locator(".market-snapshot").inner_text()
+    assert "Price bands use the report's average sale" in page.locator(".historical-caption").inner_text()
     bands = page.locator("[data-band]")
     candidates = []
     for i, band in enumerate(REPORT["bands"]):
@@ -60,28 +76,37 @@ def check_market(page, url, mobile=False):
         for j, (_, full, set_name, amount) in enumerate(band["cards"]):
             row = page.locator(".sale").nth(j)
             assert set_name in row.inner_text()
-            assert "Avg. sale" in row.locator(".sale-price").inner_text()
-            assert read_price(row.locator(".sale-price")) == usd(amount)
+            assert row.locator(".historical-price").inner_text() == "Report avg. " + usd(amount)
+            quotes = exact_rows(full, set_name)
+            current = row.locator(".sale-price .market-value").all()
+            if quotes:
+                assert [read_price(x) for x in current] == [maybe_usd(r["market_price"]) for r in quotes]
+                links = page.locator(".sales li").nth(j).locator(".sale-live")
+                assert {x.get_attribute("href") for x in links.all()} == {r["url"] for r in quotes}
+                assert all("Market price" in x.inner_text() for x in current)
+            else:
+                assert "Unavailable" in row.locator(".sale-price").inner_text()
             cid = row.get_attribute("data-card")
             if cid and CARD_BY_ID[int(cid)][8] and CARD_BY_ID[int(cid)][8] != amount:
-                candidates.append((i, j, int(cid), amount, set_name))
+                candidates.append((i, j, int(cid), amount, set_name, full))
         fits(page, "Market")
     assert candidates, "A different report versus catalog price is needed"
     first = next((r for r in candidates if sum(x[2] == r[2] for x in candidates) > 1), candidates[0])
     same_card = [r for r in candidates if r[2] == first[2]]
-    for i, j, cid, price, set_name in same_card:
+    for i, j, cid, price, set_name, full in same_card:
         bands.nth(i).click()
         row = page.locator(".sale").nth(j)
         if not mobile:
             row.hover()
             page.locator("#peek.on").wait_for()
-            assert read_price(page.locator("#peek .card-price")) == usd(price)
+            quotes = exact_rows(full, set_name)
+            assert [read_price(x) for x in page.locator("#peek .market-value").all()] == [maybe_usd(r["market_price"]) for r in quotes]
             info = page.locator("#peek .peek-sale-context").inner_text()
-            assert set_name in info and REPORT["period"] in info
-            assert "Average sale (USD)" in page.locator("#peek").inner_text()
+            assert set_name in info and REPORT["period"] in info and "Historical avg. sale: " + usd(price) in info
+            assert "Market price" in page.locator("#peek").inner_text()
         else:
             assert page.locator("#peek").is_hidden()
-    i, j, cid, price, set_name = first
+    i, j, cid, price, set_name, full = first
     bands.nth(i).click()
     page.locator(".sale").nth(j).click()
     page.locator(".card-page").wait_for()
@@ -90,8 +115,24 @@ def check_market(page, url, mobile=False):
     detail = page.locator(".detail-price").inner_text()
     assert "Catalog estimate (USD)" in detail and usd(generic) in detail
     assert REPORT["period"] in page.locator("#market-card-sales").inner_text()
-    for _, _, _, amount, set_name in same_card:
+    for _, _, _, amount, set_name, _ in same_card:
         assert page.locator("#market-card-sales li").filter(has_text=set_name).filter(has_text=usd(amount)).count() > 0
+    page.locator("#market-card-current").wait_for(state="visible")
+    for quote in [r for r in SNAPSHOT["rows"] if r["card_id"] == cid]:
+        product = page.locator("#market-card-current li").filter(has_text=quote["product_name"]).filter(has_text=quote["number"])
+        assert product.filter(has_text=maybe_usd(quote["market_price"])).count() > 0
+    # Verify a concrete user-reported card has independent rarities; amounts may update daily.
+    rabbit = next((c for c in CATALOG if c[1] == "Funny Dark Rabbit"), None)
+    if rabbit:
+        rabbit_quotes = [r for r in SNAPSHOT["rows"] if r["card_id"] == rabbit[0] and r["number"] == "MAMS-EN039"]
+        if rabbit_quotes:
+            page.goto(url + f"#card/{rabbit[0]}")
+            page.locator("#market-card-current").wait_for(state="visible")
+            for r in rabbit_quotes:
+                row = page.locator(f'#market-card-current li[data-product-id="{r["product_id"]}"]')
+                assert r["rarity"] in row.inner_text()
+                assert maybe_usd(r["market_price"]) in row.inner_text()
+                assert row.locator("a").get_attribute("href") == r["url"]
     print(f"Verified {len(same_card)} separate market values versus catalog for card {cid} ({'phone' if mobile else 'desktop'})")
 
 
@@ -143,11 +184,22 @@ def main():
                 )
                 context.route("**/*", offline_assets)
                 page = context.new_page()
+                page.clock.set_fixed_time(datetime.fromisoformat(SNAPSHOT["updated_at"]) + timedelta(hours=6))
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
                 check_market(page, url, mobile)
                 smoke_screens(page, url)
                 context.close()
+            stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+            stale.route("**/*", offline_assets)
+            page = stale.new_page()
+            page.clock.set_fixed_time(datetime.fromisoformat(SNAPSHOT["updated_at"]) + timedelta(hours=72))
+            page.goto(url + "#market")
+            page.locator(".sales .sale").first.wait_for()
+            assert "stale, check TCGplayer" in page.locator(".market-snapshot").inner_text()
+            assert "Cached price (stale)" in page.locator(".sale-price").first.inner_text()
+            assert "Report avg." in page.locator(".historical-price").first.inner_text()
+            stale.close()
             browser.close()
         assert not errors, errors
         print("All route, market, mobile and keyboard checks passed; no console errors.")
