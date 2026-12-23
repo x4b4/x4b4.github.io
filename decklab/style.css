@@ -294,3 +294,12 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 .hand-odds{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 14px;padding:8px 0;border-top:1px solid #355473}
 .hand-odds .field{flex:1 1 220px;min-width:0;max-width:420px}.hand-odds .caption{padding:0 0 10px;overflow-wrap:anywhere}
 @media(max-width:650px){.hand-odds .field{flex-basis:100%;max-width:none}.hand-odds .caption{padding:0}}
+
+/* Optional monster search refinements, kept out of the default results. */
+.monster-filters{margin:-12px 0 18px}
+.monster-filters[hidden]{display:none}
+.monster-filters .monster-filter-fields{margin:0;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.monster-filter-fields .field{flex:1 1 155px}
+.monster-filter-fields .btn{min-height:44px}
+#monster-filter-count{font-weight:500;color:#8eb7de}
+@media(max-width:650px){.monster-filters{margin:-8px 0 14px}.monster-filter-fields .field{flex-basis:calc(50% - 10px)}}

@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: monster search filters
+
+- Cards can now narrow results by Attribute, monster type and Level, Rank or Link rating. The optional filters stay collapsed by default and work with the existing format, search, type and sort controls. Switching to spells or traps clears monster-only filters.
+
 ## December 23, 2026: download your own deck
 
 - Check your deck can save a complete recognized list as a .ydk. Numeric imports retain original artwork IDs and copy order, while named imports use canonical IDs. Invalid or incomplete lists cannot be downloaded.

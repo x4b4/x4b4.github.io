@@ -7,6 +7,14 @@
   'use strict';
   const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   const normalize = v => String(v ?? '').normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  /** Card search: keep level, Xyz rank and Link rating distinct. */
+  const monsterScale = c => /Monster/.test(c.type) && Number.isInteger(c.level)
+    ? (/Link/i.test(c.type) ? 'Link' : /Xyz/i.test(c.type) ? 'Rank' : 'Level') + ' ' + c.level : '';
+  const matchesMonsterFilters = (c, f) => {
+    if (!f.attribute && !f.race && !f.scale) return true;
+    return /Monster/.test(c.type) && (!f.attribute || c.attribute === f.attribute) &&
+      (!f.race || c.race === f.race) && (!f.scale || monsterScale(c) === f.scale);
+  };
   /* A deck is {main, extra, side}, each a Map of card id -> copies. */
   const size = part => [...part.values()].reduce((a, b) => a + b, 0);
 
@@ -287,5 +295,5 @@
       .slice(0, limit).sort((a, b) => b.share - a.share || b.extra - a.extra || a.id - b.id);
     return { using, cards };
   }
-  return { playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
+  return { monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
 });
