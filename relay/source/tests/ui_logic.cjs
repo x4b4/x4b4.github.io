@@ -362,6 +362,9 @@ async function run(){
  await selectReview('HD-2403');await rv.analyze.click();
  await selectReview('HD-2402');await rv.analyze.click();
  await selectReview('HD-2401');await rv.analyze.click();
+ reviews.context.changeFilter('pending');
+ assert.deepEqual(rv.tickets.children.map(n=>n.dataset.ticketId),['HD-2402','HD-2401','HD-2403']);
+ assert.equal(rv.ticketId.textContent,'HD-2401','sorting the queue must not change the active plan');
  assert.equal(rd.getElementById('nextReview').hidden,true);
  await approveReview();
  assert.equal(rd.getElementById('nextReview').hidden,false);
@@ -397,6 +400,15 @@ async function run(){
  assert.ok(pe.tickets.children.some(n=>n.dataset.ticketId===risky&&n.textContent.includes('Urgent plan')));
  const ordinary=await addCase('Printer shows a paper jam');
  const approved=await addCase('Laptop is slow');
+ const originalOrder=pe.tickets.children.map(n=>n.dataset.ticketId);
+ priorities.context.changeFilter('pending');
+ assert.deepEqual(pe.tickets.children.map(n=>n.dataset.ticketId),[risky,approved,ordinary],'inferred urgency first, then ordinary cases in their existing order');
+ pe.search.value='printer';await pe.search.fire('input');
+ assert.deepEqual(pe.tickets.children.map(n=>n.dataset.ticketId),[ordinary]);
+ pe.search.value='';await pe.search.fire('input');
+ priorities.context.changeFilter('all');
+ assert.deepEqual(pe.tickets.children.map(n=>n.dataset.ticketId),originalOrder,'All must keep its original order');
+ priorities.context.changeFilter('pending');
  const approval=pd.getElementById('reviewCheck');approval.checked=true;await approval.fire('change');await find(pe.result,'button','Approve it').click();
  await pd.getElementById('nextReview').click();
  assert.equal(pe.ticketId.textContent,risky,'detected urgent plan must outrank newer ordinary pending plan');
