@@ -181,6 +181,14 @@
     }
     return popularity.get(fmt);
   }
+  /** Bars for how often recorded decks matched each month. Nothing when there's too little to compare. */
+  function monthBars(fmt, matches) {
+    const rows = L.useByMonth(S.decks, ev, S.latest, fmt, matches), top = Math.max(...rows.map(r => r.share || 0));
+    if (!top || rows.filter(r => r.share != null).length < 3) return '';
+    const label = r => r.share == null ? '–' : r.used && r.share < .005 ? '<1%' : Math.round(r.share * 100) + '%';
+    const name = r => new Date(r.month + '-15T12:00:00').toLocaleDateString('en-US', { month: 'short' });
+    return `<figure class="by-month"><figcaption class="caption">Share of recorded ${fmt} decks by month</figcaption><ol>${rows.map(r => `<li title="${r.share == null ? 'Too few decks' : `${r.used} of ${count(r.total, 'deck')}`}"><b>${esc(label(r))}</b><i style="height:${Math.round((r.share || 0) / top * 72)}px"></i><span>${name(r)}</span></li>`).join('')}</ol></figure>`;
+  }
   const inPool = (c, fmt) => statusValue(c, fmt) != null;
   const EXTRA = /Fusion|Synchro|XYZ|Link/i, KINDS = { Monsters: c => /Monster/.test(c.type) && !EXTRA.test(c.type), 'Extra Deck': c => /Monster/.test(c.type) && EXTRA.test(c.type), Spells: c => /Spell/.test(c.type), Traps: c => /Trap/.test(c.type) };
   const SORTS = { 'Most played': null, 'Name A–Z': (a, b) => a.name.localeCompare(b.name), 'Price: high to low': (a, b) => (b.price ?? -1) - (a.price ?? -1), 'Price: low to high': (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9) };
@@ -255,7 +263,8 @@
     const c = S.byId.get(+id); if (!c) return missing('Card not found', 'cards', 'Card Search');
     const lv = /Link/.test(c.type) ? 'Link' : /XYZ/.test(c.type) ? 'Rank' : 'Level', stat = v => v == null || v < 0 ? '?' : v;
     const facts = [c.type, c.attribute, c.race, /Monster/.test(c.type) && c.level != null ? `${lv} ${c.level}` : '', /Monster/.test(c.type) ? `ATK ${stat(c.atk)}${lv === 'Link' ? '' : ` / DEF ${stat(c.def)}`}` : ''].filter(Boolean).join(' · ');
-    const using = S.decks.filter(d => d.main.has(c.id) || d.extra.has(c.id) || d.side.has(c.id));
+    const plays = d => d.main.has(c.id) || d.extra.has(c.id) || d.side.has(c.id), using = S.decks.filter(plays);
+    const fmt = FORMATS.reduce((best, f) => (popular(f).seen.get(c.id) || 0) > (popular(best).seen.get(c.id) || 0) ? f : best);
     const returnHash = history.state?.decklabCardReturn;
     const returnRoute = typeof returnHash === 'string' ? returnHash.slice(1).split('/')[0] : '';
     const backLabels = {home:'Home', cards:'Cards', card:'Previous card', types:'Decks', type:'Deck type', deck:'Deck', events:'Events', event:'Event', market:'Market', banlist:'Lists', check:'Your deck'};
@@ -263,10 +272,9 @@
     set(`<a class="btn back" href="${esc(knownReturn ? returnHash : '#cards')}">← ${knownReturn ? backLabels[returnRoute] : 'Cards'}</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614"><div class="detail-price">${priceLabel('Catalog estimate (USD)', c.price != null ? money(c.price) : 'Unavailable')}</div></div>
       <div><h1>${esc(c.name)}</h1><p class="caption">${esc(facts)}</p><p class="card-text" id="t">Loading card text…</p>
       <div class="card-statuses">${FORMATS.map(f => `<div class="card-status">${f} ${badge(c, f, true) || 'Not available'}</div>`).join('')}</div>${/Token|Skill/i.test(c.type) ? '' : `<div class="links"><button class="btn" id="add-to-deck">Add to ${L.isExtra(c.type) ? 'Extra' : 'Main'} Deck</button><button class="btn" id="add-to-side">Add to Side Deck</button><a class="btn" href="#check" id="open-my-deck">Deck builder →</a></div><p class="caption" id="card-deck-note" role="status"></p>`}</div></div>
-      <section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><div id="partners"></div><h2 class="sub">Played in</h2>${using.length ? `<p class="caption usage-summary">${FORMATS.map(f => { const p = popular(f), n = p.seen.get(c.id); return n ? `${f} ${Math.round(n / p.total * 100) || 'under 1'}% (${count(n, 'deck')})` : ''; }).filter(Boolean).join(' · ')}</p>` : ''}<div id="out"></div>`);
+      <section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><div id="partners"></div><h2 class="sub">Played in</h2>${using.length ? `<p class="caption usage-summary">${FORMATS.map(f => { const p = popular(f), n = p.seen.get(c.id); return n ? `${f} ${Math.round(n / p.total * 100) || 'under 1'}% (${count(n, 'deck')})` : ''; }).filter(Boolean).join(' · ')}</p>${monthBars(fmt, plays)}` : ''}<div id="out"></div>`);
     if ($('#add-to-deck')) bindCardDeck(c);
     const state = { page: 0 }, groups = grouped(using), draw = () => { $('#out').innerHTML = groups.length ? typeTiles(groups.slice(state.page * 12, state.page * 12 + 12)) + pager(state, groups.length, 12) : '<p class="caption">No tournament decks use this card.</p>'; step($('#out'), state, draw); }; draw();
-    const fmt = FORMATS.reduce((best, f) => (popular(f).seen.get(c.id) || 0) > (popular(best).seen.get(c.id) || 0) ? f : best);
     const partners = L.playedWith(c.id, S.decks.filter(d => ev(d).format === fmt));
     if (partners.cards.length) $('#partners').innerHTML = `<h2 class="sub">Often played with</h2><p class="caption usage-summary">In ${count(partners.using, `${fmt} deck`)} with this card</p><div class="ygo-grid">${partners.cards.map(p => item(p.id, fmt, '', `<span class="usage-label">${Math.round(p.share * 100)}%</span>`)).join('')}</div>`;
     if (knownReturn) $('.back').onclick = e => {
@@ -417,7 +425,7 @@
     const use = L.cardShares(ds, s, cap, nameOf), ydk = s ? L.formatYdk([[...s.main].flat(), [...s.extra].flat(), []], S.byId, S.aliases).text : null;
     const sec = (label, m, key) => m.size ? `<div class="sample-section"><div class="sample-label">${label}<span>${L.size(m)} cards</span></div>${key === 'main' ? mixBar(m) : ''}${deckGrid(m, fmt, null, use?.shares[key])}</div>` : '';
     const more = (label, cards) => cards?.length ? `<div class="sample-section"><div class="sample-label">${label}</div>${deckGrid(cards.map(c => [c.id, c.typical]), fmt, null, new Map(cards.map(c => [c.id, c.usage])))}</div>` : '';
-    set(`<a class="btn back" href="#types">← Decks</a>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><div class="sample-bar"><p class="caption">${use ? `% of ${s.lists} lists that play each card` : `Common cards across ${count(s.lists, 'list')}`}</p>${ydk ? '<button class="btn" id="edit-copy">Edit a copy</button>' : ''}</div>${sec('Main Deck', s.main, 'main')}${sec('Extra Deck', s.extra, 'extra')}${more('Also played', use?.others)}${more('Side Deck picks', use?.side)}</section>` : `<h2 class="sub">${title}</h2>`}<h3 class="sub">Tournament decks</h3><div id="out"></div>`);
+    set(`<a class="btn back" href="#types">← Decks</a>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><div class="sample-bar"><p class="caption">${use ? `% of ${s.lists} lists that play each card` : `Common cards across ${count(s.lists, 'list')}`}</p>${ydk ? '<button class="btn" id="edit-copy">Edit a copy</button>' : ''}</div>${sec('Main Deck', s.main, 'main')}${sec('Extra Deck', s.extra, 'extra')}${more('Also played', use?.others)}${more('Side Deck picks', use?.side)}</section>` : `<h2 class="sub">${title}</h2>`}${monthBars(fmt, d => d.archetype === name)}<h3 class="sub">Tournament decks</h3><div id="out"></div>`);
     if (ydk) $('#edit-copy').onclick = () => editCopy(ydk, fmt);
     const draw = () => { $('#out').innerHTML = `<div class="tiles">${ds.slice(state.page * 12, state.page * 12 + 12).map(d => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.player || 'Unknown player')}</b>${esc(d.placement || '')}${d.placement ? ' · ' : ''}${esc(ev(d).name)}<br>${date(ev(d).date)}</span></a>`).join('')}</div>` + pager(state, ds.length, 12); step($('#out'), state, draw); }; draw();
   }

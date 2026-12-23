@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: rising or falling
+
+- Card and deck type pages show the share of decks each month, for the last six months.
+
 ## December 23, 2026: find cards by ID
 
 - Search by a printed card passcode or artwork ID on Home, Cards, Lists and when adding a card. Names still work.

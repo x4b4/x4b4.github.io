@@ -179,6 +179,20 @@
       rising: rows.filter(r => r.change > 1e-9).sort((a,b) => b.change - a.change || ties(a,b)).slice(0,5),
       falling: rows.filter(r => r.change < -1e-9).sort((a,b) => a.change - b.change || ties(a,b)).slice(0,5) };
   }
+  /** Share of a format's recorded decks that match, for each of the last months. Too few decks to say: null. */
+  function useByMonth(decks, eventOf, latest, format, matches, months = 6) {
+    const [year, month] = String(latest).split('-').map(Number), rows = new Map();
+    if (!year || !month) return [];
+    for (let i = months - 1; i >= 0; i--) {
+      const at = new Date(Date.UTC(year, month - 1 - i, 1)).toISOString().slice(0, 7);
+      rows.set(at, { month: at, used: 0, total: 0 });
+    }
+    for (const d of decks) {
+      const event = eventOf(d), row = event.format === format && event.date <= latest && rows.get(event.date.slice(0, 7));
+      if (row) { row.total++; if (matches(d)) row.used++; }
+    }
+    return [...rows.values()].map(r => ({ ...r, share: r.total < 10 ? null : r.used / r.total }));
+  }
   /** Banlist order comes from the provider's actual type, never the card name. */
   function listTypeRank(type) {
     const t = String(type || '');
@@ -414,5 +428,5 @@
     for (const [id, copies] of section) { const t = cards.get(id)?.type; if (t) n[/Spell/.test(t) ? 'spell' : /Trap/.test(t) ? 'trap' : 'monster'] += copies; }
     return Object.entries(n).filter(kind => kind[1]);
   }
-  return { cardNameMatcher, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
+  return { cardNameMatcher, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
