@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: newer project proof
+
+- The portfolio cards mention opening-hand odds in Deck Lab, matching event details in Signal and Stride’s phone task menu.
+
 ## December 23, 2026: move cards between decks
 
 - Move copies to or from the Side Deck while editing, keeping the artwork and undo history.
