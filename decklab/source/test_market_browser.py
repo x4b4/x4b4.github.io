@@ -1108,6 +1108,61 @@ def check_deck_undo(page, url, mobile=False):
     print(f"Verified undo, safe imports and exact original artwork ({'phone' if mobile else 'desktop'})")
 
 
+def check_card_to_deck(page, url, mobile=False):
+    page.goto(url + "#check")
+    box = page.get_by_label("Your deck")
+    if page.get_by_role("button", name="Done editing").is_visible():
+        page.get_by_role("button", name="Done editing").click()
+    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
+    extra = next(c for c in CATALOG if c[1] == "S:P Little Knight")
+    alias, canonical = next((int(a), c) for a, c in CARD_DATA["aliases"].items()
+                            if c in CARD_BY_ID and a.isdigit() and int(a) not in CARD_BY_ID
+                            and "Monster" in CARD_BY_ID[c][2] and c not in (ash[0], extra[0]))
+    original = f"#created by player\n#main\n{alias}\n#extra\n!side\n"
+    box.fill(original)
+    page.goto(url + f"#card/{ash[0]}")
+    main = page.get_by_role("button", name="Add to Main Deck")
+    side = page.get_by_role("button", name="Add to Side Deck")
+    note = page.locator("#card-deck-note")
+    main.wait_for()
+    assert note.inner_text() == "0 of 3 in your deck"
+    if mobile:
+        main.tap()
+    else:
+        main.focus()
+        page.keyboard.press("Enter")
+    assert note.inner_text() == "Added · 1 of 3 in your deck"
+    side.click()
+    side.click()
+    assert main.is_disabled() and side.is_disabled()
+    assert note.inner_text() == "Added · 3 of 3 in your deck"
+    assert page.locator("#open-my-deck").evaluate("(a) => a === document.activeElement")
+    fits(page, "add from card page")
+    page.goto(url + f"#card/{extra[0]}")
+    page.get_by_role("button", name="Add to Extra Deck").click()
+    page.get_by_role("link", name="Your deck →").click()
+    undo = page.get_by_role("button", name="Undo", exact=True)
+    undo.wait_for()
+    raw = box.input_value()
+    assert f"#main\n{alias}\n{ash[0]}\n#extra\n{extra[0]}\n!side\n{ash[0]}\n{ash[0]}\n" in raw
+    assert page.evaluate("localStorage.getItem('decklab-deck')") == raw
+    for _ in range(4):
+        undo.click()
+    assert box.input_value() == original and not undo.is_visible()
+    # Invalid text remains untouched rather than silently losing unrecognized rows.
+    box.fill("not a known card")
+    page.goto(url + f"#card/{ash[0]}")
+    main.wait_for()
+    assert main.is_disabled() and side.is_disabled()
+    assert "Fix unrecognized" in note.inner_text()
+    assert page.evaluate("localStorage.getItem('decklab-deck')") == "not a known card"
+    page.get_by_role("link", name="Your deck →").click()
+    box.wait_for()
+    assert box.input_value() == "not a known card"
+    box.fill("")
+    print(f"Verified card-to-deck additions and undo ({'phone' if mobile else 'desktop'})")
+
+
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -1146,6 +1201,7 @@ def main():
                 check_own_deck(page, url, mobile)
                 check_edit_deck(page, url, mobile)
                 check_deck_undo(page, url, mobile)
+                check_card_to_deck(page, url, mobile)
                 context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
             stale.route("**/*", offline_assets)
