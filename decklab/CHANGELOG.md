@@ -1,5 +1,11 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: Stride and Signal cards
+
+- The Stride card shows its command menu and list view. Click either picture to enlarge it.
+- The Signal card links straight to a finished case and mentions the practice questions.
+- Updated both cards' test counts: Stride has 100 (75 unit, 25 browser) and Signal has 71 (58 JavaScript, 13 Python).
+
 ## December 22, 2026: edge-to-edge mobile backdrop and marks
 
 - Paint the same mobile artwork across two clipped fixed halves, avoiding a viewport-wide fixed renderer that can trigger Safari's solid top extension. This replaces the experimental scroll timeline after a WebKit run exposed a stalled backdrop; no scroll-time JavaScript or timeline dependency remains. Native chrome appearance remains browser-controlled.
