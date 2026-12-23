@@ -17,16 +17,18 @@ function makeCase(ticket) {
 const current = () => state.cases.get(state.selected);
 const active = c => c && state.selected === c.ticket.id;
 const needsReview = c => Boolean(c.analysis) && !c.busy && !c.reviewed;
+// The plan may escalate a ticket whose original urgency was Normal.
+const isUrgent = c => c.urgency === 'urgent' || c.analysis?.priority === 'urgent';
 const orderedCases = () => [...state.cases.values()].sort((a,b)=>Number(b.custom)-Number(a.custom) || (a.custom&&b.custom ? b.ticket.id.localeCompare(a.ticket.id,undefined,{numeric:true}) : 0));
-const nextPendingReview = (all = orderedCases()) => all.find(c => needsReview(c) && c.urgency === 'urgent') || all.find(needsReview);
+const nextPendingReview = (all = orderedCases()) => all.find(c => needsReview(c) && isUrgent(c)) || all.find(needsReview);
 
 function queue(resetScroll = false) {
   const q = $('search').value.trim().toLowerCase();
   const all = orderedCases();
   const data = all.filter(c => (!q || [c.ticket.id, c.title, c.description, c.ticket.team].join(' ').toLowerCase().includes(q))
-    && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && c.urgency === 'urgent') || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'reviewed' && c.reviewed)));
+    && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && isUrgent(c)) || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'reviewed' && c.reviewed)));
   $('queueCount').textContent = all.length;
-  $('urgentCount').textContent = all.filter(c => c.urgency === 'urgent').length;
+  $('urgentCount').textContent = all.filter(isUrgent).length;
   $('reviewCount').textContent = all.filter(c => c.reviewed).length;
   $('reviewPendingCount').textContent = all.filter(needsReview).length;
   const nextReview = $('nextReview');
@@ -40,7 +42,7 @@ function queue(resetScroll = false) {
     button.setAttribute('aria-pressed', String(active(c)));
     button.dataset.ticketId = t.id;
     if (focusedId === t.id) replacement = button;
-    const dot = el('span', 'ticket-dot' + (c.reviewed ? ' reviewed' : c.urgency === 'urgent' ? ' urgent' : ''));
+    const dot = el('span', 'ticket-dot' + (c.reviewed ? ' reviewed' : isUrgent(c) ? ' urgent' : ''));
     dot.setAttribute('aria-hidden', 'true');
     const copy = el('span', 'ticket-copy');
     const top = el('small');
@@ -49,7 +51,7 @@ function queue(resetScroll = false) {
       status += c.solvedBy ? ' · Fixed' : ' · ' + c.checkedSteps.size + '/' + c.analysis.steps.length;
     }
     add(top, el('span', 'ticket-ref', t.id), el('span', '', status));
-    add(copy, top, el('strong', '', c.title.trim() || 'Untitled ticket'), el('small', '', t.team + (c.urgency === 'urgent' ? ' · Urgent' : '')));
+    add(copy, top, el('strong', '', c.title.trim() || 'Untitled ticket'), el('small', '', t.team + (isUrgent(c) ? (c.urgency === 'urgent' ? ' · Urgent' : ' · Urgent plan') : '')));
     add(button, dot, copy);
     button.addEventListener('click', () => openTicket(c));
     list.append(button);
