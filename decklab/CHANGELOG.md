@@ -12,6 +12,10 @@
 
 - Opening a project keeps keyboard focus inside its details and returns it to the project bubble when closed. Photos still have their own viewer.
 
+## December 23, 2026: keyboard-friendly ECHO.EXE gallery
+
+- Screenshots can be enlarged with the keyboard, the selected image is announced, and rotation waits while the gallery has focus.
+
 ## December 23, 2026: tidier project cards
 
 - Project cards on wide screens no longer have big empty gaps. The Deck Lab card mentions saved decks, and test counts are current.
