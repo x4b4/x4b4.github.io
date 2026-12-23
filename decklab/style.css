@@ -123,3 +123,55 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 /* Distinguish daily market values from the historic popularity report. */
 .market-value{display:block}.market-value+.market-value{margin-top:4px}.historical-price{display:block;color:#a7b8cc;font:600 .72rem/1.3 Manrope,sans-serif;text-align:right;margin-top:5px}.sale-live{font-size:.76rem;color:#9bcbff;text-decoration:underline;text-underline-offset:3px;display:inline-block;line-height:1.5}.market-snapshot{margin-bottom:8px;color:#b6dcff}.historical-caption{font-size:.82rem}.sale-copy small{color:#a7b8cc;font-size:.72rem}.current-sales .sale-live{margin-top:4px}.current-sales strong{text-align:right}
 @media(max-width:650px){.sale-price{font-size:.92rem}.sale-price .price-label,.historical-price{font-size:.65rem}.top .sale-price{font-size:1rem}}
+
+/* Compact reading rhythm: keep pricing facts up front, explanations on demand. */
+.market-snapshot{font-size:.78rem;line-height:1.45;margin:0 0 5px}
+.historical-caption{font-size:.78rem;line-height:1.45}
+.band-label{flex-basis:100%;font-weight:600;font-size:.76rem}
+.bands{margin:10px 0 16px;gap:7px}
+#market-card-current .sub{margin:22px 0 5px}
+.card-sales{margin:3px 0 6px}
+.card-sales li{padding:9px 2px;gap:10px;align-items:center}
+.card-sales b{font:700 .95rem/1.35 Outfit,sans-serif}
+.card-sales small{font-size:.79rem;line-height:1.45}
+.card-sales strong{font-size:1.05rem;line-height:1.3}
+.current-sales .sale-live{display:inline-flex;align-items:center;min-height:26px;margin-top:1px}
+.data-details{border-bottom:1px solid #355473;margin:4px 0 10px;padding-bottom:4px}
+.data-details summary{min-height:36px;display:list-item;cursor:pointer;padding:8px 2px;font-size:.86rem;font-weight:650;color:#b6dcff}
+.data-details[open]{padding-bottom:10px}
+.data-details .caption{font-size:.79rem;line-height:1.5;padding:0 2px 7px}
+.sales-details .card-sales{margin-top:0}
+.sales-details .btn{margin-top:4px}
+.usage-summary{margin:-8px 0 13px;font-size:.82rem}
+.news-copy{padding:16px}
+.news-copy h3{margin:7px 0}
+.news-copy p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:.84rem}
+.news-read{padding-top:8px}
+@media(max-width:650px){
+  main{padding:16px 0 36px}
+  .sub{margin:23px 0 10px}
+  .filters{margin-bottom:16px}.refine{margin:-4px 0 18px;gap:10px}
+  .home-find{padding:12px 0 5px}.home-find h1{margin-bottom:12px}
+  .home-head{margin:25px 0 10px;gap:9px}
+  .home-head a{font-size:.82rem;white-space:normal}
+  .news-art{height:150px}.news-copy p{-webkit-line-clamp:2}
+  .back{margin-bottom:12px}
+  .card-page{gap:14px}
+  .card-page h1{margin-bottom:7px}
+  .card-text{margin-top:12px;line-height:1.58}
+  .card-statuses{margin-top:14px;gap:8px}
+  .card-status{padding:7px 10px}
+  .detail-price{margin:8px 0}
+  .data-details summary{min-height:44px;padding:11px 2px}
+  .card-sales li{gap:9px}
+  .deck-header{padding:16px;margin-bottom:16px}
+  .deck-header h2{margin-bottom:10px}
+  .deck-meta{gap:6px;margin-bottom:8px}
+  .deck-meta span{padding:3px 6px}
+  .deck-header .links{gap:7px;margin-top:8px}
+  .sample-top{gap:8px;margin-bottom:19px}
+  .event-heading{margin:4px 0 16px}.event-heading .spread{gap:6px;margin-top:9px}
+  .tournament-placement-group{margin:19px 0 10px;padding-bottom:7px}
+  .top .sale{padding:12px}.top .sale-pic{width:76px}
+  footer{padding:16px 0 30px}
+}
