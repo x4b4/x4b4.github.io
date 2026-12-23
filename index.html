@@ -73,6 +73,17 @@
     }
     .bg-half.left::before { left: 0; }
     .bg-half.right::before { right: 0; }
+    /* Blend the artwork into the native Safari chrome at the two visible
+       edges. Only this small gradient follows the dynamic viewport; the
+       artwork below keeps its original large-viewport geometry. Each half
+       remains narrower than a full-width fixed toolbar. */
+    .bg-half::after {
+      content: ""; position: absolute; top: 0; left: 0; width: 100%;
+      height: 100vh; height: 100dvh; pointer-events: none;
+      background: linear-gradient(180deg,
+        #101b3c 0, rgba(16,27,60,0) 64px,
+        rgba(13,11,42,0) calc(100% - 64px), #0d0b2a 100%);
+    }
   }
 
   /* Glass. The frost is a small copy of the backdrop that is already blurred,
