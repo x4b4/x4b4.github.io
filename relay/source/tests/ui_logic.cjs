@@ -129,6 +129,17 @@ async function run(){
  assert.equal(e.reviewPendingCount.textContent,'1');
  e.search.value='';await e.search.fire('input');
  context.changeFilter('all');
+ // Find tickets by words in any order across fields, including the requester.
+ e.search.value='  PRINTER   operations  ';await e.search.fire('input');
+ assert.ok(e.tickets.children.some(n=>n.dataset.ticketId==='HD-2406'));
+ assert.ok(e.tickets.children.every(n=>n.dataset.ticketId==='HD-2406'));
+ e.search.value='Alex internet';await e.search.fire('input');
+ assert.equal(e.tickets.children.length,1);assert.equal(e.tickets.children[0].dataset.ticketId,'HD-2401');
+ context.changeFilter('urgent');assert.ok(e.tickets.textContent.includes('No tickets match'));
+ context.changeFilter('pending');assert.equal(e.tickets.children[0].dataset.ticketId,'HD-2401');
+ e.search.value='Alex impossibleword';await e.search.fire('input');assert.ok(e.tickets.textContent.includes('No tickets match'));
+ e.search.value='   ';await e.search.fire('input');assert.equal(e.tickets.children[0].dataset.ticketId,'HD-2401');
+ e.search.value='';await e.search.fire('input');context.changeFilter('all');
  await e.tickets.children.find(n=>n.textContent.includes('HD-2402')).click();
  await e.tickets.children.find(n=>n.textContent.includes('HD-2401')).click();
  assert.equal(document.getElementById('draft').value,'Edited');
@@ -144,6 +155,9 @@ async function run(){
  e.kbSearch.value='KB-103';await e.kbSearch.fire('input');
  assert.equal(e.kbArticles.children.length,1);
  assert.ok(e.kbArticles.textContent.includes('Multi-factor authentication'));
+ e.kbSearch.value='  KB-103   phone ';await e.kbSearch.fire('input');assert.equal(e.kbArticles.children.length,1);assert.ok(e.kbArticles.textContent.includes('Multi-factor authentication'));
+ e.kbSearch.value='KB-103 impossibleword';await e.kbSearch.fire('input');assert.ok(e.kbArticles.textContent.includes('No guides match'));
+ e.kbSearch.value='  ';await e.kbSearch.fire('input');assert.equal(e.kbArticles.children.length,20);
  await e.closeKb.click();assert.equal(e.kbDialog.open,false);
  await e.evalButton.click();assert.equal(e.evalDialog.open,true);
  assert.equal(e.evalMetrics.children.length,4);

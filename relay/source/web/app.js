@@ -22,10 +22,16 @@ const isUrgent = c => c.urgency === 'urgent' || c.analysis?.priority === 'urgent
 const orderedCases = () => [...state.cases.values()].sort((a,b)=>Number(b.custom)-Number(a.custom) || (a.custom&&b.custom ? b.ticket.id.localeCompare(a.ticket.id,undefined,{numeric:true}) : 0));
 const nextPendingReview = (all = orderedCases()) => all.find(c => needsReview(c) && isUrgent(c)) || all.find(needsReview);
 
+// Every typed word must match, regardless of field, case or word order.
+const searchWords = value => value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+function matchesWords(words, fields) {
+  const text = fields.join(' ').toLowerCase();
+  return words.every(word => text.includes(word));
+}
 function queue(resetScroll = false) {
-  const q = $('search').value.trim().toLowerCase();
+  const q = searchWords($('search').value);
   const all = orderedCases();
-  const data = all.filter(c => (!q || [c.ticket.id, c.title, c.description, c.ticket.team].join(' ').toLowerCase().includes(q))
+  const data = all.filter(c => matchesWords(q, [c.ticket.id, c.title, c.description, c.ticket.team, c.ticket.requester])
     && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && isUrgent(c)) || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'reviewed' && c.reviewed)));
   $('queueCount').textContent = all.length;
   $('urgentCount').textContent = all.filter(isUrgent).length;
@@ -56,7 +62,7 @@ function queue(resetScroll = false) {
     button.addEventListener('click', () => openTicket(c));
     list.append(button);
   }
-  if (!data.length) list.append(el('span', 'placeholder', state.filter === 'pending' && !q ? 'No plans need review.' : 'No tickets match this filter.'));
+  if (!data.length) list.append(el('span', 'placeholder', state.filter === 'pending' && !q.length ? 'No plans need review.' : 'No tickets match this filter.'));
   list.scrollTop = scrollTop;
   if (focusedId) (replacement || $('search')).focus({preventScroll:true});
 }
@@ -568,8 +574,8 @@ async function analyze(guide = '') {
 
 function renderKnowledge() {
   const body = $('kbArticles'); body.replaceChildren();
-  const query=$('kbSearch').value.trim().toLowerCase();
-  for (const d of state.kb.filter(d=>!query || [d.id,d.title,d.area,d.summary,...(d.tags||[]),...d.steps.map(s=>s[1]),...Object.values(d.guide?.steps||{}).flatMap(g=>[g.title,g.how])].join(' ').toLowerCase().includes(query))) {
+  const query=searchWords($('kbSearch').value);
+  for (const d of state.kb.filter(d=>matchesWords(query, [d.id,d.title,d.area,d.summary,...(d.tags||[]),...d.steps.map(s=>s[1]),...Object.values(d.guide?.steps||{}).flatMap(g=>[g.title,g.how])]))) {
     const item = el('details', 'source dialog-article');
     const head=add(el('summary'),el('span','source-id',d.id),el('strong','',d.title));
     const list=el('ol');for(const step of d.steps)list.append(guideStep(d,step));
