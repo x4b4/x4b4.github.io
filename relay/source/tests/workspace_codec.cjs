@@ -14,4 +14,16 @@ assert.throws(()=>codec.decode('{}'),/Unsupported/);
 assert.throws(()=>codec.decode('x'.repeat(codec.MAX_BYTES+1)),/500 KB/);
 assert.throws(()=>codec.decode('🌟'.repeat(150000)),/500 KB/);
 const malformed=JSON.parse(json);malformed.cases[0].title='x'.repeat(121);assert.throws(()=>codec.decode(JSON.stringify(malformed)),/Invalid/);
+// Every successful export must be accepted by the import validator.
+const tooLong=create('HD-C02',true);tooLong.notes='x'.repeat(8001);
+assert.throws(()=>codec.encode([tooLong]),/HD-C02.*notes.*8000/i);
+tooLong.notes='x'.repeat(8000);tooLong.reply='y'.repeat(8001);
+assert.throws(()=>codec.encode([tooLong]),/HD-C02.*draft.*8000/i);
+tooLong.reply='y'.repeat(8000);
+const roundTrip=codec.decode(codec.encode([tooLong]));
+assert.equal(roundTrip[0].notes.length,8000);assert.equal(roundTrip[0].draft.length,8000);
+assert.throws(()=>codec.encode([tooLong,tooLong]),/duplicate/i);
+const invalid=create('not-a-ticket',true);assert.throws(()=>codec.encode([invalid]),/invalid/i);
+const longTitle=create('HD-C03',true);longTitle.title='z'.repeat(121);assert.throws(()=>codec.encode([longTitle]),/HD-C03.*title.*120/i);
+const longDescription=create('HD-C04',true);longDescription.description='z'.repeat(4001);assert.throws(()=>codec.encode([longDescription]),/HD-C04.*description.*4000/i);
 console.log('PASS portable workspace codec: touched cases, allowlist, malformed/large input, duplicate IDs and approval rejection.');
