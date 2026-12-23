@@ -49,11 +49,12 @@
   const rank = p => /^(winner|champion|1st place)$/i.test(p) ? 1 : /^(runner-up|finalist)$/i.test(p) ? 2 : +(String(p).match(/\d+/)?.[0] ?? 9999);
 
   /* ---- cards ---- */
-  const statusBadge = (kind, label, value) => `<span class="ban-badge ${kind}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${esc(value)}</span>`;
+  const forbiddenSymbol = '<svg class="ban-symbol" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M3.75 12.25 12.25 3.75" stroke-linecap="round"/></svg>';
+  const statusBadge = (kind, label, value) => `<span class="ban-badge ${kind}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${value === '⊘' ? forbiddenSymbol : esc(value)}</span>`;
   function badge(c, fmt, all) {
     if (!c) return '';
     if (fmt === 'Genesys') {
-      if (/Link|Pendulum|Token/.test(c.type)) return statusBadge('b0', 'Not allowed in Genesys', '⊘');
+      if (/Link|Pendulum|Token/.test(c.type)) return statusBadge('genesys-b0', 'Not allowed in Genesys', '⊘');
       return c.points != null && (c.points > 0 || all) ? statusBadge('pts', `${c.points} Genesys points per copy`, c.points) : '';
     }
     const n = fmt === 'OCG' ? c.ocg : c.tcg; if (n == null || (n === 3 && !all)) return '';
