@@ -224,6 +224,111 @@ def exercise(browser, options, base):
     ctx.close()
 
 
+def exercise_mobile_taps(browser, iphone, base):
+    """Real touch activation cannot navigate through a sheet or lose named bubbles."""
+    ctx = browser.new_context(**iphone)
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.goto(base + "/?debug", wait_until="domcontentloaded")
+    page.wait_for_function("window.__bubbles && window.__bubbles.B.length >= 9")
+    page.evaluate("window.scrollTo({top:250,behavior:'instant'})")
+    page.wait_for_function("scrollY >= 249")
+
+    def target(card):
+        # Place the selected moving circle in a hittable spot for reproducible
+        # touchscreen coordinates, without stopping the real physics loop.
+        return page.evaluate("""card => {
+          const b = window.__bubbles.B.find(o => o.el.dataset.open === card);
+          const h = document.querySelector('#hero').getBoundingClientRect();
+          const y = Math.max(h.bottom + scrollY + b.r + 14, scrollY + 240);
+          const H = document.querySelector('#top').clientHeight;
+          // Clear the target's landing area so random collisions cannot move
+          // it out from under the touch between coordinate read and dispatch.
+          for (const o of window.__bubbles.B) {
+            if (o === b) continue;
+            Object.assign(o, {x: o.r + (o.x % Math.max(1, innerWidth - 2 * o.r)),
+                y: H - o.r - o.labelSpace, vx: 0, vy: 0, hov: false, st: 9, tx: ''});
+            o.el.style.transform = 'translate3d(' + (o.x - o.r) + 'px,' + (o.y - o.r) + 'px,0)';
+          }
+          Object.assign(b, {x: innerWidth / 2, y, vx: 0, vy: 0, hov: false, st: 9, tx: ''});
+          b.el.style.transform = 'translate3d(' + (b.x - b.r) + 'px,' + (b.y - b.r) + 'px,0)';
+          b.el.style.zIndex = '12';
+          const r = b.el.getBoundingClientRect();
+          return [r.left + r.width / 2, r.top + r.height / 2];
+        }""", card)
+
+    def clear_target(card):
+        page.locator(f'[data-open="{card}"]').evaluate("el => el.style.zIndex = ''")
+
+    def all_present():
+        assert page.evaluate("""() => window.__bubbles.B.filter(b => b.el.dataset.open).every(
+          b => !b.gone && !b.drag && getComputedStyle(b.el).opacity === '1' &&
+          Number.isFinite(b.x) && Number.isFinite(b.y) && getComputedStyle(b.el).visibility === 'visible')""")
+
+    def tap(card):
+        x, y = target(card)
+        page.touchscreen.tap(x, y)
+        page.wait_for_function("document.querySelector('#sheet')?.classList.contains('open')", timeout=5000)
+        assert page.url.endswith('/?debug'), page.url
+        assert page.locator('#sheet .inner').evaluate("el => el.children.length === 1")
+        assert page.evaluate("""card => {
+          const original = document.getElementById(card).querySelector('h2,h3,h4');
+          const shown = document.querySelector('#sheet .inner h2, #sheet .inner h3, #sheet .inner h4');
+          return !!original && !!shown && original.textContent === shown.textContent;
+        }""", card), card
+        all_present()
+        clear_target(card)
+
+    def close():
+        page.wait_for_function("""() => {
+          const b = document.querySelector('#sheet .box');
+          return b.getAnimations().length === 0 && getComputedStyle(b).opacity === '1';
+        }""")
+        r = page.locator("#sheet .close").bounding_box()
+        page.touchscreen.tap(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2)
+
+    cards = page.locator(".bubble[data-open]").evaluate_all("els => els.map(e => e.dataset.open)")
+    for card in cards:
+        tap(card)
+        close()
+        page.wait_for_function("document.querySelector('#sheet').getAttribute('aria-hidden') === 'true'")
+        all_present()
+    # Rapidly tapping through a closing overlay must neither open a stale
+    # blank sheet nor leave a project bubble permanently hidden.
+    tap("card-relay")
+    close()
+    x, y = target("card-stride")
+    page.touchscreen.tap(x, y)
+    page.wait_for_function("document.querySelector('#sheet').getAttribute('aria-hidden') === 'true'")
+    all_present()
+    assert not page.locator("#lb").evaluate("el => el.open")
+    clear_target("card-stride")
+    tap("card-stride")
+    close()
+    # If a browser cancels an in-flight animation, cleanup must still happen.
+    page.evaluate("document.querySelector('#sheet .box').getAnimations().forEach(a => a.cancel())")
+    page.wait_for_function("document.querySelector('#sheet').getAttribute('aria-hidden') === 'true'")
+    all_present()
+
+    # A canceled pointer cannot leave a bubble dragging or accidentally
+    # activate the project. The next actual tap still works.
+    bubble = page.locator('[data-open="card-relay"]')
+    x, y = target("card-relay")
+    event = {"pointerId": 99, "pointerType": "touch", "isPrimary": True, "button": 0, "clientX": x, "clientY": y}
+    bubble.dispatch_event("pointerdown", event)
+    assert page.evaluate("window.__bubbles.B.some(b => b.drag && b.drag.id === 99)")
+    bubble.dispatch_event("pointercancel", event)
+    all_present()
+    assert page.locator("#sheet").get_attribute("aria-hidden") == "true"
+    tap("card-relay")
+    close()
+    page.wait_for_function("document.querySelector('#sheet').getAttribute('aria-hidden') === 'true'")
+    moving(page)
+    assert not errors, errors
+    ctx.close()
+
+
 def exercise_iphone_sizes(browser, iphone, base):
     """Short portrait viewport, larger safe areas, and landscape must not clip the title."""
     ctx = browser.new_context(**iphone, reduced_motion="reduce")
@@ -266,6 +371,7 @@ def main(engine):
             # non-touch interaction and reduced-motion legacy state.
             exercise(browser, p.devices["iPhone 13"], base)
             exercise_iphone_sizes(browser, p.devices["iPhone 13"], base)
+            exercise_mobile_taps(browser, p.devices["iPhone 13"], base)
             exercise(browser, {"viewport": {"width": 1440, "height": 900}, "reduced_motion": "reduce"}, base)
             browser.close()
             print(f"{engine}: mobile and desktop animation, backdrop, scroll, and Relay navigation passed")

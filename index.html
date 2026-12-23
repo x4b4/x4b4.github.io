@@ -252,11 +252,13 @@
   .sheet { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; pointer-events: none; }
   /* An invisible fixed overlay should not be sampled for browser-chrome tint. */
   .sheet[aria-hidden="true"] { visibility: hidden; }
-  .sheet.open { pointer-events: auto; }
+  .sheet.open, .sheet.closing { pointer-events: auto; }
+  .sheet.closing .box { pointer-events: none; }
   .scrim { position: absolute; inset: 0; background: rgba(8,4,30,.55); opacity: 0; transition: opacity .35s; }
   .sheet.open .scrim { opacity: 1; }
   .box { position: relative; width: min(620px, 100%); max-height: 88vh; overflow: auto; border-radius: 30px; padding: 12px; opacity: 0; overscroll-behavior: contain; scrollbar-width: none;
     background: rgba(24, 20, 60, .95); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), inset 0 0 0 1px rgba(255,255,255,.14), 0 30px 80px -20px rgba(0,0,0,.7); }
+  .sheet.open .box { opacity: 1; }
   .box .inner { opacity: 0; transition: opacity .25s .12s; }
   .sheet.open .box .inner { opacity: 1; }
   .box .card, .box .about { background: none; box-shadow: none; padding: 0 0 10px; }
@@ -813,7 +815,7 @@
     return { x: r + Math.random() * (W - 2 * r), y: H - r - labelSpace };
   };
   const add = (el, kind) => {
-    const b = { el, kind, r: 0, x: 0, y: 0, vx: 0, vy: 0, sq: 0, st: 9, sa: 0, ph: Math.random() * 6.28, drag: null, gone: false, hov: false, tx: '' };
+    const b = { el, kind, r: 0, x: 0, y: 0, vx: 0, vy: 0, sq: 0, st: 9, sa: 0, ph: Math.random() * 6.28, drag: null, tapAt: -Infinity, gone: false, hov: false, tx: '' };
     setSize(b); Object.assign(b, spot(b.r, W <= 560 && B.length < 3 && !loose({ kind }) ? window.innerHeight : H, b.labelSpace));
     const a = Math.random() * 6.28, sp = 24 + Math.random() * 18; b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp;
     B.push(b); return b;
@@ -977,30 +979,41 @@
 
   B.forEach(b => {
     const el = b.el;
-    el.addEventListener('pointerenter', () => b.hov = true);
+    el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') b.hov = true; });
     el.addEventListener('pointerleave', () => b.hov = false);
     el.addEventListener('pointerdown', e => {
-      if (b.gone) return;
+      if (b.gone || b.drag || !e.isPrimary || e.button !== 0) return;
+      b.tapAt = -Infinity;
       try { el.setPointerCapture(e.pointerId); } catch (_) {}
       const r = play.getBoundingClientRect();
-      b.drag = { ox: e.clientX - r.left - b.x, oy: e.clientY - r.top - b.y, sx: e.clientX, sy: e.clientY, t: performance.now(), tx: b.x, ty: b.y };
+      b.drag = { id: e.pointerId, ox: e.clientX - r.left - b.x, oy: e.clientY - r.top - b.y, sx: e.clientX, sy: e.clientY, t: performance.now(), tx: b.x, ty: b.y };
       b.vx = b.vy = 0; holding++;
     });
     el.addEventListener('pointermove', e => {
-      if (!b.drag) return;
+      if (!b.drag || b.drag.id !== e.pointerId) return;
       const r = play.getBoundingClientRect();
       b.drag.tx = Math.min(Math.max(b.r, e.clientX - r.left - b.drag.ox), W - b.r);
       b.drag.ty = Math.min(Math.max(TOP + b.r, e.clientY - r.top - b.drag.oy), bottomFor(b));
     });
     const end = e => {
-      if (!b.drag) return;
+      if (!b.drag || b.drag.id !== e.pointerId) return;
       const d = b.drag, moved = Math.hypot(e.clientX - d.sx, e.clientY - d.sy), tap = moved < 7 && performance.now() - d.t < 400 && e.type === 'pointerup';
       b.drag = null; holding = Math.max(0, holding - 1);
-      // Throw with the spring's velocity (already smooth), capped by the speed limit in step()
-      if (tap) { b.vx = b.vy = 0; loose(b) ? pop(b) : open(b); }
+      // Opening on pointerup lets the same finger's later click hit the new overlay.
+      b.tapAt = tap ? performance.now() : -Infinity;
+      if (tap || e.type !== 'pointerup') b.vx = b.vy = 0;
     };
-    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-    el.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !loose(b)) { e.preventDefault(); open(b); } });
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('lostpointercapture', end);
+    el.addEventListener('click', e => {
+      const tap = performance.now() - b.tapAt < 600;
+      b.tapAt = -Infinity;
+      if (b.gone || (!tap && e.detail !== 0)) return;
+      // detail 0 supports keyboard and assistive-technology activation.
+      e.preventDefault();
+      loose(b) ? pop(b) : open(b);
+    });
   });
 
   function pop(b) {
@@ -1013,7 +1026,7 @@
 
   /* ---------- Bubble → sheet morph ---------- */
   const sheet = document.getElementById('sheet'), box = sheet.querySelector('.box'), inner = sheet.querySelector('.inner');
-  let from = null, stop = null;
+  let active = null;
   const rect = b => { const r = b.el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, d: r.width }; };
   const morph = (f, fwd) => {
     const r = box.getBoundingClientRect(), s = f.d / Math.max(r.width, r.height);
@@ -1022,22 +1035,46 @@
     return box.animate(fwd ? [a, z] : [z, a], { duration: reduce ? 1 : fwd ? 560 : 340, easing: fwd ? 'cubic-bezier(.34,1.25,.64,1)' : 'cubic-bezier(.4,0,.8,.4)', fill: 'both' });
   };
   function open(b) {
-    if (sheet.classList.contains('open')) return;
+    if (active) return;
     const t = templates[b.el.dataset.open];
+    if (!t) return;
     inner.innerHTML = `<div class="${t.cls}">${t.html}</div>`;
     inner.querySelectorAll('.rv').forEach(el => el.classList.add('in'));
-    stop = initWidgets(inner);
-    from = b; b.gone = true; b.el.style.opacity = '0';
+    const session = active = { b, stop: initWidgets(inner), animation: null, closing: false };
+    // Project bubbles remain in the scene, unlike the intentionally popped
+    // decorations. A canceled morph can never strand a project offscreen.
     sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); box.scrollTop = 0;
-    morph(rect(b), true);
+    const an = session.animation = morph(rect(b), true);
+    an.onfinish = () => { if (active === session && !session.closing) { session.animation = null; an.cancel(); } };
     sheet.querySelector('.close').focus({ preventScroll: true });
   }
   function close() {
-    if (!sheet.classList.contains('open')) return;
-    const b = from; sheet.classList.remove('open');
-    const an = morph(rect(b), false);
-    an.onfinish = () => { sheet.setAttribute('aria-hidden', 'true'); stop && stop(); inner.innerHTML = ''; an.cancel(); b.gone = false; b.el.style.opacity = ''; b.tx = ''; squash(b, .12, 0); };
+    const session = active;
+    if (!session || session.closing) return;
+    session.closing = true;
+    // Block clicks until closing finishes. An old animation must never
+    // clear or hide a newly opened project.
+    if (session.animation) session.animation.cancel();
+    sheet.classList.add('closing'); sheet.classList.remove('open');
+    const an = session.animation = morph(rect(session.b), false);
+    let timer;
+    const finish = () => {
+      if (active !== session) return;
+      active = null; clearTimeout(timer);
+      sheet.classList.remove('closing');
+      sheet.setAttribute('aria-hidden', 'true');
+      session.stop(); inner.innerHTML = '';
+      an.cancel();
+      session.b.tx = ''; squash(session.b, .12, 0);
+      session.b.el.focus({ preventScroll: true });
+    };
+    an.onfinish = finish; an.oncancel = finish;
+    // Some browsers suspend animation callbacks in background tabs.
+    timer = setTimeout(finish, 450);
   }
+  sheet.addEventListener('click', e => {
+    if (active?.closing) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
   sheet.querySelector('.close').onclick = close;
   sheet.querySelector('.scrim').onclick = close;
   addEventListener('keydown', e => { if (e.key === 'Escape' && !lb.open) close(); });

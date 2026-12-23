@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: reliable phone bubble taps
+
+- Project bubbles stay visible while opening a card; rapid taps and interrupted closing animations no longer leave them missing. Dragging, keyboard activation and decorative bubbles still work.
+
 ## December 23, 2026: more Signal cases to open
 
 - The Signal card links straight to five more finished cases, from a leaked AWS key to one that may be a simple mistake. It also says that Signal opens AWS CloudTrail downloads and compressed logs.
