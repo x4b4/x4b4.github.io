@@ -1290,6 +1290,10 @@ def check_share(page, url, mobile=False):
     assert shown == ["Edit a copy", "Copy link", "Download .ydk"], shown
     assert not box.is_visible() and page.locator(".deck-section").count() >= 1
     fits(page, "shared deck")
+    with page.expect_download() as received:
+        page.get_by_role("button", name="Download .ydk", exact=True).click()
+    assert received.value.suggested_filename == "deck-my-list.ydk"
+    assert received.value.path().read_bytes() == original.encode("utf-8")
     assert page.evaluate("localStorage.getItem('decklab-deck')") == mine
     meta = page.evaluate("localStorage.getItem('decklab-draft-meta')")
     page.locator('.verdicts [data-fmt="Genesys"]').click()
@@ -1336,6 +1340,18 @@ def check_my_decks(page, url, mobile=False):
     page.keyboard.press("Enter")
     assert save.inner_text() == "Saved" and save.is_disabled() and not name.is_visible()
     assert stored() == [{"name": "<b>Main</b> & more", "q": example, "fmt": "TCG"}]
+    def download_named(filename, expected):
+        button = page.get_by_role("button", name="Download .ydk", exact=True)
+        with page.expect_download() as received:
+            if mobile:
+                button.tap()
+            else:
+                button.focus()
+                page.keyboard.press("Enter")
+        assert received.value.suggested_filename == filename
+        assert received.value.path().read_bytes() == expected.encode("utf-8")
+    # Saving a name is enough; no redraw or reload should be required.
+    download_named("deck-b-main-b-more.ydk", example)
     # A saved deck can be swapped without a question. An unsaved one can't.
     page.get_by_role("button", name="Clear").click()
     second = "3 Ash Blossom & Joyous Spring"
@@ -1361,6 +1377,8 @@ def check_my_decks(page, url, mobile=False):
     page.keyboard.press("Enter")
     assert box.input_value() == second and save.is_disabled()
     assert page.locator('.verdicts [data-fmt="OCG"]').get_attribute("aria-pressed") == "true"
+    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
+    download_named("deck-ash.ydk", "#created by Deck Lab\n#main\n" + f"{ash[0]}\n" * 3 + "#extra\n!side\n")
     # Saving again under its name replaces it.
     box.fill("2 Ash Blossom & Joyous Spring")
     save.click()

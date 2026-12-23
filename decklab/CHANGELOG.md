@@ -12,6 +12,10 @@
 
 - Back returns to the previous card or Home search and restores the scroll position after card details load.
 
+## December 23, 2026: named deck downloads
+
+- Saved decks download with their own name and a .ydk extension. Unsaved and shared decks keep the standard filename.
+
 ## December 23, 2026: compare with the closest decks
 
 - **See what's different** lists the cards your deck and a close tournament deck don't share, with prices.
