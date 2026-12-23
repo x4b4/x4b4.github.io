@@ -81,14 +81,19 @@ def check_market(page, url, mobile=False):
             current = row.locator(".sale-price .market-value").all()
             if quotes:
                 assert [read_price(x) for x in current] == [maybe_usd(r["market_price"]) for r in quotes]
-                links = page.locator(".sales li").nth(j).locator(".sale-live")
-                assert {x.get_attribute("href") for x in links.all()} == {r["url"] for r in quotes}
+                # Every market row remains an internal card detail link, never an external product link.
+                assert page.locator(".sales li").nth(j).locator('a[href^="https://www.tcgplayer.com/"]').count() == 0
+                mapped = {r["card_id"] for r in quotes if r.get("card_id") is not None}
+                if len(mapped) == 1:
+                    assert row.get_attribute("href") == f"#card/{next(iter(mapped))}"
                 assert all("Market price" in x.inner_text() for x in current)
             else:
                 assert "Unavailable" in row.locator(".sale-price").inner_text()
             cid = row.get_attribute("data-card")
             if cid and CARD_BY_ID[int(cid)][8] and CARD_BY_ID[int(cid)][8] != amount:
                 candidates.append((i, j, int(cid), amount, set_name, full))
+        assert page.locator(".sales a[href^='https://www.tcgplayer.com/']").count() == 0
+        assert page.locator(".sale-live, .sale-market-links").count() == 0
         fits(page, "Market")
     assert candidates, "A different report versus catalog price is needed"
     first = next((r for r in candidates if sum(x[2] == r[2] for x in candidates) > 1), candidates[0])
@@ -104,6 +109,7 @@ def check_market(page, url, mobile=False):
             info = page.locator("#peek .peek-sale-context").inner_text()
             assert set_name in info and REPORT["period"] in info and "Historical avg. sale: " + usd(price) in info
             assert "Market price" in page.locator("#peek").inner_text()
+            assert page.locator("#peek a").count() == 0
         else:
             assert page.locator("#peek").is_hidden()
     i, j, cid, price, set_name, full = first
@@ -121,6 +127,7 @@ def check_market(page, url, mobile=False):
     for quote in [r for r in SNAPSHOT["rows"] if r["card_id"] == cid]:
         product = page.locator("#market-card-current li").filter(has_text=quote["product_name"]).filter(has_text=quote["number"])
         assert product.filter(has_text=maybe_usd(quote["market_price"])).count() > 0
+        assert product.locator(f'a[href="{quote["url"]}"]').count() > 0
     # Verify a concrete user-reported card has independent rarities; amounts may update daily.
     rabbit = next((c for c in CATALOG if c[1] == "Funny Dark Rabbit"), None)
     if rabbit:

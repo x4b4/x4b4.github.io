@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: cleaner Market cards
+
+- Removed repeated TCGplayer product buttons from the Market ranking. Tap the row to open its card; exact product links live only inside card details.
+
 ## December 23, 2026: daily TCGplayer Market prices
 
 - Show exact per-product and per-edition market prices from a dated TCGCSV snapshot first, with separate historical bestseller rank and report average. Card detail shows matching products in ranked sets, their set number, rarity, edition and TCGplayer link. Missing or stale quotes are explicit; no historical price is substituted.
