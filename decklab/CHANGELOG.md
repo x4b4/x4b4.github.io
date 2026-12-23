@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: Stride undo and a new Signal case
+
+- `Ctrl Z` undoes any task change in the Stride demo. The project cards link Signal's timed job case and mention comparing decks.
+
 ## December 23, 2026: back through related cards
 
 - Back returns to the previous card or Home search and restores the scroll position after card details load.
