@@ -351,7 +351,7 @@ function guidePicker(c) {
   select.value = '';
   const go = el('button', 'btn subtle', 'Use this guide'); go.id = 'useGuide'; go.disabled = true;
   select.addEventListener('change', () => { go.disabled = !select.value; });
-  go.addEventListener('click', () => { if (select.value && active(c) && c.analysis === data) return analyze(select.value); });
+  go.addEventListener('click', () => { if (select.value && active(c) && c.analysis === data) return requestPlan(select.value); });
   return add(box, el('summary', '', unsure ? 'Know what it is? Pick a guide' : 'Not the right guide? Pick another'),
     el('p', 'quiet', unsure ? "If you already know what's wrong, you can go straight to the steps." : 'Relay can get this wrong. Picking another guide starts the steps over.'), add(el('div', 'picker-row'), select, go));
 }
@@ -470,6 +470,42 @@ function stopWaiting(){
   renderPlan(c);queue();
 }
 
+// Replacing an existing plan is intentional, never a surprise data loss.
+let planReplacement = null;
+async function runRequestedPlan(c, guide, fromLibrary) {
+  const revision = c.revision;
+  await analyze(guide);
+  if (fromLibrary && active(c) && c.revision === revision + 1 && c.analysis && !stackedLayout()) focusPanel('planHeading');
+}
+function requestPlan(guide = '', fromLibrary = false) {
+  const c = current();
+  if (!c || c.busy || $('replacePlanDialog').open) return;
+  if (c.analysis && (c.checkedSteps.size || c.reviewed || c.reply !== c.analysis.reply)) {
+    planReplacement = { c, analysis: c.analysis, revision: c.revision, guide, fromLibrary,
+      focus: fromLibrary ? $('analyze') : document.activeElement || $('analyze') };
+    $('replacePlanHeading').textContent = guide ? 'Use a different guide?' : 'Get a new plan?';
+    $('replacePlanDialog').showModal();
+    $('keepPlan').focus();
+    return;
+  }
+  return runRequestedPlan(c, guide, fromLibrary);
+}
+function keepPlan() {
+  const target = planReplacement;
+  planReplacement = null;
+  $('replacePlanDialog').close();
+  target?.focus?.focus({preventScroll:true});
+}
+function replacePlan() {
+  const pending = planReplacement;
+  if (!$('replacePlanDialog').open || !pending) return;
+  planReplacement = null;
+  $('replacePlanDialog').close();
+  const {c, analysis, revision, guide, fromLibrary} = pending;
+  if (!active(c) || c.busy || c.analysis !== analysis || c.revision !== revision) return;
+  return runRequestedPlan(c, guide, fromLibrary);
+}
+
 async function analyze(guide = '') {
   const c = current();
   if (!c || c.busy) return;
@@ -520,9 +556,7 @@ function renderKnowledge() {
         if (!active(ticket) || ticket.busy || !ticket.description.trim() ||
             ticket.analysis?.decision === 'escalate') return;
         $('kbDialog').close();
-        const revision = ticket.revision;
-        await analyze(d.id);
-        if (active(ticket) && ticket.revision === revision + 1 && ticket.analysis && !stackedLayout()) focusPanel('planHeading');
+        await requestPlan(d.id, true);
       });
       info.append(use);
     }
@@ -640,7 +674,10 @@ $('mode').addEventListener('change', () => {
 });
 $('localModel').addEventListener('change', () => inputChanged('model', $('localModel').value));
 $('refreshModels').addEventListener('click', refreshModels);
-$('analyze').addEventListener('click', () => analyze());
+$('analyze').addEventListener('click', () => requestPlan());
+$('keepPlan').addEventListener('click', keepPlan);
+$('confirmReplacePlan').addEventListener('click', replacePlan);
+$('replacePlanDialog').addEventListener('cancel', e => { e.preventDefault(); keepPlan(); });
 $('cancelAnalysis').addEventListener('click',stopWaiting);
 $('backToTicket').addEventListener('click',()=>focusPanel('ticketHeading'));
 $('workspaceButton').addEventListener('click',openWorkspace);
@@ -656,7 +693,7 @@ $('closeEval').addEventListener('click', () => $('evalDialog').close());
 $('evalFailed').addEventListener('change',renderEvaluation);$('evalRerun').addEventListener('click',runEvaluation);
 document.addEventListener?.('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !document.querySelector?.('dialog[open]')) {
-    e.preventDefault(); analyze();
+    e.preventDefault(); requestPlan();
   }
 });
 init();
