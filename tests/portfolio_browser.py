@@ -135,6 +135,10 @@ def exercise(browser, options, base):
     stride_proof = page.locator("#card-stride .proof").inner_text().lower()
     assert all(feature in stride_proof for feature in ("calendar", "one line", "several tasks", "one undo")), stride_proof
     assert page.locator("#card-stride .nums b").first.inner_text() == "108"
+    # Each case link must name a different Signal example, on the card and in its pop-up copy.
+    cases = page.locator("#card-signal .cases a").evaluate_all("links => links.map(a => a.href)")
+    assert len(cases) == len(set(cases)) == 5, cases
+    assert all(c.startswith("https://x4b4.github.io/signal-log-investigator/#example=") for c in cases), cases
     # Live backdrop blur is what made scrolling slow; the frost is a pre-blurred image.
     assert page.evaluate("""() => [...document.querySelectorAll('.glass, .box')].every(el => {
       const s = getComputedStyle(el); return (s.backdropFilter || s.webkitBackdropFilter || 'none') === 'none'; })""")

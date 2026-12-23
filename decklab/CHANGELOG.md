@@ -1,5 +1,10 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: more Signal cases to open
+
+- The Signal card links straight to five more finished cases, from a leaked AWS key to one that may be a simple mistake. It also says that Signal opens AWS CloudTrail downloads and compressed logs.
+- Updated Signal's test count to 78 (62 JavaScript, 16 Python).
+
 ## December 23, 2026: distinct Market sale and catalog prices
 
 - Market hover previews now show the same ranked TCGplayer average sale and report period as the selected row, rather than the card catalog's unrelated estimate. Card pages label catalog estimates and list matching ranked sales by set and printing. No exported price or ranking data changed.
