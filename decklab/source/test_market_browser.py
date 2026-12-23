@@ -695,6 +695,26 @@ def check_own_deck(page, url, mobile=False):
     assert page.locator(".tile").first.inner_text().count("100% the same") == 1
     assert page.locator(".deck-section").count() >= 2
     fits(page, "check deck example")
+    example = box.input_value()
+    # A malformed line cannot silently turn a partial deck into a complete match.
+    box.fill(example + "\nnot a card")
+    page.locator(".check-unread").wait_for()
+    assert "not a card" in page.locator(".check-unread").inner_text()
+    assert all("Not sure" in b for b in verdicts.all_inner_texts())
+    assert page.locator(".tile").count() == 0
+    box.fill(example)
+    assert "100% the same" in page.locator(".tile").first.inner_text()
+    # A malformed link with one incomplete passcode cannot be parsed as a card.
+    box.fill("ydke://AAAAAAE=!!!")
+    assert "Part of the link" in page.locator(".check-unread").inner_text()
+    assert page.locator(".deck-section").count() == 0
+
+    # Large input is not silently trimmed into a valid deck.
+    box.fill(example + "\n" + "x" * 20000)
+    assert "Deck text is too long" in page.locator(".check-unread").inner_text()
+    assert verdicts.count() == 0
+    page.get_by_role("button", name="Clear").click()
+    assert box.input_value() == ""
     # A file, with a card over its limit, one unknown line and text that must stay text.
     ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
     page.locator("#file").set_input_files({"name": "mine.txt", "mimeType": "text/plain",

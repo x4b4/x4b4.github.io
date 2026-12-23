@@ -18,13 +18,22 @@ assert.deepEqual(plain(parse(`ydke://${b64([1000100, 1000100, 1000200])}!${b64([
 assert.deepEqual(plain(parse('Main Deck (3)\n2 Alpha\nbeta x1\n\nExtra Deck (1)\n1x Gamma\n\nSide Deck (1)\nBeta')), deck);
 // Card names that start or end with a number.
 assert.deepEqual(plain(parse('3 7 Completed\n7 Completed\nLevel 8\n2 Level 8')).main, [[1000400, 4], [1000600, 3]]);
-// Alternate artwork: listed aliases, then a number next to the original's.
-assert.deepEqual([...parse('#main\n55\n1000101').images], [[1000100, 1000101]]);
-assert.deepEqual(plain(parse('#main\n55\n1000101')).main, [[1000100, 2]]);
+// Alternate artwork: only an exact known alias is accepted; nearby codes are not evidence.
+assert.deepEqual([...parse('#main\n55\n1000101').images], [[1000100, 55]]);
+assert.deepEqual(plain(parse('#main\n55\n1000101')).main, [[1000100, 1]]);
+assert.deepEqual(parse('#main\n55\n1000101').unknown, ['Card #1000101']);
 // Nothing is dropped silently, and odd input never throws.
 assert.deepEqual(parse('2 Alpha\n1 Missing Card').unknown, ['1 Missing Card']);
 assert.deepEqual(parse('#main\n1000100\n5000000').unknown, ['Card #5000000']);
 assert.deepEqual(parse('ydke://%%%!!!').unknown, ['Part of the link']);
+assert.deepEqual(parse('#main\n1000100\nwrong code\n#extra oops').unknown, ['wrong code', '#extra oops']);
+assert.deepEqual(parse('#main\n1000100\n!side\n1000200').unknown, []);
+assert.deepEqual(parse('ydke://'+b64([1000100])+'!!').unknown, ['Malformed deck link']);
+assert.deepEqual(parse('ydke://'+b64([1000100])+'!!!!').unknown, ['Malformed deck link']);
+const partial = parse('ydke://'+Buffer.concat([Buffer.from(b64([1000100]), 'base64'), Buffer.from([1])]).toString('base64')+'!!!');
+assert.deepEqual(partial.unknown, ['Part of the link']);
+assert.equal(partial.main.size, 0);
+assert.deepEqual(parse('1000100\n'+'x'.repeat(20000)).unknown, ['Deck text is too long']);
 for (const odd of [null, '', '0 Alpha', '<b>x</b>', '#main', 'ydke://']) parse(odd);
 
 // Format rules.
@@ -51,7 +60,14 @@ for (const row of decks) {
   const parts = row.slice(8), { text } = L.formatYdk(parts, real, catalog.aliases); if (!text) continue;
   const got = L.parseDeck(text, real, catalog.aliases);
   assert.deepEqual(got.unknown, []);
-  parts.forEach((raw, i) => assert.equal(L.size(got[['main', 'extra', 'side'][i]]), raw.reduce((n, v, k) => n + (k % 2 ? v : 0), 0)));
+  parts.forEach((raw, i) => {
+    const original = new Map();
+    for (let k = 0; k < raw.length; k += 2) {
+      const id = real.has(raw[k]) ? raw[k] : catalog.aliases[raw[k]];
+      original.set(id, (original.get(id) || 0) + raw[k+1]);
+    }
+    assert.deepEqual(got[['main', 'extra', 'side'][i]], original);
+  });
   lists.push({ id: row[0], ...got }); same++;
 }
 const best = L.closestDecks(lists[0], lists);
