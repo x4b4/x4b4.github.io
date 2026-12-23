@@ -874,6 +874,22 @@ def check_ydk(page, url, mobile=False):
     print(f"Verified original-code YDK download and fail-closed UI ({'phone' if mobile else 'desktop'})")
 
 
+def check_deck_diff(page):
+    panel = page.locator(".deck-diff")
+    panel.locator("summary").focus()
+    page.keyboard.press("Enter")
+    choice = panel.get_by_label("Compare with")
+    options = choice.locator("option").all_inner_texts()
+    assert options and not any(text.startswith("100%") for text in options)
+    assert "More in the" in panel.inner_text() and panel.locator(".ygo-item").count()
+    before = panel.locator(".ygo-grid").all_inner_texts()
+    if len(options) > 1:
+        choice.select_option(str(len(options) - 1))
+        assert panel.locator(".ygo-grid").all_inner_texts() != before
+    fits(page, "deck differences")
+    panel.locator("summary").click()
+
+
 def check_own_deck(page, url, mobile=False):
     page.goto(url + "#home")
     page.get_by_role("link", name="Build or check a deck").click()
@@ -885,6 +901,7 @@ def check_own_deck(page, url, mobile=False):
     assert page.locator(".deck-section").count() >= 2
     fits(page, "check deck example")
     check_hand_panel(page, mobile)
+    check_deck_diff(page)
     example = box.input_value()
     button = page.get_by_role("button", name="Download .ydk", exact=True)
     page.evaluate("""() => {

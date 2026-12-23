@@ -86,6 +86,9 @@ for (const row of decks) {
 const best = L.closestDecks(lists[0], lists);
 assert.equal(best.length, 4); assert.equal(best[0].share, 1);
 assert.ok(best.every((x, i) => !i || x.share <= best[i - 1].share));
+const m = rows => new Map(rows), one = { main: m([[1, 3], [2, 1]]), extra: m([[9, 1]]), side: m([[5, 3]]) }, two = { main: m([[1, 1], [3, 2]]), extra: m([[9, 2]]), side: m([]) };
+assert.deepEqual(L.deckDiff(one, two), { mine: m([[1, 2], [2, 1]]), theirs: m([[3, 2], [9, 1]]) }, 'counts extra copies, leaves out the Side Deck');
+assert.deepEqual(L.deckDiff(one, one), { mine: m([]), theirs: m([]) });
 assert.deepEqual(L.closestDecks(full({}), lists), []);
 // Recent TCG lists should nearly all pass today's TCG rules.
 const limits = new Map(read('format_lists.json').formats.TCG.rows), base = new Map(catalog.cards.map(c => [c[0], c[9]]));

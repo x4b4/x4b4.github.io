@@ -316,6 +316,15 @@
     }
     return found.sort((a, b) => b.share - a.share || b.deck.id - a.deck.id).slice(0, limit);
   }
+  /** Main and Extra Deck copies that only one of two lists has. */
+  function deckDiff(a, b) {
+    const only = (x, y) => {
+      const out = new Map();
+      for (const key of ['main', 'extra']) for (const [id, n] of x[key]) { const more = n - (y[key].get(id) || 0); if (more > 0) out.set(id, more); }
+      return out;
+    };
+    return { mine: only(a, b), theirs: only(b, a) };
+  }
   /** Probability of at least one copy when drawing without replacement. */
   function openingChance(total, copies, draws) {
     if (![total, copies, draws].every(Number.isSafeInteger) ||
@@ -367,5 +376,5 @@
       .filter(c => c.share >= .4 && allowed(c.id))
       .sort((a, b) => b.share - a.share || (seen.get(a.id) || 0) - (seen.get(b.id) || 0) || a.id - b.id).slice(0, limit);
   }
-  return { readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
+  return { readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
 });
