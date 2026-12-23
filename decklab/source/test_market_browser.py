@@ -10,6 +10,7 @@ import json
 import os
 import re
 from pathlib import Path
+from urllib.parse import quote
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from playwright.sync_api import sync_playwright
@@ -358,6 +359,42 @@ def check_banlists(page, url, mobile=False):
         fits(page, "320px banlist and navigation")
         assert page.locator("nav a").count() == 6
         page.set_viewport_size({"width":390, "height":844})
+    # The same explicit status must be used in search, sample copy caps, and deck totals.
+    changed = {i for i, n in FORMAT_VALUES["TCG"].items() if CARD_BY_ID[i][9] != n and n < 3}
+    if changed:
+        cid = next(iter(changed))
+        page.goto(url + "#cards")
+        page.locator('[data-fmt="TCG"]').click()
+        page.locator("#q").fill(CARD_BY_ID[cid][1])
+        page.locator(f'.ygo-item[data-card="{cid}"]').wait_for()
+        assert page.locator(f'.ygo-item[data-card="{cid}"] .ban-badge').get_attribute("aria-label") == badge_expected(CARD_BY_ID[cid], "TCG")[0]
+        page.locator("#q").fill("")
+    aliases = CARD_DATA["aliases"]
+    def pairs(deck):
+        return [(aliases.get(str(i), i), n) for part in deck[8:] for i,n in zip(part[::2], part[1::2])]
+    candidate = next((d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == "TCG"
+                      and 40 <= sum(d[8][1::2]) <= 60 and any(i in changed for i,_ in pairs(d))), None)
+    if candidate:
+        page.goto(url + "#type/TCG/" + quote(candidate[3], safe=""))
+        page.locator(".sample-deck").wait_for()
+        quantities = {}
+        for row in page.locator(".sample-deck .ygo-item").all():
+            cid = int(row.get_attribute("data-card"))
+            quantities[cid] = quantities.get(cid, 0) + int(row.locator(".ygo-qty").inner_text().rstrip("x"))
+        for cid, qty in quantities.items():
+            raw = CARD_BY_ID.get(cid, [None]*12)[9]
+            assert qty <= FORMAT_VALUES["TCG"].get(cid, raw if raw is not None else 3)
+    gen = FORMAT_VALUES["Genesys"]
+    candidate = next((d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == "Genesys"
+                      and any(i in gen and CARD_BY_ID[i][11] != gen[i] for i,_ in pairs(d))), None)
+    if candidate:
+        vals = [(gen.get(i, CARD_BY_ID.get(i, [None]*12)[11]), n) for i,n in pairs(candidate)]
+        points = sum(p*n for p,n in vals if p is not None)
+        partial = any(p is None for p,_ in vals)
+        page.goto(url + f"#deck/{candidate[0]}")
+        pill = page.locator(".deck-meta span").filter(has_text="Genesys points")
+        pill.wait_for()
+        assert pill.inner_text() == f"Genesys points: {points}" + (" (partial)" if partial else "")
     print(f"Verified all ban/point list IDs, categories, artwork links and detail badges ({'phone' if mobile else 'desktop'})")
 
 
