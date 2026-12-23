@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: print a deck list
+
+- **Print list** puts a tournament deck or your own on paper: monsters, spells, traps, Extra and Side, with space for your name on your own.
+
 ## December 23, 2026: browser Back on bubbles
 
 - Back closes an open project bubble without leaving the page. Forward reopens it; project links and scroll position stay intact.

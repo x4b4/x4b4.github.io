@@ -1379,7 +1379,7 @@ def check_share(page, url, mobile=False):
     assert page.title().startswith("Shared deck")
     assert page.locator('.verdicts [data-fmt="OCG"]').get_attribute("aria-pressed") == "true"
     shown = page.locator("#view .links button:visible").all_inner_texts()
-    assert shown == ["Edit a copy", "Copy link", "Download .ydk"], shown
+    assert shown == ["Edit a copy", "Copy link", "Download .ydk", "Print list"], shown
     assert not box.is_visible() and page.locator(".deck-section").count() >= 1
     fits(page, "shared deck")
     with page.expect_download() as received:
@@ -1416,6 +1416,38 @@ def check_share(page, url, mobile=False):
         assert box.input_value() == mine
     box.fill("")
     print(f"Verified shared deck links ({'phone' if mobile else 'desktop'})")
+
+
+def check_paper_list(page, url, mobile=False):
+    page.goto(url + "#check")
+    page.evaluate("() => { window.printed = 0; window.print = () => { printed++; dispatchEvent(new Event('beforeprint')); }; }")
+    box, button, paper = page.get_by_label("Your deck"), page.get_by_role("button", name="Print list"), page.locator("#paper")
+    assert not button.is_visible(), "an empty deck has no list"
+    page.get_by_role("button", name="Try an example").click()
+    button.focus()
+    page.keyboard.press("Enter")
+    assert page.evaluate("printed") == 1 and not paper.is_visible(), "the list is only for paper"
+    page.emulate_media(media="print")
+    assert paper.is_visible() and not page.locator("#view").is_visible()
+    totals = [int(n) for n in paper.locator("h2 b").all_inner_texts()]
+    assert sum(totals) == sum(int(re.search(r"(\d+) card", h).group(1)) for h in page.locator(".deck-section h3").all_text_contents())
+    assert paper.locator(".blanks span").all_inner_texts() == ["Name", "Event", "Date"]
+    page.emulate_media(media="screen")
+    # A tournament deck names its player and event. Other pages print as they look.
+    deck = DECK_DATA["decks"][0]
+    page.evaluate(f"location.hash = '#deck/{deck[0]}'")
+    page.locator("#print").click()
+    assert DECK_DATA["events"][deck[1]][0] in paper.text_content() and not paper.locator(".blanks").count()
+    fits(page, "deck with print button")
+    page.evaluate("location.hash = '#events'")
+    page.locator(".tiles .tile").first.wait_for()
+    page.evaluate("print()")
+    page.emulate_media(media="print")
+    assert page.locator("#view").is_visible() and not paper.is_visible()
+    page.emulate_media(media="screen")
+    page.goto(url + "#check")
+    box.fill("")
+    print(f"Verified printed deck list ({'phone' if mobile else 'desktop'})")
 
 
 def check_my_decks(page, url, mobile=False):
@@ -1721,6 +1753,7 @@ def main():
                 check_deck_undo(page, url, mobile)
                 check_card_to_deck(page, url, mobile)
                 check_share(page, url, mobile)
+                check_paper_list(page, url, mobile)
                 check_my_decks(page, url, mobile)
                 check_starter_reset(page, url, mobile)
                 check_draft_format(page, url, mobile)
