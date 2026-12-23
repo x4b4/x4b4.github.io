@@ -68,7 +68,12 @@
   const shareLabel = share => share == null ? '' : `<span class="usage-label">${share < 1 ? Math.min(99, Math.round(share * 100)) : 100}%</span>`;
   const deckGrid = (m, fmt, images, shares) => `<div class="ygo-grid">${[...m].map(([id, n]) => item(id, fmt, `<span class="ygo-qty">${n}x</span>`, shareLabel(shares?.get(id)), images?.get(id))).join('')}</div>`;
 
-  const editGrid = (m, fmt, images, section, total) => `<div class="ygo-grid">${[...m].map(([id, n]) => `<div>${item(id, fmt, '', '', images.get(id))}<div class="copies"><button data-edit="${section}-${id}-less" aria-label="Remove one ${esc(nameOf(id))}">−</button><b>${n}</b><button data-edit="${section}-${id}-more" aria-label="Add one ${esc(nameOf(id))}"${total(id) >= 3 ? ' disabled' : ''}>+</button></div></div>`).join('')}</div>`;
+  const moveTarget = (section, id) => section === 'side' ? L.isExtra(S.byId.get(id).type) ? 'extra' : 'main' : 'side';
+  const sectionName = section => section[0].toUpperCase() + section.slice(1);
+  const editGrid = (m, fmt, images, section, total) => `<div class="ygo-grid">${[...m].map(([id, n]) => {
+    const target = sectionName(moveTarget(section, id));
+    return `<div>${item(id, fmt, '', '', images.get(id))}<div class="copies"><button data-edit="${section}-${id}-less" aria-label="Remove one ${esc(nameOf(id))}">−</button><b>${n}</b><button data-edit="${section}-${id}-more" aria-label="Add one ${esc(nameOf(id))}"${total(id) >= 3 ? ' disabled' : ''}>+</button></div><button class="move-copy" data-move="${section}-${id}" aria-label="Move one ${esc(nameOf(id))} from ${sectionName(section)} to ${target} Deck">→ ${target}</button></div>`;
+  }).join('')}</div>`;
 
   /** What a list and its closest tournament decks don't share. */
   function diffPanel(deck, near, fmt) {
@@ -521,12 +526,12 @@
     let deck, addTo = '', revision = 0;
     const copiesOf = id => copiesIn(deck, id);
     const limitNote = (note = fileNote) => { fileNote.hidden = true; note.textContent = 'Deck text is too long. Your deck is unchanged.'; note.hidden = false; };
-    const change = (section, id, by, note) => {
-      const next = L.editDeck(deck.rawParts, S.aliases, section, id, by);
-      if (next === st.q) return false;
+    const changeText = (next, note) => {
+      if (next === null || next === st.q) return false;
       if (next.length > 20000) { revision++; limitNote(note); return false; }
       rememberDeck(); revision++; fileNote.hidden = true; st.q = box.value = next; keepDeck(); draw(); return true;
     };
+    const change = (section, id, by, note) => changeText(L.editDeck(deck.rawParts, S.aliases, section, id, by), note);
     const allowed = id => {
       const c = S.byId.get(id), status = statusValue(c, st.fmt);
       return status != null && !/Token|Skill/.test(c.type) && (st.fmt === 'Genesys' ? !/Link|Pendulum/.test(c.type) : status > 0);
@@ -650,6 +655,18 @@
       (!again || again.disabled ? addName : again).focus({ preventScroll: true });
     };
     out.addEventListener('click', e => {
+      const move = e.target.closest('[data-move]');
+      if (move) {
+        const [section, id] = move.dataset.move.split('-'), target = moveTarget(section, +id);
+        const top = move.getBoundingClientRect().top, before = [...out.querySelectorAll(`[data-move^="${section}-"]`)], at = before.indexOf(move);
+        hidePeek();
+        if (!changeText(L.moveDeck(deck.rawParts, S.aliases, section, target, +id))) return;
+        const same = $(`[data-move="${move.dataset.move}"]`), remaining = [...out.querySelectorAll(`[data-move^="${section}-"]`)];
+        const next = same || remaining[Math.min(at, remaining.length - 1)] || $(`[data-move="${target}-${id}"]`) || addName;
+        next.focus({ preventScroll: !!same });
+        if (same) scrollBy(0, same.getBoundingClientRect().top - top);
+        return;
+      }
       const b = e.target.closest('[data-edit]'); if (!b) return;
       const [section, id, way] = b.dataset.edit.split('-'), top = b.getBoundingClientRect().top;
       const all = [...out.querySelectorAll('[data-edit]')], at = all.indexOf(b); hidePeek();
