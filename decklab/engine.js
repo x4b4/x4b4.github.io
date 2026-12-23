@@ -228,6 +228,19 @@
       return { text: null, reason: 'Incomplete deck data' };
     return formatYdk(deck.rawParts, known, aliases);
   }
+  /** A deck as short text for a link: 4 bytes per card like ydke://, in the URL-safe base64 alphabet. */
+  function shareCode(rawParts) {
+    return rawParts.map(raw => {
+      let bytes = '';
+      for (let i = 0; i < raw.length; i += 2) bytes += String.fromCharCode(...[0, 8, 16, 24].map(s => raw[i] >>> s & 255)).repeat(raw[i + 1]);
+      return btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }).join('.');
+  }
+  /** The format and deck in a shared link's "TCG/main.extra.side", or null. */
+  function readShare(arg) {
+    const m = String(arg).match(/^(TCG|OCG|Genesys)\/([\w-]*)\.([\w-]*)\.([\w-]*)$/);
+    return m && m[2] + m[3] + m[4] ? { fmt: m[1], q: 'ydke://' + m.slice(2).map(p => p.replace(/-/g, '+').replace(/_/g, '/') + '!').join('') } : null;
+  }
   /** Add (+1) or remove (-1) one copy, as .ydk text. Artwork and card order stay as they were; an empty deck is ''. */
   function editDeck(rawParts, aliases, section, id, change) {
     const parts = rawParts.map(raw => { const codes = []; for (let i = 0; i < raw.length; i += 2) for (let n = 0; n < raw[i + 1]; n++) codes.push(raw[i]); return codes; });
@@ -326,5 +339,5 @@
       .filter(c => c.share >= .4 && allowed(c.id))
       .sort((a, b) => b.share - a.share || (seen.get(a.id) || 0) - (seen.get(b.id) || 0) || a.id - b.id).slice(0, limit);
   }
-  return { suggestCards, editDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
+  return { shareCode, readShare, suggestCards, editDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
 });

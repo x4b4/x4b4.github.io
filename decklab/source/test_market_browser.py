@@ -1192,6 +1192,48 @@ def check_card_to_deck(page, url, mobile=False):
     print(f"Verified card-to-deck additions and undo ({'phone' if mobile else 'desktop'})")
 
 
+def check_share(page, url, mobile=False):
+    page.goto(url + "#check")
+    box = page.get_by_label("Your deck")
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.copiedText = t; } } })")
+    share = page.locator("#share")
+    assert not share.is_visible(), "an empty deck has no link"
+    page.get_by_role("button", name="Try an example").click()
+    original = box.input_value()
+    page.locator('.verdicts [data-fmt="OCG"]').click()
+    share.click()
+    page.get_by_role("button", name="Copied").wait_for()
+    link = page.evaluate("copiedText")
+    assert re.fullmatch(re.escape(url) + r"#check/OCG/[\w.-]+", link), link
+    # The friend already has a deck of their own. Looking must not touch it.
+    mine = "3 Ash Blossom & Joyous Spring"
+    box.fill(mine)
+    page.goto(link)
+    page.get_by_role("heading", name="Shared deck").wait_for()
+    assert page.title().startswith("Shared deck")
+    assert page.locator('.verdicts [data-fmt="OCG"]').get_attribute("aria-pressed") == "true"
+    shown = page.locator("#view .links button:visible").all_inner_texts()
+    assert shown == ["Edit a copy", "Copy link", "Download .ydk"], shown
+    assert not box.is_visible() and page.locator(".deck-section").count() >= 1
+    fits(page, "shared deck")
+    assert page.evaluate("localStorage.getItem('decklab-deck')") == mine
+    page.once("dialog", lambda d: d.dismiss())
+    page.get_by_role("button", name="Edit a copy").click()
+    assert page.evaluate("localStorage.getItem('decklab-deck')") == mine
+    page.once("dialog", lambda d: d.accept())
+    page.get_by_role("button", name="Edit a copy").focus()
+    page.keyboard.press("Enter")
+    page.get_by_role("button", name="Done editing").click()
+    assert box.input_value() == original
+    page.get_by_role("button", name="Undo", exact=True).click()
+    assert box.input_value() == mine
+    page.goto(url + "#check/TCG/broken")
+    page.get_by_role("heading", name="This deck link doesn't work").wait_for()
+    page.goto(url + "#check")
+    box.fill("")
+    print(f"Verified shared deck links ({'phone' if mobile else 'desktop'})")
+
+
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -1232,6 +1274,7 @@ def main():
                 check_suggestions(page, url, mobile)
                 check_deck_undo(page, url, mobile)
                 check_card_to_deck(page, url, mobile)
+                check_share(page, url, mobile)
                 context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
             stale.route("**/*", offline_assets)
