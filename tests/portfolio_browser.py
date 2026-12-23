@@ -187,11 +187,11 @@ def exercise(browser, options, base):
     assert page.locator("[data-open='card-stride']").count() == 1
     assert page.locator("#card-stride a[href='/stride/']").count() == 1
     stride_proof = page.locator("#card-stride .proof").inner_text().lower()
-    assert all(feature in stride_proof for feature in ("calendar", "paste a list", "one line", "several tasks", "one undo", "repeat tasks", "save the filters", "spreadsheet")), stride_proof
+    assert all(feature in stride_proof for feature in ("calendar", "wait on another", "paste a list", "one line", "several tasks", "one undo", "repeat tasks", "save the filters", "spreadsheet")), stride_proof
     assert page.locator("#card-stride .nums b").first.inner_text() == "150+"
     # Each case link must name a different Signal example, on the card and in its pop-up copy.
     cases = page.locator("#card-signal .cases a").evaluate_all("links => links.map(a => a.href)")
-    assert len(cases) == len(set(cases)) == 5, cases
+    assert len(cases) == len(set(cases)) == 6, cases
     assert all(c.startswith("https://x4b4.github.io/signal-log-investigator/#example=") for c in cases), cases
     assert cases[0].endswith("#example=ransomware"), cases
     # The card explains Signal's replay. Its picture is decoded with the other enlargeable ones below.

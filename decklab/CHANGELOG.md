@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: Signal and Stride updates
+
+- The Signal card links the stolen passwords case. The Stride card and live demo include tasks that wait on each other.
+
 ## December 23, 2026: current project cards
 
 - The portfolio describes Deck Lab’s deck builder and Signal’s copyable case summary.

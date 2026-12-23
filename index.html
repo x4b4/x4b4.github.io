@@ -561,9 +561,9 @@
               <figure><button type="button" class="zoom" aria-label="Enlarge: A Signal finding explained in plain English: after a run of wrong passwords, a login worked"><img src="assets/signal/proof.jpg" width="900" height="563" loading="lazy" decoding="async" alt="A Signal finding explained in plain English: after a run of wrong passwords, a login worked"></button><figcaption>What it found, and why it matters.</figcaption></figure>
               <figure><button type="button" class="zoom" aria-label="Enlarge: Signal's list of log lines, each one written as a normal sentence"><img src="assets/signal/log-lines.jpg" width="900" height="563" loading="lazy" decoding="async" alt="Signal's list of log lines, each one written as a normal sentence"></button><figcaption>Log lines as plain sentences.</figcaption></figure>
             </div>
-            <div class="cases"><p>More finished cases:</p><ul aria-label="More finished cases"><li><a href="https://x4b4.github.io/signal-log-investigator/#example=ransomware">Ransomware on Windows</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=cloud">Leaked AWS key</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=k8s">Kubernetes takeover</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=email">Hijacked email</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=benign">Break-in or mistake?</a></li></ul></div>
+            <div class="cases"><p>More finished cases:</p><ul aria-label="More finished cases"><li><a href="https://x4b4.github.io/signal-log-investigator/#example=ransomware">Ransomware on Windows</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=tickets">Stolen company passwords</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=cloud">Leaked AWS key</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=k8s">Kubernetes takeover</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=email">Hijacked email</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=benign">Break-in or mistake?</a></li></ul></div>
             <ul class="proof">
-              <li><b>What it does:</b> Finds attacks like password guessing and hijacked email, puts the steps in order and gives you commands to respond.</li>
+              <li><b>What it does:</b> Finds attacks like stolen passwords and hijacked email, puts the steps in order and gives you commands to respond.</li>
               <li><b>You can check it:</b> Every finding shows its exact log lines. You can also search every line Signal couldn't read.</li>
               <li><b>Your own logs:</b> Drop in files as they are, even AWS and Microsoft 365 downloads. They stay in your browser unless you turn on the optional AI review.</li>
               <li><b>Share it:</b> Copy a case summary, save a report or export to ATT&amp;CK Navigator.</li>
@@ -571,7 +571,7 @@
             <details class="technical"><summary>More technical details</summary>
             <p>Signal can read SSH, web, firewall, sudo, Windows, JSON identity, CloudTrail, Microsoft 365, Kubernetes audit and Linux auditd logs. The Expert view adds MITRE ATT&amp;CK mapping, custom rules, Sigma imports and exports, guided threat hunts and a lab for testing rules. It can link activity from different IPs and compare it with a normal day. If you ask Claude for a second opinion, Signal hides private details first and checks the reply against the logs.</p>
             </details>
-            <div class="nums"><div><b>38</b><span>checks for attacks</span></div><div><b>12</b><span>practice cases</span></div><div><b>80+</b><span>automated tests</span></div></div>
+            <div class="nums"><div><b>40</b><span>checks for attacks</span></div><div><b>13</b><span>practice cases</span></div><div><b>80+</b><span>automated tests</span></div></div>
             <div class="tech-tags"><span>JavaScript</span><span>Log analysis</span><span>MITRE ATT&amp;CK</span><span>Claude integration</span></div>
           </div>
         </article>
@@ -589,7 +589,7 @@
             </div>
             <ul class="proof">
               <li><b>Three views:</b> Board, list and calendar. Drag tasks with a mouse, keyboard or touch.</li>
-              <li><b>Work faster:</b> Paste a list, start from a ready-made one, or type a task's details in one line. Edit several tasks with one Undo, and repeat tasks.</li>
+              <li><b>Work faster:</b> Paste a list, start from a ready-made one, or type a task's details in one line. Edit several tasks with one Undo, repeat tasks, or make one wait on another.</li>
               <li><b>Find and export:</b> Save the filters you use often, and export a spreadsheet.</li>
               <li><b>Backend:</b> Runs on Supabase, with private guest workspaces and Row Level Security. The live demo saves to your browser instead.</li>
               <li><b>Quality:</b> Changes show instantly and roll back if saving fails. I checked it against WCAG AA accessibility rules.</li>
