@@ -1044,6 +1044,35 @@ def check_edit_deck(page, url, mobile=False):
     print(f"Verified building and editing a deck ({'phone' if mobile else 'desktop'})")
 
 
+def check_suggestions(page, url, mobile=False):
+    page.goto(url + "#check")
+    page.get_by_role("button", name="Build a deck").click()
+    name, title, tiles = page.get_by_label("Add a card"), page.locator("#add-title"), page.locator("#add-found [data-add]")
+    for i, card in enumerate(("Snake-Eye Ash", "Snake-Eyes Poplar", "Ash Blossom & Joyous Spring")):
+        assert not title.is_visible(), f"{i} cards are too few"
+        name.fill(card)
+        assert not title.is_visible()
+        page.get_by_role("button", name=f"Add {card}", exact=True).click()
+        name.fill("")
+    title.wait_for()
+    for fmt in ("OCG", "TCG"):
+        page.locator(f'.verdicts [data-fmt="{fmt}"]').click()
+        ids = [int(x) for x in tiles.evaluate_all("all => all.map(b => b.dataset.add)")]
+        # OCG decks may not play this theme, and then nothing is suggested.
+        assert (fmt == "OCG" or ids) and len(ids) <= 8
+        assert all(FORMAT_VALUES[fmt].get(i) != 0 for i in ids), f"forbidden cards are never suggested in {fmt}"
+    fits(page, "suggested cards")
+    # Adding one puts it in the deck, and the keyboard moves on to the next.
+    tiles.first.focus()
+    page.keyboard.press("Enter")
+    assert page.locator(f'[data-edit$="-{ids[0]}-less"]').count() == 1
+    assert ids[0] not in [int(x) for x in tiles.evaluate_all("all => all.map(b => b.dataset.add)")]
+    assert page.evaluate("'add' in document.activeElement.dataset")
+    page.get_by_role("button", name="Clear").click()
+    page.get_by_role("button", name="Done editing").click()
+    print(f"Verified suggested cards ({'phone' if mobile else 'desktop'})")
+
+
 def check_deck_undo(page, url, mobile=False):
     page.goto(url + "#check")
     box = page.get_by_label("Your deck")
@@ -1200,6 +1229,7 @@ def main():
                 check_ydk(page, url, mobile)
                 check_own_deck(page, url, mobile)
                 check_edit_deck(page, url, mobile)
+                check_suggestions(page, url, mobile)
                 check_deck_undo(page, url, mobile)
                 check_card_to_deck(page, url, mobile)
                 context.close()

@@ -308,5 +308,23 @@
       .slice(0, limit).sort((a, b) => b.share - a.share || b.extra - a.extra || a.id - b.id);
     return { using, cards };
   }
-  return { editDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
+  /**
+   * Cards missing from a deck that the tournament decks most like it play. Rare shared cards count
+   * for more than staples, so three cards of one theme are enough to find it. `seen` says how many
+   * of `decks` play each card.
+   */
+  function suggestCards(deck, decks, seen, allowed = () => true, limit = 8) {
+    const own = new Set([deck.main, deck.extra, deck.side].flatMap(m => [...m.keys()]));
+    if (own.size < 3) return [];
+    const weight = new Map([...own].map(id => [id, Math.log((decks.length + 1) / ((seen.get(id) || 0) + 1))]));
+    const near = decks.map(d => ({ d, score: [...own].reduce((sum, id) => sum + (d.main.has(id) || d.extra.has(id) ? weight.get(id) : 0), 0) }))
+      .filter(x => x.score > 0).sort((a, b) => b.score - a.score || b.d.id - a.d.id).slice(0, 30).filter((x, _, all) => x.score >= all[0].score / 2);
+    if (near.length < 5) return [];
+    const lists = new Map();
+    for (const { d } of near) for (const id of new Set([...d.main.keys(), ...d.extra.keys()])) if (!own.has(id)) lists.set(id, (lists.get(id) || 0) + 1);
+    return [...lists].map(([id, n]) => ({ id, share: n / near.length }))
+      .filter(c => c.share >= .4 && allowed(c.id))
+      .sort((a, b) => b.share - a.share || (seen.get(a.id) || 0) - (seen.get(b.id) || 0) || a.id - b.id).slice(0, limit);
+  }
+  return { suggestCards, editDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
 });
