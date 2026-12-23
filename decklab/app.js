@@ -355,7 +355,7 @@
       S.latest = S.events.reduce((m, e) => e.date > m ? e.date : m, '');
       const provenance = S.catalogDelta?.sources || {};
       const cardDate = `Cards ${date(provenance.catalog_date || k.snapshot)}`;
-      const formatDate = `Format fields ${date(provenance.format_date || k.snapshot)}`;
+      const formatDate = `Format fields ${date(provenance.format_date || k.snapshot)}${provenance.prior_fields_retained ? ' (partial)' : ''}`;
       const foot = document.getElementById('snap');
       foot.textContent = `${count(S.cards.length, 'card')} · ${count(S.decks.length, 'deck')} · ${cardDate} · ${formatDate} · Tournaments through ${date(S.latest)}.`;
       foot.title = `Catalog and format content dates, not live availability. ${provenance.catalog_version ? 'YGOPRODeck catalog version ' + provenance.catalog_version + '. ' : ''}${provenance.prior_fields_retained ? 'Some unverified prior fields retained. ' : ''}Tournament dataset remains its separate saved export.`;
