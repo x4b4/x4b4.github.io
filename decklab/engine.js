@@ -241,6 +241,21 @@
     const m = String(arg).match(/^(TCG|OCG|Genesys)\/([\w-]*)\.([\w-]*)\.([\w-]*)$/);
     return m && m[2] + m[3] + m[4] ? { fmt: m[1], q: 'ydke://' + m.slice(2).map(p => p.replace(/-/g, '+').replace(/_/g, '/') + '!').join('') } : null;
   }
+  /** Named decks kept in the browser, newest first. Anything that isn't one is dropped. */
+  function readDecks(raw) {
+    let rows; try { rows = JSON.parse(raw); } catch (_) {}
+    const names = new Set();
+    return (Array.isArray(rows) ? rows : []).filter(d => d && typeof d.name === 'string' && d.name.trim() && d.name.length <= 40
+      && typeof d.q === 'string' && d.q.trim() && d.q.length <= 20000 && /^(TCG|OCG|Genesys)$/.test(d.fmt)
+      && !names.has(d.name) && names.add(d.name)).map(({ name, q, fmt }) => ({ name, q, fmt }));
+  }
+  /** Save a deck under its name, replacing the one that has it. */
+  const saveDeck = (decks, deck) => [deck, ...decks.filter(d => d.name !== deck.name)];
+  /** `name`, or "name 2", "name 3" when taken. */
+  function freeName(name, decks) {
+    const taken = new Set(decks.map(d => d.name)), base = name.trim().slice(0, 36) || 'My deck';
+    for (let n = 1; ; n++) { const next = n > 1 ? `${base} ${n}` : base; if (!taken.has(next)) return next; }
+  }
   /** Add (+1) or remove (-1) one copy, as .ydk text. Artwork and card order stay as they were; an empty deck is ''. */
   function editDeck(rawParts, aliases, section, id, change) {
     const parts = rawParts.map(raw => { const codes = []; for (let i = 0; i < raw.length; i += 2) for (let n = 0; n < raw[i + 1]; n++) codes.push(raw[i]); return codes; });
@@ -339,5 +354,5 @@
       .filter(c => c.share >= .4 && allowed(c.id))
       .sort((a, b) => b.share - a.share || (seen.get(a.id) || 0) - (seen.get(b.id) || 0) || a.id - b.id).slice(0, limit);
   }
-  return { shareCode, readShare, suggestCards, editDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
+  return { readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
 });

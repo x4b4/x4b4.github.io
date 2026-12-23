@@ -9,7 +9,7 @@
   const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const FORMATS = ['TCG', 'OCG', 'Genesys'], IMG = 'https://images.ygoprodeck.com/images/';
   const S = { cards: [], byId: new Map(), aliases: {}, decks: [], events: [], latest: '',
-    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0 }, events: { fmt: 'TCG', q: '', page: 0 }, check: { fmt: 'TCG', q: '', editing: false }, band: 0 } };
+    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0 }, events: { fmt: 'TCG', q: '', page: 0 }, check: { fmt: 'TCG', q: '', editing: false, name: '' }, band: 0 } };
   const version = new URL(document.currentScript.src).search; // set by source/stamp.py
   const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
   let textJob; const texts = () => textJob ||= json('data/text.json').then(base => { if (!base || typeof base !== 'object' || Array.isArray(base)) throw Error('Invalid card text'); return {...base, ...(S.catalogDelta?.texts || {})}; }).catch(e => { textJob = null; throw e; });
@@ -416,22 +416,27 @@
   }
 
   /* ---- check your own deck: read and checked in this browser, never sent anywhere ---- */
-  const DECK_KEY = 'decklab-deck', deckHistory = [];
+  const DECK_KEY = 'decklab-deck', DECKS_KEY = 'decklab-decks', deckHistory = [];
   // Keep undo in memory for this tab only. Store the exact input, not a re-serialized list.
   function rememberDeck() {
-    const { q, fmt, editing, inputError } = S.ui.check;
+    const { q, fmt, editing, inputError, name } = S.ui.check;
     if (inputError) return;
-    deckHistory.push({ q, fmt, editing, inputError: false });
+    deckHistory.push({ q, fmt, editing, name, inputError: false });
     if (deckHistory.length > 20) deckHistory.shift();
   }
   const keepDeck = () => { try { localStorage.setItem(DECK_KEY, S.ui.check.q); } catch (_) {} };
+  // Read again each time, so two open tabs don't drop each other's decks.
+  const myDecks = () => { try { return L.readDecks(localStorage.getItem(DECKS_KEY)); } catch (_) { return []; } };
+  const storeDecks = decks => { try { localStorage.setItem(DECKS_KEY, JSON.stringify(decks)); return true; } catch (_) { return false; } };
+  /** Another deck may take this one's place: it's empty, saved, or you said so. */
+  const mayReplace = q => { const st = S.ui.check; return !st.q.trim() || st.q === q || myDecks().some(d => d.q === st.q) || confirm('Replace the deck you already have?'); };
   const deckCardNames = () => new Map(S.cards.filter(c => c.type !== 'Token').map(c => [c.norm, c.id]));
   /** Make a tournament or shared deck your own and open it for editing. */
   function editCopy(text, fmt) {
     if (typeof text !== 'string' || !text.trim()) return;
     const st = S.ui.check;
-    if (st.q.trim() && st.q !== text && !confirm('Replace the deck you already have?')) return;
-    rememberDeck(); Object.assign(st, { q: text, fmt, editing: true, inputError: false }); keepDeck(); scrolls.delete('#check'); location.hash = '#check';
+    if (!mayReplace(text)) return;
+    rememberDeck(); Object.assign(st, { q: text, fmt, name: '', editing: true, inputError: false }); keepDeck(); scrolls.delete('#check'); location.hash = '#check';
   }
   const copiesIn = (deck, id) => ['main', 'extra', 'side'].reduce((n, k) => n + (deck[k].get(id) || 0), 0);
   function bindCardDeck(c) {
@@ -466,10 +471,12 @@
     const st = shared || S.ui.check;
     set(`<a class="btn back" href="#types">← Decks</a><h1 class="sub check-title">${shared ? 'Shared deck' : 'Build or check a deck'}</h1>
       <textarea id="deck-text" rows="4" spellcheck="false" aria-label="Your deck" placeholder="Paste a .ydk file, ydke:// link or card list">${esc(st.q)}</textarea>
-      <div class="links check-links"><button class="btn" id="open">Open .ydk file</button><input type="file" id="file" accept=".ydk,.txt" hidden><button class="btn" id="example">Try an example</button><button class="btn" id="edit"></button><button class="btn" id="clear">Clear</button><button class="btn" id="undo" hidden>Undo</button><button class="btn" id="share" hidden>Copy link</button><button class="btn" id="own-ydk" hidden>Download .ydk</button></div><p class="caption" id="file-note" role="status" hidden></p>
+      <div class="links check-links"><button class="btn" id="open">Open .ydk file</button><input type="file" id="file" accept=".ydk,.txt" hidden><button class="btn" id="example">Try an example</button><button class="btn" id="edit"></button><button class="btn" id="clear">Clear</button><button class="btn" id="undo" hidden>Undo</button><button class="btn" id="save" hidden></button><button class="btn" id="share" hidden>Copy link</button><button class="btn" id="own-ydk" hidden>Download .ydk</button></div><p class="caption" id="file-note" role="status" hidden></p>
+      <form id="save-form" hidden><label class="field">Deck name<input id="save-name" maxlength="40" required autocomplete="off"></label><button class="btn"></button></form>
+      <details class="data-details" id="my-decks" hidden><summary></summary><div class="tiles"></div></details>
       <div id="add" hidden><div class="refine"><label class="field">Add a card<input type="search" id="add-name" placeholder="Card name" maxlength="128" autocomplete="off"></label><div class="field">To<div class="seg" role="group" aria-label="Add to"><button data-to="" aria-pressed="true">Main / Extra</button><button data-to="side" aria-pressed="false">Side</button></div></div></div><p class="caption" id="add-note" role="status"></p><h2 class="sub" id="add-title" hidden>Often in similar decks</h2><div class="ygo-grid" id="add-found"></div></div><div id="out"></div>`);
     const box = $('#deck-text'), out = $('#out'), download = $('#own-ydk'), edit = $('#edit'), share = $('#share'), add = $('#add'), addName = $('#add-name');
-    const undo = $('#undo'), fileNote = $('#file-note');
+    const undo = $('#undo'), fileNote = $('#file-note'), save = $('#save'), saveForm = $('#save-form'), saveName = $('#save-name'), mine = $('#my-decks');
     let deck, addTo = '', revision = 0;
     const copiesOf = id => copiesIn(deck, id);
     const change = (section, id, by) => {
@@ -489,8 +496,51 @@
       $('#add-note').textContent = q && !found.length ? 'No matches.' : '';
       $('#add-found').innerHTML = found.map(c => { const n = copiesOf(c.id); return `<button class="ygo-item" data-add="${c.id}" data-card="${c.id}" data-img="${c.id}" aria-label="Add ${esc(c.name)}"${n >= 3 ? ' disabled' : ''}><span class="ygo-art"><img src="${IMG}cards_small/${c.id}.jpg" alt="" width="168" height="246" decoding="async">${badge(c, st.fmt)}${n ? `<span class="ygo-qty">${n}x</span>` : ''}</span><span class="ygo-name">${esc(c.name)}</span>${shares.has(c.id) ? `<span class="usage-label">${Math.round(shares.get(c.id) * 100)}%</span>` : ''}</button>`; }).join('');
     };
+    const verdictOf = (deck, fmt) => {
+      const { problems, unsure } = L.deckProblems(deck, S.byId, id => statusValue(S.byId.get(id), fmt), fmt);
+      return deck.unknown.length || !problems.length && unsure.length ? 'Not sure' : problems.length ? count(problems.length, 'problem') : 'Passes checks';
+    };
+    const drawMine = () => {
+      const decks = shared ? [] : myDecks();
+      mine.hidden = !decks.length || st.editing; mine.querySelector('summary').textContent = `My decks · ${decks.length}`;
+      mine.querySelector('.tiles').innerHTML = decks.map((d, i) => {
+        const own = L.parseDeck(d.q, S.byId, S.aliases, byName), face = [...own.main].filter(([id]) => /Monster/.test(S.byId.get(id).type)).sort((a, b) => b[1] - a[1])[0] || [...own.main, ...own.extra][0];
+        return `<div class="my-deck"><button class="tile" data-mine="${i}"${art(face?.[0])}><span><b>${esc(d.name)}</b>${d.fmt} · ${verdictOf(own, d.fmt)}</span></button><button class="my-deck-x" data-drop="${i}" aria-label="Delete ${esc(d.name)}">×</button></div>`;
+      }).join('');
+      const kept = decks.some(d => d.name === st.name && d.q === st.q && d.fmt === st.fmt);
+      save.hidden = !!shared || !!st.inputError || !st.q.trim() || !L.size(deck.main) && !L.size(deck.extra) && !L.size(deck.side);
+      save.disabled = kept; save.textContent = kept ? 'Saved' : 'Save';
+      if (kept || save.hidden) saveForm.hidden = true;
+    };
+    const nameSave = () => { saveForm.lastElementChild.textContent = myDecks().some(d => d.name === saveName.value.trim()) ? 'Replace' : 'Save deck'; };
+    save.onclick = () => {
+      saveForm.hidden = !saveForm.hidden; if (saveForm.hidden) return;
+      const near = L.closestDecks(deck, S.decks.filter(d => ev(d).format === st.fmt), 1)[0]?.deck.archetype;
+      saveName.value = st.name || L.freeName(near && near !== 'Unknown' ? near : 'My deck', myDecks()); nameSave(); saveName.focus(); saveName.select();
+    };
+    saveName.oninput = nameSave;
+    saveForm.onsubmit = e => {
+      e.preventDefault(); const name = saveName.value.trim(); if (!name) return;
+      const ok = storeDecks(L.saveDeck(myDecks(), { name, q: st.q, fmt: st.fmt }));
+      if (ok) { st.name = name; saveForm.hidden = true; }
+      fileNote.textContent = ok ? `Saved ${name} in this browser.` : "This browser couldn't save the deck."; fileNote.hidden = false;
+      drawMine(); if (ok) edit.focus({ preventScroll: true });
+    };
+    mine.onclick = e => {
+      const open = e.target.closest('[data-mine]'), drop = e.target.closest('[data-drop]'); if (!open && !drop) return;
+      const decks = myDecks(), shownName = (open || drop).closest('.my-deck').querySelector('b').textContent, d = decks.find(d => d.name === shownName);
+      if (!d) return drawMine();
+      if (drop) {
+        if (!confirm(`Delete ${d.name}?`)) return;
+        storeDecks(decks.filter(x => x !== d)); drawMine();
+        return (mine.querySelector('[data-drop]') || (box.hidden ? edit : box)).focus({ preventScroll: true });
+      }
+      if (!mayReplace(d.q)) return;
+      if (d.q !== st.q) rememberDeck();
+      Object.assign(st, { fmt: d.fmt, name: d.name }); box.value = d.q; mine.open = false; read(d.q); scrollTo(0, 0); edit.focus({ preventScroll: true });
+    };
     const draw = () => {
-      deck = L.parseDeck(st.q, S.byId, S.aliases, byName);
+      deck = L.parseDeck(st.q, S.byId, S.aliases, byName); drawMine();
       const canEdit = !st.inputError && !deck.unknown.length, editing = st.editing && canEdit;
       edit.hidden = !canEdit; edit.textContent = shared ? 'Edit a copy' : editing ? 'Done editing' : st.q.trim() ? 'Edit cards' : 'Build a deck';
       add.hidden = !editing; box.hidden = editing || !!shared; if (editing) drawFound();
@@ -522,7 +572,7 @@
     };
     const read = text => { revision++; fileNote.hidden = true; st.inputError = text.length > 20000; st.q = st.inputError ? '' : text; keepDeck(); draw(); };
     const load = text => {
-      if (text !== st.q) rememberDeck();
+      if (text !== st.q) { rememberDeck(); st.name = ''; }
       box.value = text; read(text);
     };
     undo.onclick = () => {
@@ -576,7 +626,7 @@
     };
     $('#example').onclick = () => { const d = S.decks.filter(d => ev(d).format === 'TCG' && rank(d.placement) === 1 && L.size(d.main) >= 40).sort((a, b) => ev(b).date.localeCompare(ev(a).date) || b.id - a.id).find(d => L.formatYdk(d.rawParts, S.byId, S.aliases).text); if (d) load(L.formatYdk(d.rawParts, S.byId, S.aliases).text); };
     $('#clear').onclick = () => { load(''); (undo.hidden ? (st.editing ? addName : box) : undo).focus(); };
-    draw();
+    mine.open = !st.q.trim(); draw();
   }
 
   /* ---- tournaments ---- */
