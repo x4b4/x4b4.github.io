@@ -106,6 +106,34 @@ def closed_overlays(page):
     })""")
 
 
+def clear_introduction(browser, base):
+    """Project bubbles never settle over the name or its buttons, or leave the screen."""
+    for width, height in ((1440, 900), (1366, 768), (1280, 720), (1024, 768), (900, 700), (820, 1180), (390, 844)):
+        page = browser.new_page(viewport={"width": width, "height": height})
+        page.goto(base + "/?debug", wait_until="domcontentloaded")
+        page.wait_for_function("window.__bubbles")
+        worst = page.evaluate("""() => {
+          const { B, step } = window.__bubbles, W = document.getElementById('top').clientWidth;
+          const p = document.getElementById('top').getBoundingClientRect(), h = document.getElementById('hero').getBoundingClientRect();
+          const out = { intro: 0, edge: 0, pair: 0 }, main = B.filter(b => b.el.dataset.open);
+          const check = () => main.forEach((b, i) => {
+            const x = b.x + p.left, y = b.y + p.top;
+            out.intro = Math.max(out.intro, b.r - Math.hypot(x - Math.max(h.left, Math.min(x, h.right)), y - Math.max(h.top, Math.min(y, h.bottom))));
+            out.edge = Math.max(out.edge, b.r - b.x, b.x + b.r - W);
+          });
+          // The first frame, half a minute of drifting, then one dropped in the middle.
+          check();
+          for (let i = 0; i < 3600; i++) { step(1 / 120, i / 120); check(); }
+          main.forEach((b, i) => main.slice(i + 1).forEach(o => { out.pair = Math.max(out.pair, b.r + o.r - Math.hypot(b.x - o.x, b.y - o.y)); }));
+          Object.assign(main[0], { x: h.left - p.left + h.width / 2, y: h.bottom - p.top - 20, vx: 0, vy: 0 });
+          for (let i = 0; i < 240; i++) step(1 / 120, i / 120);
+          check();
+          return out;
+        }""")
+        assert worst["intro"] <= 1 and worst["edge"] <= 8 and worst["pair"] <= 8, (width, height, worst)
+        page.close()
+
+
 def exercise(browser, options, base):
     ctx = browser.new_context(**options)
     # Old visitors who hit Pause must animate again after this release.
@@ -414,6 +442,7 @@ def main(engine):
             # WebKit uses the iPhone profile; desktop Chromium/WebKit cover
             # non-touch interaction and reduced-motion legacy state.
             exercise(browser, p.devices["iPhone 13"], base)
+            clear_introduction(browser, base)
             exercise_iphone_sizes(browser, p.devices["iPhone 13"], base)
             exercise_mobile_taps(browser, p.devices["iPhone 13"], base)
             exercise(browser, {"viewport": {"width": 1440, "height": 900}, "reduced_motion": "reduce"}, base)

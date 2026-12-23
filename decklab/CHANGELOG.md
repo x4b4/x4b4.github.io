@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: bubbles stay off the home page buttons
+
+- Project bubbles no longer cover "Explore projects" and "GitHub" on laptop and tablet screens. On small landscape screens they are a little smaller, so they all fit.
+
 ## December 23, 2026: jump to restriction and card type
 
 - Lists now split Limited, Semi-Limited and Forbidden into actual card-type sections with jump controls; Genesys retains descending points. Smaller art, two-line names (full name on each card), compact controls and collapsible source details. Card detail Back returns to the source route and its scroll position. Mobile Home shows full-width artwork rows and compact news cards and search. All list data remains unchanged.
