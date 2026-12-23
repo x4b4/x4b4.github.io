@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#12191b">
   <title>Relay · Step-by-step IT help</title>
-  <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiByeD0iMTciIGZpbGw9IiM5OWVmYmYiIHN0cm9rZT0iIzI1M2QzNCIgc3Ryb2tlLXdpZHRoPSIzIi8+PHBhdGggZD0iTTIwIDE2djIxcTAgNCA0IDRoMTltLTgtOCA4IDgtOCA4IiBmaWxsPSJub25lIiBzdHJva2U9IiMxMTI1MWIiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+Cg==" type="image/svg+xml">
+  <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjAgMTIwIj48cmVjdCB3aWR0aD0iMTIwIiBoZWlnaHQ9IjEyMCIgcng9IjI2IiBmaWxsPSIjMDYyZjM4Ii8+PHBhdGggZD0iTTE5IDc3VjQ4QzE5IDM1IDI5IDI1IDQyIDI1SDY0Qzc0IDI1IDgwIDMyIDgwIDQyYzAgNy0yIDEwLTUgMTBINTZDNDYgNTIgNDEgNTkgMzggNjZoLTZaIiBmaWxsPSIjZjhmYWZjIi8+PHBhdGggZD0iTTg0IDQ4aDFjMTAgMCAxOCA4IDE4IDE2djEwYzAgNy0zIDEzLTkgMTZ2MTBMODEgOTBINTVjLTkgMC0xNC02LTE0LTE1IDAtNyAzLTEwIDctMTBoMjBjMTAgMCAxNS04IDE2LTE3WiIgZmlsbD0iIzM5ZWNjMyIvPjwvc3ZnPgo=" type="image/svg+xml">
   <style>:root {
   color-scheme: dark;
   --bg: #111719;
@@ -241,7 +241,8 @@ dialog::backdrop { background: #000b; }
 }
 
 /* v1.5 */
-.mark, .empty-logo { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='22 22 76 76'%3E%3Crect x='22' y='22' width='76' height='76' rx='22' fill='%23a6f0cb'/%3E%3Cpath d='M43 38v28q0 7 7 7h30m-13-13 13 13-13 13' fill='none' stroke='%2317382a' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat; border: 0; border-radius: 0; }
+/* The header, empty state and favicon share one icon. The preview builder embeds it offline. */
+.mark, .empty-logo { background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjAgMTIwIj48cmVjdCB3aWR0aD0iMTIwIiBoZWlnaHQ9IjEyMCIgcng9IjI2IiBmaWxsPSIjMDYyZjM4Ii8+PHBhdGggZD0iTTE5IDc3VjQ4QzE5IDM1IDI5IDI1IDQyIDI1SDY0Qzc0IDI1IDgwIDMyIDgwIDQyYzAgNy0yIDEwLTUgMTBINTZDNDYgNTIgNDEgNTkgMzggNjZoLTZaIiBmaWxsPSIjZjhmYWZjIi8+PHBhdGggZD0iTTg0IDQ4aDFjMTAgMCAxOCA4IDE4IDE2djEwYzAgNy0zIDEzLTkgMTZ2MTBMODEgOTBINTVjLTkgMC0xNC02LTE0LTE1IDAtNyAzLTEwIDctMTBoMjBjMTAgMCAxNS04IDE2LTE3WiIgZmlsbD0iIzM5ZWNjMyIvPjwvc3ZnPgo=") center/contain no-repeat; border: 0; border-radius: 0; }
 .how { list-style: none; display: flex; gap: 20px; margin: 0; padding: 0; counter-reset: how; }
 .how li { counter-increment: how; display: grid; grid-template-columns: 28px auto; column-gap: 9px; font-size: 13px; }
 .how li::before { content: counter(how); grid-row: 1 / 3; align-self: center; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--accent); border: 1px solid #456051; font-weight: 700; }
