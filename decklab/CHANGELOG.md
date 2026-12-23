@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: shorter, current project cards
+
+- The Signal card shows 38 checks and 12 practice cases, and links to the hijacked email case. The Deck Lab card covers checking your own deck, and the Stride card covers ready-made lists. The Signal, Stride and Relay cards are shorter.
+
 ## December 23, 2026: opening-hand odds
 
 - Choose a Main Deck card in the opening-hand test to see the chance of drawing at least one copy in five or six cards, without replacement. Incomplete imports and unverified tournament lists do not show a misleading simulator.
