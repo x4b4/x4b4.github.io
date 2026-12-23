@@ -387,6 +387,8 @@
       out.innerHTML = `<p class="caption" style="margin-bottom:14px">${date(since)} – ${date(S.latest)}</p>` + (gs.length ? typeTiles(gs.slice(st.page * 24, st.page * 24 + 24)) + pager(st, gs.length, 24) : '<p class="caption">No deck types match your filters.</p>'); step(out, st, draw);
     });
   }
+  /** Monsters, spells and traps in a Main Deck, as a bar. */
+  const mixBar = main => { const mix = L.typeMix(main, S.byId); return mix.length ? `<div class="deck-mix"><div aria-hidden="true">${mix.map(([k, n]) => `<i class="${k}" style="flex-grow:${n}"></i>`).join('')}</div><p>${mix.map(([k, n]) => `<span class="${k}">${count(n, k)}</span>`).join(' ')}</p></div>` : ''; };
   function type(arg) {
     const i = arg.indexOf('/'), fmt = arg.slice(0, i), name = arg.slice(i + 1);
     const ds = S.decks.filter(d => ev(d).format === fmt && d.archetype === name).sort((a, b) => ev(b).date.localeCompare(ev(a).date) || b.id - a.id);
@@ -394,7 +396,7 @@
     const cap = id => { const c = S.byId.get(id), n = statusValue(c, fmt); if (fmt === 'Genesys') return !c || n == null || /Link|Pendulum|Token/.test(c.type) ? 0 : 3; return n ?? 3; };
     const s = L.sampleDeck(ds, cap, nameOf), title = esc(name) + (fmt === 'TCG' ? '' : ' · ' + fmt), state = { page: 0 };
     const use = L.cardShares(ds, s, cap, nameOf), ydk = s ? L.formatYdk([[...s.main].flat(), [...s.extra].flat(), []], S.byId, S.aliases).text : null;
-    const sec = (label, m, key) => m.size ? `<div class="sample-section"><div class="sample-label">${label}<span>${L.size(m)} cards</span></div>${deckGrid(m, fmt, null, use?.shares[key])}</div>` : '';
+    const sec = (label, m, key) => m.size ? `<div class="sample-section"><div class="sample-label">${label}<span>${L.size(m)} cards</span></div>${key === 'main' ? mixBar(m) : ''}${deckGrid(m, fmt, null, use?.shares[key])}</div>` : '';
     const more = (label, cards) => cards?.length ? `<div class="sample-section"><div class="sample-label">${label}</div>${deckGrid(cards.map(c => [c.id, c.typical]), fmt, null, new Map(cards.map(c => [c.id, c.usage])))}</div>` : '';
     set(`<a class="btn back" href="#types">← Decks</a>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><div class="sample-bar"><p class="caption">${use ? `% of ${s.lists} lists that play each card` : `Common cards across ${count(s.lists, 'list')}`}</p>${ydk ? '<button class="btn" id="edit-copy">Edit a copy</button>' : ''}</div>${sec('Main Deck', s.main, 'main')}${sec('Extra Deck', s.extra, 'extra')}${more('Also played', use?.others)}${more('Side Deck picks', use?.side)}</section>` : `<h2 class="sub">${title}</h2>`}<h3 class="sub">Tournament decks</h3><div id="out"></div>`);
     if (ydk) $('#edit-copy').onclick = () => editCopy(ydk, fmt);
@@ -412,9 +414,8 @@
     const d = S.decks.find(x => x.id === +id); if (!d) return missing('Deck not found', 'types', 'Deck Types');
     const e = ev(d), all = [d.main, d.extra, d.side].flatMap(m => [...m]); let total = 0, priced = 0, copies = 0, points = 0, partial = false;
     for (const [i, n] of all) { const c = S.byId.get(i); copies += n; if (c?.price != null) { total += c.price * n; priced += n; } const p = statusValue(c, 'Genesys'); if (p != null) points += p * n; else partial = true; }
-    const mix = m => { const n = { monster: 0, spell: 0, trap: 0 }; for (const [i, k] of m) { const t = S.byId.get(i)?.type || ''; n[/Spell/.test(t) ? 'spell' : /Trap/.test(t) ? 'trap' : 'monster'] += k; } return m === d.main ? `<small>${Object.entries(n).filter(x => x[1]).map(([k, v]) => count(v, k)).join(' · ')}</small>` : ''; };
     const ydk = L.formatYdk(d.rawParts, S.byId, S.aliases);
-    const pill = (k, v) => v ? `<span><b>${k}:</b> ${esc(v)}</span>` : '', sec = (label, m) => m.size ? `<section class="deck-section"><h3 class="section-heading">${label} · ${L.size(m)} cards${mix(m)}</h3>${deckGrid(m, e.format, d.images)}</section>` : '';
+    const pill = (k, v) => v ? `<span><b>${k}:</b> ${esc(v)}</span>` : '', sec = (label, m) => m.size ? `<section class="deck-section"><h3 class="section-heading">${label} · ${L.size(m)} cards</h3>${m === d.main ? mixBar(m) : ''}${deckGrid(m, e.format, d.images)}</section>` : '';
     set(`<a class="btn back" href="#event/${d.event}">← Tournament</a><div class="deck-header"${art(d.headArt)}><h2>${esc(d.player || 'Unknown player')} — ${esc(d.archetype)} · ${e.format}</h2>
       <div class="deck-meta">${pill('Event', e.name)}${pill('Date', date(e.date))}${pill('Placement', d.placement)}${e.format === 'Genesys' ? pill('Genesys points', points + (partial ? ' (partial)' : '')) : ''}${pill('Catalog estimate (USD)', priced ? money(total) + (priced < copies ? ' (partial)' : '') : 'Unavailable')}</div>
       <div class="links"><a class="btn" href="${typeHref(d.archetype, e.format)}">Similar decks</a>${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">View on YGOPRODeck ↗</a>` : ''}${ydk.text ? '<button class="btn" id="edit-copy">Edit a copy</button>' : ''}<button class="btn" id="copy">Copy decklist</button><button class="btn" id="ydk"${ydk.text ? '' : ' disabled aria-describedby="ydk-note"'}>Download .ydk</button></div>${ydk.text ? '' : '<p class="caption" id="ydk-note">Download unavailable: ' + esc(ydk.reason) + '.</p>'}</div>${sec('Main Deck', d.main)}${sec('Extra Deck', d.extra)}${sec('Side Deck', d.side)}`);
@@ -603,7 +604,7 @@
         ${problems.length || unsure.length ? `<ul class="check-problems">${[...problems, ...unsure.map(id => ({ id, text: `no ${st.fmt} status in the saved card data` }))].map(p => `<li>${p.id ? `<a href="#card/${p.id}" data-card="${p.id}" data-img="${p.id}">${esc(nameOf(p.id))}</a>: ` : ''}${esc(p.text)}</li>`).join('')}</ul>` : ''}
         <p class="caption" id="check-facts">${effective ? `${st.fmt} list from ${date(effective)} · ` : ''}${total ? `About ${money(total)}${unpriced || deck.unknown.length ? ' (partial)' : ''}` : 'No price'}</p>
         ${near.length ? `<h2 class="sub">Closest tournament decks</h2><div class="tiles" id="near">${near.map(({ deck: d, share }) => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.archetype === 'Unknown' ? d.player || 'Unknown player' : d.archetype)}</b>${Math.round(share * 100)}% the same<br>${esc(ev(d).name)} · ${date(ev(d).date)}</span></a>`).join('')}</div>` : ''}
-        ${parts.map(([label, m, key]) => `<section class="deck-section"><h3 class="section-heading">${label} · ${count(L.size(m), 'card')}</h3>${editing ? editGrid(m, st.fmt, deck.images, key, copiesOf) : deckGrid(m, st.fmt, deck.images)}</section>`).join('')}`;
+        ${parts.map(([label, m, key]) => `<section class="deck-section"><h3 class="section-heading">${label} · ${count(L.size(m), 'card')}</h3>${key === 'main' ? mixBar(m) : ''}${editing ? editGrid(m, st.fmt, deck.images, key, copiesOf) : deckGrid(m, st.fmt, deck.images)}</section>`).join('')}`;
       if (near.length) $('#near').after(diffPanel(deck, near, st.fmt));
       if (!deck.unknown.length && !editing) $('#check-facts').after(handPanel(deck.main, st.fmt, deck.images, shared ? undefined : myStarters));
       out.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { st.fmt = b.dataset.fmt; if (!shared) keepDeck(); draw(); $(`[data-fmt="${st.fmt}"]`).focus({ preventScroll: true }); });
