@@ -458,7 +458,7 @@
     set(`<a class="btn back" href="#types">← Decks</a><h1 class="sub check-title">Build or check a deck</h1>
       <textarea id="deck-text" rows="4" spellcheck="false" aria-label="Your deck" placeholder="Paste a .ydk file, ydke:// link or card list">${esc(st.q)}</textarea>
       <div class="links check-links"><button class="btn" id="open">Open .ydk file</button><input type="file" id="file" accept=".ydk,.txt" hidden><button class="btn" id="example">Try an example</button><button class="btn" id="edit"></button><button class="btn" id="clear">Clear</button><button class="btn" id="undo" hidden>Undo</button><button class="btn" id="own-ydk" hidden>Download .ydk</button></div><p class="caption" id="file-note" role="status" hidden></p>
-      <div id="add" hidden><div class="refine"><label class="field">Add a card<input type="search" id="add-name" placeholder="Card name" maxlength="128" autocomplete="off"></label><div class="field">To<div class="seg" role="group" aria-label="Add to"><button data-to="" aria-pressed="true">Main / Extra</button><button data-to="side" aria-pressed="false">Side</button></div></div></div><p class="caption" id="add-note" role="status"></p><div class="ygo-grid" id="add-found"></div></div><div id="out"></div>`);
+      <div id="add" hidden><div class="refine"><label class="field">Add a card<input type="search" id="add-name" placeholder="Card name" maxlength="128" autocomplete="off"></label><div class="field">To<div class="seg" role="group" aria-label="Add to"><button data-to="" aria-pressed="true">Main / Extra</button><button data-to="side" aria-pressed="false">Side</button></div></div></div><p class="caption" id="add-note" role="status"></p><h2 class="sub" id="add-title" hidden>Often in similar decks</h2><div class="ygo-grid" id="add-found"></div></div><div id="out"></div>`);
     const box = $('#deck-text'), out = $('#out'), download = $('#own-ydk'), edit = $('#edit'), add = $('#add'), addName = $('#add-name');
     const undo = $('#undo'), fileNote = $('#file-note');
     let deck, addTo = '', revision = 0;
@@ -468,11 +468,17 @@
       if (next === st.q) return;
       rememberDeck(); revision++; fileNote.hidden = true; st.q = box.value = next; keepDeck(); draw();
     };
+    const allowed = id => {
+      const c = S.byId.get(id), status = statusValue(c, st.fmt);
+      return status != null && !/Token|Skill/.test(c.type) && (st.fmt === 'Genesys' ? !/Link|Pendulum/.test(c.type) : status > 0);
+    };
     const drawFound = () => {
       const q = L.normalize(addName.value), seen = popular(st.fmt).seen;
-      const found = q ? S.cards.filter(c => c.norm.includes(q) && !/Token|Skill/.test(c.type)).sort((a, b) => (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || (seen.get(b.id) || 0) - (seen.get(a.id) || 0) || a.name.localeCompare(b.name)).slice(0, 8) : [];
+      const shares = new Map(q ? [] : L.suggestCards(deck, S.decks.filter(d => ev(d).format === st.fmt), seen, allowed).map(c => [c.id, c.share]));
+      $('#add-title').hidden = !shares.size;
+      const found = !q ? [...shares.keys()].map(id => S.byId.get(id)) : S.cards.filter(c => c.norm.includes(q) && !/Token|Skill/.test(c.type)).sort((a, b) => (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || (seen.get(b.id) || 0) - (seen.get(a.id) || 0) || a.name.localeCompare(b.name)).slice(0, 8);
       $('#add-note').textContent = q && !found.length ? 'No matches.' : '';
-      $('#add-found').innerHTML = found.map(c => { const n = copiesOf(c.id); return `<button class="ygo-item" data-add="${c.id}" data-card="${c.id}" data-img="${c.id}" aria-label="Add ${esc(c.name)}"${n >= 3 ? ' disabled' : ''}><span class="ygo-art"><img src="${IMG}cards_small/${c.id}.jpg" alt="" width="168" height="246" decoding="async">${badge(c, st.fmt)}${n ? `<span class="ygo-qty">${n}x</span>` : ''}</span><span class="ygo-name">${esc(c.name)}</span></button>`; }).join('');
+      $('#add-found').innerHTML = found.map(c => { const n = copiesOf(c.id); return `<button class="ygo-item" data-add="${c.id}" data-card="${c.id}" data-img="${c.id}" aria-label="Add ${esc(c.name)}"${n >= 3 ? ' disabled' : ''}><span class="ygo-art"><img src="${IMG}cards_small/${c.id}.jpg" alt="" width="168" height="246" decoding="async">${badge(c, st.fmt)}${n ? `<span class="ygo-qty">${n}x</span>` : ''}</span><span class="ygo-name">${esc(c.name)}</span>${shares.has(c.id) ? `<span class="usage-label">${Math.round(shares.get(c.id) * 100)}%</span>` : ''}</button>`; }).join('');
     };
     const draw = () => {
       deck = L.parseDeck(st.q, S.byId, S.aliases, byName);
@@ -521,10 +527,12 @@
     add.querySelectorAll('[data-to]').forEach(b => b.onclick = () => { addTo = b.dataset.to; add.querySelectorAll('[data-to]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $('#add-found').onclick = e => {
       const b = e.target.closest('[data-add]'); if (!b) return;
-      const id = +b.dataset.add; hidePeek();
+      const id = +b.dataset.add, at = [...view.querySelectorAll('[data-add]')].indexOf(b); hidePeek();
       change(addTo || (L.isExtra(S.byId.get(id).type) ? 'extra' : 'main'), id, 1);
       $('#add-note').textContent = `Added ${nameOf(id)}. ${copiesOf(id)} of 3 in the deck.`;
-      const again = $(`[data-add="${id}"]`); (again.disabled ? addName : again).focus({ preventScroll: true });
+      // A suggestion leaves the list once it's in the deck, so move to the one that took its place.
+      const all = [...view.querySelectorAll('[data-add]')], again = $(`[data-add="${id}"]`) || all[Math.min(at, all.length - 1)];
+      (!again || again.disabled ? addName : again).focus({ preventScroll: true });
     };
     out.addEventListener('click', e => {
       const b = e.target.closest('[data-edit]'); if (!b) return;

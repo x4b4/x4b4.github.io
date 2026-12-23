@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: suggested cards
+
+- While you edit a deck of three or more different cards, Deck Lab shows what similar tournament decks play that yours doesn't. Cards the format forbids are left out.
+
 ## December 23, 2026: add cards from card details
 
 - Add a card directly to its Main or Extra Deck, or Side Deck. The copy count updates in place and the deck builder can undo additions. Existing unrecognized deck text is never overwritten.
