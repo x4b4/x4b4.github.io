@@ -209,6 +209,7 @@ def exercise(browser, options, base):
         assert abs(geometry["playHeight"] - geometry["height"]) <= 1, geometry
     assert page.locator("#card-relay a[href*='/relay/']").count() >= 1
     assert page.locator("#card-decklab a[href='/decklab/']").count() == 1
+    assert "opening-hand odds" in page.locator("#card-decklab .proof").inner_text()
     assert page.locator("#card-mirage .project-links a").count() == 1
     assert "v1.2" in page.locator("#card-mirage h3").inner_text()
     mirage = page.evaluate("""async () => Promise.all([...document.querySelectorAll('#card-mirage .zoom img')].map(async i => {
@@ -219,6 +220,7 @@ def exercise(browser, options, base):
     stride_proof = page.locator("#card-stride .proof").inner_text().lower()
     assert all(feature in stride_proof for feature in ("calendar", "wait on another", "paste a list", "one line", "several tasks", "one undo", "repeat tasks", "save the filters", "spreadsheet")), stride_proof
     assert page.locator("#card-stride .nums b").first.inner_text() == "150+"
+    assert "three-dot menu or right-click" in page.locator("#card-stride figcaption").nth(1).inner_text()
     # Each case link must name a different Signal example, on the card and in its pop-up copy.
     cases = page.locator("#card-signal .cases a").evaluate_all("links => links.map(a => a.href)")
     assert len(cases) == len(set(cases)) == 7, cases
@@ -229,6 +231,7 @@ def exercise(browser, options, base):
     replay = page.locator("#card-signal .peeks .wide")
     assert "replay it" in replay.inner_text().lower()
     assert "att&ck navigator" in page.locator("#card-signal .proof").inner_text().lower()
+    assert "select event details to find matches" in page.locator("#card-signal .proof").inner_text().lower()
     # The three numbers on a card stay on one row, on phones too.
     # Neither column of cards may end far above the other on a wide screen.
     ends = page.locator(".stack").evaluate_all("els => els.map(e => e.lastElementChild.getBoundingClientRect().bottom)")
