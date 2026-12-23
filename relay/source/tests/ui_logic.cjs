@@ -30,7 +30,7 @@ function createHarness(){
  const elements={};const body=new Element('body');
  for(const match of html.matchAll(/<([a-z0-9]+)[^>]*\sid="([^"]+)"/g)){const [,tag,id]=match;let x=new Element(tag);x.id=id;elements[id]=x;body.append(x);}
  elements.urgency.value='normal';elements.mode.value='offline';
- elements.filters.append(...['all','custom','urgent','reviewed'].map(filter=>{const b=new Element('button');b.dataset.filter=filter;return b;}));
+ elements.filters.append(...['all','custom','urgent','pending','reviewed'].map(filter=>{const b=new Element('button');b.dataset.filter=filter;return b;}));
  const document={body,createElement:tag=>new Element(tag),getElementById:id=>elements[id]??descendants(body).find(n=>n.id===id)??null};
  let clipboard='',files=0;
  const context={document,TextEncoder,navigator:{clipboard:{writeText:async t=>{clipboard=t;}}},setTimeout:()=>0,Blob:class{},URL:{createObjectURL:()=>{files++;return 'blob:demo';},revokeObjectURL:()=>{}},console};
@@ -42,13 +42,19 @@ function createHarness(){
 }
 function find(parent,tag,text){const node=descendants(parent).find(x=>x.tagName===tag&&x.textContent===text);assert.ok(node,'Missing '+tag+' '+text);return node;}
 async function run(){
- const {elements:e,document,clipboard,files}=createHarness();
+ const {context,elements:e,document,clipboard,files}=createHarness();
  // Allow the app's Promise.all and init() to complete.
  await new Promise(r=>setImmediate(r));
  assert.equal(e.queueCount.textContent,'20');
  assert.equal(e.urgentCount.textContent,'3');
  assert.equal(e.ticketId.textContent,'HD-2401');
+ assert.equal(e.reviewPendingCount.textContent,'0');
+ context.changeFilter('pending');
+ assert.ok(e.tickets.textContent.includes('No plans need review'));
  await e.analyze.click();
+ assert.equal(e.reviewPendingCount.textContent,'1');
+ assert.equal(e.tickets.children.length,1);
+ assert.ok(e.tickets.textContent.includes('HD-2401') && e.tickets.textContent.includes('To review'));
  assert.ok(e.result.textContent.includes('KB-101'));
  assert.ok(e.result.textContent.includes('Good question to ask'));
  assert.equal(e.analysisStatus.textContent,'REVIEW NEEDED');
@@ -59,6 +65,11 @@ async function run(){
  await find(e.result,'button','Approve it').click();
  assert.equal(e.analysisStatus.textContent,'REVIEWED');
  assert.equal(e.reviewCount.textContent,'1');
+ assert.equal(e.reviewPendingCount.textContent,'0');
+ assert.ok(e.tickets.textContent.includes('No plans need review'));
+ assert.equal(e.ticketId.textContent,'HD-2401');
+ assert.equal(find(e.result,'button','Copy reply').disabled,false);
+ context.changeFilter('all');
  // Switch away and return: reviewed case and exact draft are preserved in memory.
  await e.tickets.children.find(n=>n.textContent.includes('HD-2402')).click();
  assert.equal(e.analysisStatus.textContent,'READY');
@@ -81,6 +92,15 @@ async function run(){
  await document.getElementById('draft').fire('input');
  assert.equal(find(e.result,'button','Copy reply').disabled,true);
  assert.equal(e.reviewCount.textContent,'0');
+ assert.equal(e.reviewPendingCount.textContent,'1');
+ context.changeFilter('pending');
+ assert.ok(e.tickets.textContent.includes('HD-2401'));
+ assert.ok(!e.tickets.textContent.includes('HD-2402'));
+ e.search.value='no matching title';await e.search.fire('input');
+ assert.ok(e.tickets.textContent.includes('No tickets match'));
+ assert.equal(e.reviewPendingCount.textContent,'1');
+ e.search.value='';await e.search.fire('input');
+ context.changeFilter('all');
  await e.tickets.children.find(n=>n.textContent.includes('HD-2402')).click();
  await e.tickets.children.find(n=>n.textContent.includes('HD-2401')).click();
  assert.equal(document.getElementById('draft').value,'Edited');
@@ -167,7 +187,9 @@ async function run(){
  assert.equal(o.analysisStatus.textContent,'ANALYZING');
  await o.tickets.children.find(n=>n.textContent.includes('HD-2402')).click();
  await o.analyze.click();assert.ok(o.result.textContent.includes('KB-103'));
+ assert.equal(o.reviewPendingCount.textContent,'1');
  await release();await pending;assert.ok(o.result.textContent.includes('KB-103'));
+ assert.equal(o.reviewPendingCount.textContent,'2');
  await o.tickets.children.find(n=>n.textContent.includes('HD-2401')).click();
  assert.ok(o.result.textContent.includes('KB-101'));
  const pendingAgain=o.analyze.click();
