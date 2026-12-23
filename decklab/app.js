@@ -4,6 +4,8 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const count = (n, w) => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
   const money = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const saleMoney = n => Number.isFinite(n) && n > 0 ? money(n) : 'Unavailable';
+  const priceLabel = (label, value) => `<span class="price-label">${esc(label)}</span>${esc(value)}`;
   const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const FORMATS = ['TCG', 'OCG', 'Genesys'], IMG = 'https://images.ygoprodeck.com/images/';
   const S = { cards: [], byId: new Map(), aliases: {}, decks: [], events: [], latest: '',
@@ -39,7 +41,13 @@
     const el = e.target.closest?.('[data-card]'); if (el === hovered) return; if (!el) return hidePeek();
     hovered = el; const c = S.byId.get(+el.dataset.card); if (!c) return hidePeek();
     const text = await texts().catch(() => ({})); if (hovered !== el || !el.isConnected) return;
-    peek.innerHTML = `<div class="peek-left"><img src="${IMG}cards_small/${+el.dataset.img}.jpg" alt="" width="168" height="246" style="height:auto">${c.price != null ? `<div class="card-price">${money(c.price)}</div>` : ''}</div><div class="peek-copy"><b>${esc(c.name)}</b><i>${esc(c.type)}</i><p>${esc(text[c.id] || 'Card text is unavailable right now.')}</p></div>`;
+    // A market row refers to one sales-report product, not the catalog's generic card price.
+    const marketRow = el.hasAttribute('data-sale-price');
+    const previewPrice = marketRow
+      ? priceLabel('Average sale (USD)', saleMoney(Number(el.dataset.salePrice)))
+      : c.price != null ? priceLabel('Catalog estimate (USD)', money(c.price)) : '';
+    const previewContext = marketRow ? '<div class="peek-sale-context">' + esc(el.dataset.saleProduct) + '<br>' + esc(el.dataset.saleSet) + '<br>' + esc(el.dataset.salePeriod) + '</div>' : '';
+    peek.innerHTML = `<div class="peek-left"><img src="${IMG}cards_small/${+el.dataset.img}.jpg" alt="" width="168" height="246" style="height:auto">${previewPrice ? `<div class="card-price">${previewPrice}</div>` : ''}</div><div class="peek-copy"><b>${esc(c.name)}</b><i>${esc(c.type)}</i>${previewContext}<p>${esc(text[c.id] || 'Card text is unavailable right now.')}</p></div>`;
     peek.classList.add('on');
     const r = el.getBoundingClientRect(), w = peek.offsetWidth, h = peek.offsetHeight, gap = 12;
     const above = r.top - h - gap, below = r.bottom + gap;
@@ -81,7 +89,7 @@
       const played = (a, b) => (pop.seen.get(b.id) || 0) - (pop.seen.get(a.id) || 0) || a.name.localeCompare(b.name);
       const f = S.cards.filter(c => c.norm.includes(q) && inPool(c, st.fmt) && (!kind || kind(c))).sort((a, b) => sort ? sort(a, b) || played(a, b) : q ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
       const price = c => /^Price/.test(st.sort) ? `<span class="usage-label">${c.price != null ? money(c.price) : 'No price'}</span>` : mark(c.id);
-      out.innerHTML = `<p class="caption" role="status" style="margin-bottom:14px">${f.length > shown ? `Showing ${shown} of ${f.length.toLocaleString('en-US')} cards` : f.length ? count(f.length, 'card') : `No ${st.fmt} cards match. Try fewer letters, another format or all card types.`}</p><div class="ygo-grid">${f.slice(0, shown).map(c => item(c.id, st.fmt, '', price(c))).join('')}</div>${f.length > shown ? '<div class="pager"><button class="btn" id="more">Show more cards</button></div>' : ''}`;
+      out.innerHTML = `<p class="caption" role="status" style="margin-bottom:14px">${f.length > shown ? `Showing ${shown} of ${f.length.toLocaleString('en-US')} cards` : f.length ? count(f.length, 'card') : `No ${st.fmt} cards match. Try fewer letters, another format or all card types.`}${/^Price/.test(st.sort) ? ' · Catalog estimates in USD, not printing-specific prices' : ''}</p><div class="ygo-grid">${f.slice(0, shown).map(c => item(c.id, st.fmt, '', price(c))).join('')}</div>${f.length > shown ? '<div class="pager"><button class="btn" id="more">Show more cards</button></div>' : ''}`;
       if ($('#more')) $('#more').onclick = () => { st.page = (st.page || 0) + 1; draw(); view.querySelectorAll('#out .ygo-item')[shown]?.focus({ preventScroll: true }); };
     };
     for (const k of ['kind', 'sort']) $('#' + k).onchange = e => { st[k] = e.target.value; st.page = 0; draw(); };
@@ -92,11 +100,20 @@
     const lv = /Link/.test(c.type) ? 'Link' : /XYZ/.test(c.type) ? 'Rank' : 'Level', stat = v => v == null || v < 0 ? '?' : v;
     const facts = [c.type, c.attribute, c.race, /Monster/.test(c.type) && c.level != null ? `${lv} ${c.level}` : '', /Monster/.test(c.type) ? `ATK ${stat(c.atk)}${lv === 'Link' ? '' : ` / DEF ${stat(c.def)}`}` : ''].filter(Boolean).join(' · ');
     const using = S.decks.filter(d => d.main.has(c.id) || d.extra.has(c.id) || d.side.has(c.id));
-    set(`<a class="btn back" href="#cards">← Back to Card Search</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614">${c.price != null ? `<div class="detail-price">${money(c.price)}</div>` : ''}</div>
+    set(`<a class="btn back" href="#cards">← Back to Card Search</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614"><div class="detail-price">${priceLabel('Catalog estimate (USD)', c.price != null ? money(c.price) : 'Unavailable')}</div></div>
       <div><h1>${esc(c.name)}</h1><p class="caption">${esc(facts)}</p><p class="card-text" id="t">Loading card text…</p>
       <div class="card-statuses">${FORMATS.map(f => `<div class="card-status">${f} ${badge(c, f, true) || 'Not available'}</div>`).join('')}</div></div></div>
-      <h2 class="sub">Decks using this card</h2>${using.length ? `<p class="caption" style="margin:-8px 0 16px">${FORMATS.map(f => { const p = popular(f), n = p.seen.get(c.id); return n ? `In ${Math.round(n / p.total * 100) || 'under 1'}% of ${f} lists (${n.toLocaleString('en-US')})` : ''; }).filter(Boolean).join(' · ')}</p>` : ''}<div id="out"></div>`);
+      <section id="market-card-sales" hidden></section><h2 class="sub">Decks using this card</h2>${using.length ? `<p class="caption" style="margin:-8px 0 16px">${FORMATS.map(f => { const p = popular(f), n = p.seen.get(c.id); return n ? `In ${Math.round(n / p.total * 100) || 'under 1'}% of ${f} lists (${n.toLocaleString('en-US')})` : ''; }).filter(Boolean).join(' · ')}</p>` : ''}<div id="out"></div>`);
     const state = { page: 0 }, groups = grouped(using), draw = () => { $('#out').innerHTML = groups.length ? typeTiles(groups.slice(state.page * 12, state.page * 12 + 12)) + pager(state, groups.length, 12) : '<p class="caption">No tournament list here uses this card.</p>'; step($('#out'), state, draw); }; draw();
+    const salesBox = $('#market-card-sales');
+    home().then(({ market: m }) => {
+      if (!salesBox.isConnected) return;
+      const byName = new Map(S.cards.map(c => [c.norm, c.id]));
+      const rows = m.bands.flatMap(b => b.cards).filter(([, full]) => marketProduct(full, byName).id === c.id);
+      if (!rows.length) return;
+      salesBox.innerHTML = `<h2 class="sub">Ranked TCGplayer sales</h2><p class="caption">Average sale in USD · ${esc(m.period)} · Not a current offer</p><ul class="card-sales">${rows.map(([, full, setName, price]) => `<li><span><b>${esc(full)}</b><small>${esc(setName)}</small></span><strong>${esc(saleMoney(price))}</strong></li>`).join('')}</ul><a class="btn" href="#market">View sales rankings →</a>`;
+      salesBox.hidden = false;
+    }).catch(() => {}); // Catalog details remain usable if rankings are unavailable.
     const t = $('#t'); try { t.textContent = (await texts())[c.id] || 'No card text recorded.'; } catch (_) { t.textContent = 'Card text could not be loaded.'; }
   }
 
@@ -133,7 +150,7 @@
     const mix = m => { const n = { monster: 0, spell: 0, trap: 0 }; for (const [i, k] of m) { const t = S.byId.get(i)?.type || ''; n[/Spell/.test(t) ? 'spell' : /Trap/.test(t) ? 'trap' : 'monster'] += k; } return m === d.main ? `<small>${Object.entries(n).filter(x => x[1]).map(([k, v]) => count(v, k)).join(' · ')}</small>` : ''; };
     const pill = (k, v) => v ? `<span><b>${k}:</b> ${esc(v)}</span>` : '', sec = (label, m) => m.size ? `<section class="deck-section"><h3 class="section-heading">${label} · ${L.size(m)} cards${mix(m)}</h3>${deckGrid(m, e.format, d.images)}</section>` : '';
     set(`<a class="btn back" href="#event/${d.event}">← Back to ${esc(e.name)}</a><div class="deck-header"${art(d.headArt)}><h2>${esc(d.player || 'Unknown player')} — ${esc(d.archetype)} · ${e.format}</h2>
-      <div class="deck-meta">${pill('Tournament', e.name)}${pill('Date', date(e.date))}${pill('Placement', d.placement)}${e.format === 'Genesys' ? pill('Genesys points', points + (partial ? ' (partial)' : '')) : ''}${pill('Deck price', priced ? money(total) + (priced < copies ? ' (partial)' : '') : 'Unavailable')}</div>
+      <div class="deck-meta">${pill('Tournament', e.name)}${pill('Date', date(e.date))}${pill('Placement', d.placement)}${e.format === 'Genesys' ? pill('Genesys points', points + (partial ? ' (partial)' : '')) : ''}${pill('Catalog deck estimate (USD)', priced ? money(total) + (priced < copies ? ' (partial)' : '') : 'Unavailable')}</div>
       <div class="links"><a class="btn" href="${typeHref(d.archetype, e.format)}">Deck type: ${esc(d.archetype)}</a>${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">View on YGOPRODeck ↗</a>` : ''}<button class="btn" id="copy">Copy decklist</button><button class="btn" id="ydk">Download .ydk</button></div></div>${sec('Main Deck', d.main)}${sec('Extra Deck', d.extra)}${sec('Side Deck', d.side)}`);
     const parts = [['Main Deck', d.main], ['Extra Deck', d.extra], ['Side Deck', d.side]], list = parts.filter(p => p[1].size).map(([label, m]) => `${label} (${L.size(m)})\n` + [...m].map(([i, n]) => `${n} ${nameOf(i)}`).join('\n')).join('\n\n');
     $('#copy').onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(list); b.textContent = 'Copied'; } catch (_) { b.textContent = 'Copy failed'; } setTimeout(() => { b.textContent = 'Copy decklist'; }, 2000); };
@@ -197,21 +214,26 @@
     $('#out').onclick = e => { const a = e.target.closest('[data-find]'); if (!a) return; const st = S.ui[a.hash.slice(1)]; st.q = a.dataset.find; st.page = 0; delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
     draw();
   }
+  // Preserve parenthesized names when they are real catalog names; otherwise resolve the printing suffix.
+  function marketProduct(full, byName) {
+    const print = byName.has(L.normalize(full)) ? '' : full.match(/\s*\(([^)]*)\)\s*$/)?.[1] || '';
+    const name = print ? full.replace(/\s*\([^)]*\)\s*$/, '') : full;
+    return { print, name, id: byName.get(L.normalize(name)) };
+  }
   async function market() {
     const here = location.hash; if (!S.home) set('<p class="caption">Loading rankings…</p>');
     try { const { market: m } = S.home || await home(); if (here !== location.hash) return;
       const byName = new Map(S.cards.map(c => [c.norm, c.id]));
       if (!m.bands[S.ui.band]) S.ui.band = 0;
-      set(`<h2 class="sub" style="margin-top:6px">TCGplayer best-selling Yu-Gi-Oh! cards</h2><p class="caption">${esc(m.period)} · Ranked by copies sold</p><div class="bands" role="group" aria-label="Average sale price range">${m.bands.map((b, i) => `<button class="btn" data-band="${i}">${esc(b.label)}</button>`).join('')}</div><div id="out"></div>`);
+      set(`<h2 class="sub" style="margin-top:6px">TCGplayer best-selling Yu-Gi-Oh! cards</h2><p class="caption">${esc(m.period)} · Ranked by copies sold · Average sale prices in USD (report, not live quotes)</p><div class="bands" role="group" aria-label="Average sale price range">${m.bands.map((b, i) => `<button class="btn" data-band="${i}">${esc(b.label)}</button>`).join('')}</div><div id="out"></div>`);
       const sale = ([r, full, setName, price], i) => {
-        // "Name (Starlight Rare)" is a printing of a card, so look the card up without it.
-        const print = byName.has(L.normalize(full)) ? '' : full.match(/\s*\(([^)]*)\)\s*$/)?.[1] || '', name = print ? full.replace(/\s*\([^)]*\)\s*$/, '') : full, id = byName.get(L.normalize(name)), top = i < 3;
-        const body = `<span class="sale-rank">${r}</span><span class="sale-pic">${id ? `<img src="${IMG}cards_small/${id}.jpg" alt="" width="168" height="246"${top ? '' : ' loading="lazy"'} decoding="async">` : ''}</span><span class="sale-copy"><b>${esc(name)}</b>${print ? `<em>${esc(print)}</em>` : ''}<span>${esc(setName)}</span></span><span class="sale-price">${money(price)}</span>`;
-        return `<li${top ? ' class="top"' : ''}>${id ? `<a class="sale" href="#card/${id}" data-card="${id}" data-img="${id}"${top ? art(id) : ''}>${body}</a>` : `<div class="sale">${body}</div>`}</li>`;
+        const { print, name, id } = marketProduct(full, byName), top = i < 3;
+        const body = `<span class="sale-rank">${r}</span><span class="sale-pic">${id ? `<img src="${IMG}cards_small/${id}.jpg" alt="" width="168" height="246"${top ? '' : ' loading="lazy"'} decoding="async">` : ''}</span><span class="sale-copy"><b>${esc(name)}</b>${print ? `<em>${esc(print)}</em>` : ''}<span>${esc(setName)}</span></span><span class="sale-price">${priceLabel('Avg. sale', saleMoney(price))}</span>`;
+        return `<li${top ? ' class="top"' : ''}>${id ? `<a class="sale" href="#card/${id}" data-card="${id}" data-img="${id}" data-sale-price="${Number.isFinite(price) ? price : ''}" data-sale-product="${esc(full)}" data-sale-set="${esc(setName)}" data-sale-period="${esc(m.period)}"${top ? art(id) : ''}>${body}</a>` : `<div class="sale">${body}</div>`}</li>`;
       };
       const draw = () => {
         const b = m.bands[S.ui.band]; view.querySelectorAll('[data-band]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.band === S.ui.band));
-        $('#out').innerHTML = `<ol class="sales">${b.cards.map(sale).join('')}</ol><p class="caption">Prices are average sale prices. Cards from different sets are ranked separately, conditions and printings are combined, and cards under $1 are excluded. Pictures show the standard card, so special printings may look different.</p><div class="links">${m.report ? `<a class="btn" href="${esc(m.report)}" target="_blank" rel="noopener">View TCGplayer report ↗</a>` : ''}${b.csv ? `<a class="btn" href="${esc(b.csv)}">Download sales report</a>` : ''}</div>`;
+        $('#out').innerHTML = `<ol class="sales">${b.cards.map(sale).join('')}</ol><p class="caption">These TCGplayer averages cover the report period and listed product. Different sets or named printings may have different averages; conditions and other variants can be combined, and cards under $1 are excluded. Catalog estimates on card pages are a separate saved data source (YGOPRODeck's TCGplayer price), not the price of a particular printing. Pictures show the standard card, so special printings may look different.</p><div class="links">${m.report ? `<a class="btn" href="${esc(m.report)}" target="_blank" rel="noopener">View TCGplayer report ↗</a>` : ''}${b.csv ? `<a class="btn" href="${esc(b.csv)}">Download sales report</a>` : ''}</div>`;
       };
       view.querySelectorAll('[data-band]').forEach(x => x.onclick = () => { S.ui.band = +x.dataset.band; draw(); }); draw();
     } catch (_) { set('<p class="caption">Rankings could not be loaded. Reload the page to try again.</p>'); }
@@ -257,7 +279,7 @@
         return { id, event, player, archetype, placement, url, headArt, tileArt, main, extra, side, images, search: L.normalize([player, archetype, S.events[event].name].join(' ')) };
       });
       S.latest = S.events.reduce((m, e) => e.date > m ? e.date : m, '');
-      document.getElementById('snap').textContent = `${S.cards.length.toLocaleString('en-US')} cards and ${S.decks.length.toLocaleString('en-US')} tournament decks. Results, prices and ban lists were last updated ${date(k.snapshot)}.`;
+      document.getElementById('snap').textContent = `${S.cards.length.toLocaleString('en-US')} cards and ${S.decks.length.toLocaleString('en-US')} tournament decks. Format snapshot: ${date(k.snapshot)}. Catalog prices are saved estimates; Market uses the report period shown there.`;
       addEventListener('hashchange', () => route(true)); route();
       (window.requestIdleCallback || setTimeout)(() => texts().catch(() => {}));
     } catch (e) { console.error(e); set('<h2 class="sub">Deck Lab couldn\'t load</h2><p class="caption">The card data didn\'t download. Check your connection and reload the page.</p>'); }
