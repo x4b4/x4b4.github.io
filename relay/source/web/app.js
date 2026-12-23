@@ -16,15 +16,17 @@ function makeCase(ticket) {
 }
 const current = () => state.cases.get(state.selected);
 const active = c => c && state.selected === c.ticket.id;
+const needsReview = c => Boolean(c.analysis) && !c.busy && !c.reviewed;
 
 function queue() {
   const q = $('search').value.trim().toLowerCase();
   const all = [...state.cases.values()].sort((a,b)=>Number(b.custom)-Number(a.custom) || (a.custom&&b.custom ? b.ticket.id.localeCompare(a.ticket.id,undefined,{numeric:true}) : 0));
   const data = all.filter(c => (!q || [c.ticket.id, c.title, c.description, c.ticket.team].join(' ').toLowerCase().includes(q))
-    && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && c.urgency === 'urgent') || (state.filter === 'reviewed' && c.reviewed)));
+    && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && c.urgency === 'urgent') || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'reviewed' && c.reviewed)));
   $('queueCount').textContent = all.length;
   $('urgentCount').textContent = all.filter(c => c.urgency === 'urgent').length;
   $('reviewCount').textContent = all.filter(c => c.reviewed).length;
+  $('reviewPendingCount').textContent = all.filter(needsReview).length;
   const list = $('tickets');
   list.replaceChildren();
   for (const c of data) {
@@ -35,14 +37,14 @@ function queue() {
     dot.setAttribute('aria-hidden', 'true');
     const copy = el('span', 'ticket-copy');
     const top = el('small');
-    const status = c.reviewed ? 'Reviewed' : c.busy ? 'Analyzing' : c.analysis ? 'Plan ready' : t.age;
+    const status = c.reviewed ? 'Reviewed' : c.busy ? 'Analyzing' : needsReview(c) ? 'To review' : t.age;
     add(top, el('span', 'ticket-ref', t.id), el('span', '', status));
     add(copy, top, el('strong', '', c.title.trim() || 'Untitled ticket'), el('small', '', t.team + (c.urgency === 'urgent' ? ' · Urgent' : '')));
     add(button, dot, copy);
     button.addEventListener('click', () => choose(c));
     list.append(button);
   }
-  if (!data.length) list.append(el('span', 'placeholder', 'No tickets match this filter.'));
+  if (!data.length) list.append(el('span', 'placeholder', state.filter === 'pending' && !q ? 'No plans need review.' : 'No tickets match this filter.'));
 }
 
 function queueExpanded(expanded) {
