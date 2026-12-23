@@ -132,6 +132,9 @@ def exercise(browser, options, base):
     assert page.locator("#card-mirage .project-links a").count() == 1
     assert page.locator("[data-open='card-stride']").count() == 1
     assert page.locator("#card-stride a[href='/stride/']").count() == 1
+    stride_proof = page.locator("#card-stride .proof").inner_text().lower()
+    assert all(feature in stride_proof for feature in ("calendar", "one line", "several tasks", "one undo")), stride_proof
+    assert page.locator("#card-stride .nums b").first.inner_text() == "108"
     # Live backdrop blur is what made scrolling slow; the frost is a pre-blurred image.
     assert page.evaluate("""() => [...document.querySelectorAll('.glass, .box')].every(el => {
       const s = getComputedStyle(el); return (s.backdropFilter || s.webkitBackdropFilter || 'none') === 'none'; })""")
