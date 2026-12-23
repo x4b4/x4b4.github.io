@@ -384,6 +384,19 @@ def exercise_gallery(browser, options, base):
     assert control.evaluate("el => el === document.activeElement")
     closed_overlays(page)
 
+    # A normal deep link remains intact before, during and after a sheet.
+    page.goto(base + "/?debug#card-gh", wait_until="domcontentloaded")
+    anchor_url = page.url
+    anchored = page.get_by_role("button", name="Open Relay")
+    anchored.focus()
+    anchored.press("Enter")
+    page.wait_for_selector(".sheet.open .inner .relay")
+    assert page.url == anchor_url
+    page.keyboard.press("Escape")
+    page.wait_for_function("document.querySelector('#sheet').getAttribute('aria-hidden') === 'true' && !history.state?.portfolioSheet")
+    assert page.url == anchor_url
+    closed_overlays(page)
+
     # The same native control works inside the project details sheet, where
     # Tab and Escape are also handled by the enclosing project dialog.
     bubble = page.get_by_role("button", name="Open ECHO.EXE")
@@ -480,6 +493,26 @@ def exercise_mobile_taps(browser, iphone, base):
         page.wait_for_function("document.querySelector('#sheet').getAttribute('aria-hidden') === 'true'")
         closed_overlays(page)
         all_present()
+    # Native browser navigation dismisses and restores the same bubble
+    # without leaving this page or changing its URL.
+    tap("card-relay")
+    old_url = page.url
+    old_scroll = page.evaluate("scrollY")
+    page.go_back()
+    page.wait_for_function("document.querySelector('#sheet').getAttribute('aria-hidden') === 'true'")
+    assert page.url == old_url and abs(page.evaluate("scrollY") - old_scroll) <= 2
+    assert page.locator('[data-open="card-relay"]').evaluate("el => el === document.activeElement")
+    closed_overlays(page)
+    all_present()
+    page.go_forward()
+    page.wait_for_selector(".sheet.open .inner .relay")
+    assert page.url == old_url
+    close()
+    page.wait_for_function("document.querySelector('#sheet').getAttribute('aria-hidden') === 'true'")
+    assert page.evaluate("!history.state?.portfolioSheet")
+    closed_overlays(page)
+    all_present()
+
     # Rapidly tapping through a closing overlay must neither open a stale
     # blank sheet nor leave a project bubble permanently hidden.
     tap("card-relay")

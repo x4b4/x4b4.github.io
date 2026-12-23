@@ -1089,7 +1089,8 @@
 
   /* ---------- Bubble → sheet morph ---------- */
   const sheet = document.getElementById('sheet'), box = sheet.querySelector('.box'), inner = sheet.querySelector('.inner');
-  let active = null;
+  let active = null, historyClosePending = false, priorRestoration = null;
+  const sheetCard = () => history.state?.portfolioSheet;
   const rect = b => { const r = b.el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, d: r.width }; };
   const morph = (f, fwd) => {
     const r = box.getBoundingClientRect(), s = f.d / Math.max(r.width, r.height);
@@ -1097,10 +1098,26 @@
     const z = { transform: 'none', borderRadius: '30px', opacity: 1 };
     return box.animate(fwd ? [a, z] : [z, a], { duration: reduce ? 1 : fwd ? 560 : 340, easing: fwd ? 'cubic-bezier(.34,1.25,.64,1)' : 'cubic-bezier(.4,0,.8,.4)', fill: 'both' });
   };
-  function open(b) {
-    if (active) return;
-    const t = templates[b.el.dataset.open];
+  function open(b, fromHistory = false) {
+    if (active || historyClosePending) return;
+    const card = b.el.dataset.open, t = templates[card];
     if (!t) return;
+    // A same-URL entry lets the browser's Back action dismiss the sheet,
+    // without changing the address of a project link or scrolling to a card.
+    if (!fromHistory) {
+      // Keep the current viewport rather than letting Back restore a scroll
+      // snapshot taken while a keyboard focus scroll was still settling.
+      priorRestoration = history.scrollRestoration;
+      try {
+        history.scrollRestoration = 'manual';
+        history.pushState({ portfolioSheet: card, restoreScroll: priorRestoration }, '');
+      } catch (_) {
+        history.scrollRestoration = priorRestoration;
+        priorRestoration = null;
+      }
+    } else {
+      priorRestoration = history.state?.restoreScroll === 'manual' ? 'manual' : 'auto';
+    }
     inner.innerHTML = `<div class="${t.cls}">${t.html}</div>`;
     inner.querySelectorAll('.rv').forEach(el => el.classList.add('in'));
     const title = inner.querySelector('h2,h3,h4');
@@ -1139,6 +1156,9 @@
       session.stop(); inner.innerHTML = '';
       an.cancel();
       session.b.tx = ''; squash(session.b, .12, 0);
+      // Forward may have arrived during the closing morph. Restore that
+      // entry only after the previous sheet has finished cleaning up.
+      if (!historyClosePending) syncHistory();
     };
     an.onfinish = finish; an.oncancel = finish;
     // Some browsers suspend animation callbacks in background tabs.
@@ -1147,11 +1167,47 @@
   sheet.addEventListener('click', e => {
     if (active?.closing) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
-  sheet.querySelector('.close').onclick = close;
-  sheet.querySelector('.scrim').onclick = close;
+  function requestClose() {
+    if (!active || active.closing) return;
+    if (sheetCard() === active.b.el.dataset.open) {
+      historyClosePending = true;
+      history.back();
+    }
+    close();
+  }
+  function syncHistory() {
+    const b = B.find(b => b.el.dataset.open && b.el.dataset.open === sheetCard());
+    if (active) {
+      if (active.b !== b && !active.closing) {
+        if (lb.open) lb.close();
+        close();
+      }
+      return;
+    }
+    if (historyClosePending) return;
+    if (b) open(b, true);
+    else if (priorRestoration !== null) {
+      // Restore the normal mode after this same-document traversal. Other
+      // anchor links and ordinary browser Back retain native scroll behavior.
+      history.scrollRestoration = priorRestoration;
+      priorRestoration = null;
+    }
+  }
+  addEventListener('popstate', () => {
+    historyClosePending = false;
+    syncHistory();
+  });
+  addEventListener('pageshow', event => {
+    if (event.persisted) {
+      historyClosePending = false;
+      syncHistory();
+    }
+  });
+  sheet.querySelector('.close').onclick = requestClose;
+  sheet.querySelector('.scrim').onclick = requestClose;
   addEventListener('keydown', e => {
     if (lb.open) return; // The native image dialog handles its own keyboard focus.
-    if (e.key === 'Escape') { close(); return; }
+    if (e.key === 'Escape') { requestClose(); return; }
     if (!active || e.key !== 'Tab') return;
     if (active.closing) { e.preventDefault(); return; }
     const controls = [...box.querySelectorAll('a[href],button,summary,input,select,textarea,[tabindex]')]
@@ -1162,6 +1218,7 @@
       e.preventDefault(); (e.shiftKey ? last : first).focus({ preventScroll: true });
     }
   });
+  syncHistory();
 })();
 </script>
 </body>

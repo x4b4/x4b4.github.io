@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: browser Back on bubbles
+
+- Back closes an open project bubble without leaving the page. Forward reopens it; project links and scroll position stay intact.
+
 ## December 23, 2026: five- or six-card hands
 
 - Deal either five or six cards in one tap to test going first or second. Starter picks and odds stay the same.
