@@ -230,10 +230,13 @@ def exercise(browser, options, base):
     assert "replay it" in replay.inner_text().lower()
     assert "att&ck navigator" in page.locator("#card-signal .proof").inner_text().lower()
     # The three numbers on a card stay on one row, on phones too.
+    # Neither column of cards may end far above the other on a wide screen.
+    ends = page.locator(".stack").evaluate_all("els => els.map(e => e.lastElementChild.getBoundingClientRect().bottom)")
+    assert len(ends) == 2 and (page.viewport_size["width"] <= 820 or abs(ends[0] - ends[1]) < 400), ends
     rows = page.locator(".card .nums").evaluate_all("els => els.map(e => new Set([...e.children].map(c => c.offsetTop)).size)")
     assert set(rows) == {1}, rows
     assert page.locator("#card-signal .project-links a[href='https://x4b4.github.io/signal-log-investigator/#example=breach&replay']").count() == 1
-    assert page.locator("#card-signal .nums b").last.inner_text() == "80+"
+    assert page.locator("#card-signal .nums b").last.inner_text() == "100+"
     # Live backdrop blur is what made scrolling slow; the frost is a pre-blurred image.
     assert page.evaluate("""() => [...document.querySelectorAll('.glass, .box')].every(el => {
       const s = getComputedStyle(el); return (s.backdropFilter || s.webkitBackdropFilter || 'none') === 'none'; })""")

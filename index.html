@@ -166,6 +166,7 @@
   h2 { font-size: clamp(1.8rem, 3.6vw, 2.6rem); letter-spacing: -.04em; line-height: 1.05; font-weight: 800; margin-bottom: 26px; }
   .k { font-family: var(--mono); font-size: .74rem; color: var(--cyan); letter-spacing: .05em; margin-bottom: 8px; }
   .projects { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .stack { display: grid; align-content: start; gap: 18px; min-width: 0; }
   .card { border-radius: 28px; padding: 14px 14px 24px; overflow: hidden; transition: transform .5s var(--spring); }
   .card:hover { transform: translateY(-4px); }
   .card .media { border-radius: 18px; overflow: hidden; aspect-ratio: 16 / 10; position: relative; background: #000; }
@@ -466,9 +467,9 @@
             <h3>ECHO.EXE <small>v0.74</small></h3>
             <div class="project-links"><a href="mailto:joshua.tsche@gmail.com?subject=ECHO.EXE%20project%20walkthrough">Request a walkthrough</a></div>
             <p class="project-lead">ECHO.EXE is a roguelite I've been developing in Python. It's set inside an old computer, with procedural mazes, rhythm games, bosses and a story that plays out over 100 floors.</p>
-            <div class="nums"><div><b>100</b><span>seeded floors</span></div><div><b>11</b><span>breach mini-games</span></div><div><b>300+</b><span>automated tests</span></div></div>
+            <div class="nums"><div><b>100</b><span>seeded floors</span></div><div><b>11</b><span>breach mini-games</span></div><div><b>400+</b><span>automated tests</span></div></div>
             <ul class="proof">
-              <li><b>Gameplay:</b> Each run has a seed that can be shared and replayed. The game also saves your progress.</li>
+              <li><b>Gameplay:</b> Share a run's seed, replay a daily run, or practice one mini-game at a time.</li>
               <li><b>Testing:</b> GitHub Actions checks maze generation, timing, scoring and saves on every change.</li>
               <li><b>Platform:</b> Built with Python and pygame-ce, with support for Windows, macOS and Linux.</li>
             </ul>
@@ -486,7 +487,7 @@
             <div class="nums"><div><b>4,688</b><span>tournament decks</span></div><div><b>845</b><span>events</span></div><div><b>14,900+</b><span>cards</span></div></div>
             <ul class="proof">
               <li><b>Tournaments:</b> Find, compare and download recorded decks.</li>
-              <li><b>Your deck:</b> Build, check and share decks, get suggestions from similar decks, test opening odds and export .ydk files.</li>
+              <li><b>Your deck:</b> Build, save, check and share decks, with suggestions from similar tournament decks.</li>
               <li><b>Cards:</b> Search card names or text, filter monsters, and browse TCG, OCG and Genesys lists.</li>
             </ul>
             <div class="tech-tags"><span>JavaScript</span><span>Python</span><span>SQLite</span></div>
@@ -515,6 +516,7 @@
             <p class="source-note">The source code is private for now, but I'm happy to show you the game.</p>
           </div>
         </article>
+        <div class="stack">
         <article class="card glass relay rv" id="card-relay">
           <div class="media"><button type="button" class="zoom" aria-label="Enlarge: Relay with a ticket that says a laptop won't turn on, next to a plan with a question to ask and steps to follow"><img src="assets/relay/plan.jpg" width="1400" height="875" loading="lazy" decoding="async" alt="Relay with a ticket that says a laptop won't turn on, next to a plan with a question to ask and steps to follow"></button></div>
           <div class="body">
@@ -536,43 +538,6 @@
             </details>
             <div class="nums"><div><b>20</b><span>step-by-step guides</span></div><div><b>114</b><span>sample tickets tested</span></div><div><b>60+</b><span>Python tests</span></div></div>
             <div class="tech-tags"><span>Python</span><span>JavaScript</span><span>Ollama</span><span>Troubleshooting</span></div>
-          </div>
-        </article>
-        <article class="card glass xz rv" id="card-xz">
-          <div class="media"><span class="xz-photo" role="img" aria-label="X-Zombies logo: a green X with a bright cyan electrical burst"></span></div>
-          <div class="body">
-            <p class="project-eyebrow">GAME SERVER · LIVE SINCE 2021</p>
-            <h3>X-Zombies <small>SINCE 2021</small></h3>
-            <p>I started X-Zombies back in 2021 and still run it today. It's a custom Black Ops II Zombies server I've spent years developing and maintaining.</p>
-            <div class="nums"><div><b>2021</b><span>launched</span></div><div><b>30k+</b><span>lines of GSC</span></div><div><b>Live</b><span>ongoing operations</span></div></div>
-            <ul class="proof"><li><b>Development:</b> I've written custom game logic and server-side features in GSC.</li><li><b>Server management:</b> I troubleshoot problems, help players and keep the server running.</li></ul>
-            <div class="tech-tags"><span>GSC</span><span>Server operations</span><span>Troubleshooting</span></div>
-          </div>
-        </article>
-        <article class="card glass signal rv" style="--d:.12s" id="card-signal">
-          <div class="media"><button type="button" class="zoom" aria-label="Enlarge: Signal's short answer for a web server: this looks like a break-in, with what to do first and a button to show the proof"><img src="assets/signal/answer.jpg" width="1400" height="875" loading="lazy" decoding="async" alt="Signal's short answer for a web server: this looks like a break-in, with what to do first and a button to show the proof"></button></div>
-          <div class="body">
-            <p class="project-eyebrow">CYBERSECURITY TOOL</p>
-            <h3>Signal <small>LIVE DEMO</small></h3>
-            <div class="project-links"><a href="https://x4b4.github.io/signal-log-investigator/">Try Signal</a><a href="https://x4b4.github.io/signal-log-investigator/#example=breach">See a finished case</a><a href="https://x4b4.github.io/signal-log-investigator/#example=breach&amp;replay">Watch a replay</a><a href="https://github.com/x4b4/signal-log-investigator">View source</a></div>
-            <p class="project-lead">I built Signal to review security logs. Paste some in, and it tells you in plain English if it looks like someone broke in, what they did and what to do first.</p>
-            <div class="peeks">
-              <figure class="wide"><button type="button" class="zoom" aria-label="Enlarge: Signal's replay on step 6 of 9: at 08:13 the password guessing worked, with the log lines that prove it"><img src="assets/signal/replay.jpg" width="1400" height="875" loading="lazy" decoding="async" alt="Signal's replay on step 6 of 9: at 08:13 the password guessing worked, with the log lines that prove it"></button><figcaption><b>Replay it</b> plays the attack back step by step, next to the log lines that prove it.</figcaption></figure>
-              <figure><button type="button" class="zoom" aria-label="Enlarge: A Signal finding explained in plain English: after a run of wrong passwords, a login worked"><img src="assets/signal/proof.jpg" width="900" height="563" loading="lazy" decoding="async" alt="A Signal finding explained in plain English: after a run of wrong passwords, a login worked"></button><figcaption>What it found, and why it matters.</figcaption></figure>
-              <figure><button type="button" class="zoom" aria-label="Enlarge: Signal's list of log lines, each one written as a normal sentence"><img src="assets/signal/log-lines.jpg" width="900" height="563" loading="lazy" decoding="async" alt="Signal's list of log lines, each one written as a normal sentence"></button><figcaption>Log lines as plain sentences.</figcaption></figure>
-            </div>
-            <div class="cases"><p>More finished cases:</p><ul aria-label="More finished cases"><li><a href="https://x4b4.github.io/signal-log-investigator/#example=ransomware">Ransomware on Windows</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=tickets">Stolen company passwords</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=prompts">Too many sign-in prompts</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=cloud">Leaked AWS key</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=k8s">Kubernetes takeover</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=email">Hijacked email</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=benign">Break-in or mistake?</a></li></ul></div>
-            <ul class="proof">
-              <li><b>What it does:</b> Finds attacks like stolen passwords and hijacked email, puts the steps in order and gives you commands to respond.</li>
-              <li><b>You can check it:</b> Every finding shows its exact log lines. You can also search every line Signal couldn't read.</li>
-              <li><b>Your own logs:</b> Drop in files as they are, even AWS and Microsoft 365 downloads. They stay in your browser unless you turn on the optional AI review.</li>
-              <li><b>Share it:</b> Copy a case summary, save a report or export to ATT&amp;CK Navigator.</li>
-            </ul>
-            <details class="technical"><summary>More technical details</summary>
-            <p>Signal can read SSH, web, firewall, sudo, Windows, JSON identity, CloudTrail, Microsoft 365, Okta, Kubernetes audit and Linux auditd logs. The Expert view adds MITRE ATT&amp;CK mapping, custom rules, Sigma imports and exports, guided threat hunts and a lab for testing rules. It can link activity from different IPs and compare it with a normal day. If you ask Claude for a second opinion, Signal hides private details first and checks the reply against the logs.</p>
-            </details>
-            <div class="nums"><div><b>42</b><span>checks for attacks</span></div><div><b>14</b><span>practice cases</span></div><div><b>80+</b><span>automated tests</span></div></div>
-            <div class="tech-tags"><span>JavaScript</span><span>Log analysis</span><span>MITRE ATT&amp;CK</span><span>Claude integration</span></div>
           </div>
         </article>
         <article class="card glass stride rv" id="card-stride">
@@ -598,6 +563,46 @@
             <div class="tech-tags"><span>React</span><span>TypeScript</span><span>Supabase</span><span>PostgreSQL</span></div>
           </div>
         </article>
+        </div>
+        <div class="stack">
+        <article class="card glass signal rv" style="--d:.12s" id="card-signal">
+          <div class="media"><button type="button" class="zoom" aria-label="Enlarge: Signal's short answer for a web server: this looks like a break-in, with what to do first and a button to show the proof"><img src="assets/signal/answer.jpg" width="1400" height="875" loading="lazy" decoding="async" alt="Signal's short answer for a web server: this looks like a break-in, with what to do first and a button to show the proof"></button></div>
+          <div class="body">
+            <p class="project-eyebrow">CYBERSECURITY TOOL</p>
+            <h3>Signal <small>LIVE DEMO</small></h3>
+            <div class="project-links"><a href="https://x4b4.github.io/signal-log-investigator/">Try Signal</a><a href="https://x4b4.github.io/signal-log-investigator/#example=breach">See a finished case</a><a href="https://x4b4.github.io/signal-log-investigator/#example=breach&amp;replay">Watch a replay</a><a href="https://github.com/x4b4/signal-log-investigator">View source</a></div>
+            <p class="project-lead">I built Signal to review security logs. Paste some in, and it tells you in plain English if it looks like someone broke in, what they did and what to do first.</p>
+            <div class="peeks">
+              <figure class="wide"><button type="button" class="zoom" aria-label="Enlarge: Signal's replay on step 6 of 9: at 08:13 the password guessing worked, with the log lines that prove it"><img src="assets/signal/replay.jpg" width="1400" height="875" loading="lazy" decoding="async" alt="Signal's replay on step 6 of 9: at 08:13 the password guessing worked, with the log lines that prove it"></button><figcaption><b>Replay it</b> plays the attack back step by step, next to the log lines that prove it.</figcaption></figure>
+              <figure><button type="button" class="zoom" aria-label="Enlarge: A Signal finding explained in plain English: after a run of wrong passwords, a login worked"><img src="assets/signal/proof.jpg" width="900" height="563" loading="lazy" decoding="async" alt="A Signal finding explained in plain English: after a run of wrong passwords, a login worked"></button><figcaption>What it found, and why it matters.</figcaption></figure>
+              <figure><button type="button" class="zoom" aria-label="Enlarge: Signal's list of log lines, each one written as a normal sentence"><img src="assets/signal/log-lines.jpg" width="900" height="563" loading="lazy" decoding="async" alt="Signal's list of log lines, each one written as a normal sentence"></button><figcaption>Log lines as plain sentences.</figcaption></figure>
+            </div>
+            <div class="cases"><p>More finished cases:</p><ul aria-label="More finished cases"><li><a href="https://x4b4.github.io/signal-log-investigator/#example=ransomware">Ransomware on Windows</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=tickets">Stolen company passwords</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=prompts">Too many sign-in prompts</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=cloud">Leaked AWS key</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=k8s">Kubernetes takeover</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=email">Hijacked email</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=benign">Break-in or mistake?</a></li></ul></div>
+            <ul class="proof">
+              <li><b>What it does:</b> Finds attacks like stolen passwords and hijacked email, puts the steps in order and gives you commands to respond.</li>
+              <li><b>You can check it:</b> Every finding shows its exact log lines. You can also search every line Signal couldn't read.</li>
+              <li><b>Your own logs:</b> Drop in files as they are, even AWS and Microsoft 365 downloads. They stay in your browser unless you turn on the optional AI review.</li>
+              <li><b>Share it:</b> Copy a case summary, save a report or export to ATT&amp;CK Navigator.</li>
+            </ul>
+            <details class="technical"><summary>More technical details</summary>
+            <p>Signal can read SSH, web, firewall, sudo, Windows, JSON identity, CloudTrail, Microsoft 365, Okta, Kubernetes audit and Linux auditd logs. The Expert view adds MITRE ATT&amp;CK mapping, custom rules, Sigma imports and exports, guided threat hunts and a lab for testing rules. It can link activity from different IPs and compare it with a normal day. If you ask Claude for a second opinion, Signal hides private details first and checks the reply against the logs.</p>
+            </details>
+            <div class="nums"><div><b>42</b><span>checks for attacks</span></div><div><b>14</b><span>practice cases</span></div><div><b>100+</b><span>automated tests</span></div></div>
+            <div class="tech-tags"><span>JavaScript</span><span>Log analysis</span><span>MITRE ATT&amp;CK</span><span>Claude integration</span></div>
+          </div>
+        </article>
+        <article class="card glass xz rv" id="card-xz">
+          <div class="media"><span class="xz-photo" role="img" aria-label="X-Zombies logo: a green X with a bright cyan electrical burst"></span></div>
+          <div class="body">
+            <p class="project-eyebrow">GAME SERVER · LIVE SINCE 2021</p>
+            <h3>X-Zombies <small>SINCE 2021</small></h3>
+            <p>I started X-Zombies back in 2021 and still run it today. It's a custom Black Ops II Zombies server I've spent years developing and maintaining.</p>
+            <div class="nums"><div><b>2021</b><span>launched</span></div><div><b>30k+</b><span>lines of GSC</span></div><div><b>Live</b><span>ongoing operations</span></div></div>
+            <ul class="proof"><li><b>Development:</b> I've written custom game logic and server-side features in GSC.</li><li><b>Server management:</b> I troubleshoot problems, help players and keep the server running.</li></ul>
+            <div class="tech-tags"><span>GSC</span><span>Server operations</span><span>Troubleshooting</span></div>
+          </div>
+        </article>
+        </div>
       </div>
       <div class="practice glass rv">
         <div><p class="k">MY PROCESS</p><h3>How I work</h3><p>I use Claude and Codex to try out ideas and work through bugs, then I test the changes myself. When I put AI into an app, I want to be able to check its work. In Signal, for example, I can compare Claude's explanation with the log lines it cites.</p></div>
