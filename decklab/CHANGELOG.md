@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: Stride spreadsheets and a new Signal case
+
+- The Stride demo adds tasks from a pasted spreadsheet or CSV file. The project cards mention it, Signal's Windows restart case, printed deck lists and ECHO.EXE's route map.
+
 ## December 23, 2026: print a deck list
 
 - **Print list** puts a tournament deck or your own on paper: monsters, spells, traps, Extra and Side, with space for your name on your own.
