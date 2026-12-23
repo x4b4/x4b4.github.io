@@ -158,5 +158,91 @@
     }
     return 7; // Keep any genuinely unknown card visible at the end.
   }
-  return { normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
+  /** Read a pasted deck: a .ydk file, a ydke:// link or a list of card names. cards: id -> {name, type}. */
+  const EXTRA_TYPE = /Fusion|Synchro|XYZ|Link/i;
+  function parseDeck(text, cards, aliases = {}, byName = new Map()) {
+    const deck = { main: new Map(), extra: new Map(), side: new Map(), images: new Map(), unknown: [] };
+    const add = (section, id, n = 1) => deck[section].set(id, (deck[section].get(id) || 0) + n);
+    const code = (section, raw) => {
+      let id = cards.has(raw) ? raw : Object.prototype.hasOwnProperty.call(aliases, raw) ? aliases[raw] : null;
+      if (id == null && raw >= 1e6 && raw < 1e8) {
+        // Alternate artworks use a number right next to the original card's.
+        const near = []; for (let i = raw - 10; i <= raw + 10; i++) if (cards.has(i) && cards.get(i).type !== 'Token') near.push(i);
+        if (near.length === 1) id = near[0];
+      }
+      if (id == null || !cards.has(id)) return deck.unknown.push('Card #' + raw);
+      if (id !== raw) deck.images.set(id, raw);
+      add(section, id);
+    };
+    text = String(text ?? '').slice(0, 20000).trim();
+    const link = text.match(/ydke:\/\/([^\s]+)/i);
+    if (link) {
+      link[1].split('!').slice(0, 3).forEach((part, i) => {
+        let bytes; try { bytes = atob(part); } catch (_) { deck.unknown.push('Part of the link'); return; }
+        for (let k = 0; k + 3 < bytes.length; k += 4) code(['main', 'extra', 'side'][i], [0, 1, 2, 3].reduce((n, j) => n + bytes.charCodeAt(k + j) * 256 ** j, 0));
+      });
+      return deck;
+    }
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    let section = 'main';
+    if (/^#main\b/im.test(text) || lines.length && lines.every(l => /^([#!].*|\d{4,10})$/.test(l))) {
+      for (const l of lines) {
+        const mark = l.match(/^[#!](main|extra|side)\b/i);
+        if (mark) section = mark[1].toLowerCase(); else if (/^\d+$/.test(l)) code(section, +l);
+      }
+      return deck;
+    }
+    const find = name => byName.get(normalize(name));
+    for (const l of lines) {
+      const head = l.match(/^(main|extra|side|monsters?|spells?|traps?)(\s+(deck|cards?))?\s*:?\s*(\(?\d+\)?)?\s*:?$/i);
+      if (head) { section = /^side/i.test(head[1]) ? 'side' : 'main'; continue; }
+      let id = find(l), n = 1;
+      if (id == null) {
+        const m = l.match(/^(\d{1,2})\s*x?\s+(.+)$/i) || l.match(/^(.+?)\s+x\s*(\d{1,2})$/i)?.map((v, i, a) => i ? a[3 - i] : v);
+        if (m) { id = find(m[2]); n = +m[1]; }
+      }
+      if (id == null || n < 1) deck.unknown.push(l.slice(0, 80));
+      else add(section === 'main' && EXTRA_TYPE.test(cards.get(id).type) ? 'extra' : section, id, n);
+    }
+    return deck;
+  }
+  /** Everything that stops a deck being legal. status(id): copies allowed, or Genesys points; null = unknown. */
+  function deckProblems(deck, cards, status, format) {
+    const out = [], unsure = [], total = new Map(), main = size(deck.main);
+    if (main < 40 || main > 60) out.push({ text: `Main Deck has ${main} cards. It needs 40 to 60.` });
+    for (const [key, label] of [['extra', 'Extra'], ['side', 'Side']])
+      if (size(deck[key]) > 15) out.push({ text: `${label} Deck has ${size(deck[key])} cards. The limit is 15.` });
+    for (const key of ['main', 'extra']) for (const id of deck[key].keys()) {
+      const t = cards.get(id).type;
+      // The recorded type doesn't always say Fusion (some Toon monsters), so other monsters pass in the Extra Deck.
+      if (key === 'extra' ? !/Monster/.test(t) : /Monster/.test(t) && EXTRA_TYPE.test(t))
+        out.push({ id, text: `belongs in the ${key === 'extra' ? 'Main' : 'Extra'} Deck` });
+    }
+    for (const part of [deck.main, deck.extra, deck.side]) for (const [id, n] of part) total.set(id, (total.get(id) || 0) + n);
+    let points = 0;
+    for (const [id, n] of total) {
+      const s = status(id), t = cards.get(id).type;
+      if (/Token|Skill/.test(t) || format === 'Genesys' && /Link|Pendulum/.test(t)) { out.push({ id, text: `not allowed in ${format}` }); continue; }
+      // New cards can reach tournaments before the saved card data lists them.
+      if (s == null) { unsure.push(id); if (n > 3) out.push({ id, text: `${n} copies, limit 3` }); continue; }
+      if (format === 'Genesys') points += s * n;
+      const cap = format === 'Genesys' ? 3 : s;
+      if (n > cap) out.push({ id, text: cap ? `${n} copies, limit ${cap}` : 'Forbidden' });
+    }
+    if (points > 100) out.unshift({ text: `${points} points. The usual limit is 100.` });
+    return { problems: out, unsure, points };
+  }
+  /** Tournament lists sharing the most Main and Extra Deck copies. */
+  function closestDecks(deck, decks, limit = 4) {
+    const own = size(deck.main) + size(deck.extra), found = [];
+    if (own < 20) return found;
+    for (const d of decks) {
+      let same = 0;
+      for (const key of ['main', 'extra']) for (const [id, n] of deck[key]) same += Math.min(n, d[key].get(id) || 0);
+      const share = same / Math.max(own, size(d.main) + size(d.extra));
+      if (share >= .25) found.push({ deck: d, share });
+    }
+    return found.sort((a, b) => b.share - a.share || b.deck.id - a.deck.id).slice(0, limit);
+  }
+  return { parseDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
 });

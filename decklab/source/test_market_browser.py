@@ -685,6 +685,37 @@ def check_ydk(page, url, mobile=False):
     print(f"Verified original-code YDK download and fail-closed UI ({'phone' if mobile else 'desktop'})")
 
 
+def check_own_deck(page, url, mobile=False):
+    page.goto(url + "#home")
+    page.get_by_role("link", name="Check your deck").click()
+    box = page.get_by_label("Your deck")
+    page.get_by_role("button", name="Try an example").click()
+    verdicts = page.locator(".verdicts button")
+    assert verdicts.count() == 3 and "TCG" in verdicts.first.inner_text()
+    assert page.locator(".tile").first.inner_text().count("100% the same") == 1
+    assert page.locator(".deck-section").count() >= 2
+    fits(page, "check deck example")
+    # A file, with a card over its limit, one unknown line and text that must stay text.
+    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
+    page.locator("#file").set_input_files({"name": "mine.txt", "mimeType": "text/plain",
+        "buffer": f"4 {ash[1]}\n1 <img src=x onerror=alert(1)>".encode()})
+    page.locator(".check-unread").wait_for()
+    assert "<img src=x" in page.locator(".check-unread").inner_text()
+    assert "4 copies, limit 3" in page.locator(".check-problems").inner_text()
+    verdicts.nth(2).click()
+    assert verdicts.nth(2).get_attribute("aria-pressed") == "true"
+    assert page.evaluate("document.activeElement.dataset.fmt") == "Genesys"
+    # The deck is still there after looking at a card.
+    page.locator(".check-problems a").first.click()
+    page.locator(".card-page").wait_for()
+    page.get_by_role("link", name="Your deck").click()
+    assert ash[1] in box.input_value()
+    page.get_by_role("button", name="Clear").click()
+    assert box.input_value() == "" and page.locator(".verdicts").count() == 0
+    fits(page, "check deck empty")
+    print(f"Verified checking a pasted or opened deck ({'phone' if mobile else 'desktop'})")
+
+
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -718,6 +749,7 @@ def main():
                 check_deck_trends(page, url, mobile)
                 check_peer_compare(page, url, mobile)
                 check_ydk(page, url, mobile)
+                check_own_deck(page, url, mobile)
                 context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
             stale.route("**/*", offline_assets)
