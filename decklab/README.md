@@ -20,6 +20,12 @@ python decklab/source/stamp.py
 
 Run `stamp.py` after any change here, so browsers don't mix old and new files. The other two scripts need the app's requirements, and `parity.py` also needs Node. It checks `engine.js` against the original Python.
 
+## Tournament deck downloads
+
+Open an individual tournament deck and select **Download .ydk**. The downloaded file preserves the original recorded Main, Extra and Side sections, copies and artwork IDs verified by the public catalog or its alias table. If a recorded ID or quantity cannot be verified, the button explains that the download is unavailable. This is the recorded list, not a legality check for the current format.
+
+The YDK format follows the [EDOPro deck writer](https://github.com/edo9300/edopro/blob/master/gframe/deck_manager.cpp). Test the formatter against the public snapshots with `node decklab/source/test_ydk.cjs`; the browser regression below also tests the actual download.
+
 ## Refresh Market prices
 
 Run the operator script at most once per 24 hours, with its cache outside the public repository:
