@@ -1042,6 +1042,70 @@ def check_edit_deck(page, url, mobile=False):
     print(f"Verified building and editing a deck ({'phone' if mobile else 'desktop'})")
 
 
+def check_deck_undo(page, url, mobile=False):
+    page.goto(url + "#check")
+    box = page.get_by_label("Your deck")
+    if page.get_by_role("button", name="Done editing").is_visible():
+        page.get_by_role("button", name="Done editing").click()
+    alias, canonical = next((int(a), c) for a, c in CARD_DATA["aliases"].items()
+                            if c in CARD_BY_ID and a.isdigit() and int(a) not in CARD_BY_ID
+                            and "Monster" in CARD_BY_ID[c][2])
+    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
+    original = f"#created by player\n#main\n{alias}\n#extra\n!side\n{alias}\n"
+    box.fill(original)
+    undo = page.get_by_role("button", name="Undo", exact=True)
+    assert not undo.is_visible()
+    page.get_by_role("button", name="Edit cards").click()
+    page.get_by_label("Add a card").fill(ash[1])
+    page.get_by_role("button", name=f"Add {ash[1]}", exact=True).click()
+    added = box.input_value()
+    assert added != original
+    page.get_by_role("button", name="Clear").click()
+    assert box.input_value() == ""
+    if mobile:
+        undo.tap()
+    else:
+        undo.focus()
+        page.keyboard.press("Enter")
+    assert box.input_value() == added
+    undo.click()
+    assert box.input_value() == original and not undo.is_visible()
+    page.get_by_role("button", name="Done editing").click()
+    assert box.is_visible()
+    # Rejected files do not discard the saved deck, even if bytes fit but text does not.
+    for length in (20001, 80001):
+        page.locator("#file").set_input_files({
+            "name": "large.ydk", "mimeType": "text/plain", "buffer": b"x" * length})
+        page.locator("#file-note").wait_for()
+        assert "unchanged" in page.locator("#file-note").inner_text()
+        assert box.input_value() == original and not undo.is_visible()
+        assert page.evaluate("localStorage.getItem('decklab-deck')") == original
+    replacement = str(ash[0])
+    page.locator("#file").set_input_files({
+        "name": "mine.ydk", "mimeType": "text/plain", "buffer": replacement.encode()})
+    page.wait_for_function("(value) => document.getElementById('deck-text').value === value", arg=replacement)
+    assert not page.locator("#file-note").is_visible()
+    undo.click()
+    assert box.input_value() == original
+    assert page.evaluate("localStorage.getItem('decklab-deck')") == original
+    # Temporary card edits may be undone, but typing takes precedence over old snapshots.
+    page.get_by_role("button", name="Clear").click()
+    assert undo.is_visible()
+    box.fill(ash[1])
+    assert not undo.is_visible()
+    page.get_by_role("button", name="Clear").click()
+    page.get_by_role("button", name="Try an example").click()
+    example = box.input_value()
+    page.locator(".tile").last.click()
+    page.once("dialog", lambda d: d.accept())
+    page.get_by_role("button", name="Edit a copy").click()
+    undo.wait_for()
+    undo.click()
+    assert box.input_value() == example and box.is_visible()
+    fits(page, "undo deck changes")
+    print(f"Verified undo, safe imports and exact original artwork ({'phone' if mobile else 'desktop'})")
+
+
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -1079,6 +1143,7 @@ def main():
                 check_ydk(page, url, mobile)
                 check_own_deck(page, url, mobile)
                 check_edit_deck(page, url, mobile)
+                check_deck_undo(page, url, mobile)
                 context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
             stale.route("**/*", offline_assets)

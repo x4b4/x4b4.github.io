@@ -410,7 +410,7 @@
     if (ydk.text) $('#edit-copy').onclick = () => {
       const st = S.ui.check;
       if (st.q.trim() && st.q !== ydk.text && !confirm('Replace the deck you already have?')) return;
-      Object.assign(st, { q: ydk.text, fmt: e.format, editing: true, inputError: false }); keepDeck(); scrolls.delete('#check'); location.hash = '#check';
+      rememberDeck(); Object.assign(st, { q: ydk.text, fmt: e.format, editing: true, inputError: false }); keepDeck(); scrolls.delete('#check'); location.hash = '#check';
     };
     $('#ydk').onclick = () => {
       if (!ydk.text) return;
@@ -419,18 +419,30 @@
   }
 
   /* ---- check your own deck: read and checked in this browser, never sent anywhere ---- */
-  const DECK_KEY = 'decklab-deck';
+  const DECK_KEY = 'decklab-deck', deckHistory = [];
+  // Keep undo in memory for this tab only. Store the exact input, not a re-serialized list.
+  function rememberDeck() {
+    const { q, fmt, editing, inputError } = S.ui.check;
+    if (inputError) return;
+    deckHistory.push({ q, fmt, editing, inputError: false });
+    if (deckHistory.length > 20) deckHistory.shift();
+  }
   const keepDeck = () => { try { localStorage.setItem(DECK_KEY, S.ui.check.q); } catch (_) {} };
   function check() {
     const st = S.ui.check, byName = new Map(S.cards.filter(c => c.type !== 'Token').map(c => [c.norm, c.id]));
     set(`<a class="btn back" href="#types">← Decks</a><h1 class="sub check-title">Build or check a deck</h1>
       <textarea id="deck-text" rows="4" spellcheck="false" aria-label="Your deck" placeholder="Paste a .ydk file, ydke:// link or card list">${esc(st.q)}</textarea>
-      <div class="links check-links"><button class="btn" id="open">Open .ydk file</button><input type="file" id="file" accept=".ydk,.txt" hidden><button class="btn" id="example">Try an example</button><button class="btn" id="edit"></button><button class="btn" id="clear">Clear</button><button class="btn" id="own-ydk" hidden>Download .ydk</button></div>
+      <div class="links check-links"><button class="btn" id="open">Open .ydk file</button><input type="file" id="file" accept=".ydk,.txt" hidden><button class="btn" id="example">Try an example</button><button class="btn" id="edit"></button><button class="btn" id="clear">Clear</button><button class="btn" id="undo" hidden>Undo</button><button class="btn" id="own-ydk" hidden>Download .ydk</button></div><p class="caption" id="file-note" role="status" hidden></p>
       <div id="add" hidden><div class="refine"><label class="field">Add a card<input type="search" id="add-name" placeholder="Card name" maxlength="128" autocomplete="off"></label><div class="field">To<div class="seg" role="group" aria-label="Add to"><button data-to="" aria-pressed="true">Main / Extra</button><button data-to="side" aria-pressed="false">Side</button></div></div></div><p class="caption" id="add-note" role="status"></p><div class="ygo-grid" id="add-found"></div></div><div id="out"></div>`);
     const box = $('#deck-text'), out = $('#out'), download = $('#own-ydk'), edit = $('#edit'), add = $('#add'), addName = $('#add-name');
-    let deck, addTo = '';
+    const undo = $('#undo'), fileNote = $('#file-note');
+    let deck, addTo = '', revision = 0;
     const copiesOf = id => ['main', 'extra', 'side'].reduce((n, k) => n + (deck[k].get(id) || 0), 0);
-    const change = (section, id, by) => { st.q = box.value = L.editDeck(deck.rawParts, S.aliases, section, id, by); keepDeck(); draw(); };
+    const change = (section, id, by) => {
+      const next = L.editDeck(deck.rawParts, S.aliases, section, id, by);
+      if (next === st.q) return;
+      rememberDeck(); revision++; fileNote.hidden = true; st.q = box.value = next; keepDeck(); draw();
+    };
     const drawFound = () => {
       const q = L.normalize(addName.value), seen = popular(st.fmt).seen;
       const found = q ? S.cards.filter(c => c.norm.includes(q) && !/Token|Skill/.test(c.type)).sort((a, b) => (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || (seen.get(b.id) || 0) - (seen.get(a.id) || 0) || a.name.localeCompare(b.name)).slice(0, 8) : [];
@@ -442,7 +454,7 @@
       const canEdit = !st.inputError && !deck.unknown.length, editing = st.editing && canEdit;
       edit.hidden = !canEdit; edit.textContent = editing ? 'Done editing' : st.q.trim() ? 'Edit cards' : 'Build a deck';
       add.hidden = !editing; box.hidden = editing; if (editing) drawFound();
-      download.hidden = true; download.onclick = null;
+      download.hidden = true; download.onclick = null; undo.hidden = !deckHistory.length;
       $('#clear').hidden = !st.q && !st.inputError; $('#example').hidden = !!st.q.trim() || !!st.inputError || editing;
       if (st.inputError) { out.innerHTML = '<p class="check-unread" role="status">Deck text is too long.</p>'; return; }
       if (!st.q.trim()) { out.innerHTML = ''; return; }
@@ -468,8 +480,17 @@
       if (!deck.unknown.length && !editing) $('#check-facts').after(handPanel(deck.main, st.fmt, deck.images));
       out.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { st.fmt = b.dataset.fmt; draw(); $(`[data-fmt="${st.fmt}"]`).focus({ preventScroll: true }); });
     };
-    const read = text => { st.inputError = text.length > 20000; st.q = st.inputError ? '' : text; keepDeck(); draw(); };
-    const load = text => { box.value = text; read(text); };
+    const read = text => { revision++; fileNote.hidden = true; st.inputError = text.length > 20000; st.q = st.inputError ? '' : text; keepDeck(); draw(); };
+    const load = text => {
+      if (text !== st.q) rememberDeck();
+      box.value = text; read(text);
+    };
+    undo.onclick = () => {
+      const previous = deckHistory.pop(); if (!previous) return;
+      revision++; fileNote.hidden = true;
+      Object.assign(st, previous); box.value = st.q; keepDeck(); hidePeek(); draw();
+      (undo.hidden ? (box.hidden ? addName : box) : undo).focus({ preventScroll: true });
+    };
     edit.onclick = () => { st.editing = !st.editing; draw(); if (st.editing) addName.focus(); };
     addName.oninput = drawFound;
     add.querySelectorAll('[data-to]').forEach(b => b.onclick = () => { addTo = b.dataset.to; add.querySelectorAll('[data-to]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
@@ -491,11 +512,23 @@
       if (!next) return addName.focus();
       next.focus({ preventScroll: true }); if (now) scrollBy(0, next.getBoundingClientRect().top - top);
     });
-    box.oninput = () => read(box.value);
+    // Textarea typing uses the browser's native undo; never restore an older deck over it.
+    box.oninput = () => { deckHistory.length = 0; read(box.value); };
     $('#open').onclick = () => $('#file').click();
-    $('#file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { if (f.size > 80000) { box.value = st.q = ''; st.inputError = true; draw(); } else load(await f.text()); } };
+    $('#file').onchange = async e => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      const request = ++revision, current = () => box.isConnected && request === revision;
+      const note = message => { if (current()) { fileNote.textContent = message; fileNote.hidden = false; } };
+      if (f.size > 80000) return note('File is too large. Your deck is unchanged.');
+      try {
+        const text = await f.text();
+        if (!current()) return;
+        if (text.length > 20000) return note('File is too large. Your deck is unchanged.');
+        load(text);
+      } catch (_) { note('File could not be read. Your deck is unchanged.'); }
+    };
     $('#example').onclick = () => { const d = S.decks.filter(d => ev(d).format === 'TCG' && rank(d.placement) === 1 && L.size(d.main) >= 40).sort((a, b) => ev(b).date.localeCompare(ev(a).date) || b.id - a.id).find(d => L.formatYdk(d.rawParts, S.byId, S.aliases).text); if (d) load(L.formatYdk(d.rawParts, S.byId, S.aliases).text); };
-    $('#clear').onclick = () => { load(''); (st.editing ? addName : box).focus(); };
+    $('#clear').onclick = () => { load(''); (undo.hidden ? (st.editing ? addName : box) : undo).focus(); };
     draw();
   }
 
