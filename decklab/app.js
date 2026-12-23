@@ -328,32 +328,34 @@
   function check() {
     const st = S.ui.check, byName = new Map(S.cards.filter(c => c.type !== 'Token').map(c => [c.norm, c.id]));
     set(`<a class="btn back" href="#types">← Decks</a><h1 class="sub check-title">Check your deck</h1>
-      <textarea id="deck-text" rows="4" maxlength="20000" spellcheck="false" aria-label="Your deck" placeholder="Paste a .ydk file, ydke:// link or card list">${esc(st.q)}</textarea>
+      <textarea id="deck-text" rows="4" spellcheck="false" aria-label="Your deck" placeholder="Paste a .ydk file, ydke:// link or card list">${esc(st.q)}</textarea>
       <div class="links check-links"><button class="btn" id="open">Open .ydk file</button><input type="file" id="file" accept=".ydk,.txt" hidden><button class="btn" id="example">Try an example</button><button class="btn" id="clear">Clear</button></div><div id="out"></div>`);
     const box = $('#deck-text'), out = $('#out');
     const draw = () => {
-      $('#clear').hidden = !st.q; $('#example').hidden = !!st.q.trim();
+      $('#clear').hidden = !st.q && !st.inputError; $('#example').hidden = !!st.q.trim() || !!st.inputError;
+      if (st.inputError) { out.innerHTML = '<p class="check-unread" role="status">Deck text is too long.</p>'; return; }
       if (!st.q.trim()) { out.innerHTML = ''; return; }
       const deck = L.parseDeck(st.q, S.byId, S.aliases, byName), parts = [['Main Deck', deck.main], ['Extra Deck', deck.extra], ['Side Deck', deck.side]].filter(p => p[1].size);
       const unread = deck.unknown.length ? `<p class="check-unread" role="status"><b>Not recognized:</b> ${esc(deck.unknown.slice(0, 8).join(', '))}${deck.unknown.length > 8 ? ` and ${deck.unknown.length - 8} more` : ''}</p>` : '';
       if (!parts.length) { out.innerHTML = unread; return; }
       const results = new Map(FORMATS.map(f => [f, L.deckProblems(deck, S.byId, id => statusValue(S.byId.get(id), f), f)]));
-      const state = f => results.get(f).problems.length ? 'bad' : deck.unknown.length || results.get(f).unsure.length ? 'unsure' : 'good';
-      const verdict = f => { const { problems: p, points } = results.get(f); return p.length ? count(p.length, 'problem') : state(f) === 'unsure' ? 'Not sure' : f === 'Genesys' ? `Legal · ${points} pts` : 'Legal'; };
+      const state = f => deck.unknown.length ? 'unsure' : results.get(f).problems.length ? 'bad' : results.get(f).unsure.length ? 'unsure' : 'good';
+      const verdict = f => { const { problems: p, points } = results.get(f); return state(f) === 'unsure' ? 'Not sure' : p.length ? count(p.length, 'problem') : f === 'Genesys' ? `Passes · ${points} pts` : 'Passes checks'; };
       const { problems, unsure } = results.get(st.fmt), effective = S.formatLists?.formats?.[st.fmt]?.effective;
       let total = 0, unpriced = 0; for (const [, m] of parts) for (const [id, n] of m) { const p = S.byId.get(id).price; if (p != null) total += p * n; else unpriced += n; }
-      const near = L.closestDecks(deck, S.decks.filter(d => ev(d).format === st.fmt));
+      const near = deck.unknown.length ? [] : L.closestDecks(deck, S.decks.filter(d => ev(d).format === st.fmt));
       out.innerHTML = unread + `<div class="verdicts" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}"><b>${f}</b><span class="${state(f)}">${verdict(f)}</span></button>`).join('')}</div>
         ${problems.length || unsure.length ? `<ul class="check-problems">${[...problems, ...unsure.map(id => ({ id, text: `no ${st.fmt} status in the saved card data` }))].map(p => `<li>${p.id ? `<a href="#card/${p.id}" data-card="${p.id}" data-img="${p.id}">${esc(nameOf(p.id))}</a>: ` : ''}${esc(p.text)}</li>`).join('')}</ul>` : ''}
-        <p class="caption">${effective ? `${st.fmt} list from ${date(effective)} · ` : ''}${total ? `About ${money(total)}${unpriced ? ' (partial)' : ''}` : 'No price'}</p>
+        <p class="caption">${effective ? `${st.fmt} list from ${date(effective)} · ` : ''}${total ? `About ${money(total)}${unpriced || deck.unknown.length ? ' (partial)' : ''}` : 'No price'}</p>
         ${near.length ? `<h2 class="sub">Closest tournament decks</h2><div class="tiles">${near.map(({ deck: d, share }) => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.archetype === 'Unknown' ? d.player || 'Unknown player' : d.archetype)}</b>${Math.round(share * 100)}% the same<br>${esc(ev(d).name)} · ${date(ev(d).date)}</span></a>`).join('')}</div>` : ''}
         ${parts.map(([label, m]) => `<section class="deck-section"><h3 class="section-heading">${label} · ${count(L.size(m), 'card')}</h3>${deckGrid(m, st.fmt, deck.images)}</section>`).join('')}`;
       out.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { st.fmt = b.dataset.fmt; draw(); $(`[data-fmt="${st.fmt}"]`).focus({ preventScroll: true }); });
     };
-    const load = text => { box.value = st.q = text.slice(0, 20000); draw(); };
-    box.oninput = () => { st.q = box.value; draw(); };
+    const read = text => { st.inputError = text.length > 20000; st.q = st.inputError ? '' : text; draw(); };
+    const load = text => { box.value = text; read(text); };
+    box.oninput = () => read(box.value);
     $('#open').onclick = () => $('#file').click();
-    $('#file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) load(await f.slice(0, 20000).text()); };
+    $('#file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { if (f.size > 80000) { box.value = st.q = ''; st.inputError = true; draw(); } else load(await f.text()); } };
     $('#example').onclick = () => { const d = S.decks.filter(d => ev(d).format === 'TCG' && rank(d.placement) === 1 && L.size(d.main) >= 40).sort((a, b) => ev(b).date.localeCompare(ev(a).date) || b.id - a.id).find(d => L.formatYdk(d.rawParts, S.byId, S.aliases).text); if (d) load(L.formatYdk(d.rawParts, S.byId, S.aliases).text); };
     $('#clear').onclick = () => { load(''); box.focus(); };
     draw();

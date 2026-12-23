@@ -164,31 +164,31 @@
     const deck = { main: new Map(), extra: new Map(), side: new Map(), images: new Map(), unknown: [] };
     const add = (section, id, n = 1) => deck[section].set(id, (deck[section].get(id) || 0) + n);
     const code = (section, raw) => {
-      let id = cards.has(raw) ? raw : Object.prototype.hasOwnProperty.call(aliases, raw) ? aliases[raw] : null;
-      if (id == null && raw >= 1e6 && raw < 1e8) {
-        // Alternate artworks use a number right next to the original card's.
-        const near = []; for (let i = raw - 10; i <= raw + 10; i++) if (cards.has(i) && cards.get(i).type !== 'Token') near.push(i);
-        if (near.length === 1) id = near[0];
-      }
+      const id = cards.has(raw) ? raw : Object.prototype.hasOwnProperty.call(aliases, raw) ? aliases[raw] : null;
       if (id == null || !cards.has(id)) return deck.unknown.push('Card #' + raw);
       if (id !== raw) deck.images.set(id, raw);
       add(section, id);
     };
-    text = String(text ?? '').slice(0, 20000).trim();
-    const link = text.match(/ydke:\/\/([^\s]+)/i);
-    if (link) {
-      link[1].split('!').slice(0, 3).forEach((part, i) => {
+    text = String(text ?? '').trim();
+    if (text.length > 20000) { deck.unknown.push('Deck text is too long'); return deck; }
+    if (/^ydke:\/\//i.test(text)) {
+      const parts = text.slice(7).split('!');
+      if (parts.length !== 4 || parts[3] !== '') { deck.unknown.push('Malformed deck link'); return deck; }
+      parts.slice(0, 3).forEach((part, i) => {
         let bytes; try { bytes = atob(part); } catch (_) { deck.unknown.push('Part of the link'); return; }
-        for (let k = 0; k + 3 < bytes.length; k += 4) code(['main', 'extra', 'side'][i], [0, 1, 2, 3].reduce((n, j) => n + bytes.charCodeAt(k + j) * 256 ** j, 0));
+        if (bytes.length % 4) { deck.unknown.push('Part of the link'); return; }
+        for (let k = 0; k < bytes.length; k += 4) code(['main', 'extra', 'side'][i], [0, 1, 2, 3].reduce((n, j) => n + bytes.charCodeAt(k + j) * 256 ** j, 0));
       });
       return deck;
     }
     const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     let section = 'main';
-    if (/^#main\b/im.test(text) || lines.length && lines.every(l => /^([#!].*|\d{4,10})$/.test(l))) {
+    if (/^[#!](?:main|extra|side)\b/im.test(text) || lines.length && lines.every(l => /^([#!].*|\d{1,10})$/.test(l))) {
       for (const l of lines) {
-        const mark = l.match(/^[#!](main|extra|side)\b/i);
-        if (mark) section = mark[1].toLowerCase(); else if (/^\d+$/.test(l)) code(section, +l);
+        const mark = l.match(/^[#!](main|extra|side)$/i);
+        if (mark) section = mark[1].toLowerCase();
+        else if (/^\d+$/.test(l)) code(section, +l);
+        else if (!/^#created by(?:\s|$)/i.test(l)) deck.unknown.push(l.slice(0, 80));
       }
       return deck;
     }
@@ -206,7 +206,7 @@
     }
     return deck;
   }
-  /** Everything that stops a deck being legal. status(id): copies allowed, or Genesys points; null = unknown. */
+  /** Checks supported by the saved deck/card data. status(id): copies allowed, or Genesys points; null = unknown. */
   function deckProblems(deck, cards, status, format) {
     const out = [], unsure = [], total = new Map(), main = size(deck.main);
     if (main < 40 || main > 60) out.push({ text: `Main Deck has ${main} cards. It needs 40 to 60.` });

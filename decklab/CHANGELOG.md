@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: more reliable deck imports
+
+- Deck checks no longer guess unknown card IDs or silently discard malformed YDK rows and deck links. Incomplete decks show an uncertain result, not a legality or exact-match claim. Exact known card aliases and valid deck exports still work.
+
 ## December 23, 2026: check your own deck
 
 - Paste a .ydk file, ydke:// link or card list, or open a file. Deck Lab checks it against the TCG, OCG and Genesys rules, prices it and shows the closest tournament decks. The deck stays in your browser. Cards without a recorded format status are shown as unknown, not as banned.
