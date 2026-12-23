@@ -1,5 +1,11 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: Stride and Signal cards match the latest apps
+
+- The Stride card shows its calendar and the list grouped by due date, and mentions spreadsheet export. All four pictures and the small logo now use Stride's current logo, and the main picture can be enlarged like the others.
+- The Signal card has a "Watch a replay" link that opens straight into the step-by-step replay.
+- Updated the test counts: Stride 124 (87 unit, 37 browser) and Signal 84 (68 JavaScript, 16 Python).
+
 ## December 23, 2026: reliable tournament deck downloads
 
 - The existing Download .ydk button now preserves original card codes (including verified alternate artworks), quantities, and main, extra and side sections. It explains why a download is unavailable rather than exporting an unverified or incomplete file.
