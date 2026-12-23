@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: share a deck
+
+- **Copy link** puts your whole deck in a link. Opening it shows the deck, its format checks and an opening hand. Your own deck stays as it was unless you choose **Edit a copy**.
+
 ## December 23, 2026: suggested cards
 
 - While you edit a deck of three or more different cards, Deck Lab shows what similar tournament decks play that yours doesn't. Cards the format forbids are left out.
