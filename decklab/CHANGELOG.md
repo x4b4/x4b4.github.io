@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: card text search
+
+- Cards can search a phrase in the saved card text, combined with format, type and monster filters. Name search remains the default; text is loaded only when needed.
+
 ## December 23, 2026: monster search filters
 
 - Cards can now narrow results by Attribute, monster type and Level, Rank or Link rating. The optional filters stay collapsed by default and work with the existing format, search, type and sort controls. Switching to spells or traps clears monster-only filters.

@@ -9,10 +9,12 @@
   const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const FORMATS = ['TCG', 'OCG', 'Genesys'], IMG = 'https://images.ygoprodeck.com/images/';
   const S = { cards: [], byId: new Map(), aliases: {}, decks: [], events: [], latest: '',
-    ui: { cards: { fmt: 'TCG', q: '', attribute: '', race: '', scale: '', monsterFiltersOpen: false }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0 }, events: { fmt: 'TCG', q: '', page: 0 }, check: { fmt: 'TCG', q: '' }, band: 0 } };
+    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0 }, events: { fmt: 'TCG', q: '', page: 0 }, check: { fmt: 'TCG', q: '' }, band: 0 } };
   const version = new URL(document.currentScript.src).search; // set by source/stamp.py
   const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
-  let textJob; const texts = () => textJob ||= json('data/text.json').then(base => ({...base, ...(S.catalogDelta?.texts || {})})).catch(e => { textJob = null; throw e; });
+  let textJob; const texts = () => textJob ||= json('data/text.json').then(base => { if (!base || typeof base !== 'object' || Array.isArray(base)) throw Error('Invalid card text'); return {...base, ...(S.catalogDelta?.texts || {})}; }).catch(e => { textJob = null; throw e; });
+  let effectIndex, effectJob;
+  const effects = () => effectJob ||= texts().then(text => effectIndex = L.cardTextIndex(text)).catch(e => { effectJob = null; throw e; });
   let homeJob; const home = () => homeJob ||= json('data/home.json').then(h => S.home = h).catch(e => { homeJob = null; throw e; });
   // Market prices are a daily server-generated TCGCSV snapshot, never fetched from TCGCSV by the browser.
   let pricesJob;
@@ -141,6 +143,12 @@
   function cards() {
     const st = S.ui.cards; set(filters(st, 'Search cards', 'Card name'));
     const pick = (id, label, all, now) => `<label class="field">${label}<select id="${id}">${all.map(k => `<option${k === now ? ' selected' : ''}>${k}</option>`).join('')}</select></label>`;
+    const search = $('.filters > label'), searchWrap = document.createElement('div');
+    searchWrap.className = 'card-search';
+    search.before(searchWrap); searchWrap.append(search);
+    searchWrap.insertAdjacentHTML('beforeend', pick('search-in', 'Search in', ['Name', 'Card text'], st.searchIn));
+    const syncSearch = () => { $('#q').placeholder = st.searchIn === 'Card text' ? 'e.g. draw 2 cards' : 'Card name'; };
+    syncSearch();
     $('.filters').insertAdjacentHTML('afterend', `<div class="refine">${pick('kind', 'Card type', ['All cards', ...Object.keys(KINDS)], st.kind)}${pick('sort', 'Sort by', Object.keys(SORTS), st.sort)}</div>`);
     const monsterKeys = ['attribute', 'race', 'scale'];
     const monsters = S.cards.filter(c => /Monster/.test(c.type));
@@ -162,17 +170,35 @@
     };
     monsterPanel.querySelector('summary').onclick = () => { st.monsterFiltersOpen = !monsterPanel.open; };
     monsterPanel.ontoggle = () => { if (monsterPanel.isConnected) st.monsterFiltersOpen = monsterPanel.open; };
+    const results = $('#out');
+    let loading = false, failed = false;
     const draw = () => {
+      if (!results.isConnected) return;
       const active = updateMonsterControls();
       const q = L.normalize(st.q), pop = popular(st.fmt), out = $('#out'), kind = KINDS[st.kind], sort = SORTS[st.sort], shown = 80 * ((st.page || 0) + 1);
+      const byText = st.searchIn === 'Card text';
+      if (byText && q && !effectIndex) {
+        if (failed) {
+          out.innerHTML = '<p class="caption" role="status">Card text unavailable.</p><button class="btn" id="retry-text">Retry</button>';
+          $('#retry-text').onclick = () => { failed = false; draw(); };
+        } else {
+          out.innerHTML = '<p class="caption" role="status">Loading card text…</p>';
+          if (!loading) {
+            loading = true;
+            effects().then(() => { loading = false; draw(); }, () => { loading = false; failed = true; draw(); });
+          }
+        }
+        return;
+      }
       const mark = id => { const n = pop.seen.get(id); return n ? `<span class="usage-label">${count(n, 'deck')} · ${Math.max(1, Math.round(n / pop.total * 100))}%</span>` : ''; };
       if (!q && !kind && !sort && !active) { out.innerHTML = `<h2 class="sub" style="margin-top:0">Most played · ${st.fmt}</h2><div class="ygo-grid">${pop.ranked.slice(0, 32).map(([id], i) => item(id, st.fmt, `<span class="ygo-rank" role="img" aria-label="Popularity rank ${i + 1}">#${i + 1}</span>`, mark(id))).join('')}</div>`; return; }
       const played = (a, b) => (pop.seen.get(b.id) || 0) - (pop.seen.get(a.id) || 0) || a.name.localeCompare(b.name);
-      const f = S.cards.filter(c => c.norm.includes(q) && inPool(c, st.fmt) && (!kind || kind(c)) && L.matchesMonsterFilters(c, st)).sort((a, b) => sort ? sort(a, b) || played(a, b) : q ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
+      const f = S.cards.filter(c => (!q || (byText ? effectIndex.get(c.id)?.includes(q) : c.norm.includes(q))) && inPool(c, st.fmt) && (!kind || kind(c)) && L.matchesMonsterFilters(c, st)).sort((a, b) => sort ? sort(a, b) || played(a, b) : q && !byText ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
       const price = c => /^Price/.test(st.sort) ? `<span class="usage-label">${c.price != null ? money(c.price) : 'No price'}</span>` : mark(c.id);
       out.innerHTML = `<p class="caption" role="status" style="margin-bottom:14px">${f.length > shown ? `Showing ${shown} of ${f.length.toLocaleString('en-US')} cards` : f.length ? count(f.length, 'card') : `No ${st.fmt} matches. Try another search or filter.`}${/^Price/.test(st.sort) ? ' · Catalog estimates in USD' : ''}</p><div class="ygo-grid">${f.slice(0, shown).map(c => item(c.id, st.fmt, '', price(c))).join('')}</div>${f.length > shown ? '<div class="pager"><button class="btn" id="more">More cards</button></div>' : ''}`;
       if ($('#more')) $('#more').onclick = () => { st.page = (st.page || 0) + 1; draw(); view.querySelectorAll('#out .ygo-item')[shown]?.focus({ preventScroll: true }); };
     };
+    $('#search-in').onchange = e => { st.searchIn = e.target.value; st.page = 0; failed = false; syncSearch(); draw(); };
     for (const k of ['kind', 'sort']) $('#' + k).onchange = e => { st[k] = e.target.value; st.page = 0; draw(); };
     for (const k of monsterKeys) $('#monster-' + k).onchange = e => { st[k] = e.target.value; st.page = 0; draw(); };
     $('#monster-clear').onclick = () => {
@@ -479,7 +505,7 @@
     };
     $('#find').oninput = e => { S.ui.find = e.target.value; draw(); };
     // "See all" carries the search over to the full page.
-    $('#out').onclick = e => { const a = e.target.closest('[data-find]'); if (!a) return; const st = S.ui[a.hash.slice(1)]; st.q = a.dataset.find; st.page = 0; delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
+    $('#out').onclick = e => { const a = e.target.closest('[data-find]'); if (!a) return; const st = S.ui[a.hash.slice(1)]; st.q = a.dataset.find; st.page = 0; if (a.hash === '#cards') st.searchIn = 'Name'; delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
     draw();
   }
   // Preserve parenthesized names when they are real catalog names; otherwise resolve the printing suffix.
@@ -579,7 +605,6 @@
       foot.textContent = `${count(S.cards.length, 'card')} · ${count(S.decks.length, 'deck')} · ${cardDate} · ${formatDate} · Tournaments through ${date(S.latest)}.`;
       foot.title = `Catalog and format content dates, not live availability. ${provenance.catalog_version ? 'YGOPRODeck catalog version ' + provenance.catalog_version + '. ' : ''}${provenance.prior_fields_retained ? 'Some unverified prior fields retained. ' : ''}Tournament dataset remains its separate saved export.`;
       addEventListener('hashchange', () => route(true)); route();
-      (window.requestIdleCallback || setTimeout)(() => texts().catch(() => {}));
     } catch (e) { console.error(e); set('<h2 class="sub">Deck Lab couldn\'t load</h2><p class="caption">The card data didn\'t download. Check your connection and reload the page.</p>'); }
   })();
 })();
