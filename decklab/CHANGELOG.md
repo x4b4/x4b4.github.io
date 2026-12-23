@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: Deck Lab portfolio card
+
+- The home page describes the live browser site, its current card search and deck tools, and the scope of its format checks.
+
 ## December 23, 2026: card text search
 
 - Cards can search a phrase in the saved card text, combined with format, type and monster filters. Name search remains the default; text is loaded only when needed.
