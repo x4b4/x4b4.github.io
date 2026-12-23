@@ -155,8 +155,8 @@ def exercise(browser, options, base):
     assert page.locator("[data-open='card-stride']").count() == 1
     assert page.locator("#card-stride a[href='/stride/']").count() == 1
     stride_proof = page.locator("#card-stride .proof").inner_text().lower()
-    assert all(feature in stride_proof for feature in ("calendar", "one line", "several tasks", "one undo")), stride_proof
-    assert page.locator("#card-stride .nums b").first.inner_text() == "108"
+    assert all(feature in stride_proof for feature in ("calendar", "one line", "several tasks", "one undo", "spreadsheet")), stride_proof
+    assert page.locator("#card-stride .nums b").first.inner_text() == "124"
     # Each case link must name a different Signal example, on the card and in its pop-up copy.
     cases = page.locator("#card-signal .cases a").evaluate_all("links => links.map(a => a.href)")
     assert len(cases) == len(set(cases)) == 5, cases
@@ -164,7 +164,8 @@ def exercise(browser, options, base):
     # The card explains Signal's replay. Its picture is decoded with the other enlargeable ones below.
     replay = page.locator("#card-signal .peeks .wide")
     assert "replay it" in replay.inner_text().lower()
-    assert page.locator("#card-signal .nums b").last.inner_text() == "81"
+    assert page.locator("#card-signal .project-links a[href='https://x4b4.github.io/signal-log-investigator/#example=breach&replay']").count() == 1
+    assert page.locator("#card-signal .nums b").last.inner_text() == "84"
     # Live backdrop blur is what made scrolling slow; the frost is a pre-blurred image.
     assert page.evaluate("""() => [...document.querySelectorAll('.glass, .box')].every(el => {
       const s = getComputedStyle(el); return (s.backdropFilter || s.webkitBackdropFilter || 'none') === 'none'; })""")
@@ -230,8 +231,8 @@ def exercise(browser, options, base):
     assert page.locator(".deck-logo").evaluate("el => getComputedStyle(el).objectFit") == "contain"
 
     # Keyboard access remains available for all the project bubbles.
-    # Signal and Relay show real screenshots that load and can be enlarged.
-    for card, shots in (("relay", 3), ("signal", 4)):
+    # Signal, Relay and Stride show real screenshots that load and can be enlarged.
+    for card, shots in (("relay", 3), ("signal", 4), ("stride", 4)):
         sizes = page.evaluate("""async sel => Promise.all([...document.querySelectorAll(sel)].map(async i => { i.loading = 'eager'; await i.decode(); return i.naturalWidth; }))""", f"#card-{card} .zoom img")
         assert len(sizes) == shots and min(sizes) >= 900, (card, sizes)
         page.locator(f"#card-{card} .zoom").first.click()
