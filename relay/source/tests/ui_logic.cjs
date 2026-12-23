@@ -305,6 +305,29 @@ async function run(){
  reviews.context.changeFilter('all');await selectReview('HD-2401');
  assert.equal(rd.getElementById('draft').value,firstDraft);
  assert.equal(find(rv.result,'button','Copy reply').disabled,false);
+ // A normal-input ticket can become urgent once Relay identifies a safety issue.
+ const priorities=createHarness();await new Promise(r=>setImmediate(r));const pe=priorities.elements,pd=priorities.document;
+ const addCase=async text=>{await pe.newTicket.click();pe.description.value=text;await pe.description.fire('input');await pe.analyze.click();return pe.ticketId.textContent;};
+ const risky=await addCase('Several authentication requests came through and none were mine');
+ assert.equal(pe.urgency.value,'normal');
+ assert.equal(pe.urgentCount.textContent,'4');
+ priorities.context.changeFilter('urgent');
+ assert.ok(pe.tickets.children.some(n=>n.dataset.ticketId===risky&&n.textContent.includes('Urgent plan')));
+ const ordinary=await addCase('Printer shows a paper jam');
+ const approved=await addCase('Laptop is slow');
+ const approval=pd.getElementById('reviewCheck');approval.checked=true;await approval.fire('change');await find(pe.result,'button','Approve it').click();
+ await pd.getElementById('nextReview').click();
+ assert.equal(pe.ticketId.textContent,risky,'detected urgent plan must outrank newer ordinary pending plan');
+ assert.equal(find(pe.result,'button','Copy reply').disabled,true);
+ assert.equal(find(pe.result,'button','Save as JSON').disabled,true);
+ // Replacing ticket text invalidates the old plan and removes its inferred urgency.
+ pe.description.value='Printer shows a paper jam';await pe.description.fire('input');
+ assert.equal(pe.urgentCount.textContent,'3');
+ priorities.context.changeFilter('urgent');
+ assert.ok(!pe.tickets.children.some(n=>n.dataset.ticketId===risky));
+ priorities.context.changeFilter('pending');
+ assert.ok(pe.tickets.children.some(n=>n.dataset.ticketId===ordinary));
+ assert.ok(!pe.tickets.children.some(n=>n.dataset.ticketId===approved));
  // Delayed analysis must not overwrite another selected ticket; edits invalidate its response.
  const other=createHarness();await new Promise(r=>setImmediate(r));
  const base=other.context.fetch, o=other.elements;let release;

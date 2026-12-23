@@ -318,8 +318,26 @@ def exercise(browser, options, base):
     assert page.locator("#sheet").evaluate("el => getComputedStyle(el).display") == "grid"
     page.wait_for_function("getComputedStyle(document.querySelector('.sheet .inner')).opacity === '1'")
     assert page.locator(".sheet .inner a[href*='/relay/']").count() >= 1
+    assert page.locator("#sheet .box").get_attribute("aria-labelledby") == "sheet-title"
+    assert "Relay" in page.locator("#sheet-title").inner_text()
+    assert page.evaluate("['nav','header','main','footer'].every(s => document.querySelector(s).inert)")
+    # Shift+Tab from Close wraps to the last visible control; Tab returns to Close.
+    page.locator("#sheet .close").focus()
+    page.keyboard.press("Shift+Tab")
+    assert page.evaluate("document.querySelector('#sheet .box').contains(document.activeElement)")
+    assert page.evaluate("document.activeElement !== document.querySelector('#sheet .close')")
+    page.keyboard.press("Tab")
+    assert page.evaluate("document.activeElement === document.querySelector('#sheet .close')")
+    # Native lightbox keeps its own focus and Escape closes only that dialog.
+    page.locator("#sheet .zoom").first.click()
+    assert page.locator("#lb").evaluate("d => d.open")
+    page.keyboard.press("Escape")
+    assert not page.locator("#lb").evaluate("d => d.open")
+    assert page.locator("#sheet").get_attribute("aria-hidden") == "false"
     page.keyboard.press("Escape")
     page.wait_for_function("document.querySelector('.sheet').getAttribute('aria-hidden') === 'true'")
+    assert page.evaluate("['nav','header','main','footer'].every(s => !document.querySelector(s).inert)")
+    assert relay.evaluate("el => document.activeElement === el")
     closed_overlays(page)
     moving(page)
     assert not errors, errors

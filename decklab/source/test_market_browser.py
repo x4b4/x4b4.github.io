@@ -1287,7 +1287,9 @@ def check_my_decks(page, url, mobile=False):
     second = "3 Ash Blossom & Joyous Spring"
     box.fill(second)
     page.locator('.verdicts [data-fmt="OCG"]').click()
-    page.locator("#my-decks summary").click()
+    # The initial empty-draft route may already have opened My decks.
+    if not page.locator("#my-decks").evaluate("(details) => details.open"):
+        page.locator("#my-decks summary").click()
     page.once("dialog", lambda d: d.dismiss())
     page.locator("#my-decks .tile").click()
     assert box.input_value() == second
