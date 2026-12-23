@@ -185,13 +185,13 @@
   const EXTRA = /Fusion|Synchro|XYZ|Link/i, KINDS = { Monsters: c => /Monster/.test(c.type) && !EXTRA.test(c.type), 'Extra Deck': c => /Monster/.test(c.type) && EXTRA.test(c.type), Spells: c => /Spell/.test(c.type), Traps: c => /Trap/.test(c.type) };
   const SORTS = { 'Most played': null, 'Name A–Z': (a, b) => a.name.localeCompare(b.name), 'Price: high to low': (a, b) => (b.price ?? -1) - (a.price ?? -1), 'Price: low to high': (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9) };
   function cards() {
-    const st = S.ui.cards; set(filters(st, 'Search cards', 'Card name'));
+    const st = S.ui.cards; set(filters(st, 'Search cards', 'Card name or ID'));
     const pick = (id, label, all, now) => `<label class="field">${label}<select id="${id}">${all.map(k => `<option${k === now ? ' selected' : ''}>${k}</option>`).join('')}</select></label>`;
     const search = $('.filters > label'), searchWrap = document.createElement('div');
     searchWrap.className = 'card-search';
     search.before(searchWrap); searchWrap.append(search);
     searchWrap.insertAdjacentHTML('beforeend', pick('search-in', 'Search in', ['Name', 'Card text'], st.searchIn));
-    const syncSearch = () => { $('#q').placeholder = st.searchIn === 'Card text' ? 'e.g. draw 2 cards' : 'Card name'; };
+    const syncSearch = () => { $('#q').placeholder = st.searchIn === 'Card text' ? 'e.g. draw 2 cards' : 'Card name or ID'; };
     syncSearch();
     $('.filters').insertAdjacentHTML('afterend', `<div class="refine">${pick('kind', 'Card type', ['All cards', ...Object.keys(KINDS)], st.kind)}${pick('sort', 'Sort by', Object.keys(SORTS), st.sort)}</div>`);
     const monsterKeys = ['attribute', 'race', 'scale'];
@@ -220,7 +220,7 @@
       if (!results.isConnected) return;
       const active = updateMonsterControls();
       const q = L.normalize(st.q), pop = popular(st.fmt), out = $('#out'), kind = KINDS[st.kind], sort = SORTS[st.sort], shown = 80 * ((st.page || 0) + 1);
-      const byText = st.searchIn === 'Card text';
+      const byText = st.searchIn === 'Card text', matchName = L.cardNameMatcher(st.q, S.byId, S.aliases);
       if (byText && q && !effectIndex) {
         if (failed) {
           out.innerHTML = '<p class="caption" role="status">Card text unavailable.</p><button class="btn" id="retry-text">Retry</button>';
@@ -237,7 +237,7 @@
       const mark = id => { const n = pop.seen.get(id); return n ? `<span class="usage-label">${count(n, 'deck')} · ${Math.max(1, Math.round(n / pop.total * 100))}%</span>` : ''; };
       if (!q && !kind && !sort && !active) { out.innerHTML = `<h2 class="sub" style="margin-top:0">Most played · ${st.fmt}</h2><div class="ygo-grid">${pop.ranked.slice(0, 32).map(([id], i) => item(id, st.fmt, `<span class="ygo-rank" role="img" aria-label="Popularity rank ${i + 1}">#${i + 1}</span>`, mark(id))).join('')}</div>`; return; }
       const played = (a, b) => (pop.seen.get(b.id) || 0) - (pop.seen.get(a.id) || 0) || a.name.localeCompare(b.name);
-      const f = S.cards.filter(c => (!q || (byText ? effectIndex.get(c.id)?.includes(q) : c.norm.includes(q))) && inPool(c, st.fmt) && (!kind || kind(c)) && L.matchesMonsterFilters(c, st)).sort((a, b) => sort ? sort(a, b) || played(a, b) : q && !byText ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
+      const f = S.cards.filter(c => (!q || (byText ? effectIndex.get(c.id)?.includes(q) : matchName(c))) && inPool(c, st.fmt) && (!kind || kind(c)) && L.matchesMonsterFilters(c, st)).sort((a, b) => sort ? sort(a, b) || played(a, b) : q && !byText ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
       const price = c => /^Price/.test(st.sort) ? `<span class="usage-label">${c.price != null ? money(c.price) : 'No price'}</span>` : mark(c.id);
       out.innerHTML = `<p class="caption" role="status" style="margin-bottom:14px">${f.length > shown ? `Showing ${shown} of ${f.length.toLocaleString('en-US')} cards` : f.length ? count(f.length, 'card') : `No ${st.fmt} matches. Try another search or filter.`}${/^Price/.test(st.sort) ? ' · Catalog estimates in USD' : ''}</p><div class="ygo-grid">${f.slice(0, shown).map(c => item(c.id, st.fmt, '', price(c))).join('')}</div>${f.length > shown ? '<div class="pager"><button class="btn" id="more">More cards</button></div>' : ''}`;
       if ($('#more')) $('#more').onclick = () => { st.page = (st.page || 0) + 1; draw(); view.querySelectorAll('#out .ygo-item')[shown]?.focus({ preventScroll: true }); };
@@ -310,7 +310,7 @@
   };
   function banlist() {
     const st = S.ui.banlist;
-    set(`<h1 class="sub banlist-title">Ban Lists</h1><div class="filters banlist-filters"><div class="seg" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}">${f}</button>`).join('')}</div><input type="search" id="q" aria-label="Search lists" placeholder="Search cards" value="${esc(st.q)}" maxlength="128"></div><div id="out"></div>`);
+    set(`<h1 class="sub banlist-title">Ban Lists</h1><div class="filters banlist-filters"><div class="seg" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}">${f}</button>`).join('')}</div><input type="search" id="q" aria-label="Search lists" placeholder="Card name or ID" value="${esc(st.q)}" maxlength="128"></div><div id="out"></div>`);
     bind(st, () => {
       const out = $('#out'), fmt = st.fmt, source = S.formatLists?.formats?.[fmt];
       const [official, feed] = FORMAT_SOURCES[fmt];
@@ -321,11 +321,11 @@
       if (!source || !S.formatLimits?.[fmt]) {
         out.innerHTML = `<p class="caption">List snapshot unavailable. ${links}</p>`; return;
       }
-      const q = L.normalize(st.q), labels = ['Forbidden', 'Limited', 'Semi-Limited'], groups = new Map();
+      const matchName = L.cardNameMatcher(st.q, S.byId, S.aliases), labels = ['Forbidden', 'Limited', 'Semi-Limited'], groups = new Map();
       const rows = source.rows.filter(([id]) => S.byId.has(id));
       const missing = source.rows.length - rows.length;
       for (const [id, val] of rows) {
-        if (!L.normalize(nameOf(id)).includes(q)) continue;
+        if (!matchName(S.byId.get(id))) continue;
         if (!groups.has(val)) groups.set(val, []);
         groups.get(val).push(id);
       }
@@ -531,7 +531,7 @@
       <div class="links check-links"><button class="btn" id="open">Open .ydk file</button><input type="file" id="file" accept=".ydk,.txt" hidden><button class="btn" id="example">Try an example</button><button class="btn" id="edit"></button><button class="btn" id="clear">Clear</button><button class="btn" id="undo" hidden>Undo</button><button class="btn" id="save" hidden></button><button class="btn" id="share" hidden>Copy link</button><button class="btn" id="own-ydk" hidden>Download .ydk</button><button class="btn" id="own-print" hidden>Print list</button></div><p class="caption" id="file-note" role="status" hidden></p>
       <form id="save-form" hidden><label class="field">Deck name<input id="save-name" maxlength="40" required autocomplete="off"></label><button class="btn"></button></form>
       <details class="data-details" id="my-decks" hidden><summary></summary><div class="tiles"></div></details>
-      <div id="add" hidden><div class="refine"><label class="field">Add a card<input type="search" id="add-name" placeholder="Card name" maxlength="128" autocomplete="off"></label><div class="field">To<div class="seg" role="group" aria-label="Add to"><button data-to="" aria-pressed="true">Main / Extra</button><button data-to="side" aria-pressed="false">Side</button></div></div></div><p class="caption" id="add-note" role="status"></p><h2 class="sub" id="add-title" hidden>Often in similar decks</h2><div class="ygo-grid" id="add-found"></div></div><div id="out"></div>`);
+      <div id="add" hidden><div class="refine"><label class="field">Add a card<input type="search" id="add-name" placeholder="Card name or ID" maxlength="128" autocomplete="off"></label><div class="field">To<div class="seg" role="group" aria-label="Add to"><button data-to="" aria-pressed="true">Main / Extra</button><button data-to="side" aria-pressed="false">Side</button></div></div></div><p class="caption" id="add-note" role="status"></p><h2 class="sub" id="add-title" hidden>Often in similar decks</h2><div class="ygo-grid" id="add-found"></div></div><div id="out"></div>`);
     const box = $('#deck-text'), out = $('#out'), download = $('#own-ydk'), printList = $('#own-print'), edit = $('#edit'), share = $('#share'), add = $('#add'), addName = $('#add-name');
     const undo = $('#undo'), fileNote = $('#file-note'), save = $('#save'), saveForm = $('#save-form'), saveName = $('#save-name'), mine = $('#my-decks');
     let deck, addTo = '', revision = 0;
@@ -548,10 +548,10 @@
       return status != null && !/Token|Skill/.test(c.type) && (st.fmt === 'Genesys' ? !/Link|Pendulum/.test(c.type) : status > 0);
     };
     const drawFound = () => {
-      const q = L.normalize(addName.value), seen = popular(st.fmt).seen;
+      const q = L.normalize(addName.value), matchName = L.cardNameMatcher(addName.value, S.byId, S.aliases), seen = popular(st.fmt).seen;
       const shares = new Map(q ? [] : L.suggestCards(deck, S.decks.filter(d => ev(d).format === st.fmt), seen, allowed).map(c => [c.id, c.share]));
       $('#add-title').hidden = !shares.size;
-      const found = !q ? [...shares.keys()].map(id => S.byId.get(id)) : S.cards.filter(c => c.norm.includes(q) && !/Token|Skill/.test(c.type)).sort((a, b) => (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || (seen.get(b.id) || 0) - (seen.get(a.id) || 0) || a.name.localeCompare(b.name)).slice(0, 8);
+      const found = !q ? [...shares.keys()].map(id => S.byId.get(id)) : S.cards.filter(c => matchName(c) && !/Token|Skill/.test(c.type)).sort((a, b) => (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || (seen.get(b.id) || 0) - (seen.get(a.id) || 0) || a.name.localeCompare(b.name)).slice(0, 8);
       $('#add-note').textContent = q && !found.length ? 'No matches.' : '';
       $('#add-found').innerHTML = found.map(c => { const n = copiesOf(c.id); return `<button class="ygo-item" data-add="${c.id}" data-card="${c.id}" data-img="${c.id}" aria-label="Add ${esc(c.name)}"${n >= 3 ? ' disabled' : ''}><span class="ygo-art"><img src="${IMG}cards_small/${c.id}.jpg" alt="" width="168" height="246" decoding="async">${badge(c, st.fmt)}${n ? `<span class="ygo-qty">${n}x</span>` : ''}</span><span class="ygo-name">${esc(c.name)}</span>${shares.has(c.id) ? `<span class="usage-label">${Math.round(shares.get(c.id) * 100)}%</span>` : ''}</button>`; }).join('');
     };
@@ -738,8 +738,8 @@
   const heading = (title, route, more, q) => `<div class="home-head"><h2>${title}</h2><a href="#${route}"${q == null ? '' : ` data-find="${esc(q)}"`}>${more} →</a></div>`;
   const byEvent = ds => { const m = new Map(); for (const d of ds) { if (!m.has(d.event)) m.set(d.event, []); m.get(d.event).push(d); } return [...m].sort((a, b) => S.events[b[0]].date.localeCompare(S.events[a[0]].date) || b[1].length - a[1].length || S.events[b[0]].name.localeCompare(S.events[a[0]].name)); };
   function findAll(text) {
-    const q = L.normalize(text), seen = popular('TCG').seen;
-    const cs = S.cards.filter(c => c.norm.includes(q)).sort((a, b) => (b.norm === q) - (a.norm === q) || (seen.get(b.id) || 0) - (seen.get(a.id) || 0) || a.name.localeCompare(b.name));
+    const q = L.normalize(text), matchName = L.cardNameMatcher(text, S.byId, S.aliases), seen = popular('TCG').seen;
+    const cs = S.cards.filter(matchName).sort((a, b) => (b.norm === q) - (a.norm === q) || (seen.get(b.id) || 0) - (seen.get(a.id) || 0) || a.name.localeCompare(b.name));
     const ts = grouped(S.decks.filter(d => L.normalize(d.archetype).includes(q))), es = byEvent(S.decks.filter(d => d.search.includes(q)));
     return (cs.length ? heading('Cards', 'cards', 'All matches', text) + `<div class="ygo-grid">${cs.slice(0, 8).map(c => item(c.id, 'TCG', '')).join('')}</div>` : '')
       + (ts.length ? `<div class="home-head"><h2>Deck types</h2></div>${typeTiles(ts.slice(0, 4))}` : '')
@@ -747,7 +747,7 @@
       || '<p class="caption">No matches. Try another search.</p>';
   }
   function news() {
-    set(`<section class="home-find"><h1>Find cards &amp; decks</h1><input type="search" id="find" aria-label="Search cards, decks, players and tournaments" placeholder="Card, deck, player, event" value="${esc(S.ui.find || '')}" maxlength="128" autocomplete="off"><a class="btn check-link" href="#check">Build or check a deck</a></section><div id="out"></div>`);
+    set(`<section class="home-find"><h1>Find cards &amp; decks</h1><input type="search" id="find" aria-label="Search cards by name or ID, decks, players and tournaments" placeholder="Card, ID, deck, player, event" value="${esc(S.ui.find || '')}" maxlength="128" autocomplete="off"><a class="btn check-link" href="#check">Build or check a deck</a></section><div id="out"></div>`);
     const since = new Date(new Date(S.latest + 'T12:00:00Z') - 30 * 864e5).toISOString().slice(0, 10), tcg = S.decks.filter(d => ev(d).format === 'TCG');
     const overview = heading('Latest tournaments', 'events', 'All tournaments') + `<div class="tiles">${byEvent(tcg).slice(0, 4).map(([i, ds]) => eventTile(i, ds)).join('')}</div>`
       + heading('Top decks this month', 'types', 'All deck types') + typeTiles(grouped(tcg.filter(d => ev(d).date >= since)).slice(0, 4))
@@ -760,7 +760,7 @@
     };
     $('#find').oninput = e => { S.ui.find = e.target.value; draw(); };
     // "See all" carries the search over to the full page.
-    $('#out').onclick = e => { const a = e.target.closest('[data-find]'); if (!a) return; const st = S.ui[a.hash.slice(1)]; st.q = a.dataset.find; st.page = 0; if (a.hash === '#cards') st.searchIn = 'Name'; delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
+    $('#out').onclick = e => { const a = e.target.closest('[data-find]'); if (!a) return; const st = S.ui[a.hash.slice(1)]; st.q = a.dataset.find; st.page = 0; if (a.hash === '#cards') { st.searchIn = 'Name'; st.attribute = st.race = st.scale = ''; st.monsterFiltersOpen = false; } delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
     draw();
   }
   // Preserve parenthesized names when they are real catalog names; otherwise resolve the printing suffix.

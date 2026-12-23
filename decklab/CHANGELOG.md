@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: find cards by ID
+
+- Search by a printed card passcode or artwork ID on Home, Cards, Lists and when adding a card. Names still work.
+
 ## December 23, 2026: Stride spreadsheets and a new Signal case
 
 - The Stride demo adds tasks from a pasted spreadsheet or CSV file. The project cards mention it, Signal's Windows restart case, printed deck lists and ECHO.EXE's route map.

@@ -600,6 +600,87 @@ def check_text_search(page, url, mobile=False):
     print(f"Verified lazy card text search, retry, phrase matches, type/format and Back ({'phone' if mobile else 'desktop'})")
 
 
+def check_card_id_search(page, url, mobile=False):
+    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
+    alias, canonical = next((int(a), c) for a, c in CARD_DATA["aliases"].items()
+                            if a.isdigit() and int(a) not in CARD_BY_ID and c in CARD_BY_ID
+                            and FORMAT_VALUES["TCG"].get(c) in (1, 2)
+                            and not any(t in CARD_BY_ID[c][2] for t in ("Skill", "Token")))
+    small = next(c for c in CATALOG if 0 < c[0] < 10_000_000
+                 and FORMAT_VALUES["TCG"].get(c[0], c[9]) is not None)
+    def ids(selector="#out .ygo-item"):
+        return [int(i) for i in page.locator(selector).evaluate_all("els => els.map(e => e.dataset.card)")]
+
+    page.goto(url + "#cards")
+    query = page.locator("#q")
+    query.wait_for()
+    for value, cid in ((str(ash[0]), ash[0]), (str(alias), canonical), (f"{small[0]:08d}", small[0])):
+        query.fill(value)
+        assert ids() == [cid], (value, ids())
+    query.fill("Number 39: Utopia")
+    assert 84013237 in ids()
+    query.fill("4294967296")
+    assert not ids()
+    query.fill(str(alias))
+    page.locator("#kind").select_option("Spells" if "Monster" in CARD_BY_ID[canonical][2] else "Monsters")
+    assert not ids(), "ID search must respect card-type filters"
+    page.locator("#kind").select_option("All cards")
+    panel = page.locator(".monster-filters")
+    panel.locator("summary").click()
+    # An incompatible previous filter must not leak into a new Home search.
+    wrong_attr = "FIRE" if CARD_BY_ID[canonical][4] != "FIRE" else "DARK"
+    page.locator("#monster-attribute").select_option(wrong_attr)
+    assert not ids()
+    page.goto(url + "#home")
+    page.locator("#find").fill(str(alias))
+    assert ids() == [canonical]
+    more = page.locator('#out a[data-find][href="#cards"]')
+    if mobile:
+        more.tap()
+    else:
+        more.focus()
+        page.keyboard.press("Enter")
+    page.wait_for_url("**#cards")
+    assert query.input_value() == str(alias) and ids() == [canonical]
+    assert not panel.get_attribute("open") and page.locator("#monster-attribute").input_value() == ""
+    page.locator("#out .ygo-item").click()
+    page.get_by_role("heading", name=CARD_BY_ID[canonical][1], exact=True).wait_for()
+    page.locator(".back").click()
+    page.wait_for_url("**#cards")
+    assert query.input_value() == str(alias) and ids() == [canonical]
+    query.fill("")
+    fits(page, "ID search")
+
+    page.goto(url + "#banlist")
+    page.locator('[data-fmt="TCG"]').click()
+    page.locator("#q").fill(str(alias))
+    assert ids() == [canonical]
+    assert page.locator(".banlist-group").get_attribute("data-limit") == str(FORMAT_VALUES["TCG"][canonical])
+    page.locator("#q").fill("")
+    fits(page, "restriction ID search")
+
+    page.goto(url + "#check")
+    page.get_by_role("button", name="Build a deck").click()
+    page.get_by_label("Add a card").fill(str(alias))
+    tile = page.locator("#add-found [data-card]")
+    assert ids("#add-found [data-card]") == [canonical]
+    if mobile:
+        tile.tap()
+    else:
+        tile.focus()
+        page.keyboard.press("Enter")
+    # A search alias selects its canonical card. Existing imported artwork IDs are untouched.
+    assert page.locator(f'[data-edit$="-{canonical}-less"]').count() == 1
+    page.get_by_role("button", name="Undo", exact=True).click()
+    assert not page.locator(f'[data-edit$="-{canonical}-less"]').count()
+    page.get_by_role("button", name="Done editing").click()
+    page.goto(url + "#home")
+    page.locator("#find").fill("")
+    page.goto(url + "#cards")
+    assert page.locator(".ygo-rank").count() == 32
+    print(f"Verified passcode search, aliases, filters, Home handoff, Back, list and deck edits ({'phone' if mobile else 'desktop'})")
+
+
 def check_monster_filters(page, url, mobile=False):
     page.goto(url + "#cards")
     panel = page.locator(".monster-filters")
@@ -1743,6 +1824,7 @@ def main():
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
                 check_text_search(page, url, mobile)
+                check_card_id_search(page, url, mobile)
                 check_market(page, url, mobile)
                 check_catalog_overlay(page, url)
                 check_card_badges(page, url)
