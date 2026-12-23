@@ -1352,6 +1352,70 @@ def check_my_decks(page, url, mobile=False):
 
 
 
+def check_card_chain_back(page, url, mobile=False):
+    # Follow a related card and return to the exact previous card, then search.
+    other = page.context.new_page()
+    errors = []
+    other.on("pageerror", lambda e: errors.append(str(e)))
+    other.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    try:
+        ash = next(c for c in CATALOG if c[1] == "Snake-Eye Ash")
+        other.goto(url + "#cards")
+        other.locator('[data-fmt="TCG"]').click()
+        other.locator("#q").fill(ash[1])
+        other.locator(f'#out [data-card="{ash[0]}"]').click()
+        other.wait_for_url(f"**#card/{ash[0]}")
+        related = other.locator('#partners .ygo-item').first
+        related.wait_for()
+        related.scroll_into_view_if_needed()
+        other.wait_for_timeout(150)
+        related.evaluate("el => el.addEventListener('click', () => { window.__cardBackScroll = [scrollY, el.getBoundingClientRect().top]; }, {once:true})")
+        other_hash = related.get_attribute("href")
+        if mobile:
+            related.tap()
+        else:
+            related.focus()
+            other.keyboard.press("Enter")
+        other.wait_for_url("**" + other_hash)
+        other.get_by_role("heading", name=CARD_BY_ID[int(other_hash.split("/")[1])][1], exact=True).wait_for()
+        previous_scroll = other.evaluate("window.__cardBackScroll")
+        assert previous_scroll[0] > 0
+        back = other.locator(".back")
+        assert back.get_attribute("href") == f"#card/{ash[0]}"
+        assert "Previous card" in back.inner_text()
+        back.click()
+        other.wait_for_url(f"**#card/{ash[0]}")
+        other.get_by_role("heading", name=ash[1], exact=True).wait_for()
+        other.locator('#partners .ygo-item').first.wait_for()
+        other.wait_for_timeout(150)
+        restored_y = other.locator('#partners .ygo-item').first.bounding_box()["y"]
+        assert abs(restored_y - previous_scroll[1]) < 5, (restored_y, previous_scroll, other.evaluate("scrollY"))
+        assert back.get_attribute("href") == "#cards"
+        back.click()
+        other.wait_for_url("**#cards")
+        assert other.locator("#q").input_value() == ash[1]
+        # A direct link has no in-app previous card; keep the Cards fallback.
+        direct = page.context.new_page()
+        try:
+            direct.goto(url + f"#card/{ash[0]}")
+            assert direct.locator(".back").get_attribute("href") == "#cards"
+            direct.goto(url)
+            direct.locator("#find").fill(ash[1])
+            direct.locator(f'#out [data-card="{ash[0]}"]').click()
+            direct.get_by_role("heading", name=ash[1], exact=True).wait_for()
+            assert direct.locator(".back").get_attribute("href") == "#home"
+            direct.locator(".back").click()
+            direct.get_by_role("heading", name="Find cards & decks").wait_for()
+            assert direct.evaluate("location.hash") == ""
+            assert direct.locator("#find").input_value() == ash[1]
+        finally:
+            direct.close()
+        assert not errors, errors
+    finally:
+        other.close()
+    print(f"Verified related-card Back trail ({'phone' if mobile else 'desktop'})")
+
+
 def check_draft_format(page, url, mobile=False):
     # A draft's chosen format and its saved name must survive a fresh tab.
     page.goto(url + "#check")
@@ -1465,6 +1529,7 @@ def main():
                 check_share(page, url, mobile)
                 check_my_decks(page, url, mobile)
                 check_draft_format(page, url, mobile)
+                check_card_chain_back(page, url, mobile)
                 context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
             stale.route("**/*", offline_assets)

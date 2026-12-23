@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: back through related cards
+
+- Back returns to the previous card or Home search and restores the scroll position after card details load.
+
 ## December 23, 2026: Stride fits laptops
 
 - The Stride demo shows all four columns on a laptop, and its sidebar can hide. The project cards mention Signal's SSH key case and sharing a daily ECHO.EXE result.
