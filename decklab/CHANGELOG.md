@@ -1,5 +1,22 @@
 # Deck Lab and portfolio changes
 
+## December 22, 2026: edge-to-edge mobile backdrop and marks
+
+- Paint the same mobile artwork across two clipped fixed halves, avoiding a viewport-wide fixed renderer that can trigger Safari's solid top extension. This replaces the experimental scroll timeline after a WebKit run exposed a stalled backdrop; no scroll-time JavaScript or timeline dependency remains. Native chrome appearance remains browser-controlled.
+- Replaced the Stride board and Relay routing illustrations with simplified, high-contrast S and R brand marks.
+
+## December 22, 2026: portfolio bubble icons and labels
+
+- Refreshed the Stride board and Relay routing marks, fitted the wide Deck Lab logo inside the glass circle, and reserved space under named bubbles so labels do not disappear when they bounce at the bottom.
+
+## December 22, 2026: Safari toolbar tint
+
+- Let touch browsers choose their native toolbar appearance instead of forcing a purple theme color. Remove the opaque color from the fixed backdrop, hide the closed project overlay from Safari's tint sampling, and use a matching deep-blue fallback. The animated artwork keeps its stable viewport size.
+
+## December 22, 2026: iPhone portfolio layout
+
+- The introduction now flows below the navigation instead of being vertically centered on small screens. Safe-area spacing protects it from the notch and makes room for Safari's controls. The backdrop fills the whole web viewport, and the bubbles keep their original animation and room to drift.
+
 ## December 22, 2026: Signal and Relay logos
 
 - `8035592`: the Signal bubble shows its pulse line under a magnifying glass. It replaced the pulse line in a thin circle.

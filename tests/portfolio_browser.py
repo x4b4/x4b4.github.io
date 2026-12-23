@@ -28,7 +28,8 @@ BORDER_HITS = """() => {
   B.forEach(o => { o.gone = o !== b; });
   const hit = (name, x, y, vx, vy) => { Object.assign(b, { x, y, vx, vy, sq: 0, st: 9, hov: false }); step(1 / 120, 0); out[name] = { squish: b.sq > 0, turned: vx ? b.vx * vx < 0 : b.vy * vy < 0 }; };
   hit('left', r + 1, H - r - 5, -300, 0); hit('right', W - r - 1, H - r - 5, 300, 0);
-  hit('menu', r + 5, 66 + r + 1, 0, -300); hit('bottom', r + 5, H - r - 1, 0, 300);
+  const top = Math.max(66, document.querySelector('nav').getBoundingClientRect().bottom + 6);
+  hit('menu', r + 5, top + r + 1, 0, -300); hit('bottom', r + 5, H - r - 1, 0, 300);
   hit('intro', h.left - p.left + h.width / 2, h.bottom - p.top + r + 1, 0, -300);
   B.forEach((o, i) => Object.assign(o, keep[i]));
   out.bottomIsEdge = Math.abs(H - scrollY - innerHeight) <= 2;
@@ -51,21 +52,36 @@ def moving(page):
 
 
 def backdrop(page):
-    return page.locator(".bg").evaluate("""bg => {
-      const r = bg.getBoundingClientRect(), s = getComputedStyle(bg);
-      return {left:r.left, top:r.top, width:r.width, height:r.height,
-              viewportWidth:innerWidth, viewportHeight:innerHeight,
-              position:s.position, image:s.backgroundImage, scrollWidth:document.documentElement.scrollWidth};
+    return page.evaluate("""() => {
+      const bg = document.querySelector('.bg'), halves = [...document.querySelectorAll('.bg-half')];
+      const mobile = getComputedStyle(bg).display === 'none';
+      const layers = mobile ? halves : [bg];
+      const boxes = layers.map(el => {
+        const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+        const paint = mobile ? getComputedStyle(el, '::before') : s;
+        return {left:r.left, top:r.top, right:r.right, width:r.width, height:r.height,
+                position:s.position, image:paint.backgroundImage, paintWidth:parseFloat(paint.width)};
+      });
+      return {left:boxes[0].left, top:boxes[0].top, width:boxes.reduce((n,b)=>n+b.width,0),
+              height:Math.min(...boxes.map(b=>b.height)), viewportWidth:innerWidth,
+              viewportHeight:innerHeight, scrollWidth:document.documentElement.scrollWidth,
+              layers:boxes, mobile};
     }""")
 
 
 def verify_backdrop(info):
-    assert info["position"] == "fixed"
-    assert info["left"] == 0 and info["top"] == 0, info
+    assert abs(info["left"]) <= 1 and abs(info["top"]) <= 1, info
     assert info["width"] >= info["viewportWidth"] - 1, info
     assert info["height"] >= info["viewportHeight"] - 1, info
-    assert "liquid.jpg" in info["image"], info
     assert info["scrollWidth"] <= info["viewportWidth"] + 1, info
+    for box in info["layers"]:
+        assert box["position"] == "fixed" and abs(box["top"]) <= 1, info
+        assert "liquid.jpg" in box["image"], info
+    if info["mobile"]:
+        left, right = info["layers"]
+        assert abs(left["right"] - right["left"]) <= 1, info
+        assert all(b["width"] < info["viewportWidth"] * .6 for b in (left, right)), info
+        assert all(abs(b["paintWidth"] - info["viewportWidth"]) <= 2 for b in (left, right)), info
 
 
 def exercise(browser, options, base):
@@ -98,6 +114,8 @@ def exercise(browser, options, base):
         assert geometry["decorations"] == 10, geometry
         assert geometry["largeWidth"] >= 108, geometry
         assert geometry["hero"]["bottom"] <= geometry["height"], geometry
+        nav = page.locator("nav").bounding_box()
+        assert geometry["hero"]["top"] >= nav["y"] + nav["height"] + 8, (nav, geometry)
         assert page.locator(".hint").is_hidden()
         assert page.locator("#hero .mobile-hint").is_visible()
         hint = page.locator(".mobile-hint").bounding_box()
@@ -127,6 +145,11 @@ def exercise(browser, options, base):
     moving(page)
     before = backdrop(page)
     verify_backdrop(before)
+    assert page.locator("#sheet").evaluate("el => getComputedStyle(el).visibility") == "hidden"
+    if page.evaluate("matchMedia('(pointer: coarse)').matches"):
+        assert page.locator(".bg").is_hidden()
+        assert page.locator(".bg-half").count() == 2
+        assert page.evaluate("""() => [...document.querySelectorAll('meta[name="theme-color"]')].every(m => m.media && !matchMedia(m.media).matches)""")
     assert page.locator(".bubble.blur").first.evaluate(
         "el => { const s=getComputedStyle(el); return (s.backdropFilter || s.webkitBackdropFilter || 'none') === 'none'; }"
     )
@@ -150,6 +173,22 @@ def exercise(browser, options, base):
     for name, squish in {"left": True, "right": True, "menu": False, "intro": False, "bottom": hits["bottomIsEdge"]}.items():
         assert hits[name] == {"squish": squish, "turned": True}, (name, hits)
 
+    # Named bubbles reserve space for the entire label when thrown downwards.
+    label_hit = page.evaluate("""() => {
+      const { B, step } = window.__bubbles, H = document.querySelector('.play').clientHeight;
+      const b = B.find(b => b.el.dataset.open === 'card-stride'), keep = B.map(o => ({...o}));
+      B.forEach(o => { o.gone = o !== b; });
+      Object.assign(b, {x: b.r + 10, y: H - b.r - b.labelSpace + 1, vx: 0, vy: 300, sq: 0, st: 9, hov: false});
+      step(1 / 120, 0);
+      const out = {room: H - b.y - b.r, label: b.el.querySelector('.name').offsetHeight, bounced: b.vy < 0};
+      B.forEach((o, i) => Object.assign(o, keep[i]));
+      return out;
+    }""")
+    assert label_hit["room"] >= label_hit["label"] + 2 and label_hit["bounced"], label_hit
+    assert page.locator(".stride-logo").evaluate("el => el.tagName.toLowerCase()") == "svg"
+    assert page.locator(".relay-logo").count() == 1
+    assert page.locator(".deck-logo").evaluate("el => getComputedStyle(el).objectFit") == "contain"
+
     # Keyboard access remains available for all the project bubbles.
     # Signal and Relay show real screenshots that load and can be enlarged.
     for card in ("relay", "signal"):
@@ -172,6 +211,35 @@ def exercise(browser, options, base):
     ctx.close()
 
 
+def exercise_iphone_sizes(browser, iphone, base):
+    """Short portrait viewport, larger safe areas, and landscape must not clip the title."""
+    ctx = browser.new_context(**iphone, reduced_motion="reduce")
+    page = ctx.new_page()
+    page.goto(base + "/?debug", wait_until="domcontentloaded")
+    page.wait_for_function("window.__bubbles && window.__bubbles.B.length >= 8")
+    # Browser emulators report zero insets; inject a realistic notch/home
+    # indicator to exercise the same CSS variables on both engines.
+    page.add_style_tag(content=":root { --safe-top: 47px; --safe-bottom: 34px; }")
+    for width, height in ((320, 568), (375, 667), (390, 660), (390, 844), (844, 390)):
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_timeout(200)
+        nav = page.locator("nav").bounding_box()
+        title = page.locator("h1").bounding_box()
+        hero = page.locator("#hero").bounding_box()
+        assert title["y"] >= nav["y"] + nav["height"] + 8, (width, height, title, nav)
+        assert title["x"] >= 0 and title["x"] + title["width"] <= width + 1
+        if width <= 560:
+            assert hero["y"] + hero["height"] <= height + 1, (width, height, hero)
+        verify_backdrop(backdrop(page))
+        before = backdrop(page)
+        page.evaluate("window.scrollTo({top:200, behavior:'instant'})")
+        page.wait_for_function("scrollY >= 199")
+        verify_backdrop(backdrop(page))
+        assert backdrop(page)["height"] == before["height"]
+        page.evaluate("window.scrollTo({top:0, behavior:'instant'})")
+        page.wait_for_function("scrollY === 0")
+    ctx.close()
+
 def main(engine):
     server = http.server.ThreadingHTTPServer(
         ("127.0.0.1", 0), functools.partial(Handler, directory=str(ROOT))
@@ -184,6 +252,7 @@ def main(engine):
             # WebKit uses the iPhone profile; desktop Chromium/WebKit cover
             # non-touch interaction and reduced-motion legacy state.
             exercise(browser, p.devices["iPhone 13"], base)
+            exercise_iphone_sizes(browser, p.devices["iPhone 13"], base)
             exercise(browser, {"viewport": {"width": 1440, "height": 900}, "reduced_motion": "reduce"}, base)
             browser.close()
             print(f"{engine}: mobile and desktop animation, backdrop, scroll, and Relay navigation passed")
