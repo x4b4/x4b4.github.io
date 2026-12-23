@@ -100,6 +100,13 @@ async function run(){
  assert.equal(secondStep.focused,true);assert.equal(secondStep.checked,false);
  assert.equal(document.getElementById('stepProgress').textContent,'1 of 4 done');
  assert.equal(find(e.result,'button','Save as JSON').disabled,true);
+ await e.analyze.click();
+ assert.equal(e.replacePlanDialog.open,true);
+ assert.equal(e.keepPlan.focused,true);
+ assert.equal(document.getElementById('stepProgress').textContent,'1 of 4 done');
+ await e.keepPlan.click();
+ assert.equal(e.replacePlanDialog.open,false);
+ assert.equal(document.getElementById('stepProgress').textContent,'1 of 4 done');
  await toggle.click();assert.equal(details.hidden,false);assert.equal(toggle.attrs['aria-expanded'],'true');
  assert.equal(document.getElementById('stepProgress').textContent,'1 of 4 done');
  await toggle.click();assert.equal(details.hidden,true);
@@ -170,6 +177,14 @@ async function run(){
  await e.kbButton.click();e.kbSearch.value='KB-120';await e.kbSearch.fire('input');
  await find(e.kbArticles,'button','Use guide (new plan)').click();
  assert.equal(e.kbDialog.open,false);
+ assert.equal(e.replacePlanDialog.open,true);
+ assert.ok(e.result.textContent.includes('KB-106'));
+ assert.equal(find(e.result,'button','Copy reply').disabled,false);
+ await e.keepPlan.click();
+ assert.equal(find(e.result,'button','Copy reply').disabled,false);
+ await e.kbButton.click();e.kbSearch.value='KB-120';await e.kbSearch.fire('input');
+ await find(e.kbArticles,'button','Use guide (new plan)').click();await e.confirmReplacePlan.click();
+ assert.equal(e.replacePlanDialog.open,false);
  assert.ok(e.result.textContent.includes('You picked this guide yourself.'));
  assert.ok(e.result.textContent.includes('KB-120'));
  assert.equal(find(e.result,'button','Copy reply').disabled,true);
@@ -197,6 +212,17 @@ async function run(){
  const note=document.getElementById('handoffText').value;
  assert.ok(note.includes('Printer paper jam')&&note.includes('- Print a test page')&&!note.includes('Not done yet'));
  await document.getElementById('copyHandoff').click();assert.equal(clipboard(),note);
+ // Explicit replacement clears progress and review, but preserves notes.
+ document.getElementById('draft').value='Edited draft';await document.getElementById('draft').fire('input');
+ document.getElementById('analystNotes').value='My fictional findings';await document.getElementById('analystNotes').fire('input');
+ await e.analyze.click();assert.equal(e.replacePlanDialog.open,true);
+ await e.keepPlan.click();assert.equal(document.getElementById('draft').value,'Edited draft');
+ assert.equal(document.getElementById('stepProgress').textContent,'4 of 4 done');
+ await e.analyze.click();await e.confirmReplacePlan.click();
+ assert.equal(document.getElementById('stepProgress').textContent,'0 of 4 done');
+ assert.equal(document.getElementById('analystNotes').value,'My fictional findings');
+ assert.notEqual(document.getElementById('draft').value,'Edited draft');
+ assert.equal(find(e.result,'button','Copy reply').disabled,true);
  // Editing the ticket clears what was tried.
  e.description.value='Printer paper jam and print queue stuck again';await e.description.fire('input');await e.analyze.click();
  assert.equal(document.getElementById('stepProgress').textContent,'0 of 4 done');

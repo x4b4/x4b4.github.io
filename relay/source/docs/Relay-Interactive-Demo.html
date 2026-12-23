@@ -271,8 +271,8 @@ dialog::backdrop { background: #000b; }
 .picker-row select { flex: 1 1 210px; min-width: 0; width: auto; }
 
 #removeDialog { width: min(420px,calc(100% - 24px)); }
-#removeDialog .workspace-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; }
-#removeDialog .workspace-actions .btn { min-height:44px; }
+#removeDialog .workspace-actions, #replacePlanDialog .workspace-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; }
+#removeDialog .workspace-actions .btn, #replacePlanDialog .workspace-actions .btn { min-height:44px; }
 #removeTicket { margin-top:8px; min-height:44px; }
 </style>
   
@@ -332,6 +332,7 @@ dialog::backdrop { background: #000b; }
     <footer><span>Relay · v1.6</span><span>The tickets and company rules here are made up. At work, follow your company's own process.</span></footer>
   </main>
   <dialog id="removeDialog" aria-labelledby="removeHeading" aria-describedby="removeWarning"><div class="dialog-head"><h2 id="removeHeading">Remove ticket?</h2></div><p id="removeWarning">This removes the ticket, its plan, notes and reply from this session. Saved files are unchanged.</p><div class="workspace-actions"><button id="cancelRemove" class="btn" autofocus>Keep ticket</button><button id="confirmRemove" class="btn subtle">Remove ticket</button></div></dialog>
+  <dialog id="replacePlanDialog" aria-labelledby="replacePlanHeading" aria-describedby="replacePlanWarning"><div class="dialog-head"><h2 id="replacePlanHeading">Get a new plan?</h2></div><p id="replacePlanWarning">This resets your checked steps, reply and approval. Your notes stay.</p><div class="workspace-actions"><button id="keepPlan" class="btn" autofocus>Keep plan</button><button id="confirmReplacePlan" class="btn subtle">Replace plan</button></div></dialog>
   <dialog id="kbDialog"><div class="dialog-head"><div><h2>Guides</h2><p class="quiet">Every guide Relay can pick from</p></div><button class="btn icon" id="closeKb" aria-label="Close knowledge base">×</button></div><p class="quiet">You can read these any time, even without a ticket.</p><label class="sr" for="kbSearch">Search guides</label><input type="search" id="kbSearch" placeholder="Search, like printer or password"><div id="kbArticles"></div></dialog>
   <dialog id="evalDialog"><div class="dialog-head"><div><h2>Test results</h2><p class="quiet">How I check that Relay picks the right guide</p></div><button class="btn icon" id="closeEval" aria-label="Close evaluation">×</button></div><p id="evalScope" class="quiet">Running the practice tickets…</p><div id="evalMetrics" class="eval-metrics"></div><div class="eval-toolbar"><span id="evalCount" class="quiet"></span><label class="switch-label"><input id="evalFailed" type="checkbox"> Show issues only</label><button id="evalRerun" class="btn subtle">Run again</button></div><div id="evalCases" class="eval-cases"></div></dialog>
   <dialog id="workspaceDialog"><div class="dialog-head"><div><h2>Save or open your work</h2><p class="quiet">Keep your tickets for next time</p></div><button class="btn icon" id="closeWorkspace" aria-label="Close workspace">×</button></div><p class="quiet">Relay doesn't save anything by itself, so closing the page clears your work. Download a file to keep your tickets, notes and replies. When you open it again, get a new plan for each ticket.</p><div class="workspace-actions"><button id="saveWorkspace" class="btn primary">Download my work</button><button id="importWorkspaceButton" class="btn">Open a saved file</button><input id="workspaceFile" type="file" accept=".json,application/json" hidden aria-label="Import workspace JSON"><span id="workspaceCount" class="quiet"></span></div><p id="workspaceStatus" role="status" class="quiet"></p></dialog>
@@ -868,7 +869,7 @@ function guidePicker(c) {
   select.value = '';
   const go = el('button', 'btn subtle', 'Use this guide'); go.id = 'useGuide'; go.disabled = true;
   select.addEventListener('change', () => { go.disabled = !select.value; });
-  go.addEventListener('click', () => { if (select.value && active(c) && c.analysis === data) return analyze(select.value); });
+  go.addEventListener('click', () => { if (select.value && active(c) && c.analysis === data) return requestPlan(select.value); });
   return add(box, el('summary', '', unsure ? 'Know what it is? Pick a guide' : 'Not the right guide? Pick another'),
     el('p', 'quiet', unsure ? "If you already know what's wrong, you can go straight to the steps." : 'Relay can get this wrong. Picking another guide starts the steps over.'), add(el('div', 'picker-row'), select, go));
 }
@@ -987,6 +988,42 @@ function stopWaiting(){
   renderPlan(c);queue();
 }
 
+// Replacing an existing plan is intentional, never a surprise data loss.
+let planReplacement = null;
+async function runRequestedPlan(c, guide, fromLibrary) {
+  const revision = c.revision;
+  await analyze(guide);
+  if (fromLibrary && active(c) && c.revision === revision + 1 && c.analysis && !stackedLayout()) focusPanel('planHeading');
+}
+function requestPlan(guide = '', fromLibrary = false) {
+  const c = current();
+  if (!c || c.busy || $('replacePlanDialog').open) return;
+  if (c.analysis && (c.checkedSteps.size || c.reviewed || c.reply !== c.analysis.reply)) {
+    planReplacement = { c, analysis: c.analysis, revision: c.revision, guide, fromLibrary,
+      focus: fromLibrary ? $('analyze') : document.activeElement || $('analyze') };
+    $('replacePlanHeading').textContent = guide ? 'Use a different guide?' : 'Get a new plan?';
+    $('replacePlanDialog').showModal();
+    $('keepPlan').focus();
+    return;
+  }
+  return runRequestedPlan(c, guide, fromLibrary);
+}
+function keepPlan() {
+  const target = planReplacement;
+  planReplacement = null;
+  $('replacePlanDialog').close();
+  target?.focus?.focus({preventScroll:true});
+}
+function replacePlan() {
+  const pending = planReplacement;
+  if (!$('replacePlanDialog').open || !pending) return;
+  planReplacement = null;
+  $('replacePlanDialog').close();
+  const {c, analysis, revision, guide, fromLibrary} = pending;
+  if (!active(c) || c.busy || c.analysis !== analysis || c.revision !== revision) return;
+  return runRequestedPlan(c, guide, fromLibrary);
+}
+
 async function analyze(guide = '') {
   const c = current();
   if (!c || c.busy) return;
@@ -1037,9 +1074,7 @@ function renderKnowledge() {
         if (!active(ticket) || ticket.busy || !ticket.description.trim() ||
             ticket.analysis?.decision === 'escalate') return;
         $('kbDialog').close();
-        const revision = ticket.revision;
-        await analyze(d.id);
-        if (active(ticket) && ticket.revision === revision + 1 && ticket.analysis && !stackedLayout()) focusPanel('planHeading');
+        await requestPlan(d.id, true);
       });
       info.append(use);
     }
@@ -1157,7 +1192,10 @@ $('mode').addEventListener('change', () => {
 });
 $('localModel').addEventListener('change', () => inputChanged('model', $('localModel').value));
 $('refreshModels').addEventListener('click', refreshModels);
-$('analyze').addEventListener('click', () => analyze());
+$('analyze').addEventListener('click', () => requestPlan());
+$('keepPlan').addEventListener('click', keepPlan);
+$('confirmReplacePlan').addEventListener('click', replacePlan);
+$('replacePlanDialog').addEventListener('cancel', e => { e.preventDefault(); keepPlan(); });
 $('cancelAnalysis').addEventListener('click',stopWaiting);
 $('backToTicket').addEventListener('click',()=>focusPanel('ticketHeading'));
 $('workspaceButton').addEventListener('click',openWorkspace);
@@ -1173,7 +1211,7 @@ $('closeEval').addEventListener('click', () => $('evalDialog').close());
 $('evalFailed').addEventListener('change',renderEvaluation);$('evalRerun').addEventListener('click',runEvaluation);
 document.addEventListener?.('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !document.querySelector?.('dialog[open]')) {
-    e.preventDefault(); analyze();
+    e.preventDefault(); requestPlan();
   }
 });
 init();
