@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: distinct Market sale and catalog prices
+
+- Market hover previews now show the same ranked TCGplayer average sale and report period as the selected row, rather than the card catalog's unrelated estimate. Card pages label catalog estimates and list matching ranked sales by set and printing. No exported price or ranking data changed.
+
 ## December 23, 2026: Relay R5 and Stride S13 marks
 
 - Replaced Relay's letter mark with the chosen R5 icon: two interlocking white and mint speech bubbles, rendered as a crisp SVG inside its existing project bubble.
