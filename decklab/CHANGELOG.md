@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: Mirage 2.1
+
+- The Mirage card describes version 2.1, with co-op, bots, outdoor floors and character outfits, and has three new screenshots.
+
 ## December 23, 2026: Stride calendar export
 
 - The Stride demo exports due dates to other calendar apps. The project cards mention it and Deck Lab's monthly play rates.

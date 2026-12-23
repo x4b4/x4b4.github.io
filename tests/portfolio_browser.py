@@ -211,7 +211,7 @@ def exercise(browser, options, base):
     assert page.locator("#card-decklab a[href='/decklab/']").count() == 1
     assert "opening-hand odds" in page.locator("#card-decklab .proof").inner_text()
     assert page.locator("#card-mirage .project-links a").count() == 1
-    assert "v1.2" in page.locator("#card-mirage h3").inner_text()
+    assert "v2.1" in page.locator("#card-mirage h3").inner_text()
     mirage = page.evaluate("""async () => Promise.all([...document.querySelectorAll('#card-mirage .zoom img')].map(async i => {
       const probe = new Image(); probe.src = i.src; return probe.decode().then(() => true, () => false); }))""")
     assert mirage == [True] * 3, mirage
