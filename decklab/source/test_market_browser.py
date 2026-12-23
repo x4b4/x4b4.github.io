@@ -1140,7 +1140,7 @@ def check_card_to_deck(page, url, mobile=False):
     fits(page, "add from card page")
     page.goto(url + f"#card/{extra[0]}")
     page.get_by_role("button", name="Add to Extra Deck").click()
-    page.get_by_role("link", name="Your deck →").click()
+    page.get_by_role("link", name="Deck builder →").click()
     undo = page.get_by_role("button", name="Undo", exact=True)
     undo.wait_for()
     raw = box.input_value()
@@ -1156,7 +1156,7 @@ def check_card_to_deck(page, url, mobile=False):
     assert main.is_disabled() and side.is_disabled()
     assert "Fix unrecognized" in note.inner_text()
     assert page.evaluate("localStorage.getItem('decklab-deck')") == "not a known card"
-    page.get_by_role("link", name="Your deck →").click()
+    page.get_by_role("link", name="Deck builder →").click()
     box.wait_for()
     assert box.input_value() == "not a known card"
     box.fill("")
