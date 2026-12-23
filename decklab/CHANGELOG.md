@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: cards often played together
+
+- Card pages show up to eight cards that decks with this card play more often than the rest of the format does. Cards in fewer than five decks, and staples with no clear partners, show nothing.
+
 ## December 23, 2026: shorter, current project cards
 
 - The Signal card shows 38 checks and 12 practice cases, and links to the hijacked email case. The Deck Lab card covers checking your own deck, and the Stride card covers ready-made lists. The Signal, Stride and Relay cards are shorter.

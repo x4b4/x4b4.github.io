@@ -167,8 +167,11 @@
     set(`<a class="btn back" href="${esc(knownReturn ? returnHash : '#cards')}">← ${knownReturn ? backLabels[returnRoute] : 'Cards'}</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614"><div class="detail-price">${priceLabel('Catalog estimate (USD)', c.price != null ? money(c.price) : 'Unavailable')}</div></div>
       <div><h1>${esc(c.name)}</h1><p class="caption">${esc(facts)}</p><p class="card-text" id="t">Loading card text…</p>
       <div class="card-statuses">${FORMATS.map(f => `<div class="card-status">${f} ${badge(c, f, true) || 'Not available'}</div>`).join('')}</div></div></div>
-      <section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><h2 class="sub">Played in</h2>${using.length ? `<p class="caption usage-summary">${FORMATS.map(f => { const p = popular(f), n = p.seen.get(c.id); return n ? `${f} ${Math.round(n / p.total * 100) || 'under 1'}% (${count(n, 'deck')})` : ''; }).filter(Boolean).join(' · ')}</p>` : ''}<div id="out"></div>`);
+      <section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><div id="partners"></div><h2 class="sub">Played in</h2>${using.length ? `<p class="caption usage-summary">${FORMATS.map(f => { const p = popular(f), n = p.seen.get(c.id); return n ? `${f} ${Math.round(n / p.total * 100) || 'under 1'}% (${count(n, 'deck')})` : ''; }).filter(Boolean).join(' · ')}</p>` : ''}<div id="out"></div>`);
     const state = { page: 0 }, groups = grouped(using), draw = () => { $('#out').innerHTML = groups.length ? typeTiles(groups.slice(state.page * 12, state.page * 12 + 12)) + pager(state, groups.length, 12) : '<p class="caption">No tournament decks use this card.</p>'; step($('#out'), state, draw); }; draw();
+    const fmt = FORMATS.reduce((best, f) => (popular(f).seen.get(c.id) || 0) > (popular(best).seen.get(c.id) || 0) ? f : best);
+    const partners = L.playedWith(c.id, S.decks.filter(d => ev(d).format === fmt));
+    if (partners.cards.length) $('#partners').innerHTML = `<h2 class="sub">Often played with</h2><p class="caption usage-summary">In ${count(partners.using, `${fmt} deck`)} with this card</p><div class="ygo-grid">${partners.cards.map(p => item(p.id, fmt, '', `<span class="usage-label">${Math.round(p.share * 100)}%</span>`)).join('')}</div>`;
     if (knownReturn) $('.back').onclick = e => {
       // The return state is attached to the history entry made by an in-app card click.
       e.preventDefault();

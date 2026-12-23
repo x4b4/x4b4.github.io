@@ -260,5 +260,22 @@
     for (let i = pile.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [pile[i], pile[j]] = [pile[j], pile[i]]; }
     return pile;
   }
-  return { openingChance, shuffled, parseDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
+  /**
+   * Cards that turn up beside one card more often than in the format as a whole, so staples
+   * found in nearly every deck don't crowd out its real partners. `decks` is one format.
+   */
+  function playedWith(id, decks, limit = 8) {
+    const cardsOf = d => new Set([d.main, d.extra, d.side].flatMap(m => [...m.keys()]));
+    const all = new Map(), beside = new Map(); let using = 0;
+    for (const d of decks) {
+      const cards = cardsOf(d), here = cards.has(id); using += here;
+      for (const c of cards) { all.set(c, (all.get(c) || 0) + 1); if (here && c !== id) beside.set(c, (beside.get(c) || 0) + 1); }
+    }
+    if (using < 5) return { using, cards: [] };
+    const cards = [...beside].map(([c, n]) => ({ id: c, decks: n, share: n / using, extra: n / using - all.get(c) / decks.length }))
+      .filter(c => c.share >= .25 && c.extra >= .1).sort((a, b) => b.extra - a.extra || b.decks - a.decks || a.id - b.id)
+      .slice(0, limit).sort((a, b) => b.share - a.share || b.extra - a.extra || a.id - b.id);
+    return { using, cards };
+  }
+  return { playedWith, openingChance, shuffled, parseDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
 });
