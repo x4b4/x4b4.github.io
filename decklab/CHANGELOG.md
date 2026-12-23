@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: undo deck changes
+
+- Undo up to 20 card edits, clears and deck replacements in the current tab, preserving the original card codes and order. Oversized or unreadable files leave your deck intact.
+
 ## December 23, 2026: build and edit decks
 
 - Build a deck from nothing, change the one you pasted, or edit a copy of a tournament deck. The format checks and price update with every card. The deck is kept in your browser until you clear it.
