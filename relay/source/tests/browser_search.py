@@ -23,15 +23,35 @@ def exercise(page, url):
     matches = page.locator('#tickets .ticket')
     expect(matches).to_have_count(1)
     expect(matches.first).to_contain_text('HD-2406')
+    expect(page.locator('#queueCount')).to_have_text('1/20')
+    expect(page.locator('#queueCountStatus')).to_have_text('1 of 20 tickets shown')
+    expect(page.locator('#clearQueueFilters')).to_be_hidden()
     search.fill('Alex internet')
     expect(matches).to_have_count(1)
     expect(matches.first).to_contain_text('HD-2401')
     page.locator('[data-filter="urgent"]').click()
     expect(matches).to_have_count(0)
-    page.locator('[data-filter="all"]').click()
+    expect(page.locator('#queueCount')).to_have_text('0/20')
+    expect(page.locator('#queueCountStatus')).to_have_text('0 of 20 tickets shown')
+    reset = page.locator('#clearQueueFilters')
+    expect(reset).to_be_visible()
+    reset.focus()
+    page.keyboard.press('Enter')
+    expect(search).to_be_focused()
+    expect(search).to_have_value('')
+    expect(page.locator('[data-filter="all"]')).to_have_attribute('aria-pressed','true')
+    expect(matches).to_have_count(20)
+    expect(page.locator('#queueCount')).to_have_text('20')
+    expect(reset).to_be_hidden()
+    expect(page.locator('#ticketId')).to_have_text('HD-2401')
+    search.fill('Alex internet')
     expect(matches).to_have_count(1)
     search.fill('Alex impossibleword')
     expect(page.locator('#tickets')).to_contain_text('No tickets match')
+    expect(reset).to_be_visible()
+    reset.click()
+    expect(matches).to_have_count(20)
+    expect(reset).to_be_hidden()
     search.fill('  ')
     expect(matches).to_have_count(20)
     search.fill('operations printer')
@@ -79,6 +99,23 @@ def exercise(page, url):
     expect(first_step).to_be_checked()
     expect(page.locator('#stepProgress')).to_have_text(progress)
     expect(page.locator('#copyReply')).to_be_disabled()
+    # Clearing an empty queue search must not reset the open plan or lose progress.
+    reply = page.locator('#draft').input_value()
+    toggle = page.locator('#queueToggle')
+    if toggle.is_visible() and toggle.get_attribute('aria-expanded') == 'false':
+        toggle.click()
+    search.fill('impossibleword')
+    expect(reset).to_be_visible()
+    if page.evaluate('navigator.maxTouchPoints > 0'):
+        reset.tap()
+    else:
+        reset.click()
+    expect(search).to_have_value('')
+    expect(page.locator('#ticketId')).to_have_text('HD-2406')
+    expect(first_step).to_be_checked()
+    expect(page.locator('#stepProgress')).to_have_text(progress)
+    expect(page.locator('#draft')).to_have_value(reply)
+    expect(page.locator('#copyReply')).to_be_disabled()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors, errors
 
@@ -101,7 +138,7 @@ def main():
                 try:
                     for url in urls:
                         for width, height in ((1440, 1060), (390, 844)):
-                            with browser.new_context(viewport={'width': width, 'height': height}, reduced_motion='reduce') as context:
+                            with browser.new_context(viewport={'width': width, 'height': height}, reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500) as context:
                                 exercise(context.new_page(), url)
                 finally:
                     browser.close()

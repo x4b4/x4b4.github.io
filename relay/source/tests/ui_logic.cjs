@@ -47,14 +47,36 @@ async function run(){
  // Allow the app's Promise.all and init() to complete.
  await new Promise(r=>setImmediate(r));
  assert.equal(e.queueCount.textContent,'20');
+ assert.equal(e.queueCountStatus.textContent,'20 tickets');
+ assert.equal(e.clearQueueFilters.hidden,true);
+ // Count the intersection of search and filter; reset both without leaving the selected ticket.
+ e.search.value='Alex internet';await e.search.fire('input');
+ assert.equal(e.queueCount.textContent,'1/20');
+ assert.equal(e.queueCountStatus.textContent,'1 of 20 tickets shown');
+ assert.equal(e.clearQueueFilters.hidden,true);
+ context.changeFilter('urgent');
+ assert.equal(e.queueCount.textContent,'0/20');
+ assert.equal(e.queueCountStatus.textContent,'0 of 20 tickets shown');
+ assert.equal(e.clearQueueFilters.hidden,false);
+ await e.clearQueueFilters.click();
+ assert.equal(e.search.value,'');
+ assert.equal(e.search.focused,true);
+ assert.equal(e.queueCount.textContent,'20');
+ assert.equal(e.clearQueueFilters.hidden,true);
+ assert.equal(e.filters.children.find(n=>n.dataset.filter==='all').attrs['aria-pressed'],'true');
+ assert.equal(e.ticketId.textContent,'HD-2401');
  assert.equal(e.removeTicket.hidden,true);
  assert.equal(e.urgentCount.textContent,'3');
  assert.equal(e.ticketId.textContent,'HD-2401');
  assert.equal(e.reviewPendingCount.textContent,'0');
  context.changeFilter('pending');
  assert.ok(e.tickets.textContent.includes('No plans need review'));
+ assert.equal(e.queueCount.textContent,'0/20');
+ assert.equal(e.clearQueueFilters.hidden,false);
  await e.analyze.click();
  assert.equal(e.reviewPendingCount.textContent,'1');
+ assert.equal(e.queueCount.textContent,'1/20');
+ assert.equal(e.clearQueueFilters.hidden,true);
  assert.equal(e.tickets.children.length,1);
  assert.ok(e.tickets.textContent.includes('HD-2401') && e.tickets.textContent.includes('To review'));
  assert.ok(e.result.textContent.includes('KB-101'));
@@ -309,7 +331,7 @@ async function run(){
  await e.cancelRemove.click();
  assert.equal(e.removeDialog.open,false);
  assert.equal(document.getElementById('analystNotes').value,'Fictional note');
- assert.equal(e.queueCount.textContent,'22');
+ assert.equal(e.queueCount.textContent,'2/22');
  await e.removeTicket.click();await e.confirmRemove.click();
  assert.equal(e.queueCount.textContent,'21');
  assert.equal(e.ticketId.textContent,'HD-C01');

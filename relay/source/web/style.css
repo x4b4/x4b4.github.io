@@ -70,6 +70,7 @@ main { max-width: 1520px; margin: 0 auto; padding: 26px 26px 0; }
 .ticket small { display: flex; justify-content: space-between; gap: 4px; color: var(--muted); font-size: 11px; }
 .ticket-ref { font: 11px var(--mono); color: #a9c9b8; }
 .placeholder { display: block; padding: 20px 13px; color: var(--muted); font-size: 13px; }
+.clear-filters { margin: 0 13px 13px; }
 .ticket-main { padding: 17px; }
 .ticket-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: #c6d3cc; margin-bottom: 17px; }
 .initials { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #2b4036; color: var(--accent); font-size: 12px; font-weight: 700; }
