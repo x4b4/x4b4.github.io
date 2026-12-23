@@ -59,8 +59,12 @@ def backdrop(page):
       const boxes = layers.map(el => {
         const r = el.getBoundingClientRect(), s = getComputedStyle(el);
         const paint = mobile ? getComputedStyle(el, '::before') : s;
+        const blend = getComputedStyle(el, '::after');
         return {left:r.left, top:r.top, right:r.right, width:r.width, height:r.height,
-                position:s.position, image:paint.backgroundImage, paintWidth:parseFloat(paint.width)};
+                position:s.position, image:paint.backgroundImage, paintWidth:parseFloat(paint.width),
+                blend:{image:blend.backgroundImage, position:blend.position, top:blend.top,
+                       width:parseFloat(blend.width), height:parseFloat(blend.height),
+                       pointerEvents:blend.pointerEvents, content:blend.content}};
       });
       return {left:boxes[0].left, top:boxes[0].top, width:boxes.reduce((n,b)=>n+b.width,0),
               height:Math.min(...boxes.map(b=>b.height)), viewportWidth:innerWidth,
@@ -82,6 +86,15 @@ def verify_backdrop(info):
         assert abs(left["right"] - right["left"]) <= 1, info
         assert all(b["width"] < info["viewportWidth"] * .6 for b in (left, right)), info
         assert all(abs(b["paintWidth"] - info["viewportWidth"]) <= 2 for b in (left, right)), info
+        for box in (left, right):
+            blend = box["blend"]
+            assert blend["position"] == "absolute", info
+            assert blend["top"] == "0px" and blend["pointerEvents"] == "none", info
+            assert abs(blend["width"] - box["width"]) <= 1, info
+            assert abs(blend["height"] - info["viewportHeight"]) <= 2, info
+            assert "rgb(16, 27, 60)" in blend["image"] and "rgb(13, 11, 42)" in blend["image"], info
+    else:
+        assert info["layers"][0]["blend"]["image"] == "none", info
 
 
 def closed_overlays(page):

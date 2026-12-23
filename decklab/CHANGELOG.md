@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: softer mobile browser edges
+
+- A subtle mobile-only fade blends the artwork into the dark native Safari bars at the top and bottom, without changing the stable background image, bubble animation, layout, or tap behavior. Desktop artwork is unchanged.
+
 ## December 23, 2026: cleaner Market cards
 
 - Removed repeated TCGplayer product buttons from the Market ranking. Tap the row to open its card; exact product links live only inside card details.
