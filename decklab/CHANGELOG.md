@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: redo deck edits
+
+- Redo an undone deck edit, import or clear. A different edit clears the old redo history; original card IDs and starter picks stay intact.
+
 ## December 23, 2026: Stride calendar export
 
 - The Stride demo exports due dates to other calendar apps. The project cards mention it and Deck Lab's monthly play rates.
