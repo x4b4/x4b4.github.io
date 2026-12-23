@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: move cards between decks
+
+- Move copies to or from the Side Deck while editing, keeping the artwork and undo history.
+
 ## December 23, 2026: reset opening-hand picks
 
 - Clear starter picks in one tap. Opening a different deck starts fresh; undo restores your previous choices.

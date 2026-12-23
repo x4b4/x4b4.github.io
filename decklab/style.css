@@ -320,6 +320,9 @@ button.ygo-item{padding:0;border:0;background:none;font:inherit;text-align:left;
 .copies{display:flex;align-items:center;justify-content:space-between;max-width:132px;margin:7px auto 0;color:#e5f0fc;font-variant-numeric:tabular-nums}
 .copies button{width:40px;height:40px;padding:0;border:1px solid #3b5470;border-radius:9px;background:#16263b;color:#e5f0fc;font-size:1.15rem;line-height:1;cursor:pointer}
 .copies button:hover:not(:disabled){border-color:#93c5fd}.copies button:disabled{opacity:.4;cursor:default}
+.move-copy{display:block;width:100%;max-width:132px;min-height:36px;margin:5px auto 0;padding:4px 2px;border:1px solid #3b5470;border-radius:9px;background:#16263b;color:#d1e4fa;font-size:.8rem;line-height:1.2;cursor:pointer}
+.move-copy:hover{border-color:#93c5fd}
+
 @media(max-width:650px){#add .refine{flex-wrap:wrap}#add .refine>label{flex-basis:100%}#add .refine>div{flex:1 1 100%}#add .ygo-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px}.copies button{width:32px}}
 /* Saved decks, and the name box that saves one. */
 #save-form{display:flex;align-items:end;gap:10px;max-width:520px;margin:0 0 16px}#save-form[hidden]{display:none}#save-form .field{flex:1;min-width:0}#save-form .btn{min-height:46px}

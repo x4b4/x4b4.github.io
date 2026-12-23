@@ -1132,6 +1132,61 @@ def check_edit_deck(page, url, mobile=False):
     print(f"Verified building and editing a deck ({'phone' if mobile else 'desktop'})")
 
 
+def check_side_moves(page, url, mobile=False):
+    page.goto(url + "#check")
+    if page.get_by_role("button", name="Done editing").is_visible():
+        page.get_by_role("button", name="Done editing").click()
+    box = page.get_by_label("Your deck")
+    alias, canonical = next((int(a), c) for a, c in CARD_DATA["aliases"].items()
+                            if c in CARD_BY_ID and a.isdigit() and int(a) not in CARD_BY_ID
+                            and CARD_BY_ID[c][2] == "Effect Monster")
+    fusion = next(c for c in CATALOG if c[2] == "Fusion Monster")
+    def ydk(main, extra, side):
+        return "#created by Deck Lab\n#main\n" + "".join(f"{i}\n" for i in main) + "#extra\n" + "".join(f"{i}\n" for i in extra) + "!side\n" + "".join(f"{i}\n" for i in side)
+    initial = ydk([canonical, alias], [fusion[0]], [canonical])
+    box.fill(initial)
+    page.get_by_role("button", name="Edit cards").click()
+    def move(section, id, expected):
+        button = page.locator(f'[data-move="{section}-{id}"]')
+        assert button.is_enabled()
+        if mobile:
+            button.tap()
+        else:
+            button.focus()
+            page.keyboard.press("Enter")
+        assert box.input_value() == expected
+        assert page.evaluate("localStorage.getItem('decklab-deck')") == expected
+    # Three total copies are already in the deck; moving is still possible.
+    assert page.locator(f'[data-edit="main-{canonical}-more"]').is_disabled()
+    sided = ydk([canonical], [fusion[0]], [canonical, alias])
+    move("main", canonical, sided)
+    assert page.evaluate("document.activeElement.dataset.move") == f"main-{canonical}"
+    assert page.locator(f'[data-edit="side-{canonical}-more"]').is_disabled()
+    # The moved art code survived and can be moved back.
+    move("side", canonical, initial)
+    extra_sided = ydk([canonical, alias], [], [canonical, fusion[0]])
+    move("extra", fusion[0], extra_sided)
+    assert "Extra" in page.locator(f'[data-move="side-{fusion[0]}"]').inner_text()
+    move("side", fusion[0], initial)
+    page.get_by_role("button", name="Undo", exact=True).click()
+    assert box.input_value() == extra_sided
+    page.get_by_role("button", name="Undo", exact=True).click()
+    assert box.input_value() == initial
+    fits(page, "side deck moves")
+    page.get_by_role("button", name="Done editing").click()
+    # Unknown data stays uneditable, and overlong expansion leaves the draft in place.
+    compact = "\n".join([f"99 {CARD_BY_ID[canonical][1]}"] * 30)
+    box.fill(compact)
+    page.get_by_role("button", name="Edit cards").click()
+    page.locator(f'[data-move="main-{canonical}"]').click()
+    assert "Deck text is too long" in page.locator("#file-note").inner_text()
+    assert box.input_value() == compact
+    assert page.evaluate("localStorage.getItem('decklab-deck')") == compact
+    page.get_by_role("button", name="Clear").click()
+    page.get_by_role("button", name="Done editing").click()
+    print(f"Verified moving cards to/from Side Deck ({'phone' if mobile else 'desktop'})")
+
+
 def check_suggestions(page, url, mobile=False):
     page.goto(url + "#check")
     page.get_by_role("button", name="Build a deck").click()
@@ -1641,6 +1696,7 @@ def main():
                 check_ydk(page, url, mobile)
                 check_own_deck(page, url, mobile)
                 check_edit_deck(page, url, mobile)
+                check_side_moves(page, url, mobile)
                 check_suggestions(page, url, mobile)
                 check_deck_undo(page, url, mobile)
                 check_card_to_deck(page, url, mobile)

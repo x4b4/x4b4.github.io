@@ -269,14 +269,27 @@
     const taken = new Set(decks.map(d => d.name)), base = name.trim().slice(0, 36) || 'My deck';
     for (let n = 1; ; n++) { const next = n > 1 ? `${base} ${n}` : base; if (!taken.has(next)) return next; }
   }
+  const deckSections = ['main', 'extra', 'side'];
+  const expandParts = rawParts => rawParts.map(raw => { const codes = []; for (let i = 0; i < raw.length; i += 2) for (let n = 0; n < raw[i + 1]; n++) codes.push(raw[i]); return codes; });
+  const deckText = parts => parts.flat().length ? ['#created by Deck Lab', ...['#main', '#extra', '!side'].flatMap((label, i) => [label, ...parts[i]])].join('\n') + '\n' : '';
+  const sameCard = (raw, id, aliases) => raw === id || Object.prototype.hasOwnProperty.call(aliases, raw) && aliases[raw] === id;
   /** Add (+1) or remove (-1) one copy, as .ydk text. Artwork and card order stay as they were; an empty deck is ''. */
   function editDeck(rawParts, aliases, section, id, change) {
-    const parts = rawParts.map(raw => { const codes = []; for (let i = 0; i < raw.length; i += 2) for (let n = 0; n < raw[i + 1]; n++) codes.push(raw[i]); return codes; });
-    const same = raw => raw === id || Object.prototype.hasOwnProperty.call(aliases, raw) && aliases[raw] === id;
-    const codes = parts[['main', 'extra', 'side'].indexOf(section)], last = codes.findLastIndex(same);
+    const parts = expandParts(rawParts), same = raw => sameCard(raw, id, aliases);
+    const codes = parts[deckSections.indexOf(section)], last = codes.findLastIndex(same);
     if (change > 0) codes.splice(last < 0 ? codes.length : last + 1, 0, last < 0 ? parts.flat().find(same) ?? id : codes[last]);
     else if (last >= 0) codes.splice(last, 1);
-    return parts.flat().length ? ['#created by Deck Lab', ...['#main', '#extra', '!side'].flatMap((label, i) => [label, ...parts[i]])].join('\n') + '\n' : '';
+    return deckText(parts);
+  }
+  /** Move one existing copy to/from the Side Deck, keeping its exact input code. */
+  function moveDeck(rawParts, aliases, from, to, id) {
+    if (from === to || !deckSections.includes(from) || !deckSections.includes(to) || (from !== 'side' && to !== 'side')) return null;
+    const parts = expandParts(rawParts), source = parts[deckSections.indexOf(from)], target = parts[deckSections.indexOf(to)];
+    const same = raw => sameCard(raw, id, aliases), last = source.findLastIndex(same);
+    if (last < 0) return null;
+    const [raw] = source.splice(last, 1), at = target.findLastIndex(same);
+    target.splice(at < 0 ? target.length : at + 1, 0, raw);
+    return deckText(parts);
   }
   /** Checks supported by the saved deck/card data. status(id): copies allowed, or Genesys points; null = unknown. */
   function deckProblems(deck, cards, status, format) {
@@ -382,5 +395,5 @@
     for (const [id, copies] of section) { const t = cards.get(id)?.type; if (t) n[/Spell/.test(t) ? 'spell' : /Trap/.test(t) ? 'trap' : 'monster'] += copies; }
     return Object.entries(n).filter(kind => kind[1]);
   }
-  return { typeMix, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
+  return { typeMix, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
 });
