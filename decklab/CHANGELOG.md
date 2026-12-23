@@ -1,5 +1,10 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: Signal's replay on its card
+
+- The Signal card shows the new replay, which plays an attack back one step at a time next to its log lines. The picture spans the card, above the two smaller ones.
+- Retook the main Signal picture, because the app now finds 9 steps in that example instead of 8, and updated the test count to 81 (65 JavaScript, 16 Python).
+
 ## December 23, 2026: softer mobile browser edges
 
 - A subtle mobile-only fade blends the artwork into the dark native Safari bars at the top and bottom, without changing the stable background image, bubble animation, layout, or tap behavior. Desktop artwork is unchanged.
