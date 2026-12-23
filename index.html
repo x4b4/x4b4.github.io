@@ -801,7 +801,11 @@
   const nav = document.querySelector('nav');
   const size = kind => {
     const m = Math.min(W, H), s = W < 600;
-    if (kind === 'lg') return Math.round(Math.max(s ? 54 : 74, Math.min(120, m * (s ? .14 : .12))));
+    if (kind === 'lg') {
+      const r = Math.round(Math.max(s ? 54 : 74, Math.min(120, m * (s ? .14 : .12)))), row = (H - ob.y - ob.h - 30) / 2.15;
+      // Narrow sides can't hold every project, so size them to fit below the introduction too.
+      return !s && r > row && ob.x < 3 * r ? Math.max(48, Math.min(r, Math.floor(row))) : r;
+    }
     if (kind === 'md') return Math.round(Math.max(s ? 38 : 48, Math.min(72, m * .075)));
     if (kind === 'sm') return Math.round(Math.max(s ? 34 : 42, Math.min(62, m * .065)));
     if (kind === 'tiny') return Math.round(6 + Math.random() * (s ? 6 : 9));
@@ -823,19 +827,43 @@
     b.labelSpace = label ? Math.ceil(label.offsetHeight * 1.15 + b.r * .15 + 6) : 0;
   };
   const bottomFor = b => H - b.r - b.labelSpace;
-  const clearOf = (x, y, r) => {
+  // Distance to the nearest bubble, or -Infinity on top of the introduction.
+  const gapAt = (x, y, r) => {
     const cx = Math.max(ob.x, Math.min(x, ob.x + ob.w)), cy = Math.max(ob.y, Math.min(y, ob.y + ob.h));
-    return Math.hypot(x - cx, y - cy) > r + 10 && !B.some(o => !o.gone && Math.hypot(o.x - x, o.y - y) < o.r + r + 8);
+    if (Math.hypot(x - cx, y - cy) <= r + 10) return -Infinity;
+    return Math.min(Infinity, ...B.filter(o => !o.gone).map(o => Math.hypot(o.x - x, o.y - y) - o.r - r));
+  };
+  // Keep a bubble off the introduction. When it can't fit above or below, that
+  // gap counts as solid, so it leaves sideways instead of covering the buttons.
+  const avoidIntro = b => {
+    const right = ob.x + ob.w, base = ob.y + ob.h, sides = Math.min(ob.x, W - right) >= 2 * b.r;
+    const top = sides && ob.y - TOP < 2 * b.r ? -Infinity : ob.y, bottom = sides && bottomFor(b) - b.r < base ? Infinity : base;
+    const cx = Math.max(ob.x, Math.min(b.x, right)), cy = Math.max(top, Math.min(b.y, bottom));
+    let dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy);
+    if (d >= b.r) return;
+    if (d < .01) {
+      // Its centre is inside: take the shortest way out.
+      const out = [[b.y - top, 0, -1], [bottom - b.y, 0, 1]];
+      if (sides) out.push([b.x - ob.x, -1, 0], [right - b.x, 1, 0]);
+      [, dx, dy] = out.sort((p, q) => p[0] - q[0])[0]; d = 1;
+      if (dx) b.x = dx < 0 ? ob.x - b.r : right + b.r; else b.y = dy < 0 ? top - b.r : bottom + b.r;
+    } else { b.x = cx + dx / d * b.r; b.y = cy + dy / d * b.r; }
+    const nx = dx / d, ny = dy / d, vn = b.vx * nx + b.vy * ny;
+    if (vn < 0) { b.vx -= 1.8 * vn * nx; b.vy -= 1.8 * vn * ny; }
   };
   const spot = (r, ceiling = H, labelSpace = 0) => {
     // Favor the first viewport for the initial project bubbles, falling back
     // to the full playground when there isn't a collision-free placement.
+    let best = null, bestGap = -Infinity;
     for (let k = 0; k < 300; k++) {
       const bottom = k < 150 ? Math.min(H, ceiling) : H;
       const x = r + Math.random() * (W - 2 * r), y = TOP + r + Math.random() * Math.max(0, bottom - TOP - 2 * r - labelSpace);
-      if (clearOf(x, y, r)) return { x, y };
+      const gap = gapAt(x, y, r);
+      if (gap > 8) return { x, y };
+      if (gap > bestGap) { bestGap = gap; best = { x, y }; }
     }
-    return { x: r + Math.random() * (W - 2 * r), y: H - r - labelSpace };
+    // No free place: overlap another bubble a little, never the introduction.
+    return best || { x: r + Math.random() * (W - 2 * r), y: H - r - labelSpace };
   };
   const add = (el, kind) => {
     const b = { el, kind, r: 0, x: 0, y: 0, vx: 0, vy: 0, sq: 0, st: 9, sa: 0, ph: Math.random() * 6.28, drag: null, tapAt: -Infinity, gone: false, hov: false, tx: '' };
@@ -893,14 +921,7 @@
       else if (b.x > W - b.r) { b.x = W - b.r; squash(b, Math.abs(b.vx) / 900, 0); b.vx = -Math.abs(b.vx) * .85; }
       if (b.y < TOP + b.r) { b.y = TOP + b.r; b.vy = Math.abs(b.vy) * .85; }
       else if (b.y > bottomFor(b)) { b.y = bottomFor(b); if (bottomIsEdge()) squash(b, Math.abs(b.vy) / 900, 1.5708); b.vy = -Math.abs(b.vy) * .85; }
-      const cx = Math.max(ob.x, Math.min(b.x, ob.x + ob.w)), cy = Math.max(ob.y, Math.min(b.y, ob.y + ob.h));
-      let dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy);
-      if (d < b.r) {
-        if (d < .01) { dx = 0; dy = b.y < ob.y + ob.h / 2 ? -1 : 1; d = 1; b.y = dy < 0 ? ob.y - b.r : ob.y + ob.h + b.r; }
-        else { b.x = cx + dx / d * b.r; b.y = cy + dy / d * b.r; }
-        const nx = dx / d, ny = dy / d, vn = b.vx * nx + b.vy * ny;
-        if (vn < 0) { b.vx -= 1.8 * vn * nx; b.vy -= 1.8 * vn * ny; }
-      }
+      avoidIntro(b);
     }
     for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
       const a = B[i], c = B[j]; if (a.gone || c.gone) continue;
@@ -942,6 +963,7 @@
       b.y = bottomFor(b);
       if (!b.drag && b.vy > 0) b.vy = -b.vy * .85;
     }
+    for (const b of B) if (!b.gone && !b.drag) avoidIntro(b);
   };
 
   // Use bounded adaptive substeps instead of 240 physics ticks per second.
