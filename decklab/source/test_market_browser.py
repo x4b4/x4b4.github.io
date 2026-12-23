@@ -316,6 +316,63 @@ def smoke_screens(page, url):
     assert page.locator(".ygo-rank").count() == 0
 
 
+def check_deck_trends(page, url, mobile=False):
+    events, decks = DECK_DATA["events"], DECK_DATA["decks"]
+    latest = datetime.fromisoformat(max(e[1] for e in events))
+
+    def totals(fmt):
+        ages = [(latest - datetime.fromisoformat(events[d[1]][1])).days
+                for d in decks if events[d[1]][2] == fmt]
+        return sum(30 <= age < 60 for age in ages), sum(0 <= age < 30 for age in ages)
+
+    page.goto(url + "#types")
+    panel = page.locator(".deck-trends")
+    panel.wait_for()
+    assert panel.get_attribute("open") is None
+    assert not panel.locator("#deck-trends").is_visible()
+    summary = panel.locator("summary")
+    if mobile:
+        summary.tap()
+    else:
+        summary.focus()
+        page.keyboard.press("Enter")
+    panel.locator(".trend-periods").wait_for()
+    for fmt in ("TCG", "OCG", "Genesys"):
+        page.locator(f'[data-fmt="{fmt}"]').click()
+        prior, recent = totals(fmt)
+        periods = panel.locator(".trend-periods span")
+        assert f"{prior:,} deck" in periods.nth(0).inner_text()
+        assert f"{recent:,} deck" in periods.nth(1).inner_text()
+        if prior < 10 or recent < 10:
+            assert "At least 10 recorded decks" in panel.inner_text()
+        else:
+            assert panel.locator(".compare-group").count() == 2
+            for group in panel.locator(".compare-group").all():
+                assert group.locator("li").count() <= 5
+                for row in group.locator("li").all():
+                    assert "pp" in row.locator("b").inner_text()
+                    assert "→" in row.locator("small").inner_text()
+                    assert row.locator("a").get_attribute("href").startswith(f"#type/{fmt}/")
+        fits(page, f"{fmt} deck trends")
+    page.locator('[data-fmt="All"]').click()
+    panel.get_by_text("Choose one format to compare.", exact=True).wait_for()
+    assert panel.locator(".trend-periods").count() == 0
+    page.locator('[data-fmt="TCG"]').click()
+    panel.locator(".trend-periods").wait_for()
+    before = panel.locator("#deck-trends").inner_text()
+    page.locator("#q").fill("zz-no-such-archetype-zz")
+    assert panel.locator("#deck-trends").inner_text() == before
+    assert page.locator(".tile.type").count() == 0
+    page.locator("#q").fill("")
+    assert page.locator(".tile.type").count() > 0
+    trend_link = panel.locator(".compare-group a").first
+    if trend_link.count():
+        trend_link.click()
+        page.locator(".sample-deck, .tile").first.wait_for()
+        fits(page, "Trend archetype link")
+    print(f"Verified historical deck trends, format and search controls ({'phone' if mobile else 'desktop'})")
+
+
 def check_peer_compare(page, url, mobile=False):
     decks, events = DECK_DATA["decks"], DECK_DATA["events"]
     aliases = CARD_DATA["aliases"]
@@ -454,6 +511,7 @@ def main():
                 check_catalog_overlay(page, url)
                 check_card_badges(page, url)
                 smoke_screens(page, url)
+                check_deck_trends(page, url, mobile)
                 check_peer_compare(page, url, mobile)
                 check_ydk(page, url, mobile)
                 context.close()
