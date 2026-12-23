@@ -184,6 +184,64 @@ def open_screen(page, url, hash_, ready):
     fits(page, hash_)
 
 
+def badge_expected(card, fmt, all_statuses=False):
+    if fmt == "Genesys":
+        if any(word in card[2] for word in ("Link", "Pendulum", "Token")):
+            return "Not allowed in Genesys", "⊘"
+        points = card[11]
+        if points is not None and (points > 0 or all_statuses):
+            return f"{points} Genesys points per copy", str(points)
+        return None
+    n = card[9 if fmt == "TCG" else 10]
+    if n is None or (n == 3 and not all_statuses):
+        return None
+    return f"{('Banned', 'Limited', 'Semi-Limited', 'Unlimited')[n]} in {fmt}", str(n or "⊘")
+
+
+def check_card_badges(page, url):
+    page.goto(url + "#cards")
+    page.locator(".ygo-rank").first.wait_for()
+    for fmt in ("TCG", "OCG", "Genesys"):
+        page.locator(f'[data-fmt="{fmt}"]').click()
+        page.locator(".ygo-rank").first.wait_for()
+        rows = page.locator(".ygo-item").evaluate_all("""items => items.map(item => {
+            const art = item.querySelector('.ygo-art').getBoundingClientRect();
+            const read = badge => {
+                if(!badge) return null;
+                const r = badge.getBoundingClientRect(), style = getComputedStyle(badge);
+                return {role:badge.getAttribute('role'), label:badge.getAttribute('aria-label'),
+                        value:badge.textContent, inside:r.left >= art.left && r.right <= art.right &&
+                        r.top >= art.top && r.bottom <= art.bottom, height:r.height, border:style.borderTopWidth};
+            };
+            return {id:Number(item.dataset.card), rank:read(item.querySelector('.ygo-rank')),
+                    badge:read(item.querySelector('.ban-badge'))};
+        })""")
+        assert rows
+        for i, row in enumerate(rows, 1):
+            rank, badge = row["rank"], row["badge"]
+            assert rank["label"] == f"Popularity rank {i}" and rank["value"] == f"#{i}"
+            assert rank["role"] == "img" and rank["inside"] and rank["border"] == "1px" and rank["height"] <= 22
+            expected = badge_expected(CARD_BY_ID[row["id"]], fmt)
+            if expected is None:
+                assert badge is None
+            else:
+                assert (badge["label"], badge["value"]) == expected
+                assert badge["role"] == "img" and badge["inside"] and badge["border"] == "1px" and badge["height"] <= 22
+        fits(page, f"{fmt} popularity badges")
+    called = next(c for c in CATALOG if c[1] == "Called by the Grave")
+    page.goto(url + f"#card/{called[0]}")
+    page.locator(".card-statuses").wait_for()
+    for fmt, status in zip(("TCG", "OCG", "Genesys"), page.locator(".card-status").all()):
+        expected = badge_expected(called, fmt, True)
+        if expected:
+            badge = status.locator(".ban-badge")
+            assert (badge.get_attribute("aria-label"), badge.inner_text()) == expected
+            assert badge.get_attribute("role") == "img"
+        else:
+            assert "Not available" in status.inner_text()
+    fits(page, "Card restriction details")
+
+
 def smoke_screens(page, url):
     for route, ready in (("#home", "#find"), ("#cards", ".ygo-item"), ("#types", ".tile.type"),
                          ("#events", ".tile"), ("#market", ".sales .sale")):
@@ -204,6 +262,8 @@ def smoke_screens(page, url):
     open_screen(page, url, link, ".event-heading")
     deck_href = page.locator('a[href^="#deck/"]').first.get_attribute("href")
     open_screen(page, url, deck_href, ".deck-header")
+    assert page.locator(".ygo-qty").count() > 0
+    assert page.locator(".ygo-rank").count() == 0
 
 
 def check_peer_compare(page, url, mobile=False):
@@ -340,6 +400,7 @@ def main():
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
                 check_market(page, url, mobile)
+                check_card_badges(page, url)
                 smoke_screens(page, url)
                 check_peer_compare(page, url, mobile)
                 check_ydk(page, url, mobile)
