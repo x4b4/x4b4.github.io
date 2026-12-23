@@ -15,7 +15,7 @@ Relay only gives advice. It doesn't change anything on a computer or send anythi
 ## What it can do
 
 - **20 guides** for things like Wi-Fi, passwords, printers, VPN, slow computers, no sound and computers that won't turn on. Search and read them without a ticket, or use a guide directly for the ticket you're working on.
-- **It knows when to stop.** Scams, big outages, and safety problems like a swollen battery get handed off right away.
+- **It knows when to stop.** Scams, unrequested sign-in approvals, big outages, and safety problems like a swollen battery get handed off right away. Repeated approvals prompt an identity check instead of assuming compromise.
 - **It asks first when a ticket is vague.** "It's broken, help" gets a question, not a guess.
 - **You can pick the guide yourself.** If Relay gets it wrong, choose another one. Relay asks before replacing checked steps or an edited or approved reply.
 - **It hides private details** it recognizes, like email addresses and passwords, in the notes it writes. It can miss some, so use made-up tickets here.
@@ -58,7 +58,7 @@ With the AI on, it reads the ticket and picks one guide from Relay's list, or sa
 | `qwen3:8b` | 46 of 47 |
 | `gemma3:4b` (first 21 tickets only) | 14 of 21 |
 
-Word matching has improved since. On 114 new everyday tickets, written by an AI that hadn't seen Relay's word lists, it went from 56 right to 96. [The tickets](data/unseen_cases.json) are a test: don't tune the word lists on them.
+Word matching has improved since. In the earlier word-matching update, 114 new everyday tickets written by an AI that hadn't seen Relay's word lists went from 56 right to 96. [The tickets](data/unseen_cases.json) are a test: don't tune the word lists on them.
 
 The model still got one wrong: it sent "the letter e does not type anymore" to the network guide. You can see every answer in [ai-check.txt](docs/ai-check.txt), or run it yourself with `python -m relay.ai_check`. I wrote the tickets myself, so this compares the two ways. It doesn't show how either would do on real tickets.
 
@@ -104,7 +104,7 @@ node tests/browser_parity.cjs
 node tests/ui_logic.cjs
 ```
 
-There are 62 Python tests, 314 plans that have to match exactly in Python and in the browser, and a test that clicks through the whole workflow. `tests/browser_smoke.py` does the same in a real browser and needs Playwright. They all [run on GitHub](https://github.com/x4b4/x4b4.github.io/actions/workflows/relay-tests.yml) when I change something.
+There are 65 Python tests, 348 plans that have to match exactly in Python and in the browser, and a test that clicks through the whole workflow. `tests/browser_smoke.py` does the same in a real browser and needs Playwright. They all [run on GitHub](https://github.com/x4b4/x4b4.github.io/actions/workflows/relay-tests.yml) when I change something.
 
 Relay gets all 52 practice tickets right, but I wrote those tickets myself. That shows my changes didn't break anything. It doesn't show how it would do on real ones.
 

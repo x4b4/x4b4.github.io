@@ -47,7 +47,7 @@
   "KB-103": [
     {
       "id": "KB-103:q1",
-      "text": "Did you approve any unexpected authentication requests? Please do not share verification codes.",
+      "text": "Did you start these sign-ins yourself? Did you approve any you didn’t start? Do not share codes.",
       "signals": [
         "approved",
         "did not approve",

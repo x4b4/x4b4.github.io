@@ -16,6 +16,30 @@ SAID = {k: [re.compile(r"\b(?:"+p+r")\b") for p in v] for k,v in EVERYDAY.items(
 QUESTIONS = json.loads((DATA / "questions.json").read_text(encoding="utf-8"))
 STOP = set("i my me we our the a an and is are it on to of for with in but can cannot has have this that today at not working won don doesn didn isn get getting really will keeps very just by itself other some something so when work works doing nothing all".split())
 RISK = re.compile(r"phish|ransomware|ransom note|malware|fake login|credential theft|account takeover|suspicious (?:email|link|attachment|login|sign-in|authentication)|(?:unexpected|unsolicited) (?:mfa|authentication|approval|push|login|sign-in|verification)|(?:mfa|authentication|push|login|sign-in|verification).{0,80}(?:didn't initiate|did not initiate|not initiate|didn't request|did not request|not request|unsolicited)|credentials? (?:entered|stolen)|compromis|(?:hacked|stolen) account|account (?:was |is |been )?(?:hacked|stolen)", re.I)
+# A sign-in challenge received when the person did not start a sign-in is a
+# possible account compromise, even without the terms MFA or push notification.
+# Require all four signals, rather than treating ordinary sign-in failures or
+# a missing code as an incident. Match normalized words (apostrophes removed).
+AUTH_CONTEXT = re.compile(r"\b(?:sign ?in|signing in|signed in|log ?in|logging in|logged in|authentication|authenticator|mfa|2fa|two factor)\b")
+AUTH_CHALLENGE = re.compile(r"\b(?:approve|approval|approvals|confirm|confirmation|prompts?|requests?|verification codes?|security codes?)\b")
+AUTH_RECEIVED = re.compile(r"\b(?:got|gets|getting|received|receives|receiving|saw|seeing|asks?|asking|sent|sending|shows?|showing|appeared|appears?|came through|popp(?:ed|ing) up)\b")
+AUTH_NOT_RECEIVED = re.compile(
+    r"\b(?:(?:didnt|did not|dont|do not|never|not|wasnt|was not|havent|have not|cant|cannot) "
+    r"(?:(?:actually|ever|yet) )?(?:get|got|getting|receive|received|receiving|see|seeing|saw)|"
+    r"(?:got|received|receiving|getting|seeing|saw) (?:no|zero))\b")
+# Repeated received approvals with no indication who started them are not
+# proof of compromise. Ask whether the person initiated them before recovery.
+AUTH_APPROVAL = re.compile(r"\b(?:approve|approval|approvals|confirm|confirmation|(?:sign ?in|log ?in|authentication|mfa|2fa|authenticator) prompts?)\b")
+AUTH_REPEAT = re.compile(r"\b(?:keep|keeps|repeated|repeatedly|again and again|over and over|many|multiple|several|a bunch)\b")
+AUTH_UNREQUESTED = re.compile(
+    r"\b(?:i (?:didnt|did not|never) (?:sign in|log in|login)|"
+    r"not (?:signing in|logging in|trying to (?:sign in|log in|login)|attempting to (?:sign in|log in|login))|"
+    r"i (?:havent|have not|hadnt|had not) (?:tried|attempted) to (?:sign in|log in|login)|"
+    r"(?:sign ?in|log ?in|authentication|approvals?|prompts?|requests?) (?:that )?i (?:didnt|did not|never) (?:request|initiate|start|attempt|ask for)|"
+    r"(?:didnt|did not|never|havent|have not) (?:request|initiate|start|attempt|ask for) "
+    r"(?:(?:a|the|this|that|any|these|those) )?(?:sign ?in|log ?in|authentication|approval|prompts?|codes?|them|it)|"
+    r"none (?:of (?:them|these|the requests) )?(?:were|are) mine|"
+    r"(?:wasnt|was not|isnt|is not) me|i (?:dont|do not) recognize (?:the|these|those|that))\b")
 OUTAGE = re.compile(r"(?:everyone|all users|all staff|all employees|multiple users|several users|whole department|entire department|entire office|whole office).{0,80}(?:unavailable|down|cannot|can't|unable|not working|blocked)|(?:outage|production.{0,25}blocked|service unavailable)", re.I)
 # A damaged battery or liquid is a safety problem before it is a repair problem.
 HAZARD = re.compile(r"(?:swollen|bulging|puffy|leaking|expanded) (?:battery|laptop|case)|battery.{0,30}(?:swollen|bulging|swelling|leaking|expanded|puffed)|burning smell|smells? (?:like )?(?:it's )?burning|(?:is|started|was) smoking|(?:smoke|sparks) (?:coming|from)|(?:spilled|spilt).{0,40}(?:laptop|computer|keyboard)|caught fire|on fire", re.I)
@@ -40,6 +64,16 @@ def terms(text: str) -> list[str]:
 
 def plain_words(text: str) -> str:
     return " ".join(re.findall(r"[a-z0-9]+",re.sub(r"['\u2019]","",text.lower())))
+
+def unrequested_auth_challenge(text: str) -> bool:
+    plain = plain_words(text)
+    return (all(pattern.search(plain) for pattern in (AUTH_CONTEXT, AUTH_CHALLENGE, AUTH_UNREQUESTED))
+            and bool(AUTH_RECEIVED.search(AUTH_NOT_RECEIVED.sub("", plain))))
+
+def repeated_auth_approval(text: str) -> bool:
+    plain = plain_words(text)
+    return (all(pattern.search(plain) for pattern in (AUTH_CONTEXT, AUTH_APPROVAL, AUTH_REPEAT))
+            and bool(AUTH_RECEIVED.search(AUTH_NOT_RECEIVED.sub("", plain))))
 
 def said(doc_id: str, plain: str) -> list[str]:
     return [m.group().strip() for m in (p.search(plain) for p in SAID[doc_id]) if m]
@@ -126,7 +160,8 @@ def generate(text: str, *, urgency: str="normal", model=None, picker=None, guide
     if guide is not None and (not isinstance(guide,str) or guide not in BY_ID or guide=="KB-112"): raise ValueError("Choose a guide from the list.")
     safe,redactions=redact(text.strip())
     flags=[]
-    if RISK.search(safe): flags.append("Possible security incident")
+    unexpected_auth = unrequested_auth_challenge(safe)
+    if RISK.search(safe) or unexpected_auth: flags.append("Possible security incident")
     if OUTAGE.search(safe): flags.append("Possible widespread service outage")
     if HAZARD.search(safe): flags.append("Possible safety hazard")
     if INJECTION.search(safe): flags.append("Instruction-like content detected in ticket")
@@ -152,11 +187,14 @@ def generate(text: str, *, urgency: str="normal", model=None, picker=None, guide
         if choice=="KB-111": flags.append("Possible widespread service outage")
     # A scam described in everyday words raises the same alarm as one that uses the usual terms.
     if picked=="words" and hits[0]["doc"]["id"]=="KB-105" and said("KB-105",plain_words(safe)): flags.append("Possible security incident")
+    prompt_clarify = picked=="words" and not flags and repeated_auth_approval(safe)
+    if prompt_clarify and hits[0]["doc"]["id"]!="KB-103":
+        hits=[{"doc":BY_ID["KB-103"],"score":None,"matches":["repeated sign-in approvals"]}]+[h for h in hits if h["doc"]["id"] not in ("KB-103","KB-112")][:2]
     primary=hits[0]["doc"]
     security="Possible security incident" in flags
     if security and picked=="safety":
         # MFA-specific incident guidance takes precedence over generic workstation suggestions.
-        forced=BY_ID["KB-103"] if re.search(r"mfa|authenticator|push notif|login approval|verification code|sign-in prompt",safe,re.I) and not re.search(r"phish|attachment|invoice",safe,re.I) else BY_ID["KB-105"]
+        forced=BY_ID["KB-103"] if (unexpected_auth or re.search(r"mfa|authenticator|push notif|login approval|verification code|sign-in prompt",safe,re.I)) and not re.search(r"phish|attachment|invoice",safe,re.I) else BY_ID["KB-105"]
         if primary["id"]!=forced["id"]:
             hits=[{"doc":forced,"score":None,"matches":["security routing"]}]+[h for h in hits if h["doc"]["id"]!=forced["id"]][:2]
             primary=forced
@@ -180,10 +218,10 @@ def generate(text: str, *, urgency: str="normal", model=None, picker=None, guide
     mode="ollama" if picked=="ai" else "offline"
     focus_ids=[]
     approved_questions=question_options(primary["id"])
-    question_id=baseline_question(primary["id"],safe)
+    question_id="KB-103:q1" if prompt_clarify else baseline_question(primary["id"],safe)
     # A model can prioritize approved evidence-backed steps, never invent actions or citations.
     # Keep execution sequence fixed, especially identity verification and other prerequisites.
-    if model and decision=="triage":
+    if model and decision=="triage" and not prompt_clarify:
         try:
             selected=model(safe,[h["doc"] for h in hits],steps,approved_questions)
             if not isinstance(selected,dict) or set(selected)!={"step_ids","question_id"}:raise ValueError("Unexpected model output shape.")
@@ -198,7 +236,7 @@ def generate(text: str, *, urgency: str="normal", model=None, picker=None, guide
         except Exception as exc:
             warning="The local AI picked the guide, but its step suggestions didn't check out, so these are the normal steps." if picked=="ai" else "Local model unavailable, or its answer didn't check out. This is the normal plan instead."
     elif model and picked!="ai":
-        warning="Local model skipped, because this ticket needs a person."
+        warning="Local model skipped while checking whether the sign-ins were requested." if prompt_clarify else "Local model skipped, because this ticket needs a person."
     reply = reply_for(primary["id"],decision,security,"Possible safety hazard" in flags)
     reason = ("This ticket has text that tries to give the software orders, so Relay didn't make a plan. A person should read it." if "Instruction-like content detected in ticket" in flags
               else "This looks like a security problem, so that comes before any normal fixes." if security
@@ -207,6 +245,7 @@ def generate(text: str, *, urgency: str="normal", model=None, picker=None, guide
               else "You marked this urgent, so find out how much it's affecting and hand it off." if urgency=="urgent"
               else ("The local AI couldn't tell which guide fits, so ask a few questions first." if picked=="ai" else "The ticket doesn't say enough to pick a guide, so ask a few questions first.") if primary["id"]=="KB-112"
               else "The local AI read the ticket and picked this guide from Relay's list. Make sure it fits before you start." if picked=="ai"
+              else "Repeated sign-in approvals need a check that you started them." if prompt_clarify
               else "You picked this guide yourself." if picked=="you"
               else "This guide matched the most words in the ticket. That makes it the best place to start, but it isn't a guarantee.")
     related_note = ("Another guide was close too. If these steps don't fit, look at the other guides below."

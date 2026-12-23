@@ -39,9 +39,24 @@ cases += [
  ("custom-21","Battery is swollen and I think there is a burning smell","normal"),
  ("custom-22","Suspicious email and my laptop is smoking","normal"),
  ("custom-23","Everyone says the internet is down and there is smoke coming from the router","normal"),
- ("custom-24","it doesn't work","normal")
+ ("custom-24","it doesn't work","normal"),
+ ("auth-received-1","I got authentication requests that I didn’t start","normal"),
+ ("auth-received-2","I keep getting sign-in approvals even when I am not trying to sign in","normal"),
+ ("auth-received-3","Several authentication requests came through and none were mine","normal"),
+ ("auth-received-4","I saw a sign-in request on my phone and it was not me","normal"),
+ ("auth-normal-1","I tried to log in but the approval request did not show up","normal"),
+ ("auth-normal-2","I keep getting sign-in prompts while trying to access the portal","normal"),
+ ("auth-normal-3","I did not request a new phone, but my authenticator asks me to confirm my login","normal"),
+ ("auth-normal-4","My phone got a printer approval request that is not mine","normal"),
+ ("auth-normal-5","I didn't sign in because I never received the approval prompt","normal"),
+ ("auth-normal-6","I did not sign in because I got no verification request","normal"),
+ ("auth-generic","I saw a suspicious sign-in alert, and I wasn't the one logging in.","normal"),
+ ("auth-repeat-1","My authenticator keeps asking me to confirm a login","normal"),
+ ("auth-repeat-2","I keep getting sign-in approvals","normal"),
+ ("auth-repeat-3","The phone shows repeated sign-in requests to approve","normal"),
+ ("auth-repeat-4","I keep getting sign-in prompts while trying to access the portal","normal")
 ]
-print(json.dumps({"config":browser_config(),"cases":[{"id":i,"text":t,"urgency":u,"expected":generate(t,urgency=u)} for i,t,u in cases],"picked":[{"text":t,"guide":g,"expected":generate(t,guide=g)} for g in [d["id"] for d in KB if d["id"]!="KB-112"] for t in ("Hi, can you call me back?","Printer offline and VPN down","Battery is swollen")],"eval_cases":evaluation,"eval_expected":evaluate()}))
+print(json.dumps({"config":browser_config(),"cases":[{"id":i,"text":t,"urgency":u,"expected":generate(t,urgency=u)} for i,t,u in cases],"picked":[{"text":t,"guide":g,"expected":generate(t,guide=g)} for g in [d["id"] for d in KB if d["id"]!="KB-112"] for t in ("Hi, can you call me back?","Printer offline and VPN down","Battery is swollen","I got authentication requests that I didn’t start")],"eval_cases":evaluation,"eval_expected":evaluate()}))
 `;
 const task=spawnSync(process.env.PYTHON||'python3',['-c',script],{cwd:repo,encoding:'utf8',maxBuffer:32*1024*1024});
 assert.equal(task.status,0,task.stderr);

@@ -49,6 +49,76 @@ class RetrievalTests(unittest.TestCase):
             with self.subTest(text=text):
                 r=generate(text,model=never)
                 self.assertEqual(r["decision"],"escalate");self.assertEqual(r["priority"],"urgent")
+    def test_unrequested_signin_challenges_escalate_before_any_guide_or_model(self):
+        called=[]
+        def unsafe_picker(*args):
+            called.append("picker")
+            return "KB-106"
+        def unsafe_model(*args):
+            called.append("model")
+            return {}
+        # Independently written receipt + explicitly unrequested sign-in examples.
+        for text in (
+            "I did not sign in, but I keep seeing an approve request on my phone",
+            "I keep getting sign-in approvals even though I am not trying to sign in",
+            "Several authentication requests came through and none were mine",
+            "My phone asks me to confirm a login even when I am not trying to log in",
+            "I got a prompt for a login I did not attempt",
+            "I got authentication requests that I didn’t start",
+            "Getting login requests I did not ask for",
+            "The approval notification popped up but I haven't tried to sign in",
+            "I saw a sign-in request on my phone and it was not me",
+        ):
+            with self.subTest(text=text):
+                expected=generate(text)
+                self.assertEqual((expected["sources"][0]["id"],expected["decision"],expected["route"],
+                                  expected["priority"],expected["picked_by"]),
+                                 ("KB-103","escalate","Security / human review","urgent","safety"))
+                self.assertIn("Possible security incident",expected["flags"])
+                self.assertIn("deny any sign-in",expected["reply"])
+                self.assertIn("don't share any codes",expected["reply"])
+                self.assertTrue(expected["requires_review"])
+                with_model=generate(text,picker=unsafe_picker,model=unsafe_model)
+                self.assertIn("Local model skipped",with_model["warning"])
+                self.assertEqual({**with_model,"warning":None},expected)
+                self.assertEqual(generate(text,guide="KB-106"),expected)
+        self.assertFalse(called)
+
+    def test_login_failures_and_ordinary_approval_do_not_trigger_new_rule(self):
+        for text in (
+            "I tried to log in but the approval request did not show up",
+            "My authenticator shows a code for the login I started",
+            "I keep getting sign-in prompts while trying to access the portal",
+            "The login page asks me to confirm a login but my phone did not get the approval request",
+            "I have not logged in because the code never came",
+            "My phone got a printer approval request that is not mine",
+            "I have not logged in because it asks for approval and my phone is broken",
+            "I did not request a new phone, but my authenticator asks me to confirm my login",
+            "I didn’t sign in because I never received the approval prompt",
+            "I did not sign in because I got no verification request",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(unrequested_auth_challenge(text))
+                self.assertNotIn("Possible security incident",generate(text)["flags"])
+        generic=generate("I saw a suspicious sign-in alert, and I wasn’t the one logging in.")
+        self.assertEqual((generic["sources"][0]["id"],generic["decision"]),("KB-105","escalate"))
+    def test_repeated_signin_approvals_ask_first_without_claiming_an_incident(self):
+        for text in (
+            "My authenticator keeps asking me to confirm a login",
+            "I keep getting sign-in approvals",
+            "The phone shows repeated sign-in requests to approve",
+            "I keep getting sign-in prompts while trying to access the portal",
+        ):
+            with self.subTest(text=text):
+                r=generate(text)
+                self.assertEqual((r["sources"][0]["id"],r["decision"],r["priority"]),("KB-103","triage","normal"))
+                self.assertNotIn("Possible security incident",r["flags"])
+                self.assertEqual(r["question"]["id"],"KB-103:q1")
+                self.assertIn("Did you start these sign-ins yourself?",r["question"]["text"])
+                self.assertIn("don't approve a sign-in you didn't start",r["reply"])
+                self.assertTrue(r["requires_review"])
+        self.assertFalse(repeated_auth_approval("I keep missing the login approval prompt"))
+        self.assertFalse(repeated_auth_approval("My phone got multiple printer approval requests"))
     def test_outage_escalation(self):
         r=generate("Service unavailable. Multiple users cannot access it and production is blocked.")
         self.assertEqual(r["sources"][0]["id"],"KB-111");self.assertEqual(r["decision"],"escalate")
