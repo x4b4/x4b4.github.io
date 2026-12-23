@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: newer Stride and Signal
+
+- The Stride demo has the right-click task menu. The Signal card shows an attacker's path.
+
 ## December 23, 2026: keep the draft when a deck is too large
 
 - Oversized pasted text or expanded card edits are rejected without changing the open deck, undo history or browser storage.
