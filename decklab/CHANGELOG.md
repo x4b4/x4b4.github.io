@@ -1,5 +1,10 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: reliable tournament deck downloads
+
+- The existing Download .ydk button now preserves original card codes (including verified alternate artworks), quantities, and main, extra and side sections. It explains why a download is unavailable rather than exporting an unverified or incomplete file.
+- Added a public-snapshot formatter test and desktop/phone browser download checks. No data snapshot was changed.
+
 ## December 23, 2026: easier-to-scan Deck Lab
 
 - Shortened card market rows and grouped price information; dates, stale and missing values stay visible, while sources and historical sales open on demand.
