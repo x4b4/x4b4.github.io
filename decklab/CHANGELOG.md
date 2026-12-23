@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: keep the .ydk file extension on Safari
+
+- Downloads now use a generic binary MIME type rather than plain text, preventing Safari's unwanted `.txt` filename suffix while preserving identical YDK bytes. Browser regression checks the actual Blob type, filename and contents.
+
 ## December 23, 2026: Stride and Signal cards match the latest apps
 
 - The Stride card shows its calendar and the list grouped by due date, and mentions spreadsheet export. All four pictures and the small logo now use Stride's current logo, and the main picture can be enlarged like the others.
