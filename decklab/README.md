@@ -26,9 +26,9 @@ Open an individual tournament deck and select **Download .ydk**. The downloaded 
 
 The YDK format follows the [EDOPro deck writer](https://github.com/edo9300/edopro/blob/master/gframe/deck_manager.cpp). Test the formatter against the public snapshots with `node decklab/source/test_ydk.cjs`; the browser regression below also tests the actual download.
 
-## Check your deck
+## Build or check a deck
 
-`#check` reads a pasted .ydk file, ydke:// link or card list in the browser. Download a complete recognized list as a .ydk: numeric imports retain each original ID and copy order, while names use canonical card IDs. Incomplete or invalid data is never downloaded. This is format conversion, not a legality guarantee. Test it with `node decklab/source/test_check_deck.cjs`.
+`#check` reads a pasted .ydk file, ydke:// link or card list in the browser, or starts from nothing. **Edit cards** adds and removes copies, and **Edit a copy** on a tournament deck brings it here. The deck is saved in `localStorage` only. Download a complete recognized list as a .ydk: numeric imports retain each original ID and copy order, while names use canonical card IDs. Incomplete or invalid data is never downloaded. This is format conversion, not a legality guarantee. Test it with `node decklab/source/test_check_deck.cjs` and `node decklab/source/test_edit_deck.cjs`.
 
 ## Refresh Market prices
 
