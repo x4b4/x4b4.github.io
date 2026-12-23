@@ -258,3 +258,8 @@ dialog::backdrop { background: #000b; }
 
 .picker-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
 .picker-row select { flex: 1 1 210px; min-width: 0; width: auto; }
+
+#removeDialog { width: min(420px,calc(100% - 24px)); }
+#removeDialog .workspace-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; }
+#removeDialog .workspace-actions .btn { min-height:44px; }
+#removeTicket { margin-top:8px; min-height:44px; }

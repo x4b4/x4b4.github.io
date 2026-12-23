@@ -115,6 +115,7 @@ function choose(c) {
   state.selected = c.ticket.id;
   const t = c.ticket;
   $('ticketId').textContent = t.id;
+  $('removeTicket').hidden = !c.custom;
   $('title').value = c.title;
   $('description').value = c.description;
   $('urgency').value = c.urgency;
@@ -148,6 +149,31 @@ function newTicket() {
   changeFilter('all');
   choose(c);
   $('title').focus();
+}
+let removalTarget = null;
+function askRemoveTicket() {
+  const c = current();
+  if (!c?.custom) return;
+  removalTarget = c;
+  $('removeHeading').textContent = 'Remove ' + c.ticket.id + '?';
+  $('removeDialog').showModal();
+  $('cancelRemove').focus();
+}
+function removeTicket() {
+  const c = removalTarget;
+  if (!$('removeDialog').open || !c?.custom || !active(c) || state.cases.get(c.ticket.id) !== c) return;
+  $('removeDialog').close();
+  removalTarget = null;
+  // Retire the revision before aborting: even a late non-abortable response
+  // cannot render or reinsert this case.
+  c.revision++; c.controller?.abort(); c.controller = null; c.busy = false;
+  state.cases.delete(c.ticket.id);
+  const remaining = [...state.cases.values()];
+  const next = remaining.filter(ticket => ticket.custom).at(-1) || remaining[0];
+  $('search').value = '';
+  changeFilter('all');
+  choose(next);
+  focusPanel('ticketHeading');
 }
 function invalidate(c) {
   c.controller?.abort();c.controller=null;c.revision++;
@@ -585,6 +611,10 @@ queueExpanded(!compactLayout());
 $('search').addEventListener('input', () => queue(true));
 $('filters').addEventListener('click', e => { const b = e.target.closest('button'); if (b) changeFilter(b.dataset.filter); });
 $('newTicket').addEventListener('click', newTicket);
+$('removeTicket').addEventListener('click', askRemoveTicket);
+$('cancelRemove').addEventListener('click', () => $('removeDialog').close());
+$('confirmRemove').addEventListener('click', removeTicket);
+$('removeDialog').addEventListener('close', () => { if (!$('removeDialog').open) removalTarget = null; });
 $('description').addEventListener('input', () => { updateCount(); inputChanged('description', $('description').value); });
 $('title').addEventListener('input', () => inputChanged('title', $('title').value));
 $('urgency').addEventListener('change', () => inputChanged('urgency', $('urgency').value));
