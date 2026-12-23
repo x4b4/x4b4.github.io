@@ -792,26 +792,45 @@ def check_hand_panel(page, mobile=False):
               for item in main.locator(".ygo-item").all()}
     total = sum(counts.values())
     assert panel.locator("[data-hand-status]").inner_text() == f"5 in hand · {total - 5} left"
-    selector = panel.get_by_label("Opening odds")
-    assert selector.bounding_box()["height"] >= 44
-    options = selector.locator("option").evaluate_all("els => els.map(e => +e.value)")
-    assert set(options) == set(counts)
-    # Verify exact hypergeometric formula for two distinct present cards using independent integer combinations.
-    for id in (options[0], options[-1]):
-        selector.select_option(str(id))
+    starters = panel.get_by_role("group", name="Opening odds").get_by_role("button")
+    options = starters.evaluate_all("els => els.map(e => +e.dataset.starter)")
+    assert set(options) == set(counts) and len(options) == len(counts)
+    box = starters.first.bounding_box()
+    assert box["width"] >= 44 and box["height"] >= 44, box
+    assert "Tap the cards" in panel.locator("[data-odds]").inner_text()
+    # Verify exact hypergeometric formula for one card, then for either of two, using independent integer combinations.
+    copies = 0
+    for button, id in ((starters.first, options[0]), (starters.last, options[-1])):
+        if mobile:
+            button.tap()
+        else:
+            button.focus()
+            page.keyboard.press("Space")
+        assert button.get_attribute("aria-pressed") == "true"
+        copies += counts[id]
         text = panel.locator("[data-odds]").inner_text()
         for draws in (5, 6):
-            actual = float(re.search(rf"{draws} cards: ([0-9.]+)%", text).group(1))
-            expected = 100 * (1 - comb(total-counts[id],draws) / comb(total,draws)) if total-counts[id] >= draws else 100
+            actual = float(re.search(rf"([0-9.]+)% in {draws} cards", text).group(1))
+            expected = 100 * (1 - comb(total-copies,draws) / comb(total,draws)) if total-copies >= draws else 100
             assert abs(actual - expected) <= .051, (id, actual, expected)
+    assert "any of these 2 cards" in text
+    picked = {options[0], options[-1]}
+    def marked_right():
+        marks = hand.evaluate_all("els => els.map(e => [+e.dataset.card, e.classList.contains('starter')])")
+        return all(on == (id in picked) for id, on in marks)
+    assert marked_right()
     previous = panel.locator("[data-odds]").inner_text()
     panel.get_by_role("button", name="Draw a card").click()
     assert hand.count() == 6
     assert panel.locator("[data-hand-status]").inner_text() == f"6 in hand · {total - 6} left"
     panel.get_by_role("button", name="New hand").click()
     assert hand.count() == 5 and panel.locator("[data-odds]").inner_text() == previous
+    assert marked_right()
     assert all(int(id) in counts for id in hand.evaluate_all("els => els.map(e => e.dataset.card)"))
     fits(page, "Opening hand and odds")
+    starters.last.click()
+    assert starters.last.get_attribute("aria-pressed") == "false"
+    assert "any of these" not in panel.locator("[data-odds]").inner_text()
 
 
 def check_ydk(page, url, mobile=False):
