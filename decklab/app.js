@@ -49,14 +49,15 @@
   const rank = p => /^(winner|champion|1st place)$/i.test(p) ? 1 : /^(runner-up|finalist)$/i.test(p) ? 2 : +(String(p).match(/\d+/)?.[0] ?? 9999);
 
   /* ---- cards ---- */
+  const statusBadge = (kind, label, value) => `<span class="ban-badge ${kind}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${esc(value)}</span>`;
   function badge(c, fmt, all) {
     if (!c) return '';
     if (fmt === 'Genesys') {
-      if (/Link|Pendulum|Token/.test(c.type)) return '<span class="ban-badge" title="Not allowed in Genesys">⊘</span>';
-      return c.points != null && (c.points > 0 || all) ? `<span class="ban-badge pts" title="${c.points} Genesys points per copy">${c.points}</span>` : '';
+      if (/Link|Pendulum|Token/.test(c.type)) return statusBadge('b0', 'Not allowed in Genesys', '⊘');
+      return c.points != null && (c.points > 0 || all) ? statusBadge('pts', `${c.points} Genesys points per copy`, c.points) : '';
     }
     const n = fmt === 'OCG' ? c.ocg : c.tcg; if (n == null || (n === 3 && !all)) return '';
-    return `<span class="ban-badge b${n}" title="${['Banned', 'Limited', 'Semi-Limited', 'Unlimited'][n]} in ${fmt}">${n || '⊘'}</span>`;
+    return statusBadge('b' + n, `${['Banned', 'Limited', 'Semi-Limited', 'Unlimited'][n]} in ${fmt}`, n || '⊘');
   }
   const item = (id, fmt, mark, label = '', image = id) => `<a class="ygo-item" href="#card/${id}" data-card="${id}" data-img="${image}"><span class="ygo-art"><img src="${IMG}cards_small/${image}.jpg" alt="" width="168" height="246" loading="lazy" decoding="async">${badge(S.byId.get(id), fmt)}${mark}</span><span class="ygo-name">${esc(nameOf(id))}${label}</span></a>`;
   const deckGrid = (m, fmt, images) => `<div class="ygo-grid">${[...m].map(([id, n]) => item(id, fmt, `<span class="ygo-qty">${n}x</span>`, '', images?.get(id))).join('')}</div>`;
@@ -113,7 +114,7 @@
     const draw = () => {
       const q = L.normalize(st.q), pop = popular(st.fmt), out = $('#out'), kind = KINDS[st.kind], sort = SORTS[st.sort], shown = 80 * ((st.page || 0) + 1);
       const mark = id => { const n = pop.seen.get(id); return n ? `<span class="usage-label">${count(n, 'deck')} · ${Math.max(1, Math.round(n / pop.total * 100))}%</span>` : ''; };
-      if (!q && !kind && !sort) { out.innerHTML = `<h2 class="sub" style="margin-top:0">Most played · ${st.fmt}</h2><div class="ygo-grid">${pop.ranked.slice(0, 32).map(([id], i) => item(id, st.fmt, `<span class="ygo-rank">#${i + 1}</span>`, mark(id))).join('')}</div>`; return; }
+      if (!q && !kind && !sort) { out.innerHTML = `<h2 class="sub" style="margin-top:0">Most played · ${st.fmt}</h2><div class="ygo-grid">${pop.ranked.slice(0, 32).map(([id], i) => item(id, st.fmt, `<span class="ygo-rank" role="img" aria-label="Popularity rank ${i + 1}">#${i + 1}</span>`, mark(id))).join('')}</div>`; return; }
       const played = (a, b) => (pop.seen.get(b.id) || 0) - (pop.seen.get(a.id) || 0) || a.name.localeCompare(b.name);
       const f = S.cards.filter(c => c.norm.includes(q) && inPool(c, st.fmt) && (!kind || kind(c))).sort((a, b) => sort ? sort(a, b) || played(a, b) : q ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
       const price = c => /^Price/.test(st.sort) ? `<span class="usage-label">${c.price != null ? money(c.price) : 'No price'}</span>` : mark(c.id);
