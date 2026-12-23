@@ -677,6 +677,8 @@ def check_card_id_search(page, url, mobile=False):
     page.goto(url + "#home")
     page.locator("#find").fill("")
     page.goto(url + "#cards")
+    # Same-document hash navigation can complete before the target route renders.
+    page.locator(".ygo-rank").last.wait_for()
     assert page.locator(".ygo-rank").count() == 32
     print(f"Verified passcode search, aliases, filters, Home handoff, Back, list and deck edits ({'phone' if mobile else 'desktop'})")
 
