@@ -331,6 +331,7 @@ def check_peer_compare(page, url, mobile=False):
     invalid = next(d for d in decks if not valid(d) or d[3] == "Unknown")
     page.goto(url + f"#deck/{invalid[0]}")
     panel.locator("summary").click()
+    panel.locator("#peer-compare").get_by_text("verified deck", exact=False).wait_for()
     assert "verified deck" in panel.locator("#peer-compare").inner_text()
     fits(page, "Unavailable peer comparison")
     print(f"Verified historical peer comparison ({'phone' if mobile else 'desktop'})")
