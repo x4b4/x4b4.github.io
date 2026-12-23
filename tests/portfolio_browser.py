@@ -84,6 +84,15 @@ def verify_backdrop(info):
         assert all(abs(b["paintWidth"] - info["viewportWidth"]) <= 2 for b in (left, right)), info
 
 
+def closed_overlays(page):
+    # A closed fixed overlay must have no renderer, not merely zero opacity
+    # or hidden visibility: Safari's native edge tint can otherwise persist.
+    assert page.evaluate("""() => ['#sheet', '#lb'].every(sel => {
+      const el = document.querySelector(sel);
+      return getComputedStyle(el).display === 'none' && el.getClientRects().length === 0;
+    })""")
+
+
 def exercise(browser, options, base):
     ctx = browser.new_context(**options)
     # Old visitors who hit Pause must animate again after this release.
@@ -153,6 +162,7 @@ def exercise(browser, options, base):
     before = backdrop(page)
     verify_backdrop(before)
     assert page.locator("#sheet").evaluate("el => getComputedStyle(el).visibility") == "hidden"
+    closed_overlays(page)
     if page.evaluate("matchMedia('(pointer: coarse)').matches"):
         assert page.locator(".bg").is_hidden()
         assert page.locator(".bg-half").count() == 2
@@ -211,14 +221,17 @@ def exercise(browser, options, base):
         assert page.locator("#lb").evaluate("d => d.open && d.querySelector('img').src.includes('/assets/')")
         page.keyboard.press("Escape")
         assert not page.locator("#lb").evaluate("d => d.open")
+        closed_overlays(page)
     relay = page.get_by_role("button", name="Open Relay")
     relay.focus()
     relay.press("Enter")
     page.wait_for_selector(".sheet.open .inner .relay")
+    assert page.locator("#sheet").evaluate("el => getComputedStyle(el).display") == "grid"
     page.wait_for_function("getComputedStyle(document.querySelector('.sheet .inner')).opacity === '1'")
     assert page.locator(".sheet .inner a[href*='/relay/']").count() >= 1
     page.keyboard.press("Escape")
     page.wait_for_function("document.querySelector('.sheet').getAttribute('aria-hidden') === 'true'")
+    closed_overlays(page)
     moving(page)
     assert not errors, errors
     ctx.close()
@@ -278,6 +291,7 @@ def exercise_mobile_taps(browser, iphone, base):
           return !!original && !!shown && original.textContent === shown.textContent;
         }""", card), card
         all_present()
+        assert page.locator("#sheet").evaluate("el => getComputedStyle(el).display") == "grid"
         clear_target(card)
 
     def close():
@@ -293,6 +307,7 @@ def exercise_mobile_taps(browser, iphone, base):
         tap(card)
         close()
         page.wait_for_function("document.querySelector('#sheet').getAttribute('aria-hidden') === 'true'")
+        closed_overlays(page)
         all_present()
     # Rapidly tapping through a closing overlay must neither open a stale
     # blank sheet nor leave a project bubble permanently hidden.
@@ -301,6 +316,7 @@ def exercise_mobile_taps(browser, iphone, base):
     x, y = target("card-stride")
     page.touchscreen.tap(x, y)
     page.wait_for_function("document.querySelector('#sheet').getAttribute('aria-hidden') === 'true'")
+    closed_overlays(page)
     all_present()
     assert not page.locator("#lb").evaluate("el => el.open")
     clear_target("card-stride")
@@ -309,6 +325,7 @@ def exercise_mobile_taps(browser, iphone, base):
     # If a browser cancels an in-flight animation, cleanup must still happen.
     page.evaluate("document.querySelector('#sheet .box').getAnimations().forEach(a => a.cancel())")
     page.wait_for_function("document.querySelector('#sheet').getAttribute('aria-hidden') === 'true'")
+    closed_overlays(page)
     all_present()
 
     # A canceled pointer cannot leave a bubble dragging or accidentally
@@ -324,6 +341,7 @@ def exercise_mobile_taps(browser, iphone, base):
     tap("card-relay")
     close()
     page.wait_for_function("document.querySelector('#sheet').getAttribute('aria-hidden') === 'true'")
+    closed_overlays(page)
     moving(page)
     assert not errors, errors
     ctx.close()
