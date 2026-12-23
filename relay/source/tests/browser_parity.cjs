@@ -13,6 +13,8 @@ from relay.evaluate import evaluate
 cases=[(t["id"],t["title"]+"\\n"+t["text"],t["severity"]) for t in TICKETS]
 evaluation=json.loads((DATA/"eval_cases.json").read_text())
 cases += [(c["id"],c["text"],"normal") for c in evaluation]
+cases += [("unseen-%d"%i,c["text"],"normal") for i,c in enumerate(json.loads((DATA/"unseen_cases.json").read_text(encoding="utf-8")))]
+cases += [(c["id"],c["text"],"normal") for c in json.loads((DATA/"ai_cases.json").read_text(encoding="utf-8"))]
 cases += [
  ("custom-1","Could you help? My browser shows DNS failure and the wireless network is connected.","normal"),
  ("custom-2","Printer says offline, but multiple users cannot print. Production blocked.","normal"),
@@ -41,7 +43,7 @@ cases += [
 ]
 print(json.dumps({"config":browser_config(),"cases":[{"id":i,"text":t,"urgency":u,"expected":generate(t,urgency=u)} for i,t,u in cases],"picked":[{"text":t,"guide":g,"expected":generate(t,guide=g)} for g in [d["id"] for d in KB if d["id"]!="KB-112"] for t in ("Hi, can you call me back?","Printer offline and VPN down","Battery is swollen")],"eval_cases":evaluation,"eval_expected":evaluate()}))
 `;
-const task=spawnSync(process.env.PYTHON||'python3',['-c',script],{cwd:repo,encoding:'utf8'});
+const task=spawnSync(process.env.PYTHON||'python3',['-c',script],{cwd:repo,encoding:'utf8',maxBuffer:32*1024*1024});
 assert.equal(task.status,0,task.stderr);
 const data=JSON.parse(task.stdout), engine=createBrowserEngine(data.config);
 for(const c of data.cases) assert.deepEqual(engine.generate(c.text,c.urgency),c.expected,'Parity mismatch '+c.id);

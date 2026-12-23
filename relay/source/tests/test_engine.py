@@ -114,6 +114,18 @@ class BeginnerTests(unittest.TestCase):
     def test_everyday_wording_finds_the_guide(self):
         for text,expected in [("forgot my password","KB-102"),("computer won't turn on","KB-119"),("screen is black","KB-119"),("no sound","KB-120"),("my mouse stopped working","KB-117"),("excel keeps crashing","KB-118"),("internet is down","KB-101"),("disk is full","KB-115"),("can't open the shared folder","KB-108")]:
             with self.subTest(text=text):self.assertEqual(generate(text)["sources"][0]["id"],expected)
+    def test_unseen_everyday_tickets(self):
+        # Written without seeing the word lists. Don't tune the lists on these, or the score stops meaning anything.
+        cases=json.loads((DATA/"unseen_cases.json").read_text(encoding="utf-8"))
+        right=sum(generate(c["text"])["sources"][0]["id"]==c["expected"] for c in cases)
+        self.assertEqual(len(cases),114);self.assertGreaterEqual(right,96)
+    def test_a_scam_in_everyday_words_raises_the_alarm(self):
+        for text in ("Got a weird message saying I won a gift card and need to log in","My boss texted me to buy gift cards"):
+            r=generate(text);self.assertEqual((r["sources"][0]["id"],r["decision"]),("KB-105","escalate"))
+        self.assertEqual(generate("My inbox has not updated since lunch")["flags"],[])
+    def test_not_an_it_problem_unless_something_else_is(self):
+        self.assertEqual(generate("Hi, can you call me back?")["decision"],"clarify")
+        self.assertEqual(generate("Call me back please, my laptop won't turn on")["sources"][0]["id"],"KB-119")
     def test_vague_tickets_ask_first(self):
         for text in ["It stopped working. Help.","it doesn't work","it won't work","I really need help","my laptop","my computer is broken"]:
             with self.subTest(text=text):self.assertEqual(generate(text)["decision"],"clarify")

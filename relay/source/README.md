@@ -54,11 +54,13 @@ With the AI on, it reads the ticket and picks one guide from Relay's list, or sa
 
 | | Right guide |
 |---|---|
-| Built-in word matching | 24 of 47 |
+| Built-in word matching, at the time | 24 of 47 |
 | `qwen3:8b` | 46 of 47 |
 | `gemma3:4b` (first 21 tickets only) | 14 of 21 |
 
-It still got one wrong: it sent "the letter e does not type anymore" to the network guide. You can see every answer in [ai-check.txt](docs/ai-check.txt), or run it yourself with `python -m relay.ai_check`. I wrote the tickets myself, so this compares the two ways. It doesn't show how either would do on real tickets.
+Word matching has improved since. On 114 new everyday tickets, written by an AI that hadn't seen Relay's word lists, it went from 56 right to 96. [The tickets](data/unseen_cases.json) are a test: don't tune the word lists on them.
+
+The model still got one wrong: it sent "the letter e does not type anymore" to the network guide. You can see every answer in [ai-check.txt](docs/ai-check.txt), or run it yourself with `python -m relay.ai_check`. I wrote the tickets myself, so this compares the two ways. It doesn't show how either would do on real tickets.
 
 The safety rules always run before the AI. It can't turn off a handoff for a scam, an outage or a swollen battery.
 
@@ -102,7 +104,7 @@ node tests/browser_parity.cjs
 node tests/ui_logic.cjs
 ```
 
-There are 59 Python tests, 153 plans that have to match exactly in Python and in the browser, and a test that clicks through the whole workflow. `tests/browser_smoke.py` does the same in a real browser and needs Playwright. They all [run on GitHub](https://github.com/x4b4/x4b4.github.io/actions/workflows/relay-tests.yml) when I change something.
+There are 62 Python tests, 314 plans that have to match exactly in Python and in the browser, and a test that clicks through the whole workflow. `tests/browser_smoke.py` does the same in a real browser and needs Playwright. They all [run on GitHub](https://github.com/x4b4/x4b4.github.io/actions/workflows/relay-tests.yml) when I change something.
 
 Relay gets all 52 practice tickets right, but I wrote those tickets myself. That shows my changes didn't break anything. It doesn't show how it would do on real ones.
 
