@@ -7,7 +7,7 @@ I wanted to explore how AI could help with everyday IT tickets, so I used AI to 
 ## How to use it
 
 1. **Pick a ticket.** There are 20 practice tickets, or you can write your own in normal words, like "my laptop won't turn on".
-2. **Follow the steps.** Each one tells you how to do it on Windows or Mac and what the result means. Completed steps fold away; choose **Show details** to read them again.
+2. **Follow the steps.** Each one tells you how to do it on Windows or Mac and what the result means. Completed steps fold away. Choose **Next step** to resume a partly finished plan, or **Show details** to read a completed step again.
 3. **Say what happened.** If a step fixes it, press **This fixed it** and Relay writes the closing reply. If you run out of steps, it writes a handoff note with everything you tried, so the next person doesn't have to start over.
 
 Relay only gives advice. It doesn't change anything on a computer or send anything, and you have to approve a reply before you can copy it.

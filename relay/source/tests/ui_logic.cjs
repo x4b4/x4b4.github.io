@@ -14,7 +14,7 @@ class Element {
  addEventListener(k,fn){(this.events[k]??=[]).push(fn);}
  async fire(k){if(k==='click'&&this.disabled)return;for(const fn of this.events[k]??[])await fn({target:this});}
  click(){return this.fire('click');}
- focus(){}
+ focus(){this.focused=true;}
  select(){}
  showModal(){this.open=true;}
  close(){this.open=false;}
@@ -86,15 +86,24 @@ async function run(){
  const nextDetails = document.getElementById('step-instructions-2');
  const toggle = descendants(e.result).find(n=>n.attrs['aria-controls']==='step-instructions-1');
  assert.equal(details.hidden,false);assert.equal(toggle.hidden,true);
+ const nextStep=document.getElementById('nextStep');assert.equal(nextStep.hidden,true);
  step.checked=true;await step.fire('change');
  assert.equal(document.getElementById('stepProgress').textContent,'1 of 4 done');
  assert.equal(find(e.result,'button','Save as JSON').disabled,true);
  assert.equal(details.hidden,true);assert.equal(toggle.hidden,false);assert.equal(toggle.attrs['aria-expanded'],'false');
  assert.equal(nextDetails.hidden,false,'unchecked steps must stay visible');
+ assert.equal(nextStep.hidden,false);
+ assert.ok(e.tickets.textContent.includes('To review · 1/4'));
+ assert.ok(nextStep.attrs['aria-label'].includes('step 2'));
+ await nextStep.click();
+ const secondStep=descendants(e.result).find(n=>n.attrs['aria-label']==='Step 2 done');
+ assert.equal(secondStep.focused,true);assert.equal(secondStep.checked,false);
+ assert.equal(document.getElementById('stepProgress').textContent,'1 of 4 done');
+ assert.equal(find(e.result,'button','Save as JSON').disabled,true);
  await toggle.click();assert.equal(details.hidden,false);assert.equal(toggle.attrs['aria-expanded'],'true');
  assert.equal(document.getElementById('stepProgress').textContent,'1 of 4 done');
  await toggle.click();assert.equal(details.hidden,true);
- step.checked=false;await step.fire('change');assert.equal(details.hidden,false);assert.equal(toggle.hidden,true);
+ step.checked=false;await step.fire('change');assert.equal(details.hidden,false);assert.equal(toggle.hidden,true);assert.equal(nextStep.hidden,true);
  step.checked=true;await step.fire('change');assert.equal(details.hidden,true);
  const notes=document.getElementById('analystNotes');notes.value='Fictional note';await notes.fire('input');
  const checkAgain=document.getElementById('reviewCheck');checkAgain.checked=true;await checkAgain.fire('change');
@@ -117,6 +126,8 @@ async function run(){
  await e.tickets.children.find(n=>n.textContent.includes('HD-2401')).click();
  assert.equal(document.getElementById('draft').value,'Edited');
  assert.equal(document.getElementById('analystNotes').value,'Fictional note');
+ assert.equal(document.getElementById('nextStep').hidden,false);
+ assert.ok(document.getElementById('nextStep').attrs['aria-label'].includes('step 2'));
  assert.equal(find(e.result,'button','Copy reply').disabled,true);
  const second=e.tickets.children.find(n=>n.textContent.includes('HD-2402'));
  await second.click();await e.analyze.click();
@@ -169,6 +180,7 @@ async function run(){
  await label('Step 2 fixed it').click();
  assert.equal(document.getElementById('stepProgress').textContent,'1 of 4 done');
  assert.ok(document.getElementById('outcome').textContent.includes('you fixed it'));
+ assert.equal(document.getElementById('nextStep').hidden,true);
  assert.ok(document.getElementById('handoffText').value.includes('(this fixed it)'));
  await find(e.result,'button','Write the closing reply').click();
  assert.ok(document.getElementById('draft').value.includes('clearing the error on the printer'));
@@ -176,8 +188,11 @@ async function run(){
  assert.equal(label('Step 1 fixed it'),undefined,'asking a question cannot be the fix');
  // Undo it, then run out of steps: Relay says to hand it off and the note lists what was tried.
  await label('Step 2 fixed it').click();
+ assert.equal(document.getElementById('nextStep').hidden,false);
+ assert.ok(document.getElementById('nextStep').attrs['aria-label'].includes('step 1'),'earliest unfinished step is always next');
  for(let i=1;i<=4;i++){const b=label('Step '+i+' done');b.checked=true;await b.fire('change');}
  assert.ok(document.getElementById('outcome').textContent.includes('time to hand it off'));
+ assert.equal(document.getElementById('nextStep').hidden,true);
  assert.equal(document.getElementById('handoff').open,true);
  const note=document.getElementById('handoffText').value;
  assert.ok(note.includes('Printer paper jam')&&note.includes('- Print a test page')&&!note.includes('Not done yet'));

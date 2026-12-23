@@ -40,7 +40,10 @@ function queue(resetScroll = false) {
     dot.setAttribute('aria-hidden', 'true');
     const copy = el('span', 'ticket-copy');
     const top = el('small');
-    const status = c.reviewed ? 'Reviewed' : c.busy ? 'Analyzing' : needsReview(c) ? 'To review' : t.age;
+    let status = c.reviewed ? 'Reviewed' : c.busy ? 'Analyzing' : needsReview(c) ? 'To review' : t.age;
+    if (needsReview(c) && c.checkedSteps.size) {
+      status += c.solvedBy ? ' · Fixed' : ' · ' + c.checkedSteps.size + '/' + c.analysis.steps.length;
+    }
     add(top, el('span', 'ticket-ref', t.id), el('span', '', status));
     add(copy, top, el('strong', '', c.title.trim() || 'Untitled ticket'), el('small', '', t.team + (c.urgency === 'urgent' ? ' · Urgent' : '')));
     add(button, dot, copy);
@@ -382,8 +385,19 @@ function showResult(c) {
     add(block,title,question,button);root.append(block);
   }
   const progress=el('span','check-progress',c.checkedSteps.size+' of '+data.steps.length+' done');progress.id='stepProgress';
-  add(root,add(el('div','steps-head'),el('h3','',data.decision==='escalate'?'Do this while you hand it off':'Do these in order'),progress),el('p','tiny',data.decision==='triage'?'Check off each step as you go. If one fixes it, say so and you can stop there.':'Check off each step as you go.'));
   const steps = el('ol', 'steps'), rows = [];
+  const nextStep = el('button', 'btn subtle next-step', 'Next step');
+  nextStep.id = 'nextStep'; nextStep.type = 'button'; nextStep.hidden = true;
+  const unfinished = () => rows.find(r => !c.checkedSteps.has(r.step.id));
+  nextStep.addEventListener('click', () => {
+    if (!active(c) || c.analysis !== data || c.solvedBy) return;
+    const next = unfinished();
+    if (!next) return;
+    next.checkbox.focus({preventScroll:true});
+    next.li.scrollIntoView({block:'center'});
+  });
+  const stepActions = add(el('div','step-actions'), progress, nextStep);
+  add(root,add(el('div','steps-head'),el('h3','',data.decision==='escalate'?'Do this while you hand it off':'Do these in order'),stepActions),el('p','tiny',data.decision==='triage'?'Check off each step as you go. If one fixes it, say so and you can stop there.':'Check off each step as you go.'));
   const syncDetails = r => {
     const done = c.checkedSteps.has(r.step.id), expanded = !done || r.expanded;
     r.instructions.hidden = !expanded;
@@ -394,6 +408,9 @@ function showResult(c) {
   };
   const sync = () => {
     progress.textContent = c.checkedSteps.size + ' of ' + data.steps.length + ' done';
+    const next = unfinished();
+    nextStep.hidden = !c.checkedSteps.size || !!c.solvedBy || !next;
+    if (next) nextStep.setAttribute('aria-label', 'Next step: step ' + (next.index + 1) + ', ' + next.step.title);
     for (const r of rows) {
       const done = c.checkedSteps.has(r.step.id), fix = c.solvedBy === r.step.id;
       r.checkbox.checked = done; r.li.className = fix ? 'fix' : done ? 'done' : '';
