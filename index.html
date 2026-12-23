@@ -253,6 +253,7 @@
   /* An invisible fixed overlay should not be sampled for browser-chrome tint. */
   .sheet[aria-hidden="true"] { visibility: hidden; }
   .sheet.open, .sheet.closing { pointer-events: auto; }
+  .sheet.closing .box { pointer-events: none; }
   .scrim { position: absolute; inset: 0; background: rgba(8,4,30,.55); opacity: 0; transition: opacity .35s; }
   .sheet.open .scrim { opacity: 1; }
   .box { position: relative; width: min(620px, 100%); max-height: 88vh; overflow: auto; border-radius: 30px; padding: 12px; opacity: 0; overscroll-behavior: contain; scrollbar-width: none;
@@ -1071,6 +1072,9 @@
     // Some browsers suspend animation callbacks in background tabs.
     timer = setTimeout(finish, 450);
   }
+  sheet.addEventListener('click', e => {
+    if (active?.closing) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
   sheet.querySelector('.close').onclick = close;
   sheet.querySelector('.scrim').onclick = close;
   addEventListener('keydown', e => { if (e.key === 'Escape' && !lb.open) close(); });

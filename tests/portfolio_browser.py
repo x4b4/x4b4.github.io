@@ -288,6 +288,7 @@ def exercise_mobile_taps(browser, iphone, base):
     page.touchscreen.tap(x, y)
     page.wait_for_function("document.querySelector('#sheet').getAttribute('aria-hidden') === 'true'")
     all_present()
+    assert not page.locator("#lb").evaluate("el => el.open")
     clear_target("card-stride")
     tap("card-stride")
     close()
