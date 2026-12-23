@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: tidier project cards
+
+- Project cards on wide screens no longer have big empty gaps. The Deck Lab card mentions saved decks, and test counts are current.
+
 ## December 23, 2026: save several decks
 
 - **Save** keeps a deck under a name in your browser. **My decks** opens or deletes them, and shows whether each still passes its format checks.
