@@ -464,9 +464,23 @@ def check_banlists(page, url, mobile=False):
         page.goto(url + "#type/TCG/" + quote(candidate[3], safe=""))
         page.locator(".sample-deck").wait_for()
         quantities = {}
-        for row in page.locator(".sample-deck .ygo-item").all():
-            cid = int(row.get_attribute("data-card"))
-            quantities[cid] = quantities.get(cid, 0) + int(row.locator(".ygo-qty").inner_text().rstrip("x"))
+        # Only the Main and Extra sections make the sample deck. Historical
+        # alternatives and Side Deck picks are separate candidate cards, not
+        # additions to its copy counts (the same card can appear in both).
+        for section in page.locator(".sample-deck .sample-section").all():
+            label = section.locator(".sample-label").inner_text()
+            actual = label.startswith(("Main Deck", "Extra Deck"))
+            if not actual:
+                assert label in ("Also played", "Side Deck picks")
+            for row in section.locator(".ygo-item").all():
+                cid = int(row.get_attribute("data-card"))
+                qty = int(row.locator(".ygo-qty").inner_text().rstrip("x"))
+                if actual:
+                    quantities[cid] = quantities.get(cid, 0) + qty
+                else:
+                    raw = CARD_BY_ID.get(cid, [None]*12)[9]
+                    assert qty > 0 and FORMAT_VALUES["TCG"].get(cid, raw if raw is not None else 3) > 0
+        assert quantities, "the sample deck has cards"
         for cid, qty in quantities.items():
             raw = CARD_BY_ID.get(cid, [None]*12)[9]
             assert qty <= FORMAT_VALUES["TCG"].get(cid, raw if raw is not None else 3)
@@ -1241,6 +1255,10 @@ def check_share(page, url, mobile=False):
     assert not box.is_visible() and page.locator(".deck-section").count() >= 1
     fits(page, "shared deck")
     assert page.evaluate("localStorage.getItem('decklab-deck')") == mine
+    meta = page.evaluate("localStorage.getItem('decklab-draft-meta')")
+    page.locator('.verdicts [data-fmt="Genesys"]').click()
+    assert page.evaluate("localStorage.getItem('decklab-draft-meta')") == meta
+    page.locator('.verdicts [data-fmt="OCG"]').click()
     page.once("dialog", lambda d: d.dismiss())
     page.get_by_role("button", name="Edit a copy").click()
     assert page.evaluate("localStorage.getItem('decklab-deck')") == mine
@@ -1333,6 +1351,77 @@ def check_my_decks(page, url, mobile=False):
     print(f"Verified saved decks ({'phone' if mobile else 'desktop'})")
 
 
+
+def check_draft_format(page, url, mobile=False):
+    # A draft's chosen format and its saved name must survive a fresh tab.
+    page.goto(url + "#check")
+    box = page.get_by_label("Your deck")
+    text = "3 Ash Blossom & Joyous Spring"
+    box.fill(text)
+    page.locator('.verdicts [data-fmt="TCG"]').click()
+    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_label("Deck name").fill("Format test")
+    page.get_by_role("button", name="Save deck").click()
+    page.locator('.verdicts [data-fmt="Genesys"]').click()
+    other = page.context.new_page()
+    errors = []
+    other.on("pageerror", lambda e: errors.append(str(e)))
+    other.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    try:
+        other.goto(url + "#check")
+        other_box = other.get_by_label("Your deck")
+        other_box.wait_for()
+        assert other_box.input_value() == text
+        assert other.locator('.verdicts [data-fmt="Genesys"]').get_attribute("aria-pressed") == "true"
+        other.get_by_role("button", name="Save", exact=True).click()
+        assert other.get_by_label("Deck name").input_value() == "Format test"
+        other.get_by_role("button", name="Save", exact=True).click()
+        # The same text in a different format is not a saved draft.
+        if not other.locator("#my-decks").evaluate("(details) => details.open"):
+            other.locator("#my-decks summary").click()
+        other.once("dialog", lambda d: d.dismiss())
+        other.locator("#my-decks .tile").first.click()
+        assert other.locator('.verdicts [data-fmt="Genesys"]').get_attribute("aria-pressed") == "true"
+        other.once("dialog", lambda d: d.accept())
+        other.locator("#my-decks .tile").first.click()
+        assert other.locator('.verdicts [data-fmt="TCG"]').get_attribute("aria-pressed") == "true"
+        other.get_by_role("button", name="Undo", exact=True).click()
+        assert other.locator('.verdicts [data-fmt="Genesys"]').get_attribute("aria-pressed") == "true"
+        fits(other, "draft format")
+        assert not errors, errors
+    finally:
+        other.close()
+    # Edit a copy of a typical deck from a deck type (the new entry point).
+    # Dismissing the guard leaves the chosen draft format exactly as it was.
+    typical = next(d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == "TCG"
+                   and 40 <= sum(d[8][1::2]) <= 60 and d[3] != "Unknown")
+    page.goto(url + "#type/TCG/" + quote(typical[3], safe=""))
+    copy = page.get_by_role("button", name="Edit a copy")
+    copy.wait_for()
+    meta = page.evaluate("localStorage.getItem('decklab-draft-meta')")
+    page.once("dialog", lambda d: d.dismiss())
+    copy.click()
+    assert page.evaluate("localStorage.getItem('decklab-draft-meta')") == meta
+    page.once("dialog", lambda d: d.accept())
+    copy.click()
+    page.get_by_role("button", name="Done editing").click()
+    assert page.locator('.verdicts [data-fmt="TCG"]').get_attribute("aria-pressed") == "true"
+    assert box.input_value() != text
+    page.get_by_role("button", name="Undo", exact=True).click()
+    assert box.input_value() == text
+    assert page.locator('.verdicts [data-fmt="Genesys"]').get_attribute("aria-pressed") == "true"
+    # A legacy tab changing only the text must not inherit mismatched metadata.
+    page.evaluate("localStorage.setItem('decklab-deck', '1 Ash Blossom & Joyous Spring')")
+    legacy = page.context.new_page()
+    try:
+        legacy.goto(url + "#check")
+        assert legacy.get_by_label("Your deck").input_value() == "1 Ash Blossom & Joyous Spring"
+        assert legacy.locator('.verdicts [data-fmt="TCG"]').get_attribute("aria-pressed") == "true"
+    finally:
+        legacy.close()
+    print(f"Verified draft format and saved name ({'phone' if mobile else 'desktop'})")
+
+
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -1375,6 +1464,7 @@ def main():
                 check_card_to_deck(page, url, mobile)
                 check_share(page, url, mobile)
                 check_my_decks(page, url, mobile)
+                check_draft_format(page, url, mobile)
                 context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
             stale.route("**/*", offline_assets)
