@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: project bubbles stay inside the edges
+
+- Project bubbles can no longer be pushed past a wall by another bubble. Their motion and bottom labels stay intact.
+
 ## December 23, 2026: add cards from card details
 
 - Add a card directly to its Main or Extra Deck, or Side Deck. The copy count updates in place and the deck builder can undo additions. Existing unrecognized deck text is never overwritten.
