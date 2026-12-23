@@ -24,16 +24,21 @@ function createBrowserEngine(config) {
   const df = new Map();
   for (const ts of docTerms) for (const term of ts) df.set(term, (df.get(term) || 0) + 1);
   const docTags = docs.map(d => new Set(terms(d.tags.join(' '))));
+  const everyday = Object.fromEntries(Object.entries(config.everyday).map(([id, list]) => [id, list.map(p => new RegExp('\\b(?:' + p + ')\\b'))]));
+  const plainWords = text => (text.toLowerCase().replace(/['\u2019]/g, '').match(/[a-z0-9]+/g) || []).join(' ');
+  const said = (id, plain) => everyday[id].map(p => plain.match(p)).filter(Boolean).map(m => m[0].trim());
   function retrieve(text, limit = 3) {
     const normalized = terms(text).join(' ');
     const query = new Set(terms(text));
+    const plain = plainWords(text);
     const found = docs.map((doc, i) => {
       const overlaps = [...query].filter(t => docTerms[i].has(t)).sort();
       const phrases = doc.tags.filter(t => terms(t).length > 1 && (' ' + normalized + ' ').includes(' ' + terms(t).join(' ') + ' '));
-      const total = overlaps.reduce((acc, t) => acc + (1 + Math.log((docs.length + 1) / (df.get(t) + 1))) * (docTags[i].has(t) ? 2 : .5), 0) + 4 * phrases.length;
-      return { doc, score: Math.round(total * 100) / 100, matches: [...new Set([...phrases, ...overlaps])].sort() };
+      const heard = said(doc.id, plain);
+      const total = overlaps.reduce((acc, t) => acc + (1 + Math.log((docs.length + 1) / (df.get(t) + 1))) * (docTags[i].has(t) ? 2 : .5), 0) + 4 * phrases.length + 7 * Math.min(2, heard.length);
+      return { doc, score: Math.round(total * 100) / 100, matches: [...new Set([...phrases, ...overlaps, ...heard])].sort() };
     }).sort((a, b) => b.score - a.score || (a.doc.id < b.doc.id ? -1 : a.doc.id > b.doc.id ? 1 : 0));
-    if (!found.length || found[0].score < 2.6) return [{ doc: byId['KB-112'], score: 0, matches: [] }];
+    if (found[0].score < (said('KB-112', plain).length ? 7 : 2.6)) return [{ doc: byId['KB-112'], score: 0, matches: [] }];
     return found.slice(0, limit).filter(r => r.score >= Math.max(2.6, found[0].score * .28));
   }
   function replyFor(id, decision, security, hazard) {
@@ -67,6 +72,7 @@ function createBrowserEngine(config) {
       if (guide === 'KB-105') { security = true; flags.push('Possible security incident'); }
       if (guide === 'KB-111') { widespread = true; flags.push('Possible widespread service outage'); }
     }
+    if (picked === 'words' && hits[0].doc.id === 'KB-105' && said('KB-105', plainWords(safe)).length) { security = true; flags.push('Possible security incident'); }
     let primary = hits[0].doc;
     if (security && picked === 'safety') {
       const id = /mfa|authenticator|push notif|login approval|verification code|sign-in prompt/i.test(safe) && !/phish|attachment|invoice/i.test(safe) ? 'KB-103' : 'KB-105';

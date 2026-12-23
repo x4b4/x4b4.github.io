@@ -4,6 +4,14 @@
 
 - Project bubbles can no longer be pushed past a wall by another bubble. Their motion and bottom labels stay intact.
 
+## December 23, 2026: share a deck
+
+- **Copy link** puts your whole deck in a link. Opening it shows the deck, its format checks and an opening hand. Your own deck stays as it was unless you choose **Edit a copy**.
+
+## December 23, 2026: suggested cards
+
+- While you edit a deck of three or more different cards, Deck Lab shows what similar tournament decks play that yours doesn't. Cards the format forbids are left out.
+
 ## December 23, 2026: add cards from card details
 
 - Add a card directly to its Main or Extra Deck, or Side Deck. The copy count updates in place and the deck builder can undo additions. Existing unrecognized deck text is never overwritten.

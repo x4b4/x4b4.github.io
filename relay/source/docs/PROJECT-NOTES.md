@@ -18,6 +18,10 @@ Relay uses a small synthetic knowledge corpus, deterministic lexical retrieval, 
 | 4: Product demo | Static precomputed sample-only preview was not representative of a working app. | Implemented a dependency-free browser planner with shared safety configuration; free-form fictional tickets and real browser evaluation. 56 complete-output cross-runtime parity cases and UI harness passed. |
 | 5: Quality | Long reference lists, review friction, mobile navigation, and status race conditions could reduce trust. | Search runbooks, filter/rerun benchmark, mobile focus and keyboard shortcut, prevent blank reviewed replies and stale models, validate asynchronous isolation, document tradeoffs. Full regression suite passed. |
 
+## Better word matching
+
+The website has no AI, so it missed half of the tickets written in everyday words. Now each guide also has a list of the ways people describe the problem, like "takes ages" or "nothing comes out". A scam described in everyday words also raises the security alarm.
+
 ## Version 1.6: the AI picks the guide
 
 Before this, the local model could only highlight steps after word matching had already picked a guide. If the words were wrong, the AI couldn't help. Now it reads the ticket and picks one guide from the list, or says none of them fit.

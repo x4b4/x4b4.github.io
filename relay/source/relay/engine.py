@@ -10,8 +10,11 @@ TICKETS = json.loads((DATA / "tickets.json").read_text(encoding="utf-8"))
 GUIDES = json.loads((DATA / "guides.json").read_text(encoding="utf-8"))
 for _doc in KB: _doc["guide"] = GUIDES[_doc["id"]]
 BY_ID = {d["id"]: d for d in KB}
+# How people describe a problem when they don't know its name. Written for text without apostrophes or punctuation.
+EVERYDAY = json.loads((DATA / "everyday.json").read_text(encoding="utf-8"))
+SAID = {k: [re.compile(r"\b(?:"+p+r")\b") for p in v] for k,v in EVERYDAY.items()}
 QUESTIONS = json.loads((DATA / "questions.json").read_text(encoding="utf-8"))
-STOP = set("i my me we our the a an and is are it on to of for with in but can cannot has have this that today at not working won don doesn didn isn get getting really will keeps very just by itself other some something so when work works doing".split())
+STOP = set("i my me we our the a an and is are it on to of for with in but can cannot has have this that today at not working won don doesn didn isn get getting really will keeps very just by itself other some something so when work works doing nothing all".split())
 RISK = re.compile(r"phish|ransomware|ransom note|malware|fake login|credential theft|account takeover|suspicious (?:email|link|attachment|login|sign-in|authentication)|(?:unexpected|unsolicited) (?:mfa|authentication|approval|push|login|sign-in|verification)|(?:mfa|authentication|push|login|sign-in|verification).{0,80}(?:didn't initiate|did not initiate|not initiate|didn't request|did not request|not request|unsolicited)|credentials? (?:entered|stolen)|compromis|(?:hacked|stolen) account|account (?:was |is |been )?(?:hacked|stolen)", re.I)
 OUTAGE = re.compile(r"(?:everyone|all users|all staff|all employees|multiple users|several users|whole department|entire department|entire office|whole office).{0,80}(?:unavailable|down|cannot|can't|unable|not working|blocked)|(?:outage|production.{0,25}blocked|service unavailable)", re.I)
 # A damaged battery or liquid is a safety problem before it is a repair problem.
@@ -35,9 +38,16 @@ def redact(text: str) -> tuple[str,int]:
 def terms(text: str) -> list[str]:
     return [w for w in re.findall(r"[a-z0-9]+",text.lower()) if w not in STOP and len(w)>1]
 
+def plain_words(text: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+",re.sub(r"['\u2019]","",text.lower())))
+
+def said(doc_id: str, plain: str) -> list[str]:
+    return [m.group().strip() for m in (p.search(plain) for p in SAID[doc_id]) if m]
+
 def retrieve(text: str, limit: int=3) -> list[dict]:
     normalized=" ".join(terms(text))
     query=set(terms(text))
+    plain=plain_words(text)
     docs = [d for d in KB if d["id"]!="KB-112"]
     doc_terms = [set(terms(d["title"]+" "+d["summary"]+" "+" ".join(d["tags"]))) for d in docs]
     df=Counter(t for ts in doc_terms for t in ts)
@@ -47,9 +57,12 @@ def retrieve(text: str, limit: int=3) -> list[dict]:
         phrase_hits=[tag for tag in d["tags"] if len(terms(tag))>1 and (" "+" ".join(terms(tag))+" ") in (" "+normalized+" ")]
         tag_terms=set(terms(" ".join(d["tags"])))
         score=sum((1.0+math.log((len(docs)+1)/(df[t]+1)))*(2 if t in tag_terms else 0.5) for t in overlaps)+4*len(phrase_hits)
-        ranked.append({"doc":d,"score":round(score,2),"matches":sorted(set(phrase_hits+overlaps))})
+        heard=said(d["id"],plain)
+        score+=7*min(2,len(heard))
+        ranked.append({"doc":d,"score":round(score,2),"matches":sorted(set(phrase_hits+overlaps+heard))})
     ranked.sort(key=lambda v:(-v["score"],v["doc"]["id"]))
-    if not ranked or ranked[0]["score"] < 2.6: return [{"doc":BY_ID["KB-112"],"score":0.0,"matches":[]}]
+    # "Call me back" or "the chair is broken" names no IT problem, unless something else in the ticket clearly does.
+    if ranked[0]["score"] < (7 if said("KB-112",plain) else 2.6): return [{"doc":BY_ID["KB-112"],"score":0.0,"matches":[]}]
     return [r for r in ranked[:limit] if r["score"]>=max(2.6,ranked[0]["score"]*0.28)]
 
 def referenced_step(doc: dict, pair: list[str]) -> dict:
@@ -137,6 +150,8 @@ def generate(text: str, *, urgency: str="normal", model=None, picker=None, guide
         # Choosing one of these two guides can raise the alarm. Nothing here can lower it.
         if choice=="KB-105": flags.append("Possible security incident")
         if choice=="KB-111": flags.append("Possible widespread service outage")
+    # A scam described in everyday words raises the same alarm as one that uses the usual terms.
+    if picked=="words" and hits[0]["doc"]["id"]=="KB-105" and said("KB-105",plain_words(safe)): flags.append("Possible security incident")
     primary=hits[0]["doc"]
     security="Possible security incident" in flags
     if security and picked=="safety":
