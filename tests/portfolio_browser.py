@@ -344,6 +344,67 @@ def exercise(browser, options, base):
     ctx.close()
 
 
+def exercise_gallery(browser, options, base):
+    """The current game screenshot can be selected and enlarged using only the keyboard."""
+    ctx = browser.new_context(**options)
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.goto(base + "/?debug", wait_until="domcontentloaded")
+    gallery = page.locator("#card-gh [data-gallery]")
+    control = gallery.locator(".shots")
+    control.scroll_into_view_if_needed()
+    # A native button has a keyboard action and announces the active image.
+    assert control.evaluate("el => el.tagName === 'BUTTON' && el.tabIndex === 0")
+    control.focus()
+    before = control.get_attribute("aria-label")
+    assert before.startswith("Enlarge ECHO.EXE: ")
+    page.wait_for_timeout(4250)
+    assert control.get_attribute("aria-label") == before, "gallery rotated while focused"
+    # The selected dot and image label remain synchronized.
+    dot = gallery.locator(".dots button").nth(2)
+    dot.focus()
+    page.keyboard.press("Enter")
+    assert dot.get_attribute("aria-pressed") == "true"
+    assert gallery.locator(".dots button[aria-pressed=true]").count() == 1
+    assert control.get_attribute("aria-label") == "Enlarge ECHO.EXE: ROOT boss"
+    if options.get("has_touch"):
+        gallery.locator(".dots button").nth(0).tap()
+        assert control.get_attribute("aria-label") == "Enlarge ECHO.EXE: Sentinel boss"
+    control.focus()
+    image = gallery.locator(".shots img.on").get_attribute("src")
+    page.keyboard.press("Space")
+    assert page.locator("#lb").evaluate("d => d.open")
+    assert page.locator("#lb img").get_attribute("src").endswith(image)
+    page.keyboard.press("Escape")
+    assert not page.locator("#lb").evaluate("d => d.open")
+    assert control.evaluate("el => el === document.activeElement")
+    closed_overlays(page)
+
+    # The same native control works inside the project details sheet, where
+    # Tab and Escape are also handled by the enclosing project dialog.
+    bubble = page.get_by_role("button", name="Open ECHO.EXE")
+    bubble.focus()
+    bubble.press("Enter")
+    page.wait_for_selector(".sheet.open .inner [data-gallery]")
+    page.wait_for_function("getComputedStyle(document.querySelector('.sheet .inner')).opacity === '1'")
+    detail = page.locator("#sheet [data-gallery] .shots")
+    page.locator("#sheet .close").focus()
+    page.keyboard.press("Tab")
+    assert detail.evaluate("el => el === document.activeElement")
+    page.keyboard.press("Enter")
+    assert page.locator("#lb").evaluate("d => d.open")
+    page.keyboard.press("Escape")
+    assert page.locator("#sheet").get_attribute("aria-hidden") == "false"
+    assert detail.evaluate("el => el === document.activeElement")
+    page.keyboard.press("Escape")
+    page.wait_for_function("document.querySelector('#sheet').getAttribute('aria-hidden') === 'true'")
+    assert bubble.evaluate("el => el === document.activeElement")
+    closed_overlays(page)
+    assert not errors, errors
+    ctx.close()
+
+
 def exercise_mobile_taps(browser, iphone, base):
     """Real touch activation cannot navigate through a sheet or lose named bubbles."""
     ctx = browser.new_context(**iphone)
@@ -495,6 +556,8 @@ def main(engine):
             # WebKit uses the iPhone profile; desktop Chromium/WebKit cover
             # non-touch interaction and reduced-motion legacy state.
             exercise(browser, p.devices["iPhone 13"], base)
+            exercise_gallery(browser, {"viewport": {"width": 1440, "height": 900}}, base)
+            exercise_gallery(browser, {**p.devices["iPhone 13"], "reduced_motion": "reduce"}, base)
             clear_introduction(browser, base)
             project_collision_at_walls(browser, base)
             exercise_iphone_sizes(browser, p.devices["iPhone 13"], base)

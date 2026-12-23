@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: keyboard-friendly ECHO.EXE gallery
+
+- Screenshots can be enlarged with the keyboard, the selected image is announced, and rotation waits while the gallery has focus.
+
 ## December 23, 2026: newer Stride and Signal
 
 - The Stride demo has the right-click task menu. The Signal card shows an attacker's path.
