@@ -189,6 +189,9 @@ def exercise(browser, options, base):
     }""")
     assert label_hit["room"] >= label_hit["label"] + 2 and label_hit["bounced"], label_hit
     assert page.locator(".stride-logo").evaluate("el => el.tagName.toLowerCase()") == "svg"
+    assert page.locator(".stride-logo path").evaluate_all("paths => paths.map(p => p.getAttribute('stroke'))") == ["#f8fafc", "#0794f6"]
+    stride_mark = page.locator(".stride-logo").evaluate("el => { const b = el.getBBox(); return [b.x,b.y,b.x+b.width,b.y+b.height]; }")
+    assert min(stride_mark[:2]) >= 10 and max(stride_mark[2:]) <= 110, stride_mark
     assert page.locator(".relay-logo").count() == 1
     assert page.locator(".relay-logo path").evaluate_all("paths => paths.map(p => p.getAttribute('fill'))") == ["#f8fafc", "#39ecc3"]
     relay_mark = page.locator(".relay-logo").evaluate("el => { const b = el.getBBox(); return [b.x,b.y,b.x+b.width,b.y+b.height]; }")

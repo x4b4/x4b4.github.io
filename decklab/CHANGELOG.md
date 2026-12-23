@@ -1,8 +1,9 @@
 # Deck Lab and portfolio changes
 
-## December 23, 2026: Relay R5 mark
+## December 23, 2026: Relay R5 and Stride S13 marks
 
 - Replaced Relay's letter mark with the chosen R5 icon: two interlocking white and mint speech bubbles, rendered as a crisp SVG inside its existing project bubble.
+- Replaced Stride's letter mark with the selected S13 icon: two white checklist lines and a bright-blue check, inside its existing project bubble.
 
 ## December 23, 2026: Stride workflow features
 
