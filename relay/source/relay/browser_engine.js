@@ -8,6 +8,8 @@ function createBrowserEngine(config) {
   const kb = config.knowledge;
   const byId = Object.fromEntries(kb.map(d => [d.id, d]));
   const regex = rule => new RegExp(rule.pattern, rule.flags);
+  const authChallenge = config.auth_challenge.map(regex), authRepeat = config.auth_repeat.map(regex);
+  const authReceived = regex(config.auth_received), authNotReceived = regex(config.auth_not_received);
   const risk = regex(config.risk), outage = regex(config.outage), injection = regex(config.injection), hazardous = regex(config.hazard);
   function terms(text) {
     return (text.toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => w.length > 1 && !stop.has(w));
@@ -48,8 +50,9 @@ function createBrowserEngine(config) {
     if (decision === 'escalate' && !['KB-105', 'KB-103', 'KB-111'].includes(id)) return config.special_replies.urgent;
     return config.replies[id];
   }
-  function questionFor(id,text) {
+  function questionFor(id,text,promptClarify = false) {
     const normalized=' '+terms(text).join(' ')+' ';
+    if (promptClarify) { const q = config.questions[id].find(q => q.id === 'KB-103:q1'); return {id:q.id,text:q.text,source:id,selection:'runbook'}; }
     const ranked=config.questions[id].map((q,i)=>({q,i,covered:q.signals.reduce((count,s)=>count+(terms(s).length&&normalized.includes(' '+terms(s).join(' ')+' ')?1:0),0)})).sort((a,b)=>a.covered-b.covered||a.i-b.i);
     return {id:ranked[0].q.id,text:ranked[0].q.text,source:id,selection:'runbook'};
   }
@@ -60,7 +63,10 @@ function createBrowserEngine(config) {
     if (guide !== null && (!Object.hasOwn(byId, guide) || guide === 'KB-112')) throw Error('Choose a guide from the list.');
     const [safe, redactions] = redact(text.trim());
     const flags = [];
-    let security = risk.test(safe), widespread = outage.test(safe), injected = injection.test(safe), hazard = hazardous.test(safe);
+    const plain = plainWords(safe);
+    const received = authReceived.test(plain.replace(authNotReceived, ""));
+    const unexpectedAuth = received && authChallenge.every(rule => rule.test(plain));
+    let security = risk.test(safe) || unexpectedAuth, widespread = outage.test(safe), injected = injection.test(safe), hazard = hazardous.test(safe);
     if (security) flags.push('Possible security incident');
     if (widespread) flags.push('Possible widespread service outage');
     if (hazard) flags.push('Possible safety hazard');
@@ -72,10 +78,14 @@ function createBrowserEngine(config) {
       if (guide === 'KB-105') { security = true; flags.push('Possible security incident'); }
       if (guide === 'KB-111') { widespread = true; flags.push('Possible widespread service outage'); }
     }
-    if (picked === 'words' && hits[0].doc.id === 'KB-105' && said('KB-105', plainWords(safe)).length) { security = true; flags.push('Possible security incident'); }
+    if (picked === 'words' && hits[0].doc.id === 'KB-105' && said('KB-105', plain).length) { security = true; flags.push('Possible security incident'); }
+    const promptClarify = picked === 'words' && !flags.length && received && authRepeat.every(rule => rule.test(plain));
+    if (promptClarify && hits[0].doc.id !== 'KB-103') {
+      hits = [{ doc: byId['KB-103'], score: null, matches: ['repeated sign-in approvals'] }, ...hits.filter(h => !['KB-103', 'KB-112'].includes(h.doc.id)).slice(0, 2)];
+    }
     let primary = hits[0].doc;
     if (security && picked === 'safety') {
-      const id = /mfa|authenticator|push notif|login approval|verification code|sign-in prompt/i.test(safe) && !/phish|attachment|invoice/i.test(safe) ? 'KB-103' : 'KB-105';
+      const id = (unexpectedAuth || /mfa|authenticator|push notif|login approval|verification code|sign-in prompt/i.test(safe)) && !/phish|attachment|invoice/i.test(safe) ? 'KB-103' : 'KB-105';
       if (primary.id !== id) {
         primary = byId[id];
         hits = [{ doc: primary, score: null, matches: ['security routing'] }, ...hits.filter(h => h.doc.id !== id).slice(0, 2)];
@@ -102,11 +112,12 @@ function createBrowserEngine(config) {
       : widespread ? 'It sounds like a lot of people are affected, so it should go to the team that handles outages.'
       : urgency === 'urgent' ? "You marked this urgent, so find out how much it's affecting and hand it off."
       : primary.id === 'KB-112' ? "The ticket doesn't say enough to pick a guide, so ask a few questions first."
+      : promptClarify ? "Repeated sign-in approvals need a check that you started them."
       : picked === 'you' ? "You picked this guide yourself."
       : "This guide matched the most words in the ticket. That makes it the best place to start, but it isn't a guarantee.";
     const related_note=decision==='triage'&&hits.length>1&&hits[0].score!==null&&hits[1].score!==null&&hits[1].score>=hits[0].score*.70?"Another guide was close too. If these steps don't fit, look at the other guides below.":null;
     const steps = primary.steps.map(pair => ({ id: primary.id + ':' + pair[0], text: pair[1], source: primary.id, title: primary.guide.steps[pair[0]].title, how: primary.guide.steps[pair[0]].how, means: primary.guide.steps[pair[0]].means, fixed: primary.guide.steps[pair[0]].fixed ?? null }));
-    return { ticket_text: safe, headline: primary.guide.summary, route, priority, decision, summary: primary.summary, reason, related_note, question:questionFor(primary.id,safe), steps, escalation: primary.escalate,
+    return { ticket_text: safe, headline: primary.guide.summary, route, priority, decision, summary: primary.summary, reason, related_note, question:questionFor(primary.id,safe,promptClarify), steps, escalation: primary.escalate,
       reply: replyFor(primary.id, decision, security, hazard), sources: hits.map(h => ({ id: h.doc.id, title: h.doc.title, area: h.doc.area, summary: h.doc.summary, score: h.score, matches: h.matches })),
       flags, redactions, mode: 'offline', picked_by: picked, warning: null, focus_ids: [], requires_review: true };
   }
