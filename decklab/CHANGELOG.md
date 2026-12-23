@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: daily public data refresh
+
+- Add a cloud-operator refresh for YGOPRODeck documented card catalog and verified format fields, and YGOrganization RSS previews. A generated additive overlay keeps every base card, text and deck artwork alias; unresolved fields and data are retained without invented values. Tournament export and market ranking remain separate. Source dates only advance when content changes.
+
 ## December 23, 2026: brighter restriction stickers
 
 - Forbidden, limited and semi-limited badges have more distinct red, amber and blue colors, with the same compact sticker dimensions. The forbidden slash is centered by geometry instead of font metrics; other badges and rankings are unchanged.
