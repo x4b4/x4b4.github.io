@@ -331,13 +331,13 @@ def check_banlists(page, url, mobile=False):
         assert abs(art["width"] / art["height"] - 421/614) < .03
         fits(page, f"{width}px compact lists")
     if mobile:
-        dense_layout(390, 4, 90)
-        dense_layout(430, 4, 100)
-        dense_layout(390, 4, 90)
+        dense_layout(390, 5, 72)
+        dense_layout(430, 5, 80)
+        dense_layout(390, 5, 72)
     else:
-        dense_layout(1440, 12, 115)
-        dense_layout(768, 8, 90)
-        dense_layout(1440, 12, 115)
+        dense_layout(1440, 14, 102)
+        dense_layout(768, 10, 75)
+        dense_layout(1440, 14, 102)
     for fmt in ("TCG", "OCG", "Genesys"):
         page.locator(f'[data-fmt="{fmt}"]').click()
         expected = FORMAT_VALUES[fmt]
@@ -346,10 +346,13 @@ def check_banlists(page, url, mobile=False):
             const names = items.map(a => a.querySelector('.ygo-name').textContent);
             return {
                 value: Number(group.dataset.limit),
-                sorted: names.every((name, i) => i === 0 ||
-                    ranks[items[i-1].dataset.card] < ranks[items[i].dataset.card] ||
-                    (ranks[items[i-1].dataset.card] === ranks[items[i].dataset.card] &&
-                     names[i-1].localeCompare(name,'en',{sensitivity:'base'}) <= 0)),
+                kinds: [...group.querySelectorAll('.banlist-type')].map(s => Number(s.dataset.kind)),
+                sorted: [...group.querySelectorAll('.banlist-type')].every(s => {
+                    const typeItems = [...s.querySelectorAll('.ygo-item')];
+                    return typeItems.every((a,i) => ranks[a.dataset.card] === Number(s.dataset.kind) &&
+                        a.title === a.querySelector('.ygo-name').textContent &&
+                        (i === 0 || typeItems[i-1].title.localeCompare(a.title,'en',{sensitivity:'base'}) <= 0));
+                }),
                 rows: items.map(a => {
                     const badge = a.querySelector('.ban-badge');
                     const img = a.querySelector('img');
@@ -359,10 +362,36 @@ def check_banlists(page, url, mobile=False):
                 })
             };
         })""", ranks)
-        assert [g["value"] for g in groups] == sorted(set(expected.values()), reverse=fmt == "Genesys")
+        order = sorted(set(expected.values()), reverse=True) if fmt == "Genesys" else [v for v in (1, 2, 0) if v in expected.values()]
+        assert [g["value"] for g in groups] == order
+        assert page.locator(".list-about").count() == 1 and not page.locator(".list-about").evaluate("d => d.open")
+        if fmt == "Genesys":
+            select = page.locator(".list-point-picker")
+            select.select_option(f"list-group-{order[-1]}")
+            assert page.locator(f"#list-group-{order[-1]}").evaluate("h => h === document.activeElement")
+        else:
+            assert page.locator(".list-limit-jumps button").all_inner_texts() == ["Limited", "Semi-Limited", "Forbidden"]
+            btn = page.locator('[data-list-jump="list-group-0"]')
+            if mobile:
+                btn.tap()
+            else:
+                btn.focus()
+                page.keyboard.press("Enter")
+            heading = page.locator("#list-group-0")
+            assert heading.evaluate("h => h === document.activeElement")
+            assert heading.bounding_box()["y"] >= page.locator(".topbar").bounding_box()["y"] + page.locator(".topbar").bounding_box()["height"] - 1
+            btn = page.locator(".banlist-group[data-limit='0'] .list-type-jumps button").last
+            target = btn.get_attribute("data-list-jump")
+            btn.click()
+            assert page.locator("#" + target).evaluate("h => h === document.activeElement")
+        assert page.evaluate("location.hash") == "#banlist"
+        name = page.locator(".banlist-type .ygo-name").first
+        assert name.evaluate("n => getComputedStyle(n).webkitLineClamp") == "2"
         actual = {}
         for group in groups:
             assert group["sorted"]
+            kinds = {ranks[str(cid)] for cid, value in expected.items() if value == group["value"]}
+            assert group["kinds"] == [k for k in (2, 3, 4, 5, 6, 0, 1, 7) if k in kinds]
             for row in group["rows"]:
                 cid = row["id"]
                 assert cid not in actual and cid in CARD_BY_ID
@@ -374,6 +403,24 @@ def check_banlists(page, url, mobile=False):
         assert actual == expected
         assert len(actual) == len(FORMAT_LISTS[fmt]["rows"])
         fits(page, f"{fmt} ban/point list")
+    # Click a card deep inside a list and return via the card's own Back control.
+    page.locator('[data-fmt="TCG"]').click()
+    page.locator('[data-list-jump="list-group-0"]').click()
+    card_link = page.locator('.banlist-group[data-limit="0"] .ygo-item').nth(25)
+    card_link.scroll_into_view_if_needed()
+    page.wait_for_timeout(150)
+    previous_scroll = page.evaluate("scrollY")
+    cid = card_link.get_attribute("data-card")
+    card_link.click()
+    page.wait_for_url(f"**#card/{cid}")
+    back = page.locator(".card-page").locator("xpath=preceding-sibling::a[contains(@class,'back')]")
+    assert back.get_attribute("href") == "#banlist" and "Lists" in back.inner_text()
+    back.click()
+    page.wait_for_url("**#banlist")
+    page.locator(".banlist-group").first.wait_for()
+    page.wait_for_timeout(150)
+    assert abs(page.evaluate("scrollY") - previous_scroll) < 5, (page.evaluate("scrollY"), previous_scroll)
+    assert page.locator('[data-fmt="TCG"]').get_attribute("aria-pressed") == "true"
     # Exercise a listed card with an older/missing catalog field where available.
     for fmt, index in (("Genesys", 11), ("TCG", 9)):
         page.goto(url + "#banlist")
@@ -391,7 +438,7 @@ def check_banlists(page, url, mobile=False):
         page.goto(url + "#banlist")
         page.locator("#q").fill("")
         page.locator(".banlist-group").first.wait_for()
-        dense_layout(320, 3, 82)
+        dense_layout(320, 4, 66)
         fits(page, "320px banlist and navigation")
         assert page.locator("nav a").count() == 6
         page.set_viewport_size({"width":390, "height":844})
@@ -434,10 +481,24 @@ def check_banlists(page, url, mobile=False):
     print(f"Verified all ban/point list IDs, categories, artwork links and detail badges ({'phone' if mobile else 'desktop'})")
 
 
-def smoke_screens(page, url):
+def smoke_screens(page, url, mobile=False):
     for route, ready in (("#home", "#find"), ("#cards", ".ygo-item"), ("#types", ".tile.type"),
                          ("#events", ".tile"), ("#market", ".sales .sale")):
         open_screen(page, url, route, ready)
+        if route == "#home" and mobile:
+            page.locator(".news-tile").first.wait_for()
+            for tile in (".tiles .tile", ".news-grid .news-tile"):
+                boxes = page.locator(tile).evaluate_all("els => els.map(e => ({w:e.offsetWidth,h:e.offsetHeight}))")
+                assert boxes and all(b["w"] > 300 and b["w"] > 2 * b["h"] for b in boxes), (tile, boxes)
+            assert page.locator("#find").bounding_box()["height"] >= 44
+            fits(page, "phone Home rows")
+            page.locator("#find").fill("Ash Blossom")
+            page.locator(".ygo-item").first.click()
+            page.locator(".card-page").wait_for()
+            page.locator(".back").click()
+            page.wait_for_url("**#home")
+            assert page.locator("#find").input_value() == "Ash Blossom"
+            page.locator("#find").fill("")
     page.goto(url + "#cards")
     page.locator("#sort").select_option("Price: high to low")
     page.get_by_text("Catalog estimates in USD", exact=False).first.wait_for()
@@ -653,7 +714,7 @@ def main():
                 check_catalog_overlay(page, url)
                 check_card_badges(page, url)
                 check_banlists(page, url, mobile)
-                smoke_screens(page, url)
+                smoke_screens(page, url, mobile)
                 check_deck_trends(page, url, mobile)
                 check_peer_compare(page, url, mobile)
                 check_ydk(page, url, mobile)

@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: jump to restriction and card type
+
+- Lists now split Limited, Semi-Limited and Forbidden into actual card-type sections with jump controls; Genesys retains descending points. Smaller art, two-line names (full name on each card), compact controls and collapsible source details. Card detail Back returns to the source route and its scroll position. Mobile Home shows full-width artwork rows and compact news cards and search. All list data remains unchanged.
+
 ## December 23, 2026: denser ban and point lists
 
 - Cards are sorted by Spells, Traps, Main Deck monsters, Fusion, Synchro, Xyz and Link within each existing category or point group, then by name. List-only artwork is smaller with a denser responsive grid; pictures, badges and links are unchanged.

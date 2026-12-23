@@ -132,11 +132,20 @@
     const lv = /Link/.test(c.type) ? 'Link' : /XYZ/.test(c.type) ? 'Rank' : 'Level', stat = v => v == null || v < 0 ? '?' : v;
     const facts = [c.type, c.attribute, c.race, /Monster/.test(c.type) && c.level != null ? `${lv} ${c.level}` : '', /Monster/.test(c.type) ? `ATK ${stat(c.atk)}${lv === 'Link' ? '' : ` / DEF ${stat(c.def)}`}` : ''].filter(Boolean).join(' · ');
     const using = S.decks.filter(d => d.main.has(c.id) || d.extra.has(c.id) || d.side.has(c.id));
-    set(`<a class="btn back" href="#cards">← Cards</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614"><div class="detail-price">${priceLabel('Catalog estimate (USD)', c.price != null ? money(c.price) : 'Unavailable')}</div></div>
+    const returnHash = history.state?.decklabCardReturn;
+    const returnRoute = typeof returnHash === 'string' ? returnHash.slice(1).split('/')[0] : '';
+    const backLabels = {home:'Home', cards:'Cards', types:'Decks', type:'Deck type', deck:'Deck', events:'Events', event:'Event', market:'Market', banlist:'Lists'};
+    const knownReturn = typeof returnHash === 'string' && returnHash.startsWith('#') && Object.hasOwn(backLabels, returnRoute);
+    set(`<a class="btn back" href="${esc(knownReturn ? returnHash : '#cards')}">← ${knownReturn ? backLabels[returnRoute] : 'Cards'}</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614"><div class="detail-price">${priceLabel('Catalog estimate (USD)', c.price != null ? money(c.price) : 'Unavailable')}</div></div>
       <div><h1>${esc(c.name)}</h1><p class="caption">${esc(facts)}</p><p class="card-text" id="t">Loading card text…</p>
       <div class="card-statuses">${FORMATS.map(f => `<div class="card-status">${f} ${badge(c, f, true) || 'Not available'}</div>`).join('')}</div></div></div>
       <section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><h2 class="sub">Played in</h2>${using.length ? `<p class="caption usage-summary">${FORMATS.map(f => { const p = popular(f), n = p.seen.get(c.id); return n ? `${f} ${Math.round(n / p.total * 100) || 'under 1'}% (${count(n, 'deck')})` : ''; }).filter(Boolean).join(' · ')}</p>` : ''}<div id="out"></div>`);
     const state = { page: 0 }, groups = grouped(using), draw = () => { $('#out').innerHTML = groups.length ? typeTiles(groups.slice(state.page * 12, state.page * 12 + 12)) + pager(state, groups.length, 12) : '<p class="caption">No tournament decks use this card.</p>'; step($('#out'), state, draw); }; draw();
+    if (knownReturn) $('.back').onclick = e => {
+      // The return state is attached to the history entry made by an in-app card click.
+      e.preventDefault();
+      history.back();
+    };
     const currentBox = $('#market-card-current');
     currentPrices().then(p => {
       if (!currentBox.isConnected || !p) return;
@@ -172,7 +181,7 @@
   };
   function banlist() {
     const st = S.ui.banlist;
-    set('<h1 class="sub banlist-title">Ban &amp; point lists</h1>' + filters(st, 'Card', 'Search lists', false));
+    set(`<h1 class="sub banlist-title">Ban Lists</h1><div class="filters banlist-filters"><div class="seg" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}">${f}</button>`).join('')}</div><input type="search" id="q" aria-label="Search lists" placeholder="Search cards" value="${esc(st.q)}" maxlength="128"></div><div id="out"></div>`);
     bind(st, () => {
       const out = $('#out'), fmt = st.fmt, source = S.formatLists?.formats?.[fmt];
       const [official, feed] = FORMAT_SOURCES[fmt];
@@ -193,11 +202,43 @@
       }
       const effective = source.effective ? 'Effective ' + date(source.effective) : 'Effective date not verified';
       const checked = fmt === 'Genesys' ? 'Provider ' + date(source.provider_date) : 'Checked ' + date(source.checked) + ' UTC';
-      const total = `${count(source.rows.length, fmt === 'Genesys' ? 'pointed card' : 'restricted card')}`;
-      out.innerHTML = `<p class="caption banlist-meta">${effective} · ${checked} · ${total}<br>${links}</p><p class="caption banlist-meta">Sorted by card type, then name.${fmt === 'Genesys' ? ' Links and Pendulums excluded; unlisted zero-point cards not shown.' : ''}</p>${missing ? '<p class="caption">Art unavailable for ' + count(missing, 'card') + '. See official list.</p>' : ''}${groups.size ? [...groups].sort((a,b) => fmt === 'Genesys' ? b[0] - a[0] : a[0] - b[0]).map(([val, ids]) => {
-        ids.sort((a,b) => L.listTypeRank(S.byId.get(a)?.type) - L.listTypeRank(S.byId.get(b)?.type) || nameOf(a).localeCompare(nameOf(b), 'en', {sensitivity:'base'}) || a-b);
-        return `<section class="banlist-group" data-limit="${val}"><h2 class="sub">${fmt === 'Genesys' ? count(val, 'point') : labels[val]} <small>${count(ids.length, 'card')}</small></h2><div class="ygo-grid">${ids.map(id => item(id, fmt, '')).join('')}</div></section>`;
-      }).join('') : '<p class="caption">No matching cards.</p>'}`;
+      const typeLabels = ['Spells', 'Traps', 'Effect Monsters', 'Fusion Monsters', 'Synchro', 'Xyz', 'Link', 'Other'];
+      // Main Deck normal, ritual, and pendulum monsters belong with Effect Monsters.
+      const typeOrder = [2, 3, 4, 5, 6, 0, 1, 7], limitOrder = [1, 2, 0];
+      const groupLabel = val => fmt === 'Genesys' ? count(val, 'point') : labels[val];
+      const groupId = val => 'list-group-' + val;
+      const typeId = (val, kind) => groupId(val) + '-type-' + kind;
+      const jumpButton = (target, label) => `<button class="list-jump" data-list-jump="${target}">${label}</button>`;
+      const ordered = [...groups].sort((a,b) => fmt === 'Genesys' ? b[0] - a[0] : limitOrder.indexOf(a[0]) - limitOrder.indexOf(b[0]));
+      const groupNav = fmt === 'Genesys'
+        ? `<select class="list-point-picker" aria-label="Jump to point group"><option value="">Jump to points</option>${ordered.map(([val]) => `<option value="${groupId(val)}">${groupLabel(val)}</option>`).join('')}</select>`
+        : `<div class="list-jumps list-limit-jumps" role="group" aria-label="Jump to restriction">${ordered.map(([val]) => jumpButton(groupId(val), groupLabel(val))).join('')}</div>`;
+      out.innerHTML = `<details class="list-about"><summary>${source.effective ? esc(date(source.effective)) : 'Date unverified'} · ${count(source.rows.length, 'card')} <span>Sources</span></summary><p class="caption">${esc(effective)} · ${esc(checked)}<br>${links}${fmt === 'Genesys' ? '<br>Positive points only; Links and Pendulums excluded.' : ''}</p></details>${missing ? '<p class="caption">Art unavailable for ' + count(missing, 'card') + '. See sources.</p>' : ''}${ordered.length ? groupNav + ordered.map(([val, ids]) => {
+        const byType = new Map();
+        for (const id of ids) {
+          const kind = L.listTypeRank(S.byId.get(id)?.type);
+          if (!byType.has(kind)) byType.set(kind, []);
+          byType.get(kind).push(id);
+        }
+        const kinds = typeOrder.filter(kind => byType.has(kind));
+        return `<section class="banlist-group" data-limit="${val}" aria-labelledby="${groupId(val)}"><h2 class="sub list-target" id="${groupId(val)}" tabindex="-1">${groupLabel(val)} <small>${ids.length}</small></h2><div class="list-jumps list-type-jumps" role="group" aria-label="Jump within ${groupLabel(val)}">${kinds.map(kind => jumpButton(typeId(val, kind), typeLabels[kind].replace(' Monsters', ''))).join('')}</div>${kinds.map(kind => {
+          const cards = byType.get(kind).sort((a,b) => nameOf(a).localeCompare(nameOf(b), 'en', {sensitivity:'base'}) || a-b);
+          return `<section class="banlist-type" data-kind="${kind}" aria-labelledby="${typeId(val, kind)}"><h3 class="list-target" id="${typeId(val, kind)}" tabindex="-1">${typeLabels[kind]} <small>${cards.length}</small></h3><div class="ygo-grid">${cards.map(id => item(id, fmt, '')).join('')}</div></section>`;
+        }).join('')}</section>`;
+      }).join('') : '<p class="caption" role="status">No matching cards.</p>'}`;
+      const jump = target => {
+        const heading = document.getElementById(target);
+        if (!heading || !out.contains(heading)) return;
+        hidePeek();
+        heading.focus({preventScroll:true});
+        // Account for the actual sticky navigation height, even with mobile Safari's dynamic bars.
+        const bar = document.querySelector('.topbar').getBoundingClientRect();
+        scrollTo({top: Math.max(0, scrollY + heading.getBoundingClientRect().top - Math.max(0, bar.bottom) - 12), behavior: 'auto'});
+      };
+      out.querySelectorAll('[data-list-jump]').forEach(b => b.onclick = () => jump(b.dataset.listJump));
+      const picker = out.querySelector('.list-point-picker');
+      if (picker) picker.onchange = () => { if (picker.value) jump(picker.value); picker.value = ''; };
+      out.querySelectorAll('.ygo-item').forEach(a => a.title = nameOf(+a.dataset.card));
     });
   }
 
@@ -319,7 +360,7 @@
       || '<p class="caption">No matches. Try another search.</p>';
   }
   function news() {
-    set(`<section class="home-find"><h1>Find cards &amp; decks</h1><input type="search" id="find" aria-label="Search cards, decks, players and tournaments" placeholder="Card, deck, player or tournament" value="${esc(S.ui.find || '')}" maxlength="128" autocomplete="off"></section><div id="out"></div>`);
+    set(`<section class="home-find"><h1>Find cards &amp; decks</h1><input type="search" id="find" aria-label="Search cards, decks, players and tournaments" placeholder="Card, deck, player, event" value="${esc(S.ui.find || '')}" maxlength="128" autocomplete="off"></section><div id="out"></div>`);
     const since = new Date(new Date(S.latest + 'T12:00:00Z') - 30 * 864e5).toISOString().slice(0, 10), tcg = S.decks.filter(d => ev(d).format === 'TCG');
     const overview = heading('Latest tournaments', 'events', 'All tournaments') + `<div class="tiles">${byEvent(tcg).slice(0, 4).map(([i, ds]) => eventTile(i, ds)).join('')}</div>`
       + heading('Top decks this month', 'types', 'All deck types') + typeTiles(grouped(tcg.filter(d => ev(d).date >= since)).slice(0, 4))
@@ -375,7 +416,10 @@
     hidePeek(); const [r, ...rest] = location.hash.slice(1).split('/'), name = Object.hasOwn(routes, r) ? r : 'home';
     document.querySelectorAll('nav a').forEach(a => { if (a.hash === '#' + (parent[name] || name)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     let arg = rest.join('/'); try { arg = decodeURIComponent(arg); } catch (_) {}
-    current = null; routes[name](arg);
+    if (name === 'card' && clicked && current && !current.startsWith('#card/')) {
+      history.replaceState({ ...history.state, decklabCardReturn: current }, '');
+    }
+    current = null; view.dataset.route = name; routes[name](arg);
     const heading = titles[name] || (name !== 'home' && $('h1,h2')?.textContent); document.title = (heading ? heading + ' · ' : '') + 'Yu-Gi-Oh! Deck Lab';
     if (moved) { view.focus({ preventScroll: true }); scrollTo(0, clicked ? 0 : scrolls.get(location.hash) || 0); }
     current = location.hash; clicked = false;
