@@ -172,7 +172,25 @@
   function types() {
     const st = S.ui.types, since = new Date(new Date(S.latest + 'T12:00:00Z') - 30 * 864e5).toISOString().slice(0, 10);
     set(filters(st, 'Archetype', 'Search decks', true));
+    const trends = document.createElement('details');
+    trends.className = 'data-details deck-compare deck-trends';
+    trends.innerHTML = '<summary>Deck trends</summary><div id="deck-trends"></div>';
+    $('.filters').after(trends);
+    let shownFormat = null;
+    const renderTrends = () => {
+      if (!trends.open || shownFormat === st.fmt) return;
+      shownFormat = st.fmt;
+      const result = L.deckTrends(S.decks, ev, S.latest, st.fmt), box = trends.querySelector('#deck-trends');
+      const period = (label, p) => `<span><b>${label}</b> ${date(p.start)} – ${date(p.end)} · ${count(p.total, 'deck')}</span>`;
+      const dates = result.recent ? `<p class="caption trend-periods">${period('Prior:', result.prior)}${period('Recent:', result.recent)}</p>` : '';
+      if (result.reason) { box.innerHTML = dates + '<p class="caption">' + esc(result.reason) + '</p>'; return; }
+      const signed = n => Math.abs(n) < .05 ? (n > 0 ? '+&lt;0.1' : '−&lt;0.1') : (n > 0 ? '+' : '−') + Math.abs(n).toFixed(1);
+      const rows = (title, list, kind) => `<div class="compare-group"><h3>${title}</h3>${list.length ? '<ul>' + list.map(r => `<li><a href="${typeHref(r.archetype, st.fmt)}">${esc(r.archetype)}<small>${r.before} → ${r.after} decks · ${r.beforeShare.toFixed(1)}% → ${r.afterShare.toFixed(1)}%</small></a><span class="trend-${kind}"><b>${signed(r.change)} pp</b></span></li>`).join('') + '</ul>' : '<p class="caption">No qualifying changes.</p>'}</div>`;
+      box.innerHTML = dates + `<div class="compare-grid">${rows('Gaining share', result.rising, 'up')}${rows('Losing share', result.falling, 'down')}</div><p class="caption">Recorded ${esc(st.fmt)} deck shares, prior → recent. Unknown archetypes count in totals. At least 3 lists across periods; up to 5 each. pp = percentage points. Historical data, not live.</p>`;
+    };
+    trends.addEventListener('toggle', renderTrends);
     bind(st, function draw() {
+      renderTrends();
       const q = L.normalize(st.q), out = $('#out');
       const gs = grouped(S.decks.filter(d => ev(d).date >= since && (st.fmt === 'All' || ev(d).format === st.fmt) && L.normalize(d.archetype).includes(q)));
       out.innerHTML = `<p class="caption" style="margin-bottom:14px">${date(since)} – ${date(S.latest)}</p>` + (gs.length ? typeTiles(gs.slice(st.page * 24, st.page * 24 + 24)) + pager(st, gs.length, 24) : '<p class="caption">No deck types match your filters.</p>'); step(out, st, draw);
