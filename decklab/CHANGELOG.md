@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: protect decks from incomplete shared links
+
+- Broken or incomplete deck links no longer offer to replace your saved deck. Valid shared decks still open, copy and export as before.
+
 ## December 23, 2026: project bubbles stay inside the edges
 
 - Project bubbles can no longer be pushed past a wall by another bubble. Their motion and bottom labels stay intact.
