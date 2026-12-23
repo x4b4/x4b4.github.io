@@ -194,8 +194,8 @@
       const effective = source.effective ? 'Effective ' + date(source.effective) : 'Effective date not verified';
       const checked = fmt === 'Genesys' ? 'Provider ' + date(source.provider_date) : 'Checked ' + date(source.checked) + ' UTC';
       const total = `${count(source.rows.length, fmt === 'Genesys' ? 'pointed card' : 'restricted card')}`;
-      out.innerHTML = `<p class="caption banlist-meta">${effective} · ${checked} · ${total}<br>${links}</p>${fmt === 'Genesys' ? '<p class="caption banlist-meta">Links and Pendulums excluded; unlisted zero-point cards not shown.</p>' : ''}${missing ? '<p class="caption">Art unavailable for ' + count(missing, 'card') + '. See official list.</p>' : ''}${groups.size ? [...groups].sort((a,b) => fmt === 'Genesys' ? b[0] - a[0] : a[0] - b[0]).map(([val, ids]) => {
-        ids.sort((a,b) => nameOf(a).localeCompare(nameOf(b), 'en', {sensitivity:'base'}) || a-b);
+      out.innerHTML = `<p class="caption banlist-meta">${effective} · ${checked} · ${total}<br>${links}</p><p class="caption banlist-meta">Sorted by card type, then name.${fmt === 'Genesys' ? ' Links and Pendulums excluded; unlisted zero-point cards not shown.' : ''}</p>${missing ? '<p class="caption">Art unavailable for ' + count(missing, 'card') + '. See official list.</p>' : ''}${groups.size ? [...groups].sort((a,b) => fmt === 'Genesys' ? b[0] - a[0] : a[0] - b[0]).map(([val, ids]) => {
+        ids.sort((a,b) => L.listTypeRank(S.byId.get(a)?.type) - L.listTypeRank(S.byId.get(b)?.type) || nameOf(a).localeCompare(nameOf(b), 'en', {sensitivity:'base'}) || a-b);
         return `<section class="banlist-group" data-limit="${val}"><h2 class="sub">${fmt === 'Genesys' ? count(val, 'point') : labels[val]} <small>${count(ids.length, 'card')}</small></h2><div class="ygo-grid">${ids.map(id => item(id, fmt, '')).join('')}</div></section>`;
       }).join('') : '<p class="caption">No matching cards.</p>'}`;
     });
