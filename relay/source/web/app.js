@@ -268,7 +268,12 @@ function evidence(source, runbook, pickedBy) {
   const summary = el('summary');
   add(summary, el('span', 'source-id', source.id), el('strong', '', source.title));
   const info = el('div', 'info');
-  add(info, el('div', '', source.summary), el('div', 'matches', source.score === null
+  // Only reveal a return link when the guide was opened by a citation.
+  const back = el('button', 'btn subtle citation-return');
+  back.id = 'return-' + source.id;
+  back.type = 'button';
+  back.hidden = true;
+  add(info, back, el('div', '', source.summary), el('div', 'matches', source.score === null
     ? ({ you: 'You picked this one', ai: 'The local AI picked this one' })[pickedBy] || 'Picked for safety, not by matching words'
     : source.matches.length ? 'Matched these words: ' + source.matches.join(', ') : 'Used when nothing else fits'));
   if (runbook) {
@@ -380,6 +385,26 @@ function showResult(c) {
   const data = c.analysis;
   $('analysisStatus').textContent = c.reviewed ? 'REVIEWED' : 'REVIEW NEEDED';
   const root = $('result'); root.replaceChildren();
+  let previousReturn;
+  function followCitation(source, cite, label) {
+    const node = $('source-' + source), back = $('return-' + source);
+    if (!node || !back) return;
+    if (previousReturn) previousReturn.hidden = true;
+    previousReturn = back;
+    back.textContent = label;
+    back.hidden = false;
+    back.onclick = () => {
+      if (!active(c) || c.analysis !== data || !root.contains(cite)) return;
+      back.hidden = true;
+      previousReturn = null;
+      cite.focus({preventScroll:true});
+      cite.scrollIntoView({block:'center'});
+    };
+    node.open = true;
+    const summary = node.querySelector('summary');
+    summary.focus({preventScroll:true});
+    summary.scrollIntoView({block:'center'});
+  }
   const top = add(el('div', 'result-top'), tag({ triage: 'Try these steps', escalate: 'Hand this off', clarify: 'Need more info' }[data.decision], data.decision === 'escalate' ? 'danger' : data.decision === 'clarify' ? 'warn' : ''),
     tag(data.priority, data.priority === 'urgent' ? 'danger' : 'neutral'));
   if (data.mode === 'ollama') top.append(tag('Local AI', 'neutral'));
@@ -394,7 +419,8 @@ function showResult(c) {
     add(title,el('strong','','Good question to ask'));
     const question=el('p','',data.question.text);
     const cite=el('button','citation',data.question.source);cite.setAttribute('aria-label','Guide for this question '+data.question.source);
-    cite.addEventListener('click',()=>{const node=$('source-'+data.question.source);if(node){node.open=true;node.scrollIntoView({block:'nearest'});node.querySelector('summary')?.focus();}});
+    cite.type = 'button';
+    cite.addEventListener('click', () => followCitation(data.question.source, cite, 'Back to question'));
     question.append(cite);
     const button=el('button','btn subtle','Add to reply');button.id='addQuestion';button.disabled=c.reply.includes(data.question.text);
     button.addEventListener('click',()=>{
@@ -443,10 +469,7 @@ function showResult(c) {
   data.steps.forEach((step, i) => {
     const desc = el('div', 'step-body'), title = el('strong', 'step-title', step.title + ' ');
     const cite = el('button', 'citation', step.source); cite.type = 'button'; cite.setAttribute('aria-label', 'Open guide ' + step.source);
-    cite.addEventListener('click', () => {
-      const node = $('source-' + step.source);
-      if (node) { node.open = true; node.scrollIntoView({ block: 'nearest' }); node.querySelector('summary')?.focus(); }
-    });
+    cite.addEventListener('click', () => followCitation(step.source, cite, 'Back to step ' + (i + 1)));
     title.append(cite);
     const instructions = add(el('div', 'step-instructions'), el('p', 'step-how', step.how), add(el('p', 'means'), el('b', '', 'What it tells you: '), el('span', '', step.means)));
     instructions.id = 'step-instructions-' + (i + 1);
