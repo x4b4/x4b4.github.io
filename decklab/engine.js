@@ -76,5 +76,41 @@
     const suffix = Number.isSafeInteger(id) && id > 0 ? '-' + id : '';
     return 'deck-' + (slug || 'list') + suffix + '.ydk';
   }
-  return { normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename };
+  /** Compare recorded sections with prior 90-day peers, not current legality or advice. */
+  function compareDecks(target, decks, eventOf, verified, nameOf = String) {
+    const day = d => Date.parse(d + 'T00:00:00Z');
+    const complete = d => size(d.main) >= 40 && size(d.main) <= 60 &&
+      size(d.extra) <= 15 && size(d.side) <= 15 && verified(d);
+    const event = eventOf(target), selected = day(event.date);
+    if (!target.archetype || target.archetype === 'Unknown' || !Number.isFinite(selected) || !complete(target))
+      return { reason: 'A complete, verified deck and archetype are needed.' };
+    const peers = decks.filter(d => {
+      const e = eventOf(d), age = selected - day(e.date);
+      return d.id !== target.id && d.archetype === target.archetype && e.format === event.format &&
+        age >= 0 && age < 90 * 86400000 && complete(d);
+    });
+    if (peers.length < 3) return { reason: 'Fewer than 3 comparable decks in the prior 90 days.', count: peers.length };
+    const missing = [], uncommon = [], sections = ['main', 'extra', 'side'];
+    for (const section of sections) {
+      const stats = sectionStats(peers, section, nameOf);
+      const byId = new Map(stats.map(s => [s.id, s]));
+      for (const s of stats) {
+        if (!target[section].has(s.id) && s.lists * 5 >= peers.length * 3)
+          missing.push({ id: s.id, section, lists: s.lists, typical: s.typical });
+      }
+      for (const [id, copies] of target[section]) {
+        const s = byId.get(id);
+        const lists = s?.lists || 0;
+        if (lists * 5 <= peers.length)
+          uncommon.push({ id, section, lists, copies, typical: s?.typical || null });
+      }
+    }
+    const ties = (a, b) => sections.indexOf(a.section) - sections.indexOf(b.section) ||
+      cmp(nameOf(a.id), nameOf(b.id)) || a.id - b.id;
+    const dates = peers.map(d => eventOf(d).date).sort();
+    return { count: peers.length, first: dates[0], last: dates[dates.length - 1],
+      missing: missing.sort((a, b) => b.lists - a.lists || ties(a, b)).slice(0, 6),
+      uncommon: uncommon.sort((a, b) => a.lists - b.lists || ties(a, b)).slice(0, 6) };
+  }
+  return { normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks };
 });
