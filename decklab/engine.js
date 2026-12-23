@@ -144,5 +144,19 @@
       rising: rows.filter(r => r.change > 1e-9).sort((a,b) => b.change - a.change || ties(a,b)).slice(0,5),
       falling: rows.filter(r => r.change < -1e-9).sort((a,b) => a.change - b.change || ties(a,b)).slice(0,5) };
   }
-  return { normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends };
+  /** Banlist order comes from the provider's actual type, never the card name. */
+  function listTypeRank(type) {
+    const t = String(type || '');
+    if (/\bSpell Card\b/i.test(t)) return 0;
+    if (/\bTrap Card\b/i.test(t)) return 1;
+    if (/\bMonster\b/i.test(t)) {
+      if (/\bFusion\b/i.test(t)) return 3;
+      if (/\bSynchro\b/i.test(t)) return 4;
+      if (/\bXyz\b/i.test(t)) return 5;
+      if (/\bLink\b/i.test(t)) return 6;
+      return 2; // Normal, Effect, Ritual, Main-Deck Pendulum, etc.
+    }
+    return 7; // Keep any genuinely unknown card visible at the end.
+  }
+  return { normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
 });

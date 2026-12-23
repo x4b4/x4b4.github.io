@@ -295,6 +295,19 @@ def check_catalog_overlay(page, url):
     page.wait_for_load_state("networkidle")
 
 
+def expected_list_type(type_name):
+    if type_name == "Spell Card":
+        return 0
+    if type_name == "Trap Card":
+        return 1
+    if "Monster" not in type_name:
+        return 7
+    for word, rank in (("Fusion", 3), ("Synchro", 4), ("XYZ", 5), ("Link", 6)):
+        if word in type_name:
+            return rank
+    return 2
+
+
 def check_banlists(page, url, mobile=False):
     page.goto(url + "#home")
     link = page.locator('nav a[href="#banlist"]')
@@ -306,15 +319,37 @@ def check_banlists(page, url, mobile=False):
         page.keyboard.press("Enter")
     page.locator(".banlist-group").first.wait_for()
     assert link.get_attribute("aria-current") == "page"
+    ranks = {str(cid): expected_list_type(card[2]) for cid, card in CARD_BY_ID.items()}
+    def dense_layout(width, columns, max_art):
+        page.set_viewport_size({"width": width, "height": 844 if mobile else 900})
+        grid = page.locator(".banlist-group .ygo-grid").first
+        grid.wait_for()
+        assert grid.evaluate("g => getComputedStyle(g).gridTemplateColumns.split(' ').length") == columns
+        art = grid.locator(".ygo-art").first.bounding_box()
+        tile = grid.locator(".ygo-item").first.bounding_box()
+        assert 44 <= art["width"] <= max_art and tile["width"] >= 44 and tile["height"] >= 44
+        assert abs(art["width"] / art["height"] - 421/614) < .03
+        fits(page, f"{width}px compact lists")
+    if mobile:
+        dense_layout(390, 4, 90)
+        dense_layout(430, 4, 100)
+        dense_layout(390, 4, 90)
+    else:
+        dense_layout(1440, 12, 115)
+        dense_layout(768, 8, 90)
+        dense_layout(1440, 12, 115)
     for fmt in ("TCG", "OCG", "Genesys"):
         page.locator(f'[data-fmt="{fmt}"]').click()
         expected = FORMAT_VALUES[fmt]
-        groups = page.locator(".banlist-group").evaluate_all("""groups => groups.map(group => {
+        groups = page.locator(".banlist-group").evaluate_all("""(groups,ranks) => groups.map(group => {
             const items = [...group.querySelectorAll('.ygo-item')];
             const names = items.map(a => a.querySelector('.ygo-name').textContent);
             return {
                 value: Number(group.dataset.limit),
-                sorted: names.every((name, i) => i === 0 || names[i-1].localeCompare(name,'en',{sensitivity:'base'}) <= 0),
+                sorted: names.every((name, i) => i === 0 ||
+                    ranks[items[i-1].dataset.card] < ranks[items[i].dataset.card] ||
+                    (ranks[items[i-1].dataset.card] === ranks[items[i].dataset.card] &&
+                     names[i-1].localeCompare(name,'en',{sensitivity:'base'}) <= 0)),
                 rows: items.map(a => {
                     const badge = a.querySelector('.ban-badge');
                     const img = a.querySelector('img');
@@ -323,7 +358,7 @@ def check_banlists(page, url, mobile=False):
                             mark:badge?.querySelector('.ban-symbol') ? '⊘' : badge?.textContent};
                 })
             };
-        })""")
+        })""", ranks)
         assert [g["value"] for g in groups] == sorted(set(expected.values()), reverse=fmt == "Genesys")
         actual = {}
         for group in groups:
@@ -356,6 +391,7 @@ def check_banlists(page, url, mobile=False):
         page.goto(url + "#banlist")
         page.locator("#q").fill("")
         page.locator(".banlist-group").first.wait_for()
+        dense_layout(320, 3, 82)
         fits(page, "320px banlist and navigation")
         assert page.locator("nav a").count() == 6
         page.set_viewport_size({"width":390, "height":844})

@@ -213,3 +213,13 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 .banlist-group .ygo-grid{margin-bottom:20px}
 @media(min-width:851px) and (max-width:1000px){.topbar nav a{padding-inline:8px}}
 @media(max-width:420px){.topbar .wrap{width:calc(100% - 20px)}.topbar nav a{padding:6px 2px;font-size:.84rem;min-width:0}}
+
+/* Lists are denser than the regular card browser; artwork keeps its usual aspect. */
+.banlist-group .ygo-grid{grid-template-columns:repeat(12,minmax(0,1fr));gap:11px 8px}
+.banlist-group .ygo-name{padding-top:4px;line-height:1.35}
+@media(max-width:1200px){.banlist-group .ygo-grid{grid-template-columns:repeat(10,minmax(0,1fr))}}
+@media(max-width:1000px){.banlist-group .ygo-grid{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media(max-width:750px){.banlist-group .ygo-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:650px){.banlist-group .ygo-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:480px){.banlist-group .ygo-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:350px){.banlist-group .ygo-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.banlist-group .ygo-art{max-width:80px;margin-inline:auto}}

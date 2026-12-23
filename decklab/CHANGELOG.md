@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: denser ban and point lists
+
+- Cards are sorted by Spells, Traps, Main Deck monsters, Fusion, Synchro, Xyz and Link within each existing category or point group, then by name. List-only artwork is smaller with a denser responsive grid; pictures, badges and links are unchanged.
+
 ## December 23, 2026: ban and point lists
 
 - New Ban Lists page shows every currently restricted TCG/OCG card and explicitly pointed Genesys card, with pictures and filters. Groups follow the published list categories or descending points. The snapshot contains 256 TCG, 202 OCG and 803 Genesys entries, independently verified against effective official lists and the December 21 Genesys changes. YAML Yugi and YGOPRODeck data are credited; no Konami HTML is copied.
