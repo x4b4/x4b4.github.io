@@ -1,0 +1,108 @@
+"""Offline tests for the public restriction/point snapshot, no network."""
+import json
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+import tempfile
+import unittest
+from collections import Counter
+from refresh_format_lists import (
+    build, vectors, validate_vector, public_id, public_catalog, same_list_content, write,
+)
+
+
+def fixture():
+    today = "2026-12-23"
+    cards = [
+        {"id": 1000 + i, "name": f"Card {i}", "type": "Effect Monster",
+         "misc_info": [{"konami_id": i, "genesys_points": 1 if i <= 100 else 0}],
+         "card_images": [{"id": 1000 + i}]} for i in range(1, 105)
+    ]
+    public = {x["id"]: [x["id"], x["name"]] for x in cards}
+    provider = ("1.0", today, today, cards, cards, {})
+    vector = {"date": "2026-12-01", "regulation": {str(i): i % 3 for i in range(1, 105)}}
+    bundle = {"checked": today, "formats": {"TCG": vector, "OCG": vector}}
+    return today, bundle, provider, public
+
+
+class FormatListsTests(unittest.TestCase):
+    def test_identity_and_values(self):
+        today, bundle, provider, public = fixture()
+        snapshot = build(bundle, provider, public, today, genesys_effective="2026-12-21", verified_on=today)
+        self.assertEqual(len(snapshot["formats"]["TCG"]["rows"]), 104)
+        self.assertEqual(len(snapshot["formats"]["OCG"]["rows"]), 104)
+        self.assertEqual(len(snapshot["formats"]["Genesys"]["rows"]), 100)
+        self.assertEqual(snapshot["formats"]["Genesys"]["effective"], "2026-12-21")
+        self.assertEqual(snapshot["formats"]["Genesys"]["rows"][0], [1001, 1])
+        unchanged = build(bundle, provider, public, today, snapshot)
+        self.assertTrue(same_list_content(snapshot, unchanged))
+        provider[4][0]["misc_info"][0]["genesys_points"] = 2
+        changed = build(bundle, provider, public, today, snapshot)
+        self.assertIsNone(changed["formats"]["Genesys"]["effective"])
+        self.assertFalse(same_list_content(snapshot, changed))
+
+    def test_future_and_invalid_vectors(self):
+        today, bundle, provider, public = fixture()
+        bad = {"date": "2027-01-01", "regulation": bundle["formats"]["OCG"]["regulation"]}
+        with self.assertRaises(ValueError):
+            validate_vector(bad, today)
+        with self.assertRaises(ValueError):
+            validate_vector({"date": today, "regulation": {"1": 0}}, today)
+        with self.assertRaises(ValueError):
+            validate_vector({"date": today, "regulation": {str(i): True for i in range(1, 102)}}, today)
+        del public[1001]
+        with self.assertRaises(ValueError):
+            build(bundle, provider, public, today)
+
+    def test_artwork_identity_is_never_guessed(self):
+        card = {"id": 12, "name": "Sample", "card_images": [{"id": 11}, {"id": 12}]}
+        self.assertEqual(public_id(card, {11: [11, "Sample"]}), 11)
+        with self.assertRaises(ValueError):
+            public_id(card, {11: [11, "Different"]})
+        with self.assertRaises(ValueError):
+            public_id(card, {13: [13, "Sample"]})
+
+    def test_cache_throttle_and_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            today, bundle, _, _ = fixture()
+            now = datetime.fromisoformat(today).replace(tzinfo=timezone.utc)
+            calls = []
+            fetch = lambda f: calls.append(f) or bundle["formats"][f]
+            vectors(p, True, now, fetch)
+            self.assertEqual(calls, ["TCG", "OCG"])
+            old = (p / "vectors.json").read_bytes()
+            vectors(p, True, now + timedelta(hours=23), fetch)
+            self.assertEqual(calls, ["TCG", "OCG"])
+            def fail(f):
+                if f == "OCG":
+                    raise ValueError("Unavailable")
+                return fetch(f)
+            with self.assertRaises(ValueError):
+                vectors(p, True, now + timedelta(hours=24), fail)
+            self.assertEqual(old, (p / "vectors.json").read_bytes())
+            vectors(p, True, now + timedelta(hours=25), fetch)
+            self.assertEqual(calls, ["TCG", "OCG", "TCG"])
+
+    def test_published_snapshot(self):
+        data_dir = Path(__file__).resolve().parents[1] / "data"
+        catalog = public_catalog(data_dir)
+        snapshot = json.loads((data_dir / "format_lists.json").read_text())
+        self.assertEqual(snapshot["version"], 1)
+        for fmt, info in snapshot["formats"].items():
+            rows = info["rows"]
+            self.assertGreaterEqual(len(rows), 100)
+            self.assertEqual(len({i for i, _ in rows}), len(rows))
+            for cid, val in rows:
+                self.assertIn(cid, catalog)
+                self.assertIs(type(val), int)
+                self.assertTrue(val > 0 if fmt == "Genesys" else val in (0, 1, 2))
+            if info.get("effective") == "2026-10-19" and fmt == "TCG":
+                self.assertEqual(Counter(v for _, v in rows), {0: 156, 1: 93, 2: 7})
+            if info.get("effective") == "2026-10-01" and fmt == "OCG":
+                self.assertEqual(Counter(v for _, v in rows), {0: 94, 1: 95, 2: 13})
+            if info.get("effective") == "2026-12-21" and fmt == "Genesys":
+                self.assertEqual(len(rows), 803)
+
+
+if __name__ == "__main__":
+    unittest.main()
