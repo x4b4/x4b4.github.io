@@ -175,3 +175,18 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
   .top .sale{padding:12px}.top .sale-pic{width:76px}
   footer{padding:16px 0 30px}
 }
+
+/* Optional historical comparison; collapsed by default to keep deck pages compact. */
+.deck-compare{margin:0 0 18px;padding:0 10px 4px;background:#14243a;border:1px solid #355473;border-radius:10px}
+.deck-compare summary{font-size:.9rem;padding:9px 2px}
+.deck-compare .peer-cohort{margin-bottom:5px}
+.compare-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 8px}
+.compare-group{min-width:0}
+.compare-group h3{font:700 .93rem/1.4 Outfit,sans-serif;margin:5px 0}
+.compare-group ul{list-style:none;margin:0;padding:0}
+.compare-group li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid #355473;line-height:1.4}
+.compare-group a{color:#c8e0fa;text-decoration:none;font-size:.86rem;font-weight:700;min-width:0;overflow-wrap:anywhere}
+.compare-group a:hover{text-decoration:underline}
+.compare-group small{display:block;font-size:.73rem;line-height:1.4;color:#a7b8cc;font-weight:400}
+.compare-group li span{flex:none;text-align:right;font-size:.8rem;color:#b6dcff}
+@media(max-width:650px){.deck-compare{margin-bottom:13px}.deck-compare summary{min-height:44px;padding:11px 2px}.compare-grid{grid-template-columns:1fr;gap:9px}}

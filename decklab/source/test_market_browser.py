@@ -206,6 +206,56 @@ def smoke_screens(page, url):
     open_screen(page, url, deck_href, ".deck-header")
 
 
+def check_peer_compare(page, url, mobile=False):
+    decks, events = DECK_DATA["decks"], DECK_DATA["events"]
+    aliases = CARD_DATA["aliases"]
+
+    def valid(deck):
+        sizes = [sum(raw[1::2]) for raw in deck[8:]]
+        return 40 <= sizes[0] <= 60 and sizes[1] <= 15 and sizes[2] <= 15 and all(
+            code in CARD_BY_ID or aliases.get(str(code)) in CARD_BY_ID
+            for raw in deck[8:] for code in raw[::2]
+        )
+
+    def cohort(deck):
+        _, day, fmt = events[deck[1]]
+        selected = datetime.fromisoformat(day)
+        return [d for d in decks if d[0] != deck[0] and d[3] == deck[3] and events[d[1]][2] == fmt
+                and 0 <= (selected - datetime.fromisoformat(events[d[1]][1])).days < 90 and valid(d)]
+
+    eligible = [d for d in decks if d[3] not in ("", "Unknown") and valid(d)]
+    chosen = next(d for d in eligible if len(cohort(d)) >= 3)
+    expected = cohort(chosen)
+    page.goto(url + f"#deck/{chosen[0]}")
+    panel = page.locator(".deck-compare")
+    panel.wait_for()
+    assert panel.get_attribute("open") is None
+    assert not panel.locator("#peer-compare").is_visible()
+    summary = panel.locator("summary")
+    if mobile:
+        summary.tap()
+    else:
+        summary.focus()
+        page.keyboard.press("Enter")
+    panel.locator(".peer-cohort").wait_for()
+    assert f"{len(expected)} other" in panel.locator(".peer-cohort").inner_text()
+    assert "prior 90 days" in panel.locator(".peer-cohort").inner_text()
+    assert panel.locator(".compare-group").count() == 2
+    for rows in panel.locator(".compare-group").all():
+        assert rows.locator("li").count() <= 6
+        for row in rows.locator("li").all():
+            assert f"/{len(expected)} ·" in row.locator("b").inner_text()
+    fits(page, "Open peer comparison")
+    summary.click()
+    assert not panel.locator("#peer-compare").is_visible()
+    invalid = next(d for d in decks if not valid(d) or d[3] == "Unknown")
+    page.goto(url + f"#deck/{invalid[0]}")
+    panel.locator("summary").click()
+    assert "verified deck" in panel.locator("#peer-compare").inner_text()
+    fits(page, "Unavailable peer comparison")
+    print(f"Verified historical peer comparison ({'phone' if mobile else 'desktop'})")
+
+
 def check_ydk(page, url, mobile=False):
     aliases = CARD_DATA["aliases"]
     def valid(deck):
@@ -291,6 +341,7 @@ def main():
                 page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
                 check_market(page, url, mobile)
                 smoke_screens(page, url)
+                check_peer_compare(page, url, mobile)
                 check_ydk(page, url, mobile)
                 context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)

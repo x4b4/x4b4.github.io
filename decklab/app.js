@@ -196,6 +196,20 @@
     set(`<a class="btn back" href="#event/${d.event}">← Tournament</a><div class="deck-header"${art(d.headArt)}><h2>${esc(d.player || 'Unknown player')} — ${esc(d.archetype)} · ${e.format}</h2>
       <div class="deck-meta">${pill('Event', e.name)}${pill('Date', date(e.date))}${pill('Placement', d.placement)}${e.format === 'Genesys' ? pill('Genesys points', points + (partial ? ' (partial)' : '')) : ''}${pill('Catalog estimate (USD)', priced ? money(total) + (priced < copies ? ' (partial)' : '') : 'Unavailable')}</div>
       <div class="links"><a class="btn" href="${typeHref(d.archetype, e.format)}">Similar decks</a>${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">View on YGOPRODeck ↗</a>` : ''}<button class="btn" id="copy">Copy decklist</button><button class="btn" id="ydk"${ydk.text ? '' : ' disabled aria-describedby="ydk-note"'}>Download .ydk</button></div>${ydk.text ? '' : '<p class="caption" id="ydk-note">Download unavailable: ' + esc(ydk.reason) + '.</p>'}</div>${sec('Main Deck', d.main)}${sec('Extra Deck', d.extra)}${sec('Side Deck', d.side)}`);
+    const compare = document.createElement('details');
+    compare.className = 'data-details deck-compare';
+    compare.innerHTML = '<summary>Compare similar decks</summary><div id="peer-compare"></div>';
+    $('.deck-header').after(compare);
+    compare.addEventListener('toggle', () => {
+      if (!compare.open || compare.dataset.ready) return;
+      compare.dataset.ready = 'true';
+      const result = L.compareDecks(d, S.decks, ev, x => !!L.formatYdk(x.rawParts, S.byId, S.aliases).text, nameOf);
+      const box = compare.querySelector('#peer-compare');
+      if (result.reason) { box.innerHTML = '<p class="caption">' + esc(result.reason) + '</p>'; return; }
+      const sectionLabel = {main: 'Main', extra: 'Extra', side: 'Side'};
+      const rows = (title, items, empty, own) => `<div class="compare-group"><h3>${title}</h3>${items.length ? '<ul>' + items.map(r => `<li><a href="#card/${r.id}" data-card="${r.id}" data-img="${r.id}">${esc(nameOf(r.id))}<small>${sectionLabel[r.section]}${own ? ' · ' + r.copies + (r.copies === 1 ? ' copy' : ' copies') + ' here' : ''}</small></a><span><b>${r.lists}/${result.count} · ${Math.round(r.lists * 100 / result.count)}%</b>${r.typical ? '<small>Typical: ' + r.typical + '</small>' : ''}</span></li>`).join('') + '</ul>' : '<p class="caption">' + empty + '</p>'}</div>`;
+      box.innerHTML = `<p class="caption peer-cohort">${result.count} other ${esc(e.format)} decks · ${date(result.first)} – ${date(result.last)}<br>Same archetype, prior 90 days through this event · 40–60 main, up to 15 extra/side, verified IDs.</p><div class="compare-grid">${rows('Common cards absent (≥60%)', result.missing, 'No common cards absent.', false)}${rows('Uncommon picks (≤20%)', result.uncommon, 'No uncommon picks.', true)}</div><p class="caption">Up to 6 per group, compared by section. Typical = most frequent copy count among peers using the card. Historical comparison, not advice or legality.</p>`;
+    });
     const parts = [['Main Deck', d.main], ['Extra Deck', d.extra], ['Side Deck', d.side]], list = parts.filter(p => p[1].size).map(([label, m]) => `${label} (${L.size(m)})\n` + [...m].map(([i, n]) => `${n} ${nameOf(i)}`).join('\n')).join('\n\n');
     $('#copy').onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(list); b.textContent = 'Copied'; } catch (_) { b.textContent = 'Copy failed'; } setTimeout(() => { b.textContent = 'Copy decklist'; }, 2000); };
     $('#ydk').onclick = () => {
