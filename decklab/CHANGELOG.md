@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: test an opening hand
+
+- Every tournament deck, and your own deck in "Check your deck", can deal five random Main Deck cards and draw more.
+
 ## December 23, 2026: Signal and Stride cards match the latest apps
 
 - The Signal card links to the new ransomware case and has the current numbers: 36 checks and 11 practice cases. The Stride card mentions repeating tasks.

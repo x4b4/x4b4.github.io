@@ -244,5 +244,11 @@
     }
     return found.sort((a, b) => b.share - a.share || b.deck.id - a.deck.id).slice(0, limit);
   }
-  return { parseDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
+  /** Every copy in a deck section as one shuffled pile of card ids. Each order is equally likely. */
+  function shuffled(part, random = Math.random) {
+    const pile = [...part].flatMap(([id, n]) => Array(n).fill(id));
+    for (let i = pile.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [pile[i], pile[j]] = [pile[j], pile[i]]; }
+    return pile;
+  }
+  return { shuffled, parseDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
 });
