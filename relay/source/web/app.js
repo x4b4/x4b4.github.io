@@ -12,7 +12,7 @@ const tag = (text, cls = '') => el('span', 'tag ' + cls, text);
 const state = { tickets: [], cases: new Map(), kb: [], selected: null, filter: 'all', nextCustom: 1, models: [], modelStatus: 'Not checked', evaluationData:null, evaluating:false };
 
 function makeCase(ticket) {
-  return { ticket, title: ticket.title, description: ticket.text, urgency: ticket.severity, mode: 'offline', model: '', revision: 0, guide: '', busy: false, controller:null, analysis: null, reply: '', pendingReply: '', restoredDraft: false, reviewed: false, reviewedAt: null, checkedSteps: new Set(), solvedBy: '', notes: '', error: '', custom: ticket.custom || false };
+  return { ticket, title: ticket.title, description: ticket.text, urgency: ticket.severity, mode: 'offline', model: '', revision: 0, guide: '', busy: false, controller:null, previousPlan: null, analysis: null, reply: '', pendingReply: '', restoredDraft: false, reviewed: false, reviewedAt: null, checkedSteps: new Set(), solvedBy: '', notes: '', error: '', custom: ticket.custom || false };
 }
 const current = () => state.cases.get(state.selected);
 const active = c => c && state.selected === c.ticket.id;
@@ -186,7 +186,7 @@ function removeTicket() {
 }
 function invalidate(c) {
   c.controller?.abort();c.controller=null;c.revision++;
-  c.analysis = null;
+  c.analysis = null; c.previousPlan = null;
   c.reply = ''; c.pendingReply=''; c.restoredDraft=false;
   c.reviewed = false;
   c.reviewedAt = null;
@@ -479,10 +479,20 @@ function showResult(c) {
   sync();
 }
 
+// A replacement is committed only once it succeeds. Never restore across an
+// input change (invalidate clears this snapshot and advances the revision).
+function restorePreviousPlan(c) {
+  const previous = c.previousPlan;
+  c.previousPlan = null;
+  if (!previous) return false;
+  Object.assign(c, previous);
+  return true;
+}
 function stopWaiting(){
   const c=current();if(!c?.busy)return;
-  c.revision++;c.controller?.abort();c.controller=null;c.busy=false;c.error='Stopped waiting. A discarded local model request may still finish in the background.';
-  renderPlan(c);queue();
+  c.revision++;c.controller?.abort();c.controller=null;c.busy=false;
+  c.error='Stopped waiting. ' + (restorePreviousPlan(c) ? 'Previous plan kept. ' : '') + 'A discarded local model request may still finish in the background.';
+  renderPlan(c);queue(); focusPanel('error');
 }
 
 // Replacing an existing plan is intentional, never a surprise data loss.
@@ -490,7 +500,7 @@ let planReplacement = null;
 async function runRequestedPlan(c, guide, fromLibrary) {
   const revision = c.revision;
   await analyze(guide);
-  if (fromLibrary && active(c) && c.revision === revision + 1 && c.analysis && !stackedLayout()) focusPanel('planHeading');
+  if (fromLibrary && active(c) && c.revision === revision + 1 && c.analysis && !c.error && !stackedLayout()) focusPanel('planHeading');
 }
 function requestPlan(guide = '', fromLibrary = false) {
   const c = current();
@@ -524,8 +534,9 @@ function replacePlan() {
 async function analyze(guide = '') {
   const c = current();
   if (!c || c.busy) return;
-  c.guide = guide;
   if (!c.description.trim()) { c.error = 'Describe the problem first, then get a plan.'; showError(c.error); return; }
+  c.previousPlan = c.analysis ? { analysis: c.analysis, guide: c.guide, reply: c.reply, restoredDraft: c.restoredDraft, reviewed: c.reviewed, reviewedAt: c.reviewedAt, checkedSteps: c.checkedSteps, solvedBy: c.solvedBy } : null;
+  c.guide = guide;
   const text = [c.title.trim(), c.description.trim()].filter(Boolean).join('\n');
   const revision = ++c.revision;
   c.controller=typeof AbortController==='function'?new AbortController():null;
@@ -537,16 +548,18 @@ async function analyze(guide = '') {
     const data = await response.json();
     if (revision !== c.revision) return;
     if (!response.ok) throw Error(data.error || 'Analysis failed.');
+    c.previousPlan = null;
     c.analysis = data; c.restoredDraft=Boolean(c.pendingReply); c.reply = c.pendingReply || data.reply; c.pendingReply='';
   } catch (err) {
     if (revision !== c.revision) return;
-    c.error = err.message || 'The local server is unavailable.';
+    c.error = (err.message || 'The local server is unavailable.') + (restorePreviousPlan(c) ? ' Previous plan kept.' : '');
   } finally {
     if (revision === c.revision) {
       c.busy = false;c.controller=null;
       if (active(c)) {
         renderPlan(c);
-        if (stackedLayout() && c.analysis) focusPanel('planHeading');
+        if (c.error) focusPanel('error');
+        else if (stackedLayout() && c.analysis) focusPanel('planHeading');
       }
       queue();
     }
