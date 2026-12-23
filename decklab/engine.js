@@ -42,5 +42,39 @@
     }
     return result;
   }
-  return { normalize, size, sectionStats, sampleDeck };
+  // Keep each original exported ID, including catalog-verified artwork aliases.
+  // YDK stores one numeric code per copy under #main, #extra and !side.
+  // https://github.com/edo9300/edopro/blob/master/gframe/deck_manager.cpp
+  function formatYdk(parts, known, aliases = {}) {
+    const error = reason => ({ text: null, reason });
+    const codeOK = n => Number.isSafeInteger(n) && n > 0 && n <= 0xffffffff;
+    if (!Array.isArray(parts) || parts.length !== 3 || !parts.every(p => Array.isArray(p) && p.length % 2 === 0) || !parts[0].length)
+      return error('Incomplete deck data');
+    const lines = ['#created by Deck Lab'];
+    let total = 0;
+    for (const [section, label] of ['#main', '#extra', '!side'].entries()) {
+      lines.push(label);
+      const raw = parts[section];
+      for (let i = 0; i < raw.length; i += 2) {
+        const [id, qty] = [raw[i], raw[i + 1]];
+        const canonical = Object.prototype.hasOwnProperty.call(aliases, id) ? aliases[id] : null;
+        if (!codeOK(id) || !(known.has(id) || codeOK(canonical) && known.has(canonical)))
+          return error('Unverified card ID');
+        // The upper bound prevents malformed data from producing an unbounded file.
+        // This exports recorded lists, not a check against today's deck legality.
+        if (!Number.isSafeInteger(qty) || qty < 1 || total + qty > 1000)
+          return error('Invalid card quantity');
+        total += qty;
+        for (let n = 0; n < qty; n++) lines.push(String(id));
+      }
+    }
+    return { text: lines.join('\n') + '\n', reason: null };
+  }
+
+  function ydkFilename(archetype, player, id) {
+    const slug = normalize([archetype, player].join(' ')).replace(/ /g, '-').slice(0, 100).replace(/-+$/, '');
+    const suffix = Number.isSafeInteger(id) && id > 0 ? '-' + id : '';
+    return 'deck-' + (slug || 'list') + suffix + '.ydk';
+  }
+  return { normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename };
 });

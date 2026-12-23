@@ -7,13 +7,16 @@ from datetime import datetime, timedelta
 import unicodedata
 import json
 import os
+import re
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-CATALOG = json.loads((ROOT / "decklab/data/cards.json").read_text())["cards"]
+CARD_DATA = json.loads((ROOT / "decklab/data/cards.json").read_text())
+CATALOG = CARD_DATA["cards"]
+DECK_DATA = json.loads((ROOT / "decklab/data/decks.json").read_text())
 REPORT = json.loads((ROOT / "decklab/data/home.json").read_text())["market"]
 SNAPSHOT = json.loads((ROOT / "decklab/data/market_prices.json").read_text())
 CARD_BY_ID = {row[0]: row for row in CATALOG}
@@ -202,6 +205,51 @@ def smoke_screens(page, url):
     open_screen(page, url, deck_href, ".deck-header")
 
 
+def check_ydk(page, url, mobile=False):
+    aliases = CARD_DATA["aliases"]
+    def valid(deck):
+        parts = deck[8:]
+        return parts[0] and all(
+            int(code) in CARD_BY_ID or aliases.get(str(code)) in CARD_BY_ID
+            for raw in parts for code in raw[::2]
+        )
+    deck = next(d for d in DECK_DATA["decks"] if valid(d)
+                and any(str(code) in aliases for raw in d[8:] for code in raw[::2]))
+    page.goto(url + f"#deck/{deck[0]}")
+    button = page.get_by_role("button", name="Download .ydk", exact=True)
+    button.wait_for()
+    assert button.is_enabled()
+    expected = ["#created by Deck Lab"]
+    for label, raw in zip(("#main", "#extra", "!side"), deck[8:]):
+        expected.append(label)
+        for code, qty in zip(raw[::2], raw[1::2]):
+            expected.extend([str(code)] * qty)
+    with page.expect_download() as received:
+        if mobile:
+            button.tap()
+        else:
+            button.focus()
+            page.keyboard.press("Enter")
+    download = received.value
+    assert re.fullmatch(r"deck-[a-z0-9-]+\.ydk", download.suggested_filename)
+    assert download.path().read_bytes() == ("\n".join(expected) + "\n").encode("utf-8")
+    fits(page, "YDK deck detail")
+
+    # Inject an unknown raw ID in the test response, never in checked-in data.
+    bad = json.loads(json.dumps(DECK_DATA))
+    affected = next(d for d in bad["decks"] if d[0] == deck[0])
+    affected[8][0] = 0xffffffff
+    pattern = "**/data/decks.json*"
+    page.route(pattern, lambda route: route.fulfill(json=bad))
+    page.reload()
+    button.wait_for()
+    assert button.is_disabled()
+    assert "Unverified card ID" in page.locator("#ydk-note").inner_text()
+    fits(page, "YDK unavailable")
+    page.unroute(pattern)
+    print(f"Verified original-code YDK download and fail-closed UI ({'phone' if mobile else 'desktop'})")
+
+
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -227,6 +275,7 @@ def main():
                 page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
                 check_market(page, url, mobile)
                 smoke_screens(page, url)
+                check_ydk(page, url, mobile)
                 context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
             stale.route("**/*", offline_assets)
