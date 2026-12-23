@@ -1,5 +1,11 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: shorter project cards
+
+- The Signal, Stride and Deck Lab cards say more with less: they now cover the ATT&CK Navigator export, pasting a list, saved filters and deck comparison.
+- Test counts are rounded, so they don't go out of date with every change.
+- The numbers on each card stay on one row on phones.
+
 ## December 23, 2026: compare similar tournament decks
 
 - Each individual deck can now compare its Main, Extra and Side sections with verified lists of the same archetype and format from the 90 days ending on its tournament date. Shows common absent cards and uncommon picks with exact counts and typical copies, in a collapsed panel. No legality or recommendation claims.
