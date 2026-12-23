@@ -82,6 +82,7 @@ main{padding:22px 0 50px;min-height:75vh}
 .sample-top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px}.sample-top h2{color:#96cafa;font:800 clamp(1.6rem,3vw,2.2rem)/1.2 Outfit,sans-serif;letter-spacing:.02em}
 .sample-info{flex:none;color:#c0d8ef;font-size:.82rem;border:1px solid #486a8b;background:#203f60;padding:8px 12px;border-radius:20px}
 .sample-label{display:flex;align-items:center;gap:12px;font-weight:700;font-size:.95rem;color:#e0efff;margin:0 0 14px}.sample-label span{color:#9db9d6;font-size:.78rem;font-weight:400}
+.sample-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-12px 0 20px}.sample-bar .caption{padding:0}.sample-bar .btn{flex:none;min-height:44px}
 .sample-section+.sample-section{border-top:1px solid #3a5572;padding-top:18px}
 .sample-deck .ygo-grid{grid-template-columns:repeat(10,minmax(0,1fr));gap:12px 9px}.sample-deck .ygo-name{font-size:.72rem;line-height:1.3}
 /* hover preview */

@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: see what each deck type plays
+
+- Deck types show how many lists play each card, the common picks left out and favorite Side Deck cards. **Edit a copy** starts your own deck from it.
+
 ## December 23, 2026: newer Stride and Signal
 
 - The Stride demo has the right-click task menu. The Signal card shows an attacker's path.
