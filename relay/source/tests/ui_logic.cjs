@@ -226,6 +226,27 @@ async function run(){
  await find(e.result,'button','Write the closing reply').click();
  assert.ok(document.getElementById('draft').value.includes('clearing the error on the printer'));
  assert.equal(find(e.result,'button','Copy reply').disabled,true);
+ assert.equal(e.replaceReplyDialog.open,false,'a pristine reply can be replaced directly');
+ const personalDraft='Fictional customer-specific details';
+ document.getElementById('draft').value=personalDraft;
+ await document.getElementById('draft').fire('input');
+ const outcomeButton=find(e.result,'button','Write the closing reply');
+ const outcomeCheck=document.getElementById('reviewCheck');outcomeCheck.checked=true;await outcomeCheck.fire('change');
+ await find(e.result,'button','Approve it').click();
+ await outcomeButton.click();assert.equal(e.replaceReplyDialog.open,true);
+ assert.equal(e.keepReply.focused,true);
+ assert.equal(document.getElementById('draft').value,personalDraft);
+ await e.keepReply.click();assert.equal(e.replaceReplyDialog.open,false);
+ assert.equal(outcomeButton.focused,true);assert.equal(document.getElementById('draft').value,personalDraft);
+ assert.equal(find(e.result,'button','Copy reply').disabled,false);
+ await outcomeButton.click();await e.confirmReplaceReply.click();
+ assert.equal(e.replaceReplyDialog.open,false);
+ assert.ok(document.getElementById('draft').value.includes('clearing the error on the printer'));
+ assert.equal(document.getElementById('draft').focused,true);
+ assert.equal(find(e.result,'button','Copy reply').disabled,true);
+ assert.equal(find(e.result,'button','Save as JSON').disabled,true);
+ assert.equal(find(e.result,'button','Save report').disabled,true);
+ assert.equal(document.getElementById('reviewCheck').checked,false);
  assert.equal(label('Step 1 fixed it'),undefined,'asking a question cannot be the fix');
  // Undo it, then run out of steps: Relay says to hand it off and the note lists what was tried.
  await label('Step 2 fixed it').click();
@@ -238,6 +259,13 @@ async function run(){
  const note=document.getElementById('handoffText').value;
  assert.ok(note.includes('Printer paper jam')&&note.includes('- Print a test page')&&!note.includes('Not done yet'));
  await document.getElementById('copyHandoff').click();assert.equal(clipboard(),note);
+ const handoffButton=find(e.result,'button',"Tell the person it's being passed on");
+ const priorOutcomeDraft=document.getElementById('draft').value;
+ await handoffButton.click();assert.equal(e.replaceReplyDialog.open,true);
+ await e.keepReply.click();assert.equal(document.getElementById('draft').value,priorOutcomeDraft);
+ await handoffButton.click();await e.confirmReplaceReply.click();
+ assert.ok(document.getElementById('draft').value.includes('passing this to someone'));
+ assert.equal(find(e.result,'button','Copy reply').disabled,true);
  // Explicit replacement clears progress and review, but preserves notes.
  document.getElementById('draft').value='Edited draft';await document.getElementById('draft').fire('input');
  document.getElementById('analystNotes').value='My fictional findings';await document.getElementById('analystNotes').fire('input');
