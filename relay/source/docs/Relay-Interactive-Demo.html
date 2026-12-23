@@ -525,7 +525,7 @@ const current = () => state.cases.get(state.selected);
 const active = c => c && state.selected === c.ticket.id;
 const needsReview = c => Boolean(c.analysis) && !c.busy && !c.reviewed;
 
-function queue() {
+function queue(resetScroll = false) {
   const q = $('search').value.trim().toLowerCase();
   const all = [...state.cases.values()].sort((a,b)=>Number(b.custom)-Number(a.custom) || (a.custom&&b.custom ? b.ticket.id.localeCompare(a.ticket.id,undefined,{numeric:true}) : 0));
   const data = all.filter(c => (!q || [c.ticket.id, c.title, c.description, c.ticket.team].join(' ').toLowerCase().includes(q))
@@ -534,12 +534,15 @@ function queue() {
   $('urgentCount').textContent = all.filter(c => c.urgency === 'urgent').length;
   $('reviewCount').textContent = all.filter(c => c.reviewed).length;
   $('reviewPendingCount').textContent = all.filter(needsReview).length;
-  const list = $('tickets');
+  const list = $('tickets'), focusedId = document.activeElement?.dataset.ticketId, scrollTop = resetScroll ? 0 : list.scrollTop;
+  let replacement;
   list.replaceChildren();
   for (const c of data) {
     const t = c.ticket;
     const button = el('button', 'ticket' + (active(c) ? ' selected' : ''));
     button.setAttribute('aria-pressed', String(active(c)));
+    button.dataset.ticketId = t.id;
+    if (focusedId === t.id) replacement = button;
     const dot = el('span', 'ticket-dot' + (c.reviewed ? ' reviewed' : c.urgency === 'urgent' ? ' urgent' : ''));
     dot.setAttribute('aria-hidden', 'true');
     const copy = el('span', 'ticket-copy');
@@ -548,10 +551,12 @@ function queue() {
     add(top, el('span', 'ticket-ref', t.id), el('span', '', status));
     add(copy, top, el('strong', '', c.title.trim() || 'Untitled ticket'), el('small', '', t.team + (c.urgency === 'urgent' ? ' · Urgent' : '')));
     add(button, dot, copy);
-    button.addEventListener('click', () => choose(c));
+    button.addEventListener('click', () => openTicket(c));
     list.append(button);
   }
   if (!data.length) list.append(el('span', 'placeholder', state.filter === 'pending' && !q ? 'No plans need review.' : 'No tickets match this filter.'));
+  list.scrollTop = scrollTop;
+  if (focusedId) (replacement || $('search')).focus({preventScroll:true});
 }
 
 function queueExpanded(expanded) {
@@ -569,7 +574,7 @@ function changeFilter(filter) {
     p.classList.toggle('active', selected);
     p.setAttribute('aria-pressed', String(selected));
   }
-  queue();
+  queue(true);
 }
 function clearResult() {
   $('analysisStatus').textContent = 'READY';
@@ -629,6 +634,16 @@ function choose(c) {
   renderPlan(c);
   queue();
   if (compactLayout()) queueExpanded(false);
+}
+// Go right to the selected work on narrow screens, without altering the plan.
+function focusPanel(id) {
+  const heading = $(id);
+  heading.focus({preventScroll:true});
+  heading.scrollIntoView({block:'start'});
+}
+function openTicket(c) {
+  choose(c);
+  if (stackedLayout()) focusPanel(c.analysis || c.busy ? 'planHeading' : 'ticketHeading');
 }
 function newTicket() {
   if(state.cases.size>=200){showError('That\'s the limit of 200 tickets. Save your work and start fresh.');return;}
@@ -944,7 +959,7 @@ async function analyze(guide = '') {
       c.busy = false;c.controller=null;
       if (active(c)) {
         renderPlan(c);
-        if (stackedLayout() && c.analysis) { $('planHeading').focus({preventScroll:true}); $('planHeading').scrollIntoView({block:'start'}); }
+        if (stackedLayout() && c.analysis) focusPanel('planHeading');
       }
       queue();
     }
@@ -1058,7 +1073,7 @@ $('toolsMenu').addEventListener('click',e=>{if(compactLayout()&&(e.target.closes
 window.matchMedia?.('(max-width: 760px)').addEventListener?.('change',()=>toolsExpanded(!compactLayout()));
 $('queueToggle').addEventListener('click', () => queueExpanded($('queueBody').dataset.collapsed === 'true'));
 queueExpanded(!compactLayout());
-$('search').addEventListener('input', queue);
+$('search').addEventListener('input', () => queue(true));
 $('filters').addEventListener('click', e => { const b = e.target.closest('button'); if (b) changeFilter(b.dataset.filter); });
 $('newTicket').addEventListener('click', newTicket);
 $('description').addEventListener('input', () => { updateCount(); inputChanged('description', $('description').value); });
@@ -1071,7 +1086,7 @@ $('localModel').addEventListener('change', () => inputChanged('model', $('localM
 $('refreshModels').addEventListener('click', refreshModels);
 $('analyze').addEventListener('click', () => analyze());
 $('cancelAnalysis').addEventListener('click',stopWaiting);
-$('backToTicket').addEventListener('click',()=>{$('ticketHeading').focus({preventScroll:true});$('ticketHeading').scrollIntoView({block:'start'});});
+$('backToTicket').addEventListener('click',()=>focusPanel('ticketHeading'));
 $('workspaceButton').addEventListener('click',openWorkspace);
 $('closeWorkspace').addEventListener('click',()=>$('workspaceDialog').close());
 $('saveWorkspace').addEventListener('click',saveWorkspace);

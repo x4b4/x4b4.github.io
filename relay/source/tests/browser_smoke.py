@@ -35,6 +35,18 @@ def main():
             assert page.url.endswith("#workspace")
 
             expect(page.locator("#queueCount")).to_have_text("20")
+            # Tabbing from a selected ticket still works after the queue rerenders.
+            last_ticket=page.locator("#tickets .ticket").last
+            last_ticket.focus()
+            before=page.locator("#tickets").evaluate("el => el.scrollTop")
+            assert before>0
+            page.keyboard.press("Enter")
+            expect(last_ticket).to_be_focused()
+            assert page.locator("#tickets").evaluate("el => el.scrollTop")==before
+            page.locator("#search").fill("Wi-Fi")
+            assert page.locator("#tickets").evaluate("el => el.scrollTop")==0
+            page.locator("#search").fill("")
+            page.get_by_role("button",name="HD-2401",exact=False).click()
             pending=page.locator('[data-filter="pending"]')
             pending.focus();page.keyboard.press("Enter")
             expect(pending).to_have_attribute("aria-pressed","true")
@@ -136,7 +148,20 @@ def main():
             page.get_by_role("button",name="Tools",exact=True).click()
             if page.locator("#queueToggle").get_attribute("aria-expanded")=="false":page.locator("#queueToggle").click()
             page.get_by_role("button",name="HD-2401",exact=False).click()
-            page.get_by_role("button",name="Get a",exact=False).click()
+            expect(page.locator("#planHeading")).to_be_focused()
+            expect(page.locator("#planHeading")).to_be_in_viewport()
+            expect(page.locator("#result")).to_contain_text("KB-101")
+            expect(page.locator("#queueToggle")).to_have_attribute("aria-expanded","false")
+            page.get_by_role("button",name="Ticket",exact=True).click()
+            expect(page.locator("#ticketHeading")).to_be_focused()
+            expect(page.locator("#ticketHeading")).to_be_in_viewport()
+            page.locator("#queueToggle").click()
+            page.get_by_role("button",name="HD-2403",exact=False).click()
+            expect(page.locator("#ticketHeading")).to_be_focused()
+            expect(page.locator("#analysisStatus")).to_have_text("READY")
+            page.locator("#queueToggle").click()
+            page.get_by_role("button",name="HD-2401",exact=False).click()
+            expect(page.locator("#planHeading")).to_be_focused()
             expect(page.locator("#result")).to_contain_text("KB-101")
             if page.locator("#queueToggle").get_attribute("aria-expanded")=="false":page.locator("#queueToggle").click()
             page.locator('[data-filter="pending"]').click()
