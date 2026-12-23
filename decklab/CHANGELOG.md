@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: Stride calendar export
+
+- The Stride demo exports due dates to other calendar apps. The project cards mention it and Deck Lab's monthly play rates.
+
 ## December 23, 2026: rising or falling
 
 - Card and deck type pages show the share of decks each month, for the last six months.
