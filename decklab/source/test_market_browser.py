@@ -522,6 +522,74 @@ def smoke_screens(page, url, mobile=False):
     assert page.locator(".ygo-rank").count() == 0
 
 
+
+def check_monster_filters(page, url, mobile=False):
+    page.goto(url + "#cards")
+    panel = page.locator(".monster-filters")
+    panel.wait_for()
+    assert panel.get_attribute("open") is None
+    assert page.locator(".ygo-rank").count() == 32
+    if mobile:
+        panel.locator("summary").tap()
+    else:
+        panel.locator("summary").focus()
+        page.keyboard.press("Enter")
+    attr, race, scale = (page.locator("#monster-" + key) for key in ("attribute", "race", "scale"))
+    assert attr.is_visible() and race.is_visible() and scale.is_visible()
+    assert all(c.bounding_box()["height"] >= 44 for c in (attr, race, scale))
+    page.locator('[data-fmt="TCG"]').click()
+    attr.select_option("DARK"); race.select_option("Dragon")
+    scale.select_option("Level 4")
+    page.locator("#sort").select_option("Name A–Z")
+
+    def expected(fmt, scale_label, query=""):
+        kind, amount = scale_label.split()
+        def matches(c):
+            actual = "Link" if "Link" in c[2] else "Rank" if "XYZ" in c[2] else "Level"
+            return ("Monster" in c[2] and c[4] == "DARK" and c[3] == "Dragon" and c[5] == int(amount)
+                    and actual == kind and query.lower() in c[1].lower()
+                    and FORMAT_VALUES[fmt].get(c[0], c[{"TCG":9,"OCG":10,"Genesys":11}[fmt]]) is not None)
+        return {c[0] for c in CATALOG if matches(c)}
+
+    def ids():
+        return set(page.locator("#out .ygo-item").evaluate_all("els => els.map(e => Number(e.dataset.card))"))
+    matching = expected("TCG", "Level 4")
+    assert 0 < len(matching) <= 80 and ids() == matching
+    assert "3 active" in panel.locator("summary").inner_text()
+    panel.locator("summary").click()
+    assert panel.get_attribute("open") is None and ids() == matching
+    page.locator("#out .ygo-item").first.click()
+    page.locator(".card-page").wait_for()
+    page.locator(".back").click()
+    page.wait_for_url("**#cards")
+    panel.wait_for()
+    assert ids() == matching and panel.get_attribute("open") is None
+    panel.locator("summary").click()
+    assert (attr.input_value(), race.input_value(), scale.input_value()) == ("DARK","Dragon","Level 4")
+    page.locator('[data-fmt="OCG"]').click()
+    assert ids() == expected("OCG", "Level 4")
+    page.locator("#kind").select_option("Extra Deck")
+    scale.select_option("Rank 4")
+    assert ids() == expected("OCG", "Rank 4") and ids()
+    query = CARD_BY_ID[next(iter(ids()))][1]
+    page.locator("#q").fill(query)
+    assert ids() == expected("OCG", "Rank 4", query)
+    page.locator("#q").fill("")
+    fits(page, "monster filters")
+    page.locator("#monster-clear").click()
+    assert attr.input_value() == race.input_value() == scale.input_value() == ""
+    assert page.evaluate("document.activeElement.id === 'monster-attribute'")
+    attr.select_option("DARK")
+    page.locator("#kind").select_option("Spells")
+    assert not panel.is_visible() and ids() and all("Spell" in CARD_BY_ID[i][2] for i in ids())
+    page.locator("#kind").select_option("All cards")
+    assert panel.is_visible() and panel.get_attribute("open") is None
+    assert attr.input_value() == ""
+    page.locator("#sort").select_option("Most played")
+    assert page.locator(".ygo-rank").count() == 32
+    print(f"Verified monster filters, combined search and Back ({'phone' if mobile else 'desktop'})")
+
+
 def check_deck_trends(page, url, mobile=False):
     events, decks = DECK_DATA["events"], DECK_DATA["decks"]
     latest = datetime.fromisoformat(max(e[1] for e in events))
@@ -862,6 +930,7 @@ def main():
                 check_catalog_overlay(page, url)
                 check_card_badges(page, url)
                 check_banlists(page, url, mobile)
+                check_monster_filters(page, url, mobile)
                 smoke_screens(page, url, mobile)
                 check_deck_trends(page, url, mobile)
                 check_peer_compare(page, url, mobile)
