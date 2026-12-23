@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: cleaner card badges
+
+- Popularity rankings and restrictions retain their sticker placement on card art, but use smaller dark chips with subtle tinted borders. Labels remain readable on mobile and accessible; format rules, Genesys points and deck quantities are unchanged.
+
 ## December 23, 2026: shorter project cards
 
 - The Signal, Stride and Deck Lab cards say more with less: they now cover the ATT&CK Navigator export, pasting a list, saved filters and deck comparison.
