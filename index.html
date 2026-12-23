@@ -527,7 +527,7 @@
           <div class="body">
             <p class="project-eyebrow">CYBERSECURITY TOOL</p>
             <h3>Signal <small>LIVE DEMO</small></h3>
-            <div class="project-links"><a href="https://x4b4.github.io/signal-log-investigator/">Try Signal</a><a href="https://github.com/x4b4/signal-log-investigator">View source</a></div>
+            <div class="project-links"><a href="https://x4b4.github.io/signal-log-investigator/">Try Signal</a><a href="https://x4b4.github.io/signal-log-investigator/#example=breach">See a finished case</a><a href="https://github.com/x4b4/signal-log-investigator">View source</a></div>
             <p class="project-lead">Signal is a tool I built to review security logs. You paste in your logs, and it tells you in plain English if it looks like someone broke in, what they did and what to do first.</p>
             <div class="peeks">
               <figure><button type="button" class="zoom" aria-label="Enlarge: A Signal finding explained in plain English: after a run of wrong passwords, a login worked"><img src="assets/signal/proof.jpg" width="900" height="563" loading="lazy" decoding="async" alt="A Signal finding explained in plain English: after a run of wrong passwords, a login worked"></button><figcaption>It explains what it found and why it matters.</figcaption></figure>
@@ -536,12 +536,13 @@
             <ul class="proof">
               <li><b>Why it helps:</b> Logs are hard to read, especially when you're starting out. Signal gives you the answer first and then shows you how it got there.</li>
               <li><b>What it does:</b> It finds things like password guessing, puts them in order and gives you a list of what to do next. You can save it all as a report. It also shows you how to check your own Windows, Mac or Linux computer.</li>
+              <li><b>Practice:</b> Ten made-up cases come with questions to answer. Signal remembers which ones you've solved and suggests what to try next.</li>
               <li><b>You can check it:</b> Every finding shows the exact log lines behind it, and you decide what's a real problem. Your logs stay in your browser unless you turn on the optional AI review.</li>
             </ul>
             <details class="technical"><summary>More technical details</summary>
             <p>Signal can read SSH, web, firewall, sudo, Windows, JSON identity, CloudTrail, Kubernetes audit and Linux auditd logs. The Simple view gives you the answer. The Expert view adds MITRE ATT&amp;CK mapping, custom rules, Sigma imports and exports, guided threat hunts and a lab for testing rules. It can link activity from different IPs and compare it with logs from a normal day. You can also ask Claude for a second opinion. Signal hides private details first and checks what Claude says against the logs.</p>
             </details>
-            <div class="nums"><div><b>32</b><span>checks for attacks</span></div><div><b>10</b><span>practice cases</span></div><div><b>49</b><span>automated tests</span></div></div>
+            <div class="nums"><div><b>32</b><span>checks for attacks</span></div><div><b>10</b><span>practice cases</span></div><div><b>71</b><span>automated tests</span></div></div>
             <div class="tech-tags"><span>JavaScript</span><span>Log analysis</span><span>MITRE ATT&amp;CK</span><span>Claude integration</span></div>
           </div>
         </article>
@@ -552,12 +553,16 @@
             <h3><img src="assets/stride/mark.svg" width="30" height="30" alt="">Stride <small>LIVE DEMO</small></h3>
             <div class="project-links"><a href="/stride/">Try Stride</a><a href="https://github.com/x4b4/stride-task-board">View source</a></div>
             <p class="project-lead">Stride is a task board I built with React and TypeScript. You can start organizing your tasks right away without creating an account.</p>
+            <div class="peeks">
+              <figure><button type="button" class="zoom" aria-label="Enlarge: Stride's command menu over the board, listing tasks that match a search"><img src="assets/stride/jump.jpg" width="1200" height="750" loading="lazy" decoding="async" alt="Stride's command menu over the board, listing tasks that match a search"></button><figcaption>Press Ctrl+K or ⌘K to jump to any task or action.</figcaption></figure>
+              <figure><button type="button" class="zoom" aria-label="Enlarge: Stride's list view in dark mode, with tasks grouped by status"><img src="assets/stride/list.jpg" width="1200" height="750" loading="lazy" decoding="async" alt="Stride's list view in dark mode, with tasks grouped by status"></button><figcaption>Switch to a list, in light or dark.</figcaption></figure>
+            </div>
             <ul class="proof">
-              <li><b>Features:</b> Drag tasks with a mouse, keyboard or touch. Add checklists, comments and labels, jump anywhere with a command menu, and undo mistakes.</li>
+              <li><b>Features:</b> Drag tasks with a mouse, keyboard or touch. Add checklists, comments and labels, filter by status, person or due date, and undo mistakes.</li>
               <li><b>Backend:</b> It can run on Supabase, with private guest workspaces and Row Level Security. The live demo saves to your browser instead.</li>
               <li><b>Quality:</b> Changes show instantly and roll back if saving fails. It works in light and dark, and I checked it against WCAG AA accessibility rules.</li>
             </ul>
-            <div class="nums"><div><b>23</b><span>automated tests</span></div><div><b>2</b><span>storage backends</span></div><div><b>0</b><span>accounts needed</span></div></div>
+            <div class="nums"><div><b>100</b><span>automated tests</span></div><div><b>2</b><span>storage backends</span></div><div><b>0</b><span>accounts needed</span></div></div>
             <div class="tech-tags"><span>React</span><span>TypeScript</span><span>Supabase</span><span>PostgreSQL</span></div>
           </div>
         </article>
