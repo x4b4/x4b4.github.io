@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: keyboard-friendly project details
+
+- Opening a project keeps keyboard focus inside its details and returns it to the project bubble when closed. Photos still have their own viewer.
+
 ## December 23, 2026: tidier project cards
 
 - Project cards on wide screens no longer have big empty gaps. The Deck Lab card mentions saved decks, and test counts are current.

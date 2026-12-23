@@ -1097,7 +1097,10 @@
     if (!t) return;
     inner.innerHTML = `<div class="${t.cls}">${t.html}</div>`;
     inner.querySelectorAll('.rv').forEach(el => el.classList.add('in'));
-    const session = active = { b, stop: initWidgets(inner), animation: null, closing: false };
+    const title = inner.querySelector('h2,h3,h4');
+    if (title) { title.id = 'sheet-title'; box.setAttribute('aria-labelledby', title.id); }
+    const background = [...document.querySelectorAll('body > nav, body > header, body > main, body > footer')].map(el => [el, el.inert]);
+    const session = active = { b, stop: initWidgets(inner), animation: null, closing: false, background };
     // Project bubbles remain in the scene, unlike the intentionally popped
     // decorations. A canceled morph can never strand a project offscreen.
     // Lay out the newly rendered but still transparent sheet first, so the
@@ -1107,6 +1110,7 @@
     const an = session.animation = morph(rect(b), true);
     an.onfinish = () => { if (active === session && !session.closing) { session.animation = null; an.cancel(); } };
     sheet.querySelector('.close').focus({ preventScroll: true });
+    for (const [el] of background) el.inert = true;
   }
   function close() {
     const session = active;
@@ -1122,11 +1126,13 @@
       if (active !== session) return;
       active = null; clearTimeout(timer);
       sheet.classList.remove('closing');
+      for (const [el, wasInert] of session.background) el.inert = wasInert;
+      session.b.el.focus({ preventScroll: true });
       sheet.setAttribute('aria-hidden', 'true');
+      box.removeAttribute('aria-labelledby');
       session.stop(); inner.innerHTML = '';
       an.cancel();
       session.b.tx = ''; squash(session.b, .12, 0);
-      session.b.el.focus({ preventScroll: true });
     };
     an.onfinish = finish; an.oncancel = finish;
     // Some browsers suspend animation callbacks in background tabs.
@@ -1137,7 +1143,19 @@
   }, true);
   sheet.querySelector('.close').onclick = close;
   sheet.querySelector('.scrim').onclick = close;
-  addEventListener('keydown', e => { if (e.key === 'Escape' && !lb.open) close(); });
+  addEventListener('keydown', e => {
+    if (lb.open) return; // The native image dialog handles its own keyboard focus.
+    if (e.key === 'Escape') { close(); return; }
+    if (!active || e.key !== 'Tab') return;
+    if (active.closing) { e.preventDefault(); return; }
+    const controls = [...box.querySelectorAll('a[href],button,summary,input,select,textarea,[tabindex]')]
+      .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length && getComputedStyle(el).visibility === 'visible');
+    if (!controls.length) { e.preventDefault(); return; }
+    const first = controls[0], last = controls[controls.length - 1], focused = document.activeElement;
+    if (!box.contains(focused) || (e.shiftKey ? focused === first : focused === last)) {
+      e.preventDefault(); (e.shiftKey ? last : first).focus({ preventScroll: true });
+    }
+  });
 })();
 </script>
 </body>
