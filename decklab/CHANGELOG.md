@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: add cards from card details
+
+- Add a card directly to its Main or Extra Deck, or Side Deck. The copy count updates in place and the deck builder can undo additions. Existing unrecognized deck text is never overwritten.
+
 ## December 23, 2026: Signal and Stride updates
 
 - The Signal card links the stolen passwords case. The Stride card and live demo include tasks that wait on each other.

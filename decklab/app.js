@@ -220,8 +220,9 @@
     const knownReturn = typeof returnHash === 'string' && returnHash.startsWith('#') && Object.hasOwn(backLabels, returnRoute);
     set(`<a class="btn back" href="${esc(knownReturn ? returnHash : '#cards')}">← ${knownReturn ? backLabels[returnRoute] : 'Cards'}</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614"><div class="detail-price">${priceLabel('Catalog estimate (USD)', c.price != null ? money(c.price) : 'Unavailable')}</div></div>
       <div><h1>${esc(c.name)}</h1><p class="caption">${esc(facts)}</p><p class="card-text" id="t">Loading card text…</p>
-      <div class="card-statuses">${FORMATS.map(f => `<div class="card-status">${f} ${badge(c, f, true) || 'Not available'}</div>`).join('')}</div></div></div>
+      <div class="card-statuses">${FORMATS.map(f => `<div class="card-status">${f} ${badge(c, f, true) || 'Not available'}</div>`).join('')}</div>${/Token|Skill/i.test(c.type) ? '' : `<div class="links"><button class="btn" id="add-to-deck">Add to ${L.isExtra(c.type) ? 'Extra' : 'Main'} Deck</button><button class="btn" id="add-to-side">Add to Side Deck</button><a class="btn" href="#check" id="open-my-deck">Deck builder →</a></div><p class="caption" id="card-deck-note" role="status"></p>`}</div></div>
       <section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><div id="partners"></div><h2 class="sub">Played in</h2>${using.length ? `<p class="caption usage-summary">${FORMATS.map(f => { const p = popular(f), n = p.seen.get(c.id); return n ? `${f} ${Math.round(n / p.total * 100) || 'under 1'}% (${count(n, 'deck')})` : ''; }).filter(Boolean).join(' · ')}</p>` : ''}<div id="out"></div>`);
+    if ($('#add-to-deck')) bindCardDeck(c);
     const state = { page: 0 }, groups = grouped(using), draw = () => { $('#out').innerHTML = groups.length ? typeTiles(groups.slice(state.page * 12, state.page * 12 + 12)) + pager(state, groups.length, 12) : '<p class="caption">No tournament decks use this card.</p>'; step($('#out'), state, draw); }; draw();
     const fmt = FORMATS.reduce((best, f) => (popular(f).seen.get(c.id) || 0) > (popular(best).seen.get(c.id) || 0) ? f : best);
     const partners = L.playedWith(c.id, S.decks.filter(d => ev(d).format === fmt));
@@ -428,8 +429,32 @@
     if (deckHistory.length > 20) deckHistory.shift();
   }
   const keepDeck = () => { try { localStorage.setItem(DECK_KEY, S.ui.check.q); } catch (_) {} };
+  const deckCardNames = () => new Map(S.cards.filter(c => c.type !== 'Token').map(c => [c.norm, c.id]));
+  const copiesIn = (deck, id) => ['main', 'extra', 'side'].reduce((n, k) => n + (deck[k].get(id) || 0), 0);
+  function bindCardDeck(c) {
+    const st = S.ui.check, byName = deckCardNames(), note = $('#card-deck-note'), viewDeck = $('#open-my-deck');
+    const main = $('#add-to-deck'), side = $('#add-to-side');
+    const read = () => L.parseDeck(st.q, S.byId, S.aliases, byName);
+    const update = (deck, added = false) => {
+      const n = copiesIn(deck, c.id), invalid = st.inputError || deck.unknown.length;
+      main.disabled = side.disabled = !!invalid || n >= 3;
+      note.textContent = invalid ? 'Fix unrecognized deck text first.' : `${added ? 'Added · ' : ''}${n} of 3 in your deck`;
+    };
+    const add = (section, button) => {
+      const deck = read();
+      if (st.inputError || deck.unknown.length || copiesIn(deck, c.id) >= 3) return update(deck);
+      const next = L.editDeck(deck.rawParts, S.aliases, section, c.id, 1);
+      if (next.length > 20000) { note.textContent = 'Deck text is too long. Your deck is unchanged.'; return; }
+      rememberDeck(); st.q = next; st.editing = true; keepDeck();
+      update(read(), true);
+      if (button.disabled) viewDeck.focus({ preventScroll: true });
+    };
+    main.onclick = () => add(L.isExtra(c.type) ? 'extra' : 'main', main);
+    side.onclick = () => add('side', side);
+    update(read());
+  }
   function check() {
-    const st = S.ui.check, byName = new Map(S.cards.filter(c => c.type !== 'Token').map(c => [c.norm, c.id]));
+    const st = S.ui.check, byName = deckCardNames();
     set(`<a class="btn back" href="#types">← Decks</a><h1 class="sub check-title">Build or check a deck</h1>
       <textarea id="deck-text" rows="4" spellcheck="false" aria-label="Your deck" placeholder="Paste a .ydk file, ydke:// link or card list">${esc(st.q)}</textarea>
       <div class="links check-links"><button class="btn" id="open">Open .ydk file</button><input type="file" id="file" accept=".ydk,.txt" hidden><button class="btn" id="example">Try an example</button><button class="btn" id="edit"></button><button class="btn" id="clear">Clear</button><button class="btn" id="undo" hidden>Undo</button><button class="btn" id="own-ydk" hidden>Download .ydk</button></div><p class="caption" id="file-note" role="status" hidden></p>
@@ -437,7 +462,7 @@
     const box = $('#deck-text'), out = $('#out'), download = $('#own-ydk'), edit = $('#edit'), add = $('#add'), addName = $('#add-name');
     const undo = $('#undo'), fileNote = $('#file-note');
     let deck, addTo = '', revision = 0;
-    const copiesOf = id => ['main', 'extra', 'side'].reduce((n, k) => n + (deck[k].get(id) || 0), 0);
+    const copiesOf = id => copiesIn(deck, id);
     const change = (section, id, by) => {
       const next = L.editDeck(deck.rawParts, S.aliases, section, id, by);
       if (next === st.q) return;
