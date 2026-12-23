@@ -276,9 +276,9 @@ def check_catalog_overlay(page, url):
             "sources": {"catalog_date": "2026-12-23", "catalog_version": "148.50",
                         "format_date": "2026-12-23", "prior_fields_retained": 1}}
     pattern = "**/data/catalog_delta.json*"
+    page.wait_for_load_state("networkidle")
     page.route(pattern, lambda route: route.fulfill(json=fake))
-    page.goto(url + f"#card/{probe[0]}")
-    page.reload()
+    page.goto(url + f"?fixture=1#card/{probe[0]}")
     page.locator(".card-page h1").wait_for()
     assert page.locator(".card-page h1").inner_text() == "Catalog Overlay Fixture"
     page.wait_for_function("document.querySelector('#t').textContent === 'Verified fixture text from overlay'")
@@ -286,8 +286,10 @@ def check_catalog_overlay(page, url):
     assert "Cards " in foot and "Format fields " in foot and "(partial)" in foot
     assert "Tournaments through" in foot and "unverified prior fields retained" in page.locator("#snap").get_attribute("title")
     assert len(CATALOG) >= len(CARD_DATA["cards"])
+    page.wait_for_load_state("networkidle")
     page.unroute(pattern)
-    page.reload()
+    page.goto(url + "#home")
+    page.wait_for_load_state("networkidle")
 
 
 def smoke_screens(page, url):
