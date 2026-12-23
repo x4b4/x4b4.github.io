@@ -16,7 +16,12 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 CARD_DATA = json.loads((ROOT / "decklab/data/cards.json").read_text())
-CATALOG = CARD_DATA["cards"]
+DELTA_PATH = ROOT / "decklab/data/catalog_delta.json"
+DELTA = json.loads(DELTA_PATH.read_text()) if DELTA_PATH.exists() else {"version": 1, "cards": [], "texts": {}, "sources": {}}
+EFFECTIVE = {row[0]: row for row in CARD_DATA["cards"]}
+EFFECTIVE.update({row[0]: row for row in DELTA["cards"]})
+CATALOG = list(EFFECTIVE.values())
+CARD_TEXT = {**json.loads((ROOT / "decklab/data/text.json").read_text()), **DELTA["texts"]}
 DECK_DATA = json.loads((ROOT / "decklab/data/decks.json").read_text())
 REPORT = json.loads((ROOT / "decklab/data/home.json").read_text())["market"]
 SNAPSHOT = json.loads((ROOT / "decklab/data/market_prices.json").read_text())
@@ -172,7 +177,7 @@ def check_market(page, url, mobile=False):
         assert "ranked sets only" in current.locator(".data-details p").inner_text()
         current.locator("summary").click()
         assert not current.locator(".data-details p").is_visible()
-        exact_text = json.loads((ROOT / "decklab/data/text.json").read_text())[str(ash[0])]
+        exact_text = CARD_TEXT[str(ash[0])]
         page.wait_for_function("text => document.querySelector('#t').textContent === text", arg=exact_text)
         fits(page, "Ash Blossom card")
     print(f"Verified {len(same_card)} separate market values versus catalog for card {cid} ({'phone' if mobile else 'desktop'})")
@@ -260,6 +265,31 @@ def check_card_badges(page, url):
         else:
             assert "Not available" in status.inner_text()
     fits(page, "Card restriction details")
+
+
+def check_catalog_overlay(page, url):
+    # Use a fixture response, never edit the actual published snapshot.
+    probe = list(next(row for row in CATALOG if row[1] == "Ash Blossom & Joyous Spring"))
+    probe[1] = "Catalog Overlay Fixture"
+    fake = {"version": 1, "cards": [r for r in DELTA["cards"] if r[0] != probe[0]] + [probe],
+            "texts": {**DELTA["texts"], str(probe[0]): "Verified fixture text from overlay"},
+            "sources": {"catalog_date": "2026-12-23", "catalog_version": "148.50",
+                        "format_date": "2026-12-23", "prior_fields_retained": 1}}
+    pattern = "**/data/catalog_delta.json*"
+    page.wait_for_load_state("networkidle")
+    page.route(pattern, lambda route: route.fulfill(json=fake))
+    page.goto(url + f"?fixture=1#card/{probe[0]}")
+    page.locator(".card-page h1").wait_for()
+    assert page.locator(".card-page h1").inner_text() == "Catalog Overlay Fixture"
+    page.wait_for_function("document.querySelector('#t').textContent === 'Verified fixture text from overlay'")
+    foot = page.locator("#snap").text_content()
+    assert "Cards " in foot and "Format fields " in foot and "(partial)" in foot
+    assert "Tournaments through" in foot and "unverified prior fields retained" in page.locator("#snap").get_attribute("title")
+    assert len(CATALOG) >= len(CARD_DATA["cards"])
+    page.wait_for_load_state("networkidle")
+    page.unroute(pattern)
+    page.goto(url + "#home")
+    page.wait_for_load_state("networkidle")
 
 
 def smoke_screens(page, url):
@@ -421,6 +451,7 @@ def main():
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
                 check_market(page, url, mobile)
+                check_catalog_overlay(page, url)
                 check_card_badges(page, url)
                 smoke_screens(page, url)
                 check_peer_compare(page, url, mobile)

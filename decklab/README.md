@@ -42,3 +42,15 @@ The script checks the TCGCSV build timestamp before fetching each exact ranked s
 Market shows the published TCGplayer market price and build date; after 48 hours it is labeled stale, and failed or unverified quotes are unavailable. Product links point to TCGplayer for up-to-the-minute prices. The historical bestseller ranking, price bands and average sale belong to the older monthly report, not the daily prices.
 
 Card data, images and deck lists come from YGOPRODeck, news from YGOrganization, and sales rankings from TCGplayer. Unofficial fan project, not affiliated with Konami.
+
+## Refresh card catalog and news from the cloud
+
+The daily operator uses YGOPRODeck's documented [v7 public API](https://api.ygoprodeck.com/api-guide/) and YGOrganization's public RSS, not private app files or unofficial tournament scraping. Run at most once per 24 hours with a persistent cache outside this repository:
+
+```sh
+python decklab/source/refresh_public_data.py --cache-dir /path/to/persistent/public-data-cache
+python decklab/source/test_public_refresh.py
+python decklab/source/stamp.py
+```
+
+The lightweight version check avoids full catalog requests when unchanged; RSS uses conditional requests. New or changed cards/text and verified restriction fields become an additive generated `catalog_delta.json` overlay. Existing aliases, unverified restrictions, absent cards, tournament lists, and market ranking data are retained. Use `--rebuild-cached VERSION` to regenerate from already downloaded API responses without any network calls after a failed publish. The footer describes separate content update dates, not live availability. Tournament results still require a verified authorized source or a fresh local export; no automated scraping of undocumented endpoints. Raw caches never belong in Git.

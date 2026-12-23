@@ -12,7 +12,7 @@
     ui: { cards: { fmt: 'TCG', q: '' }, types: { fmt: 'TCG', q: '', page: 0 }, events: { fmt: 'TCG', q: '', page: 0 }, band: 0 } };
   const version = new URL(document.currentScript.src).search; // set by source/stamp.py
   const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
-  let textJob; const texts = () => textJob ||= json('data/text.json').catch(e => { textJob = null; throw e; });
+  let textJob; const texts = () => textJob ||= json('data/text.json').then(base => ({...base, ...(S.catalogDelta?.texts || {})})).catch(e => { textJob = null; throw e; });
   let homeJob; const home = () => homeJob ||= json('data/home.json').then(h => S.home = h).catch(e => { homeJob = null; throw e; });
   // Market prices are a daily server-generated TCGCSV snapshot, never fetched from TCGCSV by the browser.
   let pricesJob;
@@ -335,8 +335,16 @@
 
   (async () => {
     try {
-      const [c, k] = await Promise.all([json('data/cards.json'), json('data/decks.json')]);
-      S.cards = c.cards.map(([id, name, type, race, attribute, level, atk, def, price, tcg, ocg, points]) => ({ id, name, type, race, attribute, level, atk, def, price: price || null, tcg, ocg, points, norm: L.normalize(name) }));
+      const [c, k, delta] = await Promise.all([json('data/cards.json'), json('data/decks.json'), json('data/catalog_delta.json').catch(() => null)]);
+      const catalog = new Map(c.cards.map(row => [row[0], row]));
+      // Generated overlay is additive; never replace or discard the original deck artwork aliases.
+      if (delta?.version === 1 && Array.isArray(delta.cards) && delta.texts && typeof delta.texts === 'object' && !Array.isArray(delta.texts)
+          && delta.cards.every(row => Array.isArray(row) && row.length === 12 && Number.isSafeInteger(row[0]) && row[0] > 0)
+          && delta.cards.every(row => c.aliases[row[0]] == null || c.aliases[row[0]] === row[0])) {
+        S.catalogDelta = delta;
+        for (const row of delta.cards) catalog.set(row[0], row);
+      }
+      S.cards = [...catalog.values()].sort((a,b) => a[0]-b[0]).map(([id, name, type, race, attribute, level, atk, def, price, tcg, ocg, points]) => ({ id, name, type, race, attribute, level, atk, def, price: price || null, tcg, ocg, points, norm: L.normalize(name) }));
       for (const x of S.cards) S.byId.set(x.id, x);
       S.aliases = c.aliases;
       S.events = k.events.map(([name, date, format]) => ({ name, date, format }));
@@ -345,7 +353,12 @@
         return { id, event, player, archetype, placement, url, headArt, tileArt, main, extra, side, images, rawParts: parts, search: L.normalize([player, archetype, S.events[event].name].join(' ')) };
       });
       S.latest = S.events.reduce((m, e) => e.date > m ? e.date : m, '');
-      document.getElementById('snap').textContent = `${count(S.cards.length, 'card')} · ${count(S.decks.length, 'deck')} · Format snapshot ${date(k.snapshot)}.`;
+      const provenance = S.catalogDelta?.sources || {};
+      const cardDate = `Cards ${date(provenance.catalog_date || k.snapshot)}`;
+      const formatDate = `Format fields ${date(provenance.format_date || k.snapshot)}${provenance.prior_fields_retained ? ' (partial)' : ''}`;
+      const foot = document.getElementById('snap');
+      foot.textContent = `${count(S.cards.length, 'card')} · ${count(S.decks.length, 'deck')} · ${cardDate} · ${formatDate} · Tournaments through ${date(S.latest)}.`;
+      foot.title = `Catalog and format content dates, not live availability. ${provenance.catalog_version ? 'YGOPRODeck catalog version ' + provenance.catalog_version + '. ' : ''}${provenance.prior_fields_retained ? 'Some unverified prior fields retained. ' : ''}Tournament dataset remains its separate saved export.`;
       addEventListener('hashchange', () => route(true)); route();
       (window.requestIdleCallback || setTimeout)(() => texts().catch(() => {}));
     } catch (e) { console.error(e); set('<h2 class="sub">Deck Lab couldn\'t load</h2><p class="caption">The card data didn\'t download. Check your connection and reload the page.</p>'); }
