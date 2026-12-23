@@ -26,6 +26,10 @@ Open an individual tournament deck and select **Download .ydk**. The downloaded 
 
 The YDK format follows the [EDOPro deck writer](https://github.com/edo9300/edopro/blob/master/gframe/deck_manager.cpp). Test the formatter against the public snapshots with `node decklab/source/test_ydk.cjs`; the browser regression below also tests the actual download.
 
+## Check your deck
+
+`#check` reads a pasted .ydk file, ydke:// link or card list in the browser. Test it with `node decklab/source/test_check_deck.cjs`.
+
 ## Refresh Market prices
 
 Run the operator script at most once per 24 hours, with its cache outside the public repository:

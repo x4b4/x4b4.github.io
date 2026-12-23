@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: check your own deck
+
+- Paste a .ydk file, ydke:// link or card list, or open a file. Deck Lab checks it against the TCG, OCG and Genesys rules, prices it and shows the closest tournament decks. The deck stays in your browser. Cards without a recorded format status are shown as unknown, not as banned.
+
 ## December 23, 2026: bubbles stay off the home page buttons
 
 - Project bubbles no longer cover "Explore projects" and "GitHub" on laptop and tablet screens. On small landscape screens they are a little smaller, so they all fit.
