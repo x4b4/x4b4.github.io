@@ -33,7 +33,13 @@ function queue(resetScroll = false) {
   const all = orderedCases();
   const data = all.filter(c => matchesWords(q, [c.ticket.id, c.title, c.description, c.ticket.team, c.ticket.requester])
     && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && isUrgent(c)) || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'reviewed' && c.reviewed)));
-  $('queueCount').textContent = all.length;
+  const filtered = state.filter !== 'all' || q.length > 0;
+  $('queueCount').textContent = filtered ? data.length + '/' + all.length : all.length;
+  const countStatus = $('queueCountStatus'), countText = filtered ? data.length + ' of ' + all.length + ' tickets shown' : all.length + ' tickets';
+  if (countStatus.textContent !== countText) countStatus.textContent = countText;
+  const clearFilters = $('clearQueueFilters');
+  clearFilters.hidden = !filtered || data.length > 0;
+  if (clearFilters.hidden && document.activeElement === clearFilters) $('search').focus({preventScroll:true});
   $('urgentCount').textContent = all.filter(isUrgent).length;
   $('reviewCount').textContent = all.filter(c => c.reviewed).length;
   $('reviewPendingCount').textContent = all.filter(needsReview).length;
@@ -757,6 +763,11 @@ window.matchMedia?.('(max-width: 760px)').addEventListener?.('change',()=>toolsE
 $('queueToggle').addEventListener('click', () => queueExpanded($('queueBody').dataset.collapsed === 'true'));
 queueExpanded(!compactLayout());
 $('search').addEventListener('input', () => queue(true));
+$('clearQueueFilters').addEventListener('click', () => {
+  $('search').value = '';
+  changeFilter('all');
+  $('search').focus({preventScroll:true});
+});
 $('filters').addEventListener('click', e => { const b = e.target.closest('button'); if (b) changeFilter(b.dataset.filter); });
 $('newTicket').addEventListener('click', newTicket);
 $('removeTicket').addEventListener('click', askRemoveTicket);
