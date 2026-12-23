@@ -273,6 +273,38 @@ async function run(){
  assert.equal(find(ss.result,'button','Copy reply').disabled,true);
  await ss.kbButton.click();ss.kbSearch.value='KB-106';await ss.kbSearch.fire('input');
  assert.ok(!descendants(ss.kbArticles).some(n=>n.tagName==='button'));
+ // Next review opens only a pending, already analyzed plan, urgent first.
+ const reviews=createHarness();await new Promise(r=>setImmediate(r));const rv=reviews.elements, rd=reviews.document;
+ const selectReview=async id=>rv.tickets.children.find(n=>n.dataset.ticketId===id).click();
+ const approveReview=async()=>{const c=rd.getElementById('reviewCheck');c.checked=true;await c.fire('change');await find(rv.result,'button','Approve it').click();};
+ await selectReview('HD-2403');await rv.analyze.click();
+ await selectReview('HD-2402');await rv.analyze.click();
+ await selectReview('HD-2401');await rv.analyze.click();
+ assert.equal(rd.getElementById('nextReview').hidden,true);
+ await approveReview();
+ assert.equal(rd.getElementById('nextReview').hidden,false);
+ const firstDraft=rd.getElementById('draft').value;
+ rv.search.value='Wi-Fi';await rv.search.fire('input');
+ await rd.getElementById('nextReview').click();
+ assert.equal(rv.ticketId.textContent,'HD-2402');
+ assert.equal(rv.search.value,'');
+ assert.equal(rv.filters.children.find(b=>b.dataset.filter==='pending').attrs['aria-pressed'],'true');
+ assert.equal(rv.planHeading.focused,true);
+ assert.equal(find(rv.result,'button','Copy reply').disabled,true);
+ assert.equal(find(rv.result,'button','Save as JSON').disabled,true);
+ assert.equal(rd.getElementById('reviewCheck').checked,false);
+ assert.equal(rd.getElementById('nextReview').hidden,true);
+ await approveReview();await rd.getElementById('nextReview').click();
+ assert.equal(rv.ticketId.textContent,'HD-2403');
+ assert.equal(find(rv.result,'button','Copy reply').disabled,true);
+ assert.equal(rv.reviewCount.textContent,'2');
+ await approveReview();
+ assert.equal(rd.getElementById('nextReview').hidden,true);
+ assert.equal(rv.reviewPendingCount.textContent,'0');
+ assert.equal(reviews.files(),0);assert.equal(reviews.clipboard(),'');
+ reviews.context.changeFilter('all');await selectReview('HD-2401');
+ assert.equal(rd.getElementById('draft').value,firstDraft);
+ assert.equal(find(rv.result,'button','Copy reply').disabled,false);
  // Delayed analysis must not overwrite another selected ticket; edits invalidate its response.
  const other=createHarness();await new Promise(r=>setImmediate(r));
  const base=other.context.fetch, o=other.elements;let release;
