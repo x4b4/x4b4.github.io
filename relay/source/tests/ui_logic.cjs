@@ -357,6 +357,41 @@ async function run(){
  await resolveStop();await late;
  assert.equal(co.analysisStatus.textContent,'READY');
  assert.ok(co.error.textContent.includes('Stopped waiting'));
+ // A failed or canceled replacement leaves the prior plan, progress and approval intact.
+ const retry=createHarness();await new Promise(r=>setImmediate(r));
+ const re=retry.elements,rdoc=retry.document,rf=retry.context.fetch;
+ await re.analyze.click();
+ const priorStep=descendants(re.result).find(n=>n.attrs['aria-label']==='Step 1 done');
+ priorStep.checked=true;await priorStep.fire('change');
+ const priorDraft='Fictional edited reply';rdoc.getElementById('draft').value=priorDraft;await rdoc.getElementById('draft').fire('input');
+ const priorNotes='Fictional troubleshooting note';rdoc.getElementById('analystNotes').value=priorNotes;await rdoc.getElementById('analystNotes').fire('input');
+ const priorCheck=rdoc.getElementById('reviewCheck');priorCheck.checked=true;await priorCheck.fire('change');await find(re.result,'button','Approve it').click();
+ assert.equal(re.reviewCount.textContent,'1');
+ retry.context.fetch=(url,opts)=>url==='/api/analyze'?Promise.reject(Error('Fictional service error')):rf(url,opts);
+ await re.analyze.click();assert.equal(re.replacePlanDialog.open,true);await re.confirmReplacePlan.click();
+ assert.equal(re.analysisStatus.textContent,'REVIEWED');
+ assert.equal(rdoc.getElementById('draft').value,priorDraft);
+ assert.equal(rdoc.getElementById('analystNotes').value,priorNotes);
+ assert.equal(rdoc.getElementById('stepProgress').textContent,'1 of 4 done');
+ assert.equal(rdoc.getElementById('copyReply').disabled,false);
+ assert.ok(re.error.textContent.includes('Previous plan kept'));
+ let resumeRetry;
+ retry.context.fetch=(url,opts)=>url==='/api/analyze'?new Promise(resolve=>{resumeRetry=async()=>resolve(await rf(url,opts));}):rf(url,opts);
+ await re.analyze.click();const replacement=re.confirmReplacePlan.click();
+ assert.equal(re.analysisStatus.textContent,'ANALYZING');assert.equal(rdoc.getElementById('copyReply'),null);
+ await re.cancelAnalysis.click();await resumeRetry();await replacement;
+ assert.equal(re.analysisStatus.textContent,'REVIEWED');assert.equal(rdoc.getElementById('draft').value,priorDraft);
+ assert.equal(rdoc.getElementById('stepProgress').textContent,'1 of 4 done');
+ assert.ok(re.error.textContent.includes('Previous plan kept'));
+ // A successful retry still resets progress and approvals, but retains notes.
+ retry.context.fetch=rf;await re.analyze.click();await re.confirmReplacePlan.click();
+ assert.equal(re.analysisStatus.textContent,'REVIEW NEEDED');assert.equal(rdoc.getElementById('copyReply').disabled,true);
+ assert.equal(rdoc.getElementById('stepProgress').textContent,'0 of 4 done');assert.notEqual(rdoc.getElementById('draft').value,priorDraft);
+ assert.equal(rdoc.getElementById('analystNotes').value,priorNotes);
+ // Editing the ticket during a retry invalidates both old and late plans.
+ retry.context.fetch=(url,opts)=>url==='/api/analyze'?new Promise(resolve=>{resumeRetry=async()=>resolve(await rf(url,opts));}):rf(url,opts);
+ const editing=re.analyze.click();re.description.value='Printer is jammed';await re.description.fire('input');await resumeRetry();await editing;
+ assert.equal(re.analysisStatus.textContent,'READY');assert.equal(rdoc.getElementById('copyReply'),null);
  // Deleting an analyzing ticket ignores a late response and frees a queue slot.
  const removed=createHarness();await new Promise(r=>setImmediate(r));
  const rb=removed.context.fetch, ro=removed.elements;let resolveRemoved;
