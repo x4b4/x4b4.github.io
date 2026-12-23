@@ -200,7 +200,9 @@
     $('#copy').onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(list); b.textContent = 'Copied'; } catch (_) { b.textContent = 'Copy failed'; } setTimeout(() => { b.textContent = 'Copy decklist'; }, 2000); };
     $('#ydk').onclick = () => {
       if (!ydk.text) return;
-      const a = document.createElement('a'), url = URL.createObjectURL(new Blob([ydk.text], { type: 'text/plain;charset=utf-8' }));
+      // Safari can append .txt to text/plain downloads despite the .ydk filename.
+      // Generic binary MIME preserves the requested extension; bytes remain YDK text.
+      const a = document.createElement('a'), url = URL.createObjectURL(new Blob([ydk.text], { type: 'application/octet-stream' }));
       a.href = url; a.download = L.ydkFilename(d.archetype, d.player, d.id);
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
