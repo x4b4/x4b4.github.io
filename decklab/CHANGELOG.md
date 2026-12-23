@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: historical deck trends
+
+- Deck Types has a collapsed trend panel comparing recorded archetype shares within one format over the latest 30 days and prior 30 days, ending at the latest stored tournament. Shows both sample sizes, counts, percentages and percentage-point changes; small samples are explicitly excluded. Existing deck filters and tiles are unchanged.
+
 ## December 23, 2026: daily public data refresh
 
 - Add a cloud-operator refresh for YGOPRODeck documented card catalog and verified format fields, and YGOrganization RSS previews. A generated additive overlay keeps every base card, text and deck artwork alias; unresolved fields and data are retained without invented values. Tournament export and market ranking remain separate. Source dates only advance when content changes.
