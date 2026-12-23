@@ -587,6 +587,9 @@ function queue(resetScroll = false) {
   const all = orderedCases();
   const data = all.filter(c => matchesWords(q, [c.ticket.id, c.title, c.description, c.ticket.team, c.ticket.requester])
     && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && isUrgent(c)) || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'reviewed' && c.reviewed)));
+  // Keep the review queue in the same urgent-first order as Next review.
+  // Stable sorting preserves the usual ticket order within each priority.
+  if (state.filter === 'pending') data.sort((a,b) => Number(isUrgent(b)) - Number(isUrgent(a)));
   const filtered = state.filter !== 'all' || q.length > 0;
   $('queueCount').textContent = filtered ? data.length + '/' + all.length : all.length;
   const countStatus = $('queueCountStatus'), countText = filtered ? data.length + ' of ' + all.length + ' tickets shown' : all.length + ' tickets';
