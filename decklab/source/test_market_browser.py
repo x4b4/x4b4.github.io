@@ -537,6 +537,8 @@ def check_text_search(page, url, mobile=False):
             route.continue_()
     page.route("**/data/text.json*", serve_text)
     page.goto(url + "#cards")
+    # Wait for the first catalog request; otherwise WebKit logs its cancellation on reload.
+    page.locator("#search-in").wait_for()
     page.reload()
     mode, query = page.locator("#search-in"), page.locator("#q")
     mode.wait_for()
