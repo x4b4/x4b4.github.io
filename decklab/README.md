@@ -28,7 +28,7 @@ The YDK format follows the [EDOPro deck writer](https://github.com/edo9300/edopr
 
 ## Check your deck
 
-`#check` reads a pasted .ydk file, ydke:// link or card list in the browser. Test it with `node decklab/source/test_check_deck.cjs`.
+`#check` reads a pasted .ydk file, ydke:// link or card list in the browser. Download a complete recognized list as a .ydk: numeric imports retain each original ID and copy order, while names use canonical card IDs. Incomplete or invalid data is never downloaded. This is format conversion, not a legality guarantee. Test it with `node decklab/source/test_check_deck.cjs`.
 
 ## Refresh Market prices
 
