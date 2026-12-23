@@ -479,10 +479,12 @@
     const undo = $('#undo'), fileNote = $('#file-note'), save = $('#save'), saveForm = $('#save-form'), saveName = $('#save-name'), mine = $('#my-decks');
     let deck, addTo = '', revision = 0;
     const copiesOf = id => copiesIn(deck, id);
-    const change = (section, id, by) => {
+    const limitNote = (note = fileNote) => { fileNote.hidden = true; note.textContent = 'Deck text is too long. Your deck is unchanged.'; note.hidden = false; };
+    const change = (section, id, by, note) => {
       const next = L.editDeck(deck.rawParts, S.aliases, section, id, by);
-      if (next === st.q) return;
-      rememberDeck(); revision++; fileNote.hidden = true; st.q = box.value = next; keepDeck(); draw();
+      if (next === st.q) return false;
+      if (next.length > 20000) { revision++; limitNote(note); return false; }
+      rememberDeck(); revision++; fileNote.hidden = true; st.q = box.value = next; keepDeck(); draw(); return true;
     };
     const allowed = id => {
       const c = S.byId.get(id), status = statusValue(c, st.fmt);
@@ -570,8 +572,14 @@
       if (!deck.unknown.length && !editing) $('#check-facts').after(handPanel(deck.main, st.fmt, deck.images));
       out.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { st.fmt = b.dataset.fmt; draw(); $(`[data-fmt="${st.fmt}"]`).focus({ preventScroll: true }); });
     };
-    const read = text => { revision++; fileNote.hidden = true; st.inputError = text.length > 20000; st.q = st.inputError ? '' : text; keepDeck(); draw(); };
+    const read = text => {
+      revision++;
+      // Reject oversized input before changing the current draft or browser storage.
+      if (text.length > 20000) { box.value = st.q; limitNote(); return; }
+      fileNote.hidden = true; st.inputError = false; st.q = text; keepDeck(); draw();
+    };
     const load = text => {
+      if (text.length > 20000) { read(text); return; }
       if (text !== st.q) { rememberDeck(); st.name = ''; }
       box.value = text; read(text);
     };
@@ -592,7 +600,7 @@
     $('#add-found').onclick = e => {
       const b = e.target.closest('[data-add]'); if (!b) return;
       const id = +b.dataset.add, at = [...view.querySelectorAll('[data-add]')].indexOf(b); hidePeek();
-      change(addTo || (L.isExtra(S.byId.get(id).type) ? 'extra' : 'main'), id, 1);
+      if (!change(addTo || (L.isExtra(S.byId.get(id).type) ? 'extra' : 'main'), id, 1, $('#add-note'))) return;
       $('#add-note').textContent = `Added ${nameOf(id)}. ${copiesOf(id)} of 3 in the deck.`;
       // A suggestion leaves the list once it's in the deck, so move to the one that took its place.
       const all = [...view.querySelectorAll('[data-add]')], again = $(`[data-add="${id}"]`) || all[Math.min(at, all.length - 1)];
@@ -602,7 +610,7 @@
       const b = e.target.closest('[data-edit]'); if (!b) return;
       const [section, id, way] = b.dataset.edit.split('-'), top = b.getBoundingClientRect().top;
       const all = [...out.querySelectorAll('[data-edit]')], at = all.indexOf(b); hidePeek();
-      change(section, +id, way === 'more' ? 1 : -1);
+      if (!change(section, +id, way === 'more' ? 1 : -1)) return;
       // Stay on the same card, or the next one when its last copy goes, without the page jumping.
       const now = $(`[data-edit="${b.dataset.edit}"]`), left = [...out.querySelectorAll('[data-edit]')];
       const next = now && !now.disabled ? now : now ? $(`[data-edit="${section}-${id}-less"]`) : left[Math.min(at, left.length - 2)];
@@ -610,7 +618,7 @@
       next.focus({ preventScroll: true }); if (now) scrollBy(0, next.getBoundingClientRect().top - top);
     });
     // Textarea typing uses the browser's native undo; never restore an older deck over it.
-    box.oninput = () => { deckHistory.length = 0; read(box.value); };
+    box.oninput = () => { if (box.value.length <= 20000) deckHistory.length = 0; read(box.value); };
     $('#open').onclick = () => $('#file').click();
     $('#file').onchange = async e => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;

@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: keep the draft when a deck is too large
+
+- Oversized pasted text or expanded card edits are rejected without changing the open deck, undo history or browser storage.
+
 ## December 23, 2026: keyboard-friendly project details
 
 - Opening a project keeps keyboard focus inside its details and returns it to the project bubble when closed. Photos still have their own viewer.

@@ -936,11 +936,19 @@ def check_own_deck(page, url, mobile=False):
     assert page.locator(".deck-section").count() == 0
     assert button.count() == 0
 
-    # Large input is not silently trimmed into a valid deck.
+    # Reject a large replacement rather than clearing or trimming the existing draft.
+    box.fill(example)
     box.fill(example + "\n" + "x" * 20000)
-    assert "Deck text is too long" in page.locator(".check-unread").inner_text()
-    assert verdicts.count() == 0
-    assert button.count() == 0
+    assert "Deck text is too long" in page.locator("#file-note").inner_text()
+    assert box.input_value() == example and verdicts.count() == 3
+    assert page.evaluate("localStorage.getItem('decklab-deck')") == example
+    download(example)
+    # A fresh tab can still load the unchanged draft from storage.
+    other = page.context.new_page()
+    other.goto(url + "#check")
+    other.get_by_label("Your deck").wait_for()
+    assert other.get_by_label("Your deck").input_value() == example
+    other.close()
     page.get_by_role("button", name="Clear").click()
     assert box.input_value() == ""
     # A file, with a card over its limit, one unknown line and text that must stay text.
@@ -1011,6 +1019,19 @@ def check_edit_deck(page, url, mobile=False):
     # A line that can't be read would be lost, so there is nothing to edit until it's fixed.
     text.fill(ash[1] + "\nnot a card")
     assert not page.locator("#edit").is_visible()
+    # Compact input can expand beyond the text limit when edited as YDK.
+    compact = "\n".join([f"99 {ash[1]}"] * 30)
+    text.fill(compact)
+    page.get_by_role("button", name="Edit cards").click()
+    name.fill(fusion[1])
+    page.get_by_role("button", name=f"Add {fusion[1]}", exact=True).click()
+    assert "Deck text is too long" in page.locator("#add-note").inner_text()
+    assert text.input_value() == compact
+    assert page.evaluate("localStorage.getItem('decklab-deck')") == compact
+    page.locator(f'[data-edit="main-{ash[0]}-less"]').click()
+    assert "Deck text is too long" in page.locator("#file-note").inner_text()
+    assert text.input_value() == compact
+    page.get_by_role("button", name="Done editing").click()
     # Copy a tournament deck; the deck already there is only replaced after asking.
     text.fill(ash[1])
     page.locator("#edit").wait_for()
@@ -1116,6 +1137,9 @@ def check_deck_undo(page, url, mobile=False):
         "name": "mine.ydk", "mimeType": "text/plain", "buffer": replacement.encode()})
     page.wait_for_function("(value) => document.getElementById('deck-text').value === value", arg=replacement)
     assert not page.locator("#file-note").is_visible()
+    box.fill("x" * 20001)
+    assert box.input_value() == replacement and undo.is_visible()
+    assert "unchanged" in page.locator("#file-note").inner_text()
     undo.click()
     assert box.input_value() == original
     assert page.evaluate("localStorage.getItem('decklab-deck')") == original
@@ -1263,7 +1287,9 @@ def check_my_decks(page, url, mobile=False):
     second = "3 Ash Blossom & Joyous Spring"
     box.fill(second)
     page.locator('.verdicts [data-fmt="OCG"]').click()
-    page.locator("#my-decks summary").click()
+    # The initial empty-draft route may already have opened My decks.
+    if not page.locator("#my-decks").evaluate("(details) => details.open"):
+        page.locator("#my-decks summary").click()
     page.once("dialog", lambda d: d.dismiss())
     page.locator("#my-decks .tile").click()
     assert box.input_value() == second
