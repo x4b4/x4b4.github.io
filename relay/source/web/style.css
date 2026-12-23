@@ -241,7 +241,10 @@ dialog::backdrop { background: #000b; }
 .how span { color: var(--muted); font-size: 12px; }
 .result .plan-title { font-size: 23px; letter-spacing: -.6px; line-height: 1.2; margin: 14px 0 4px; }
 .result .summary { font-size: 15px; margin: 4px 0; }
-.steps-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.steps-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.step-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.next-step { padding: 6px 10px; font-size: 12px; min-height: 32px; }
+.next-step[hidden] { display: none; }
 .check-progress { color: var(--accent); font-size: 13px; font-weight: 650; }
 .steps li { padding: 14px 0; } .steps li > .step-check { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
 .step-title { font-size: 15px; } .step-details-toggle { margin-left: 6px; padding: 4px 8px; font-weight: 500; font-size: 12px; vertical-align: middle; } .step-how { margin: 4px 0; } .means { color: var(--muted); font-size: 13px; margin: 4px 0; } .means b { color: #d5e6dc; }
