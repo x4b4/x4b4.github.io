@@ -420,7 +420,7 @@
   }
 
   /* ---- check your own deck: read and checked in this browser, never sent anywhere ---- */
-  const DECK_KEY = 'decklab-deck', DECKS_KEY = 'decklab-decks', deckHistory = [];
+  const DECK_KEY = 'decklab-deck', DRAFT_META = 'decklab-draft-meta', DECKS_KEY = 'decklab-decks', deckHistory = [];
   // Keep undo in memory for this tab only. Store the exact input, not a re-serialized list.
   function rememberDeck() {
     const { q, fmt, editing, inputError, name } = S.ui.check;
@@ -428,18 +428,26 @@
     deckHistory.push({ q, fmt, editing, name, inputError: false });
     if (deckHistory.length > 20) deckHistory.shift();
   }
-  const keepDeck = () => { try { localStorage.setItem(DECK_KEY, S.ui.check.q); } catch (_) {} };
+  const keepDeck = () => {
+    const { q, fmt, name } = S.ui.check;
+    // Keep the original text key compatible with older visits. Match the metadata
+    // to that exact text, so an older tab cannot associate a new draft with it.
+    try { localStorage.setItem(DECK_KEY, q); localStorage.setItem(DRAFT_META, JSON.stringify({ q, fmt, name })); } catch (_) {}
+  };
   // Read again each time, so two open tabs don't drop each other's decks.
   const myDecks = () => { try { return L.readDecks(localStorage.getItem(DECKS_KEY)); } catch (_) { return []; } };
   const storeDecks = decks => { try { localStorage.setItem(DECKS_KEY, JSON.stringify(decks)); return true; } catch (_) { return false; } };
   /** Another deck may take this one's place: it's empty, saved, or you said so. */
-  const mayReplace = q => { const st = S.ui.check; return !st.q.trim() || st.q === q || myDecks().some(d => d.q === st.q) || confirm('Replace the deck you already have?'); };
+  const mayReplace = (q, fmt) => {
+    const st = S.ui.check;
+    return !st.q.trim() || st.q === q && st.fmt === fmt || myDecks().some(d => d.q === st.q && d.fmt === st.fmt) || confirm('Replace the deck you already have?');
+  };
   const deckCardNames = () => new Map(S.cards.filter(c => c.type !== 'Token').map(c => [c.norm, c.id]));
   /** Make a tournament or shared deck your own and open it for editing. */
   function editCopy(text, fmt) {
     if (typeof text !== 'string' || !text.trim()) return;
     const st = S.ui.check;
-    if (!mayReplace(text)) return;
+    if (!mayReplace(text, fmt)) return;
     rememberDeck(); Object.assign(st, { q: text, fmt, name: '', editing: true, inputError: false }); keepDeck(); scrolls.delete('#check'); location.hash = '#check';
   }
   const copiesIn = (deck, id) => ['main', 'extra', 'side'].reduce((n, k) => n + (deck[k].get(id) || 0), 0);
@@ -528,7 +536,7 @@
     saveForm.onsubmit = e => {
       e.preventDefault(); const name = saveName.value.trim(); if (!name) return;
       const ok = storeDecks(L.saveDeck(myDecks(), { name, q: st.q, fmt: st.fmt }));
-      if (ok) { st.name = name; saveForm.hidden = true; }
+      if (ok) { st.name = name; keepDeck(); saveForm.hidden = true; }
       fileNote.textContent = ok ? `Saved ${name} in this browser.` : "This browser couldn't save the deck."; fileNote.hidden = false;
       drawMine(); if (ok) edit.focus({ preventScroll: true });
     };
@@ -541,8 +549,8 @@
         storeDecks(decks.filter(x => x !== d)); drawMine();
         return (mine.querySelector('[data-drop]') || (box.hidden ? edit : box)).focus({ preventScroll: true });
       }
-      if (!mayReplace(d.q)) return;
-      if (d.q !== st.q) rememberDeck();
+      if (!mayReplace(d.q, d.fmt)) return;
+      if (d.q !== st.q || d.fmt !== st.fmt || d.name !== st.name) rememberDeck();
       Object.assign(st, { fmt: d.fmt, name: d.name }); box.value = d.q; mine.open = false; read(d.q); scrollTo(0, 0); edit.focus({ preventScroll: true });
     };
     const draw = () => {
@@ -574,7 +582,7 @@
         ${near.length ? `<h2 class="sub">Closest tournament decks</h2><div class="tiles">${near.map(({ deck: d, share }) => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.archetype === 'Unknown' ? d.player || 'Unknown player' : d.archetype)}</b>${Math.round(share * 100)}% the same<br>${esc(ev(d).name)} · ${date(ev(d).date)}</span></a>`).join('')}</div>` : ''}
         ${parts.map(([label, m, key]) => `<section class="deck-section"><h3 class="section-heading">${label} · ${count(L.size(m), 'card')}</h3>${editing ? editGrid(m, st.fmt, deck.images, key, copiesOf) : deckGrid(m, st.fmt, deck.images)}</section>`).join('')}`;
       if (!deck.unknown.length && !editing) $('#check-facts').after(handPanel(deck.main, st.fmt, deck.images));
-      out.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { st.fmt = b.dataset.fmt; draw(); $(`[data-fmt="${st.fmt}"]`).focus({ preventScroll: true }); });
+      out.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { st.fmt = b.dataset.fmt; if (!shared) keepDeck(); draw(); $(`[data-fmt="${st.fmt}"]`).focus({ preventScroll: true }); });
     };
     const read = text => {
       revision++;
@@ -726,7 +734,17 @@
   const scrolls = new Map(); let current = null;
   const titles = { cards: 'Card Search', types: 'Deck Types', events: 'Tournaments', market: 'Market', banlist: 'Ban & point lists', check: 'Build or check a deck' };
   try { const saved = JSON.parse(sessionStorage.getItem('decklab-ui') || '{}'); for (const k in S.ui) if (typeof saved[k] === typeof S.ui[k]) S.ui[k] = typeof saved[k] === 'object' ? { ...S.ui[k], ...saved[k] } : saved[k]; } catch (_) {}
-  try { S.ui.check.q ||= localStorage.getItem(DECK_KEY) || ''; } catch (_) {}
+  try {
+    if (!S.ui.check.q) {
+      const q = localStorage.getItem(DECK_KEY) || '';
+      S.ui.check.q = q;
+      const meta = JSON.parse(localStorage.getItem(DRAFT_META) || 'null');
+      if (meta?.q === q && FORMATS.includes(meta.fmt)) {
+        S.ui.check.fmt = meta.fmt;
+        S.ui.check.name = typeof meta.name === 'string' && meta.name.length <= 40 ? meta.name : '';
+      }
+    }
+  } catch (_) {}
   addEventListener('pagehide', () => { try { sessionStorage.setItem('decklab-ui', JSON.stringify(S.ui)); } catch (_) {} });
   history.scrollRestoration = 'manual';
   addEventListener('scroll', () => { if (current != null) scrolls.set(current, scrollY); }, { passive: true });
