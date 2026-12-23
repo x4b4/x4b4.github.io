@@ -974,6 +974,22 @@ function renderKnowledge() {
     const head=add(el('summary'),el('span','source-id',d.id),el('strong','',d.title));
     const list=el('ol');for(const step of d.steps)list.append(guideStep(d,step));
     const info=add(el('div','info'),el('p','',d.guide?.summary||d.summary),list,el('p','','When to hand it off: '+d.escalate));
+    const ticket = current();
+    // A library choice uses the same planner and safety checks as the plan picker.
+    if (d.id !== 'KB-112' && ticket?.description.trim() && !ticket.busy &&
+        ticket.analysis?.decision !== 'escalate' && ticket.analysis?.sources[0]?.id !== d.id) {
+      const use = el('button', 'btn subtle', ticket.analysis ? 'Use guide (new plan)' : 'Use this guide');
+      use.type = 'button';
+      use.addEventListener('click', async () => {
+        if (!active(ticket) || ticket.busy || !ticket.description.trim() ||
+            ticket.analysis?.decision === 'escalate') return;
+        $('kbDialog').close();
+        const revision = ticket.revision;
+        await analyze(d.id);
+        if (active(ticket) && ticket.revision === revision + 1 && ticket.analysis && !stackedLayout()) focusPanel('planHeading');
+      });
+      info.append(use);
+    }
     add(item,head,info);body.append(item);
   }
   if(!body.children.length)body.append(el('p','quiet','No guides match that. Try a simpler word.'));
@@ -1098,7 +1114,11 @@ $('kbSearch').addEventListener('input',renderKnowledge);
 $('evalButton').addEventListener('click', evaluation);
 $('closeEval').addEventListener('click', () => $('evalDialog').close());
 $('evalFailed').addEventListener('change',renderEvaluation);$('evalRerun').addEventListener('click',runEvaluation);
-document.addEventListener?.('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); analyze(); } });
+document.addEventListener?.('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !document.querySelector?.('dialog[open]')) {
+    e.preventDefault(); analyze();
+  }
+});
 init();
 </script></body>
 </html>

@@ -14,7 +14,7 @@ Relay only gives advice. It doesn't change anything on a computer or send anythi
 
 ## What it can do
 
-- **20 guides** for things like Wi-Fi, passwords, printers, VPN, slow computers, no sound and computers that won't turn on. You can search and read them without a ticket.
+- **20 guides** for things like Wi-Fi, passwords, printers, VPN, slow computers, no sound and computers that won't turn on. Search and read them without a ticket, or use a guide directly for the ticket you're working on.
 - **It knows when to stop.** Scams, big outages, and safety problems like a swollen battery get handed off right away.
 - **It asks first when a ticket is vague.** "It's broken, help" gets a question, not a guess.
 - **You can pick the guide yourself.** If Relay gets it wrong, choose another one and the steps start over.

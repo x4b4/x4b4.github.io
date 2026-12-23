@@ -152,6 +152,16 @@ async function run(){
  choice.value='KB-120';await choice.fire('change');await document.getElementById('useGuide').click();
  assert.ok(e.result.textContent.includes('You picked this guide yourself.'));assert.ok(e.result.textContent.includes('KB-120'));
  await e.analyze.click();assert.ok(e.result.textContent.includes('KB-106'));
+ // Pick a different guide straight from the searchable library, with a fresh review.
+ const reviewed=document.getElementById('reviewCheck');reviewed.checked=true;await reviewed.fire('change');
+ await find(e.result,'button','Approve it').click();
+ await e.kbButton.click();e.kbSearch.value='KB-120';await e.kbSearch.fire('input');
+ await find(e.kbArticles,'button','Use guide (new plan)').click();
+ assert.equal(e.kbDialog.open,false);
+ assert.ok(e.result.textContent.includes('You picked this guide yourself.'));
+ assert.ok(e.result.textContent.includes('KB-120'));
+ assert.equal(find(e.result,'button','Copy reply').disabled,true);
+ await e.analyze.click();assert.ok(e.result.textContent.includes('KB-106'));
  // Say which step fixed it: the banner, handoff note and closing reply follow, and approval is still required.
  const label=t=>descendants(e.result).find(n=>n.attrs['aria-label']===t);
  assert.equal(document.getElementById('handoff').open,false);
@@ -189,6 +199,19 @@ async function run(){
  assert.equal(addQuestion.disabled,true);
  assert.equal(document.getElementById('analystNotes').value,'Fictional note');
  assert.equal(find(e.result,'button','Copy reply').disabled,true);
+ // A guide chosen before analysis cannot override a security incident, and guides remain readable without a ticket.
+ const safety=createHarness();await new Promise(r=>setImmediate(r));const ss=safety.elements;
+ await ss.newTicket.click();await ss.kbButton.click();
+ assert.ok(!descendants(ss.kbArticles).some(n=>n.tagName==='button'));
+ await ss.closeKb.click();
+ ss.description.value='Unexpected MFA approval push I did not request';await ss.description.fire('input');
+ await ss.kbButton.click();ss.kbSearch.value='KB-106';await ss.kbSearch.fire('input');
+ await find(ss.kbArticles,'button','Use this guide').click();
+ assert.ok(ss.result.textContent.includes('Possible security incident'));
+ assert.ok(ss.result.textContent.includes('KB-103'));
+ assert.equal(find(ss.result,'button','Copy reply').disabled,true);
+ await ss.kbButton.click();ss.kbSearch.value='KB-106';await ss.kbSearch.fire('input');
+ assert.ok(!descendants(ss.kbArticles).some(n=>n.tagName==='button'));
  // Delayed analysis must not overwrite another selected ticket; edits invalidate its response.
  const other=createHarness();await new Promise(r=>setImmediate(r));
  const base=other.context.fetch, o=other.elements;let release;
