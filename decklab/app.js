@@ -86,31 +86,37 @@
     return panel;
   }
 
-  /** Draw five random Main Deck cards, then one at a time. */
-  function handPanel(main, fmt, images) {
+  /** Draw five random Main Deck cards, then one at a time. Picked starters show the odds of opening any of them. */
+  const myStarters = new Set(); // your own deck's picks, kept while you edit it
+  function handPanel(main, fmt, images, starters = new Set()) {
     const panel = document.createElement('details'), total = L.size(main);
     if (total < 6) { panel.hidden = true; return panel; }
     panel.className = 'data-details test-hand';
-    const choices = [...main].sort(([a], [b]) => nameOf(a).localeCompare(nameOf(b)));
     panel.innerHTML = '<summary>Test an opening hand</summary><div class="hand-bar"><button class="btn" data-new>New hand</button><button class="btn" data-draw disabled>Draw a card</button><span class="caption" data-hand-status role="status"></span></div><div class="ygo-grid"></div>' +
-      '<div class="hand-odds"><label class="field">Opening odds<select>' + choices.map(([id, n]) => `<option value="${id}">${esc(nameOf(id))} · ${n}×</option>`).join('') +
-      '</select></label><p class="caption" data-odds role="status" aria-live="polite"></p></div>';
-    const selector = panel.querySelector('select'), odds = panel.querySelector('[data-odds]');
+      '<div class="hand-odds" role="group" aria-label="Opening odds"><p data-odds role="status"></p><div class="starters">' +
+      [...main].map(([id, n]) => `<button data-starter="${id}" data-card="${id}" data-img="${images?.get(id) ?? id}" aria-label="${esc(nameOf(id))}, ${n} in deck" aria-pressed="${starters.has(id)}"><small>${esc(nameOf(id))}</small><img src="${IMG}cards_small/${images?.get(id) ?? id}.jpg" alt="" width="168" height="246" loading="lazy" decoding="async"><span class="ygo-qty">${n}x</span></button>`).join('') + '</div></div>';
+    const odds = panel.querySelector('[data-odds]');
     const showOdds = () => {
-      const chance = draws => (100 * L.openingChance(total, main.get(+selector.value), draws)).toFixed(1) + '%';
-      odds.textContent = `At least one copy · 5 cards: ${chance(5)} · 6 cards: ${chance(6)}`;
+      const picked = [...main].filter(([id]) => starters.has(id)), copies = L.size(new Map(picked));
+      const chance = draws => `<b>${(100 * L.openingChance(total, copies, draws)).toFixed(1)}%</b> in ${draws} cards`;
+      odds.innerHTML = picked.length ? `Chance to open ${picked.length === 1 ? esc(nameOf(picked[0][0])) : `any of these ${picked.length} cards`}: ${chance(5)} · ${chance(6)}` : 'Tap the cards you want to open with.';
+      panel.querySelectorAll('.ygo-grid [data-card]').forEach(a => a.classList.toggle('starter', starters.has(+a.dataset.card)));
     };
-    selector.addEventListener('change', showOdds);
-    showOdds();
+    panel.querySelector('.starters').onclick = e => {
+      const button = e.target.closest('[data-starter]'); if (!button) return;
+      const id = +button.dataset.starter, on = !starters.has(id);
+      if (on) starters.add(id); else starters.delete(id);
+      button.setAttribute('aria-pressed', on); showOdds();
+    };
     let pile = [], held = 0; const more = panel.querySelector('[data-draw]'), grid = panel.querySelector('.ygo-grid');
     const show = () => {
       hidePeek(); const hand = pile.slice(0, held);
       grid.innerHTML = hand.map(id => item(id, fmt, '', '', images?.get(id))).join('');
-      panel.querySelector('[data-hand-status]').textContent = `${held} in hand · ${pile.length - held} left`; more.disabled = held === pile.length;
+      panel.querySelector('[data-hand-status]').textContent = `${held} in hand · ${pile.length - held} left`; more.disabled = held === pile.length; showOdds();
     };
     const deal = () => { pile = L.shuffled(main); held = 5; show(); };
     panel.querySelector('[data-new]').onclick = deal; more.onclick = () => { if (held && held < pile.length) { held++; show(); } };
-    panel.addEventListener('toggle', () => { if (panel.open && !held) deal(); });
+    showOdds(); panel.addEventListener('toggle', () => { if (panel.open && !held) deal(); });
     return panel;
   }
 
@@ -599,7 +605,7 @@
         ${near.length ? `<h2 class="sub">Closest tournament decks</h2><div class="tiles" id="near">${near.map(({ deck: d, share }) => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.archetype === 'Unknown' ? d.player || 'Unknown player' : d.archetype)}</b>${Math.round(share * 100)}% the same<br>${esc(ev(d).name)} · ${date(ev(d).date)}</span></a>`).join('')}</div>` : ''}
         ${parts.map(([label, m, key]) => `<section class="deck-section"><h3 class="section-heading">${label} · ${count(L.size(m), 'card')}</h3>${editing ? editGrid(m, st.fmt, deck.images, key, copiesOf) : deckGrid(m, st.fmt, deck.images)}</section>`).join('')}`;
       if (near.length) $('#near').after(diffPanel(deck, near, st.fmt));
-      if (!deck.unknown.length && !editing) $('#check-facts').after(handPanel(deck.main, st.fmt, deck.images));
+      if (!deck.unknown.length && !editing) $('#check-facts').after(handPanel(deck.main, st.fmt, deck.images, shared ? undefined : myStarters));
       out.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { st.fmt = b.dataset.fmt; if (!shared) keepDeck(); draw(); $(`[data-fmt="${st.fmt}"]`).focus({ preventScroll: true }); });
     };
     const read = text => {

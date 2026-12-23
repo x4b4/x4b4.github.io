@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: odds for several starters
+
+- In **Test an opening hand**, tap every card you'd like to open with to see the chance of drawing any of them. They're outlined in each hand.
+
 ## December 23, 2026: Stride undo and a new Signal case
 
 - `Ctrl Z` undoes any task change in the Stride demo. The project cards link Signal's timed job case and mention comparing decks.
