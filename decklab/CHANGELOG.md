@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: current project cards
+
+- The portfolio reflects Deck Lab sharing and suggestions, Relay’s newer fictional-ticket tests, and Signal’s Okta support.
+
 ## December 23, 2026: protect decks from incomplete shared links
 
 - Broken or incomplete deck links no longer offer to replace your saved deck. Valid shared decks still open, copy and export as before.

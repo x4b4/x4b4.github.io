@@ -486,7 +486,7 @@
             <div class="nums"><div><b>4,688</b><span>tournament decks</span></div><div><b>845</b><span>events</span></div><div><b>14,900+</b><span>cards</span></div></div>
             <ul class="proof">
               <li><b>Tournaments:</b> Find, compare and download recorded decks.</li>
-              <li><b>Your deck:</b> Build and edit decks, check format rules, test opening odds and export complete .ydk lists.</li>
+              <li><b>Your deck:</b> Build, check and share decks, get suggestions from similar decks, test opening odds and export .ydk files.</li>
               <li><b>Cards:</b> Search card names or text, filter monsters, and browse TCG, OCG and Genesys lists.</li>
             </ul>
             <div class="tech-tags"><span>JavaScript</span><span>Python</span><span>SQLite</span></div>
@@ -532,9 +532,9 @@
               <li><b>You're in charge:</b> Relay only gives advice. It never changes anything on a computer, and it never sends a reply for you.</li>
             </ul>
             <details class="technical"><summary>More technical details</summary>
-            <p>The website matches words in the ticket to a guide and doesn't use an AI model. In the desktop version, a local model running in Ollama can read the ticket and pick the guide. It can only choose from guides and steps that are already there, and the safety rules run before it. On 47 practice tickets I wrote in everyday words, matching got 24 right and the AI (qwen3:8b) got 46. The rest of the logic runs in both Python and JavaScript, and I test that both make the same plan 153 times. The tickets and company rules are made up.</p>
+            <p>The web demo matches ticket text to a guide. The optional desktop Ollama model picks from the same guides; safety rules run first. On a separate set of 114 fictional tickets, word matching got 96 right, up from 56. Python and browser plans match in over 300 test cases.</p>
             </details>
-            <div class="nums"><div><b>20</b><span>step-by-step guides</span></div><div><b>52</b><span>practice tickets tested</span></div><div><b>59</b><span>automated tests</span></div></div>
+            <div class="nums"><div><b>20</b><span>step-by-step guides</span></div><div><b>114</b><span>sample tickets tested</span></div><div><b>60+</b><span>Python tests</span></div></div>
             <div class="tech-tags"><span>Python</span><span>JavaScript</span><span>Ollama</span><span>Troubleshooting</span></div>
           </div>
         </article>
@@ -561,7 +561,7 @@
               <figure><button type="button" class="zoom" aria-label="Enlarge: A Signal finding explained in plain English: after a run of wrong passwords, a login worked"><img src="assets/signal/proof.jpg" width="900" height="563" loading="lazy" decoding="async" alt="A Signal finding explained in plain English: after a run of wrong passwords, a login worked"></button><figcaption>What it found, and why it matters.</figcaption></figure>
               <figure><button type="button" class="zoom" aria-label="Enlarge: Signal's list of log lines, each one written as a normal sentence"><img src="assets/signal/log-lines.jpg" width="900" height="563" loading="lazy" decoding="async" alt="Signal's list of log lines, each one written as a normal sentence"></button><figcaption>Log lines as plain sentences.</figcaption></figure>
             </div>
-            <div class="cases"><p>More finished cases:</p><ul aria-label="More finished cases"><li><a href="https://x4b4.github.io/signal-log-investigator/#example=ransomware">Ransomware on Windows</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=tickets">Stolen company passwords</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=cloud">Leaked AWS key</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=k8s">Kubernetes takeover</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=email">Hijacked email</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=benign">Break-in or mistake?</a></li></ul></div>
+            <div class="cases"><p>More finished cases:</p><ul aria-label="More finished cases"><li><a href="https://x4b4.github.io/signal-log-investigator/#example=ransomware">Ransomware on Windows</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=tickets">Stolen company passwords</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=prompts">Too many sign-in prompts</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=cloud">Leaked AWS key</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=k8s">Kubernetes takeover</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=email">Hijacked email</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=benign">Break-in or mistake?</a></li></ul></div>
             <ul class="proof">
               <li><b>What it does:</b> Finds attacks like stolen passwords and hijacked email, puts the steps in order and gives you commands to respond.</li>
               <li><b>You can check it:</b> Every finding shows its exact log lines. You can also search every line Signal couldn't read.</li>
@@ -569,9 +569,9 @@
               <li><b>Share it:</b> Copy a case summary, save a report or export to ATT&amp;CK Navigator.</li>
             </ul>
             <details class="technical"><summary>More technical details</summary>
-            <p>Signal can read SSH, web, firewall, sudo, Windows, JSON identity, CloudTrail, Microsoft 365, Kubernetes audit and Linux auditd logs. The Expert view adds MITRE ATT&amp;CK mapping, custom rules, Sigma imports and exports, guided threat hunts and a lab for testing rules. It can link activity from different IPs and compare it with a normal day. If you ask Claude for a second opinion, Signal hides private details first and checks the reply against the logs.</p>
+            <p>Signal can read SSH, web, firewall, sudo, Windows, JSON identity, CloudTrail, Microsoft 365, Okta, Kubernetes audit and Linux auditd logs. The Expert view adds MITRE ATT&amp;CK mapping, custom rules, Sigma imports and exports, guided threat hunts and a lab for testing rules. It can link activity from different IPs and compare it with a normal day. If you ask Claude for a second opinion, Signal hides private details first and checks the reply against the logs.</p>
             </details>
-            <div class="nums"><div><b>40</b><span>checks for attacks</span></div><div><b>13</b><span>practice cases</span></div><div><b>80+</b><span>automated tests</span></div></div>
+            <div class="nums"><div><b>42</b><span>checks for attacks</span></div><div><b>14</b><span>practice cases</span></div><div><b>80+</b><span>automated tests</span></div></div>
             <div class="tech-tags"><span>JavaScript</span><span>Log analysis</span><span>MITRE ATT&amp;CK</span><span>Claude integration</span></div>
           </div>
         </article>
