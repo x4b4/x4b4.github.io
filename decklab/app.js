@@ -217,7 +217,7 @@
     const using = S.decks.filter(d => d.main.has(c.id) || d.extra.has(c.id) || d.side.has(c.id));
     const returnHash = history.state?.decklabCardReturn;
     const returnRoute = typeof returnHash === 'string' ? returnHash.slice(1).split('/')[0] : '';
-    const backLabels = {home:'Home', cards:'Cards', types:'Decks', type:'Deck type', deck:'Deck', events:'Events', event:'Event', market:'Market', banlist:'Lists', check:'Your deck'};
+    const backLabels = {home:'Home', cards:'Cards', card:'Previous card', types:'Decks', type:'Deck type', deck:'Deck', events:'Events', event:'Event', market:'Market', banlist:'Lists', check:'Your deck'};
     const knownReturn = typeof returnHash === 'string' && returnHash.startsWith('#') && Object.hasOwn(backLabels, returnRoute);
     set(`<a class="btn back" href="${esc(knownReturn ? returnHash : '#cards')}">← ${knownReturn ? backLabels[returnRoute] : 'Cards'}</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614"><div class="detail-price">${priceLabel('Catalog estimate (USD)', c.price != null ? money(c.price) : 'Unavailable')}</div></div>
       <div><h1>${esc(c.name)}</h1><p class="caption">${esc(facts)}</p><p class="card-text" id="t">Loading card text…</p>
@@ -234,7 +234,7 @@
       history.back();
     };
     const currentBox = $('#market-card-current');
-    currentPrices().then(p => {
+    const marketReady = currentPrices().then(p => {
       if (!currentBox.isConnected || !p) return;
       const rows = p.rows.filter(r => r.card_id === c.id);
       if (!rows.length) return;
@@ -249,7 +249,7 @@
       currentBox.hidden = false;
     });
     const salesBox = $('#market-card-sales');
-    home().then(({ market: m }) => {
+    const salesReady = home().then(({ market: m }) => {
       if (!salesBox.isConnected) return;
       const byName = new Map(S.cards.map(c => [c.norm, c.id]));
       const rows = m.bands.flatMap(b => b.cards).filter(([, full]) => marketProduct(full, byName).id === c.id);
@@ -258,6 +258,7 @@
       salesBox.hidden = false;
     }).catch(() => {}); // Catalog details remain usable if rankings are unavailable.
     const t = $('#t'); try { t.textContent = (await texts())[c.id] || 'No card text recorded.'; } catch (_) { t.textContent = 'Card text could not be loaded.'; }
+    await Promise.allSettled([marketReady, salesReady]);
   }
 
   /* ---- restriction and point lists ---- */
@@ -748,18 +749,36 @@
   addEventListener('pagehide', () => { try { sessionStorage.setItem('decklab-ui', JSON.stringify(S.ui)); } catch (_) {} });
   history.scrollRestoration = 'manual';
   addEventListener('scroll', () => { if (current != null) scrolls.set(current, scrollY); }, { passive: true });
-  let clicked = false; document.addEventListener('click', e => { const a = e.target.closest?.('a[href^="#"]'); clicked = !!a && !a.matches('.back'); });
+  let clicked = false, clickedScroll = 0; document.addEventListener('click', e => { const a = e.target.closest?.('a[href^="#"]'); clicked = !!a && !a.matches('.back'); if (clicked) clickedScroll = scrollY; });
+  let restoreController = null;
   function route(moved) {
+    restoreController?.abort(); restoreController = null;
     hidePeek(); const [r, ...rest] = location.hash.slice(1).split('/'), name = Object.hasOwn(routes, r) ? r : 'home';
     document.querySelectorAll('nav a').forEach(a => { if (a.hash === '#' + (parent[name] || name)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     let arg = rest.join('/'); try { arg = decodeURIComponent(arg); } catch (_) {}
-    if (name === 'card' && clicked && current && !current.startsWith('#card/')) {
-      history.replaceState({ ...history.state, decklabCardReturn: current }, '');
+    // The touch browser may scroll again while following a link. Remember the
+    // point where it was activated, not a later scroll event from the navigation.
+    if (clicked && current !== null && current !== location.hash) scrolls.set(current, clickedScroll);
+    if (name === 'card' && clicked && current !== null && current !== location.hash) {
+      history.replaceState({ ...history.state, decklabCardReturn: current || '#home' }, '');
     }
-    current = null; view.dataset.route = name; routes[name](arg);
+    current = null; view.dataset.route = name; const rendered = routes[name](arg);
     const heading = (name === 'check' && arg ? '' : titles[name]) || (name !== 'home' && $('h1,h2')?.textContent); document.title = (heading ? heading + ' · ' : '') + 'Yu-Gi-Oh! Deck Lab';
-    if (moved) { view.focus({ preventScroll: true }); scrollTo(0, clicked ? 0 : scrolls.get(location.hash) || 0); }
-    current = location.hash; clicked = false;
+    const hash = location.hash, offset = clicked ? 0 : scrolls.get(hash) || 0;
+    if (moved) {
+      view.focus({ preventScroll: true }); scrollTo(0, offset);
+      // Text and price sections can change a card page's height after the
+      // first scroll (especially on phones). Restore again after they settle,
+      // unless the person has already interacted or gone somewhere else.
+      if (name === 'card' && !clicked && offset > 0) {
+        const controller = restoreController = new AbortController();
+        for (const event of ['pointerdown', 'touchstart', 'wheel', 'keydown']) addEventListener(event, () => controller.abort(), { once: true, passive: true, signal: controller.signal });
+        Promise.resolve(rendered).then(() => {
+          if (!controller.signal.aborted && current === hash) scrollTo(0, offset);
+        }).catch(() => {}).finally(() => controller.abort());
+      }
+    }
+    current = hash; clicked = false;
   }
 
   /* ---- back to top, and "/" to search ---- */
