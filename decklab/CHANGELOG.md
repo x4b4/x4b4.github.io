@@ -1,7 +1,309 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: see what each deck type plays
 
+- Deck types show how many lists play each card, the common picks left out and favorite Side Deck cards. **Edit a copy** starts your own deck from it.
 
 ## December 23, 2026: newer Stride and Signal
 
 - The Stride demo has the right-click task menu. The Signal card shows an attacker's path.
+
+## December 23, 2026: keep the draft when a deck is too large
+
+- Oversized pasted text or expanded card edits are rejected without changing the open deck, undo history or browser storage.
+
+## December 23, 2026: keyboard-friendly project details
+
+- Opening a project keeps keyboard focus inside its details and returns it to the project bubble when closed. Photos still have their own viewer.
+
+## December 23, 2026: tidier project cards
+
+- Project cards on wide screens no longer have big empty gaps. The Deck Lab card mentions saved decks, and test counts are current.
+
+## December 23, 2026: save several decks
+
+- **Save** keeps a deck under a name in your browser. **My decks** opens or deletes them, and shows whether each still passes its format checks.
+
+## December 23, 2026: current project cards
+
+- The portfolio reflects Deck Lab sharing and suggestions, Relay’s newer fictional-ticket tests, and Signal’s Okta support.
+
+## December 23, 2026: protect decks from incomplete shared links
+
+- Broken or incomplete deck links no longer offer to replace your saved deck. Valid shared decks still open, copy and export as before.
+
+## December 23, 2026: project bubbles stay inside the edges
+
+- Project bubbles can no longer be pushed past a wall by another bubble. Their motion and bottom labels stay intact.
+
+## December 23, 2026: share a deck
+
+- **Copy link** puts your whole deck in a link. Opening it shows the deck, its format checks and an opening hand. Your own deck stays as it was unless you choose **Edit a copy**.
+
+## December 23, 2026: suggested cards
+
+- While you edit a deck of three or more different cards, Deck Lab shows what similar tournament decks play that yours doesn't. Cards the format forbids are left out.
+
+## December 23, 2026: add cards from card details
+
+- Add a card directly to its Main or Extra Deck, or Side Deck. The copy count updates in place and the deck builder can undo additions. Existing unrecognized deck text is never overwritten.
+
+## December 23, 2026: Signal and Stride updates
+
+- The Signal card links the stolen passwords case. The Stride card and live demo include tasks that wait on each other.
+
+## December 23, 2026: current project cards
+
+- The portfolio describes Deck Lab’s deck builder and Signal’s copyable case summary.
+
+## December 23, 2026: undo deck changes
+
+- Undo up to 20 card edits, clears and deck replacements in the current tab, preserving the original card codes and order. Oversized or unreadable files leave your deck intact.
+
+## December 23, 2026: build and edit decks
+
+- Build a deck from nothing, change the one you pasted, or edit a copy of a tournament deck. The format checks and price update with every card. The deck is kept in your browser until you clear it.
+
+## December 23, 2026: Deck Lab portfolio card
+
+- The home page describes the live browser site, its current card search and deck tools, and the scope of its format checks.
+
+## December 23, 2026: card text search
+
+- Cards can search a phrase in the saved card text, combined with format, type and monster filters. Name search remains the default; text is loaded only when needed.
+
+## December 23, 2026: monster search filters
+
+- Cards can now narrow results by Attribute, monster type and Level, Rank or Link rating. The optional filters stay collapsed by default and work with the existing format, search, type and sort controls. Switching to spells or traps clears monster-only filters.
+
+## December 23, 2026: download your own deck
+
+- Check your deck can save a complete recognized list as a .ydk. Numeric imports retain original artwork IDs and copy order, while named imports use canonical IDs. Invalid or incomplete lists cannot be downloaded.
+
+## December 23, 2026: cards often played together
+
+- Card pages show up to eight cards that decks with this card play more often than the rest of the format does. Cards in fewer than five decks, and staples with no clear partners, show nothing.
+
+## December 23, 2026: shorter, current project cards
+
+- The Signal card shows 38 checks and 12 practice cases, and links to the hijacked email case. The Deck Lab card covers checking your own deck, and the Stride card covers ready-made lists. The Signal, Stride and Relay cards are shorter.
+
+## December 23, 2026: opening-hand odds
+
+- Choose a Main Deck card in the opening-hand test to see the chance of drawing at least one copy in five or six cards, without replacement. Incomplete imports and unverified tournament lists do not show a misleading simulator.
+
+## December 23, 2026: test an opening hand
+
+- Every tournament deck, and your own deck in "Check your deck", can deal five random Main Deck cards and draw more.
+
+## December 23, 2026: Signal and Stride cards match the latest apps
+
+- The Signal card links to the new ransomware case and has the current numbers: 36 checks and 11 practice cases. The Stride card mentions repeating tasks.
+
+## December 23, 2026: more reliable deck imports
+
+- Deck checks no longer guess unknown card IDs or silently discard malformed YDK rows and deck links. Incomplete decks show an uncertain result, not a legality or exact-match claim. Exact known card aliases and valid deck exports still work.
+
+## December 23, 2026: check your own deck
+
+- Paste a .ydk file, ydke:// link or card list, or open a file. Deck Lab checks it against the TCG, OCG and Genesys rules, prices it and shows the closest tournament decks. The deck stays in your browser. Cards without a recorded format status are shown as unknown, not as banned.
+
+## December 23, 2026: bubbles stay off the home page buttons
+
+- Project bubbles no longer cover "Explore projects" and "GitHub" on laptop and tablet screens. On small landscape screens they are a little smaller, so they all fit.
+
+## December 23, 2026: jump to restriction and card type
+
+- Lists now split Limited, Semi-Limited and Forbidden into actual card-type sections with jump controls; Genesys retains descending points. Smaller art, two-line names (full name on each card), compact controls and collapsible source details. Card detail Back returns to the source route and its scroll position. Mobile Home shows full-width artwork rows and compact news cards and search. All list data remains unchanged.
+
+## December 23, 2026: denser ban and point lists
+
+- Cards are sorted by Spells, Traps, Main Deck monsters, Fusion, Synchro, Xyz and Link within each existing category or point group, then by name. List-only artwork is smaller with a denser responsive grid; pictures, badges and links are unchanged.
+
+## December 23, 2026: ban and point lists
+
+- New Ban Lists page shows every currently restricted TCG/OCG card and explicitly pointed Genesys card, with pictures and filters. Groups follow the published list categories or descending points. The snapshot contains 256 TCG, 202 OCG and 803 Genesys entries, independently verified against effective official lists and the December 21 Genesys changes. YAML Yugi and YGOPRODeck data are credited; no Konami HTML is copied.
+
+## December 23, 2026: historical deck trends
+
+- Deck Types has a collapsed trend panel comparing recorded archetype shares within one format over the latest 30 days and prior 30 days, ending at the latest stored tournament. Shows both sample sizes, counts, percentages and percentage-point changes; small samples are explicitly excluded. Existing deck filters and tiles are unchanged.
+
+## December 23, 2026: daily public data refresh
+
+- Add a cloud-operator refresh for YGOPRODeck documented card catalog and verified format fields, and YGOrganization RSS previews. A generated additive overlay keeps every base card, text and deck artwork alias; unresolved fields and data are retained without invented values. Tournament export and market ranking remain separate. Source dates only advance when content changes.
+
+## December 23, 2026: brighter restriction stickers
+
+- Forbidden, limited and semi-limited badges have more distinct red, amber and blue colors, with the same compact sticker dimensions. The forbidden slash is centered by geometry instead of font metrics; other badges and rankings are unchanged.
+
+## December 23, 2026: cleaner card badges
+
+- Popularity rankings and restrictions retain their sticker placement on card art, but use smaller dark chips with subtle tinted borders. Labels remain readable on mobile and accessible; format rules, Genesys points and deck quantities are unchanged.
+
+## December 23, 2026: shorter project cards
+
+- The Signal, Stride and Deck Lab cards say more with less: they now cover the ATT&CK Navigator export, pasting a list, saved filters and deck comparison.
+- Test counts are rounded, so they don't go out of date with every change.
+- The numbers on each card stay on one row on phones.
+
+## December 23, 2026: compare similar tournament decks
+
+- Each individual deck can now compare its Main, Extra and Side sections with verified lists of the same archetype and format from the 90 days ending on its tournament date. Shows common absent cards and uncommon picks with exact counts and typical copies, in a collapsed panel. No legality or recommendation claims.
+
+## December 23, 2026: keep the .ydk file extension on Safari
+
+- Downloads now use a generic binary MIME type rather than plain text, preventing Safari's unwanted `.txt` filename suffix while preserving identical YDK bytes. Browser regression checks the actual Blob type, filename and contents.
+
+## December 23, 2026: Stride and Signal cards match the latest apps
+
+- The Stride card shows its calendar and the list grouped by due date, and mentions spreadsheet export. All four pictures and the small logo now use Stride's current logo, and the main picture can be enlarged like the others.
+- The Signal card has a "Watch a replay" link that opens straight into the step-by-step replay.
+- Updated the test counts: Stride 124 (87 unit, 37 browser) and Signal 84 (68 JavaScript, 16 Python).
+
+## December 23, 2026: reliable tournament deck downloads
+
+- The existing Download .ydk button now preserves original card codes (including verified alternate artworks), quantities, and main, extra and side sections. It explains why a download is unavailable rather than exporting an unverified or incomplete file.
+- Added a public-snapshot formatter test and desktop/phone browser download checks. No data snapshot was changed.
+
+## December 23, 2026: easier-to-scan Deck Lab
+
+- Shortened card market rows and grouped price information; dates, stale and missing values stay visible, while sources and historical sales open on demand.
+- Reduced repetitive labels and excess spacing across Home, Cards, Decks, Events and Market; official card text, printing identities, controls and sources remain intact.
+
+## December 23, 2026: Signal's replay on its card
+
+- The Signal card shows the new replay, which plays an attack back one step at a time next to its log lines. The picture spans the card, above the two smaller ones.
+- Retook the main Signal picture, because the app now finds 9 steps in that example instead of 8, and updated the test count to 81 (65 JavaScript, 16 Python).
+
+## December 23, 2026: softer mobile browser edges
+
+- A subtle mobile-only fade blends the artwork into the dark native Safari bars at the top and bottom, without changing the stable background image, bubble animation, layout, or tap behavior. Desktop artwork is unchanged.
+
+## December 23, 2026: cleaner Market cards
+
+- Removed repeated TCGplayer product buttons from the Market ranking. Tap the row to open its card; exact product links live only inside card details.
+
+## December 23, 2026: daily TCGplayer Market prices
+
+- Show exact per-product and per-edition market prices from a dated TCGCSV snapshot first, with separate historical bestseller rank and report average. Card detail shows matching products in ranked sets, their set number, rarity, edition and TCGplayer link. Missing or stale quotes are explicit; no historical price is substituted.
+- Add a once-daily operator cache exporter with exact matching, small generated price data, and offline/browser regressions.
+
+## December 23, 2026: remove closed overlay from Safari edge sampling
+
+- Closed project sheets and image dialogs no longer create a fixed renderer, which reduces the chance of Safari retaining the dark toolbar tint after tapping a bubble. Open/close animation and touch safeguards stay intact.
+
+## December 23, 2026: reliable phone bubble taps
+
+- Project bubbles stay visible while opening a card; rapid taps and interrupted closing animations no longer leave them missing. Dragging, keyboard activation and decorative bubbles still work.
+
+## December 23, 2026: more Signal cases to open
+
+- The Signal card links straight to five more finished cases, from a leaked AWS key to one that may be a simple mistake. It also says that Signal opens AWS CloudTrail downloads and compressed logs.
+- Updated Signal's test count to 78 (62 JavaScript, 16 Python).
+
+## December 23, 2026: distinct Market sale and catalog prices
+
+- Market hover previews now show the same ranked TCGplayer average sale and report period as the selected row, rather than the card catalog's unrelated estimate. Card pages label catalog estimates and list matching ranked sales by set and printing. No exported price or ranking data changed.
+
+## December 23, 2026: Relay R5 and Stride S13 marks
+
+- Replaced Relay's letter mark with the chosen R5 icon: two interlocking white and mint speech bubbles, rendered as a crisp SVG inside its existing project bubble.
+- Replaced Stride's letter mark with the selected S13 icon: two white checklist lines and a bright-blue check, inside its existing project bubble.
+
+## December 23, 2026: Stride workflow features
+
+- The Stride card now describes its live calendar, one-line task creation and multi-task editing with Undo. Its test count reflects the 80 unit and 28 browser tests passing for the published build.
+
+## December 23, 2026: Stride and Signal cards
+
+- The Stride card shows its command menu and list view. Click either picture to enlarge it.
+- The Signal card links straight to a finished case and mentions the practice questions.
+- Updated both cards' test counts: Stride has 100 (75 unit, 25 browser) and Signal has 71 (58 JavaScript, 13 Python).
+
+## December 22, 2026: edge-to-edge mobile backdrop and marks
+
+- Paint the same mobile artwork across two clipped fixed halves, avoiding a viewport-wide fixed renderer that can trigger Safari's solid top extension. This replaces the experimental scroll timeline after a WebKit run exposed a stalled backdrop; no scroll-time JavaScript or timeline dependency remains. Native chrome appearance remains browser-controlled.
+- Replaced the Stride board and Relay routing illustrations with simplified, high-contrast S and R brand marks.
+
+## December 22, 2026: portfolio bubble icons and labels
+
+- Refreshed the Stride board and Relay routing marks, fitted the wide Deck Lab logo inside the glass circle, and reserved space under named bubbles so labels do not disappear when they bounce at the bottom.
+
+## December 22, 2026: Safari toolbar tint
+
+- Let touch browsers choose their native toolbar appearance instead of forcing a purple theme color. Remove the opaque color from the fixed backdrop, hide the closed project overlay from Safari's tint sampling, and use a matching deep-blue fallback. The animated artwork keeps its stable viewport size.
+
+## December 22, 2026: iPhone portfolio layout
+
+- The introduction now flows below the navigation instead of being vertically centered on small screens. Safe-area spacing protects it from the notch and makes room for Safari's controls. The backdrop fills the whole web viewport, and the bubbles keep their original animation and room to drift.
+
+## December 22, 2026: Signal and Relay logos
+
+- `8035592`: the Signal bubble shows its pulse line under a magnifying glass. It replaced the pulse line in a thin circle.
+- `81b0993`: the Relay bubble keeps its arrow, in the same lime green and dark background as the others. It was mint.
+
+Undo either with `git revert <commit>` and a push.
+
+## December 22, 2026: portfolio bubbles
+
+`cab6f98` makes all five project bubbles the same size (Relay and Deck Lab were smaller) and adds tiny empty bubbles: 22 loose ones on larger screens, up from 6, and 10 on phones, up from 2. Undo with `git revert cab6f98` and a push.
+
+## December 22, 2026: portfolio links moved up
+
+`2876979` puts each project's links right under its title. They were at the bottom, below the fold on laptops and phones. Undo with `git revert 2876979` and a push.
+
+## December 22, 2026: lab flask icon
+
+- `239c4db`: the portfolio's Deck Lab bubble is a flask with a card inside. It replaced the card swirl.
+- `86582d8`: Deck Lab's own logo and browser tab icon are the same flask in blue. They replaced the fanned cards.
+
+Either can be undone with `git revert <commit>` and a push. Undo these before undoing any older icon or menu change below.
+
+## December 22, 2026: new portfolio icon
+
+`fdd1a69` changes the Deck Lab bubble to a card back with a spiral. It replaced the fanned cards from `8c67a5a`. To bring those back, run `git revert fdd1a69` and push. Undo this one before undoing `8c67a5a`.
+
+## December 22, 2026: Market pictures and polish
+
+The version before these changes is tagged `decklab-before-polish`.
+
+| Commit | What changed | What it replaced |
+| --- | --- | --- |
+| `2fa11bd` | **Market:** card pictures, with the top three shown large. Each card opens its page, and special printings such as Starlight Rare have a label. Buttons pick the price range. | A plain table and a dropdown |
+| `5c63ec6` | **Menu:** one compact bar that stays on screen, with a logo and a Home link | A large centered title above four wide buttons |
+| `08fe527` | **Home:** one search for cards, decks, players and tournaments, then the latest tournaments, most played decks and news | News only |
+| `1c064b6` | **Format:** TCG, OCG, Genesys and All are buttons | A dropdown |
+| `3976af1` | **Card Search:** card type filter, sorting by name, price or play, and "Show more cards". Three cards per row on phones. | Name search only, stopping at 80 cards. Four per row on phones. |
+| `9f00672` | **Card pages:** how often tournament lists play the card | Not shown |
+| `39a7b44` | **Deck pages:** copy the decklist, download it as `.ydk`, and see the monster, spell and trap counts | Not available |
+| `9b895fb` | **Tournaments:** each tile names the winning deck, and each event lists its deck types | Not shown |
+| `8828360` | **Shortcuts:** a back to top button, and `/` to jump to search | Not available |
+| `8c67a5a` | **Portfolio icon:** fanned cards in the same glowing green as the other project bubbles | Two blue cards on navy |
+| `af6f134` | **Portfolio picture:** new screenshot of the Tournaments page | The earlier screenshot |
+| `26af340` | **Groundwork:** filters survive a reload, Back returns to the same spot on Market and Home, and each page has its own browser title. The other changes build on this one. | |
+
+## Undo one change
+
+Any commit above except the groundwork can be undone on its own:
+
+```sh
+git revert <commit>
+python3 decklab/source/stamp.py
+git commit -am "Update Deck Lab asset version"
+git push
+```
+
+Each was tested this way, one at a time. Undoing several can cause a conflict where they touch the same lines; undo the newest first, in the order `git log` lists them.
+
+Undoing the menu or tournament change leaves the portfolio picture showing the newer look. Undo `af6f134` as well to match.
+
+## Undo everything
+
+```sh
+git checkout decklab-before-polish -- decklab index.html assets/decklab
+python3 decklab/source/stamp.py
+git commit -am "Restore Deck Lab from before the December 22 polish"
+git push
+```
+
+This also puts back the portfolio's `index.html` as it was, so any later portfolio edits in that file would be lost.
