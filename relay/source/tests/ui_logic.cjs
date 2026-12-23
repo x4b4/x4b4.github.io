@@ -19,6 +19,7 @@ class Element {
  showModal(){this.open=true;}
  close(){this.open=false;}
  scrollIntoView(){}
+ contains(node){return node===this||descendants(this).includes(node);}
  querySelectorAll(tag){return descendants(this).filter(x=>x.tagName===tag);}
  querySelector(tag){return this.querySelectorAll(tag)[0]??null;}
  closest(tag){return this.tagName===tag?this:this.parentNode?.closest(tag);}
@@ -60,8 +61,19 @@ async function run(){
  assert.ok(e.result.textContent.includes('Good question to ask'));
  assert.equal(e.analysisStatus.textContent,'REVIEW NEEDED');
  assert.equal(find(e.result,'button','Copy reply').disabled,true);
- await find(e.result,'button','KB-101').click();
+ const cite=descendants(e.result).find(n=>n.attrs['aria-label']==='Guide for this question KB-101');
+ const back=document.getElementById('return-KB-101');
+ assert.ok(cite);assert.equal(back.hidden,true);
+ await cite.click();
  assert.equal(document.getElementById('source-KB-101').open,true);
+ assert.equal(back.hidden,false);assert.equal(back.textContent,'Back to question');
+ back.onclick();assert.equal(cite.focused,true);assert.equal(back.hidden,true);
+ const cites=descendants(e.result).filter(n=>n.attrs['aria-label']==='Open guide KB-101');
+ assert.ok(cites.length>=2);
+ await cites[0].click();assert.equal(back.textContent,'Back to step 1');
+ await cites[1].click();assert.equal(back.textContent,'Back to step 2');
+ back.onclick();assert.equal(cites[1].focused,true);
+ assert.equal(back.hidden,true);assert.equal(e.analysisStatus.textContent,'REVIEW NEEDED');
  const check=document.getElementById('reviewCheck');check.checked=true;await check.fire('change');
  await find(e.result,'button','Approve it').click();
  assert.equal(e.analysisStatus.textContent,'REVIEWED');

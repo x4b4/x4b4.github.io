@@ -56,6 +56,29 @@ def exercise(page, url):
     expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')
     expect(page.locator('#result')).to_contain_text('KB-106')
     expect(page.locator('#copyReply')).to_be_disabled()
+    # Guide citations preserve the exact step, focus and progress.
+    first_step = page.get_by_role('checkbox', name='Step 1 done')
+    first_step.check()
+    progress = page.locator('#stepProgress').inner_text()
+    cites = page.get_by_role('button', name='Open guide KB-106', exact=True)
+    back = page.locator('#return-KB-106')
+    expect(back).to_be_hidden()
+    cites.nth(0).focus()
+    page.keyboard.press('Enter')
+    expect(page.locator('#source-KB-106 summary')).to_be_focused()
+    expect(back).to_have_text('Back to step 1')
+    back.focus()
+    page.keyboard.press('Enter')
+    expect(cites.nth(0)).to_be_focused()
+    expect(back).to_be_hidden()
+    cites.nth(1).click()
+    expect(back).to_have_text('Back to step 2')
+    back.click()
+    expect(cites.nth(1)).to_be_focused()
+    expect(back).to_be_hidden()
+    expect(first_step).to_be_checked()
+    expect(page.locator('#stepProgress')).to_have_text(progress)
+    expect(page.locator('#copyReply')).to_be_disabled()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors, errors
 
@@ -82,7 +105,7 @@ def main():
                                 exercise(context.new_page(), url)
                 finally:
                     browser.close()
-                print('PASS', engine, 'desktop/mobile, local/public, word search, filter, keyboard, review gate')
+                print('PASS', engine, 'desktop/mobile, local/public, word search, filter, citation return, keyboard, review gate')
     finally:
         server.shutdown()
         server.server_close()
