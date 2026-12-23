@@ -244,11 +244,21 @@
     }
     return found.sort((a, b) => b.share - a.share || b.deck.id - a.deck.id).slice(0, limit);
   }
+  /** Probability of at least one copy when drawing without replacement. */
+  function openingChance(total, copies, draws) {
+    if (![total, copies, draws].every(Number.isSafeInteger) ||
+        total < 0 || copies < 0 || copies > total || draws < 0 || draws > total) return null;
+    if (!copies || !draws) return 0;
+    if (draws > total - copies) return 1;
+    let miss = 1;
+    for (let i = 0; i < draws; i++) miss *= (total - copies - i) / (total - i);
+    return 1 - miss;
+  }
   /** Every copy in a deck section as one shuffled pile of card ids. Each order is equally likely. */
   function shuffled(part, random = Math.random) {
     const pile = [...part].flatMap(([id, n]) => Array(n).fill(id));
     for (let i = pile.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [pile[i], pile[j]] = [pile[j], pile[i]]; }
     return pile;
   }
-  return { shuffled, parseDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
+  return { openingChance, shuffled, parseDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
 });

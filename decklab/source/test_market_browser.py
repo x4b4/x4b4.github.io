@@ -4,6 +4,7 @@ DECKLAB_CHROMIUM optionally selects the Chromium executable.
 Real local JSON is used; external artwork and fonts are stubbed.
 """
 import functools
+from math import comb
 from datetime import datetime, timedelta
 import unicodedata
 import json
@@ -627,6 +628,45 @@ def check_peer_compare(page, url, mobile=False):
     print(f"Verified historical peer comparison ({'phone' if mobile else 'desktop'})")
 
 
+def check_hand_panel(page, mobile=False):
+    panel = page.locator(".test-hand")
+    assert panel.count() == 1 and panel.get_attribute("open") is None
+    summary = panel.locator("summary")
+    if mobile:
+        summary.tap()
+    else:
+        summary.focus()
+        page.keyboard.press("Enter")
+    hand = panel.locator(".ygo-grid .ygo-item")
+    hand.first.wait_for()
+    assert hand.count() == 5
+    main = page.locator(".deck-section").first
+    counts = {int(item.get_attribute("data-card")): int(item.locator(".ygo-qty").inner_text().rstrip("x"))
+              for item in main.locator(".ygo-item").all()}
+    total = sum(counts.values())
+    assert panel.locator("[data-hand-status]").inner_text() == f"5 in hand · {total - 5} left"
+    selector = panel.get_by_label("Opening odds")
+    assert selector.bounding_box()["height"] >= 44
+    options = selector.locator("option").evaluate_all("els => els.map(e => +e.value)")
+    assert set(options) == set(counts)
+    # Verify exact hypergeometric formula for two distinct present cards using independent integer combinations.
+    for id in (options[0], options[-1]):
+        selector.select_option(str(id))
+        text = panel.locator("[data-odds]").inner_text()
+        for draws in (5, 6):
+            actual = float(re.search(rf"{draws} cards: ([0-9.]+)%", text).group(1))
+            expected = 100 * (1 - comb(total-counts[id],draws) / comb(total,draws)) if total-counts[id] >= draws else 100
+            assert abs(actual - expected) <= .051, (id, actual, expected)
+    previous = panel.locator("[data-odds]").inner_text()
+    panel.get_by_role("button", name="Draw a card").click()
+    assert hand.count() == 6
+    assert panel.locator("[data-hand-status]").inner_text() == f"6 in hand · {total - 6} left"
+    panel.get_by_role("button", name="New hand").click()
+    assert hand.count() == 5 and panel.locator("[data-odds]").inner_text() == previous
+    assert all(int(id) in counts for id in hand.evaluate_all("els => els.map(e => e.dataset.card)"))
+    fits(page, "Opening hand and odds")
+
+
 def check_ydk(page, url, mobile=False):
     aliases = CARD_DATA["aliases"]
     def valid(deck):
@@ -641,6 +681,7 @@ def check_ydk(page, url, mobile=False):
     button = page.get_by_role("button", name="Download .ydk", exact=True)
     button.wait_for()
     assert button.is_enabled()
+    check_hand_panel(page, mobile)
     expected = ["#created by Deck Lab"]
     for label, raw in zip(("#main", "#extra", "!side"), deck[8:]):
         expected.append(label)
@@ -680,6 +721,7 @@ def check_ydk(page, url, mobile=False):
     button.wait_for()
     assert button.is_disabled()
     assert "Unverified card ID" in page.locator("#ydk-note").inner_text()
+    assert page.locator(".test-hand").count() == 0
     fits(page, "YDK unavailable")
     page.unroute(pattern)
     print(f"Verified original-code YDK download and fail-closed UI ({'phone' if mobile else 'desktop'})")
@@ -695,6 +737,7 @@ def check_own_deck(page, url, mobile=False):
     assert page.locator(".tile").first.inner_text().count("100% the same") == 1
     assert page.locator(".deck-section").count() >= 2
     fits(page, "check deck example")
+    check_hand_panel(page, mobile)
     example = box.input_value()
     # A malformed line cannot silently turn a partial deck into a complete match.
     box.fill(example + "\nnot a card")
@@ -702,6 +745,7 @@ def check_own_deck(page, url, mobile=False):
     assert "not a card" in page.locator(".check-unread").inner_text()
     assert all("Not sure" in b for b in verdicts.all_inner_texts())
     assert page.locator(".tile").count() == 0
+    assert page.locator(".test-hand").count() == 0
     box.fill(example)
     assert "100% the same" in page.locator(".tile").first.inner_text()
     # A malformed link with one incomplete passcode cannot be parsed as a card.

@@ -67,17 +67,28 @@
 
   /** Draw five random Main Deck cards, then one at a time. */
   function handPanel(main, fmt, images) {
-    const panel = document.createElement('details'); if (L.size(main) < 6) { panel.hidden = true; return panel; }
+    const panel = document.createElement('details'), total = L.size(main);
+    if (total < 6) { panel.hidden = true; return panel; }
     panel.className = 'data-details test-hand';
-    panel.innerHTML = '<summary>Test an opening hand</summary><div class="hand-bar"><button class="btn" data-new>New hand</button><button class="btn" data-draw>Draw a card</button><span class="caption" role="status"></span></div><div class="ygo-grid"></div>';
+    const choices = [...main].sort(([a], [b]) => nameOf(a).localeCompare(nameOf(b)));
+    panel.innerHTML = '<summary>Test an opening hand</summary><div class="hand-bar"><button class="btn" data-new>New hand</button><button class="btn" data-draw disabled>Draw a card</button><span class="caption" data-hand-status role="status"></span></div><div class="ygo-grid"></div>' +
+      '<div class="hand-odds"><label class="field">Opening odds<select>' + choices.map(([id, n]) => `<option value="${id}">${esc(nameOf(id))} · ${n}×</option>`).join('') +
+      '</select></label><p class="caption" data-odds role="status" aria-live="polite"></p></div>';
+    const selector = panel.querySelector('select'), odds = panel.querySelector('[data-odds]');
+    const showOdds = () => {
+      const chance = draws => (100 * L.openingChance(total, main.get(+selector.value), draws)).toFixed(1) + '%';
+      odds.textContent = `At least one copy · 5 cards: ${chance(5)} · 6 cards: ${chance(6)}`;
+    };
+    selector.addEventListener('change', showOdds);
+    showOdds();
     let pile = [], held = 0; const more = panel.querySelector('[data-draw]'), grid = panel.querySelector('.ygo-grid');
     const show = () => {
       hidePeek(); const hand = pile.slice(0, held);
       grid.innerHTML = hand.map(id => item(id, fmt, '', '', images?.get(id))).join('');
-      panel.querySelector('[role=status]').textContent = `${held} in hand · ${pile.length - held} left`; more.disabled = held === pile.length;
+      panel.querySelector('[data-hand-status]').textContent = `${held} in hand · ${pile.length - held} left`; more.disabled = held === pile.length;
     };
     const deal = () => { pile = L.shuffled(main); held = 5; show(); };
-    panel.querySelector('[data-new]').onclick = deal; more.onclick = () => { held++; show(); };
+    panel.querySelector('[data-new]').onclick = deal; more.onclick = () => { if (held && held < pile.length) { held++; show(); } };
     panel.addEventListener('toggle', () => { if (panel.open && !held) deal(); });
     return panel;
   }
@@ -317,7 +328,8 @@
     const compare = document.createElement('details');
     compare.className = 'data-details deck-compare';
     compare.innerHTML = '<summary>Compare similar decks</summary><div id="peer-compare"></div>';
-    $('.deck-header').after(handPanel(d.main, e.format, d.images), compare);
+    $('.deck-header').after(compare);
+    if (ydk.text) $('.deck-header').after(handPanel(d.main, e.format, d.images));
     compare.addEventListener('toggle', () => {
       if (!compare.open || compare.dataset.ready) return;
       compare.dataset.ready = 'true';
@@ -366,7 +378,7 @@
         <p class="caption" id="check-facts">${effective ? `${st.fmt} list from ${date(effective)} · ` : ''}${total ? `About ${money(total)}${unpriced || deck.unknown.length ? ' (partial)' : ''}` : 'No price'}</p>
         ${near.length ? `<h2 class="sub">Closest tournament decks</h2><div class="tiles">${near.map(({ deck: d, share }) => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.archetype === 'Unknown' ? d.player || 'Unknown player' : d.archetype)}</b>${Math.round(share * 100)}% the same<br>${esc(ev(d).name)} · ${date(ev(d).date)}</span></a>`).join('')}</div>` : ''}
         ${parts.map(([label, m]) => `<section class="deck-section"><h3 class="section-heading">${label} · ${count(L.size(m), 'card')}</h3>${deckGrid(m, st.fmt, deck.images)}</section>`).join('')}`;
-      $('#check-facts').after(handPanel(deck.main, st.fmt, deck.images));
+      if (!deck.unknown.length) $('#check-facts').after(handPanel(deck.main, st.fmt, deck.images));
       out.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { st.fmt = b.dataset.fmt; draw(); $(`[data-fmt="${st.fmt}"]`).focus({ preventScroll: true }); });
     };
     const read = text => { st.inputError = text.length > 20000; st.q = st.inputError ? '' : text; draw(); };

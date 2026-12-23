@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: opening-hand odds
+
+- Choose a Main Deck card in the opening-hand test to see the chance of drawing at least one copy in five or six cards, without replacement. Incomplete imports and unverified tournament lists do not show a misleading simulator.
+
 ## December 23, 2026: test an opening hand
 
 - Every tournament deck, and your own deck in "Check your deck", can deal five random Main Deck cards and draw more.
