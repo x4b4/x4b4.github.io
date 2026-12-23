@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: five- or six-card hands
+
+- Deal either five or six cards in one tap to test going first or second. Starter picks and odds stay the same.
+
 ## December 23, 2026: newer project proof
 
 - The portfolio cards mention opening-hand odds in Deck Lab, matching event details in Signal and Stride’s phone task menu.

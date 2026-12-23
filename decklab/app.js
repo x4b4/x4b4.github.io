@@ -97,7 +97,7 @@
     const panel = document.createElement('details'), total = L.size(main);
     if (total < 6) { panel.hidden = true; return panel; }
     panel.className = 'data-details test-hand';
-    panel.innerHTML = '<summary>Test an opening hand</summary><div class="hand-bar"><button class="btn" data-new>New hand</button><button class="btn" data-draw disabled>Draw a card</button><span class="caption" data-hand-status role="status"></span></div><div class="ygo-grid"></div>' +
+    panel.innerHTML = '<summary>Test an opening hand</summary><div class="hand-bar"><button class="btn" data-new="5" aria-label="Deal 5 cards">Deal 5</button><button class="btn" data-new="6" aria-label="Deal 6 cards">Deal 6</button><button class="btn" data-draw disabled>Draw a card</button><span class="caption" data-hand-status role="status"></span></div><div class="ygo-grid"></div>' +
       '<div class="hand-odds" role="group" aria-label="Opening odds"><div class="odds-heading"><p data-odds role="status"></p><button class="btn" data-clear-starters hidden>Clear picks</button></div><div class="starters">' +
       [...main].map(([id, n]) => `<button data-starter="${id}" data-card="${id}" data-img="${images?.get(id) ?? id}" aria-label="${esc(nameOf(id))}, ${n} in deck" aria-pressed="${starters.has(id)}"><small>${esc(nameOf(id))}</small><img src="${IMG}cards_small/${images?.get(id) ?? id}.jpg" alt="" width="168" height="246" loading="lazy" decoding="async"><span class="ygo-qty">${n}x</span></button>`).join('') + '</div></div>';
     const odds = panel.querySelector('[data-odds]'), clear = panel.querySelector('[data-clear-starters]');
@@ -124,8 +124,8 @@
       grid.innerHTML = hand.map(id => item(id, fmt, '', '', images?.get(id))).join('');
       panel.querySelector('[data-hand-status]').textContent = `${held} in hand · ${pile.length - held} left`; more.disabled = held === pile.length; showOdds();
     };
-    const deal = () => { pile = L.shuffled(main); held = 5; show(); };
-    panel.querySelector('[data-new]').onclick = deal; more.onclick = () => { if (held && held < pile.length) { held++; show(); } };
+    const deal = (cards = 5) => { pile = L.shuffled(main); held = cards; show(); };
+    panel.querySelectorAll('[data-new]').forEach(button => button.onclick = () => deal(+button.dataset.new)); more.onclick = () => { if (held && held < pile.length) { held++; show(); } };
     showOdds(); panel.addEventListener('toggle', () => { if (panel.open && !held) deal(); });
     return panel;
   }
