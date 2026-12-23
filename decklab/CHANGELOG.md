@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: current project cards
+
+- The portfolio describes Deck Lab’s deck builder and Signal’s copyable case summary.
+
 ## December 23, 2026: undo deck changes
 
 - Undo up to 20 card edits, clears and deck replacements in the current tab, preserving the original card codes and order. Oversized or unreadable files leave your deck intact.
