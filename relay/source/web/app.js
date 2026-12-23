@@ -343,11 +343,20 @@ function showResult(c) {
   const progress=el('span','check-progress',c.checkedSteps.size+' of '+data.steps.length+' done');progress.id='stepProgress';
   add(root,add(el('div','steps-head'),el('h3','',data.decision==='escalate'?'Do this while you hand it off':'Do these in order'),progress),el('p','tiny',data.decision==='triage'?'Check off each step as you go. If one fixes it, say so and you can stop there.':'Check off each step as you go.'));
   const steps = el('ol', 'steps'), rows = [];
+  const syncDetails = r => {
+    const done = c.checkedSteps.has(r.step.id), expanded = !done || r.expanded;
+    r.instructions.hidden = !expanded;
+    r.detailsToggle.hidden = !done;
+    r.detailsToggle.textContent = expanded ? 'Hide details' : 'Show details';
+    r.detailsToggle.setAttribute('aria-expanded', String(expanded));
+    r.detailsToggle.setAttribute('aria-label', (expanded ? 'Hide' : 'Show') + ' step ' + (r.index + 1) + ' details');
+  };
   const sync = () => {
     progress.textContent = c.checkedSteps.size + ' of ' + data.steps.length + ' done';
     for (const r of rows) {
       const done = c.checkedSteps.has(r.step.id), fix = c.solvedBy === r.step.id;
       r.checkbox.checked = done; r.li.className = fix ? 'fix' : done ? 'done' : '';
+      syncDetails(r);
       if (r.fixed) { r.fixed.textContent = fix ? '✓ This fixed it' : 'This fixed it'; r.fixed.setAttribute('aria-pressed', String(fix)); r.fixed.hidden = !!c.solvedBy && !fix; }
     }
     renderProgress(c);
@@ -360,28 +369,36 @@ function showResult(c) {
       if (node) { node.open = true; node.scrollIntoView({ block: 'nearest' }); node.querySelector('summary')?.focus(); }
     });
     title.append(cite);
-    add(desc, title, el('p', 'step-how', step.how), add(el('p', 'means'), el('b', '', 'What it tells you: '), el('span', '', step.means)));
+    const instructions = add(el('div', 'step-instructions'), el('p', 'step-how', step.how), add(el('p', 'means'), el('b', '', 'What it tells you: '), el('span', '', step.means)));
+    instructions.id = 'step-instructions-' + (i + 1);
+    const detailsToggle = el('button','btn subtle step-details-toggle','Show details');
+    detailsToggle.type = 'button'; detailsToggle.hidden = true;
+    detailsToggle.setAttribute('aria-controls', instructions.id);
+    title.append(detailsToggle); add(desc, title, instructions);
     if (data.focus_ids?.includes(step.id)) {
       const focus = el('span', 'focus-badge', 'AI focus'); focus.title = 'Selected by the local model; runbook order preserved'; title.append(focus);
     }
     const checkbox=el('input','step-check');checkbox.type='checkbox';checkbox.checked=c.checkedSteps.has(step.id);
+    const row = {index: i, step, checkbox, instructions, detailsToggle, expanded: false};
+    detailsToggle.addEventListener('click', () => { row.expanded = !row.expanded; syncDetails(row); });
     checkbox.setAttribute('aria-label','Step '+(i+1)+' done');
     checkbox.addEventListener('change',()=>{
       if(checkbox.checked)c.checkedSteps.add(step.id);else c.checkedSteps.delete(step.id);
+      row.expanded = false;
       if(!checkbox.checked&&c.solvedBy===step.id)c.solvedBy='';
       sync();invalidateReview(c);
     });
-    const li=add(el('li'),checkbox,desc);
+    const li=add(el('li'),checkbox,desc); row.li = li;
     if(data.decision==='triage'&&step.fixed){
       const fixed=el('button','btn subtle fixed','This fixed it');fixed.setAttribute('aria-label','Step '+(i+1)+' fixed it');
       fixed.addEventListener('click',()=>{
         c.solvedBy=c.solvedBy===step.id?'':step.id;
-        if(c.solvedBy)c.checkedSteps.add(step.id);
+        if(c.solvedBy){c.checkedSteps.add(step.id);row.expanded=false;}
         sync();invalidateReview(c);if(c.solvedBy)$('outcome')?.scrollIntoView({block:'nearest'});
       });
-      desc.append(fixed);rows.push({li,checkbox,step,fixed});
-    } else rows.push({li,checkbox,step});
-    steps.append(li);
+      desc.append(fixed);row.fixed=fixed;
+    }
+    rows.push(row);steps.append(li);
   });
   const outcome = el('div', 'outcome'); outcome.id = 'outcome'; outcome.setAttribute('role', 'status');
   add(root, steps, outcome, handoffPanel(c), makeReview(c), el('h3', '', data.sources.length > 1 ? 'Guides that matched' : 'The guide it used'));
