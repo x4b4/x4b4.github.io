@@ -825,7 +825,27 @@ def check_hand_panel(page, mobile=False):
     panel.get_by_role("button", name="Draw a card").click()
     assert hand.count() == 6
     assert panel.locator("[data-hand-status]").inner_text() == f"6 in hand · {total - 6} left"
-    panel.get_by_role("button", name="New hand").click()
+    # Deal a fresh six-card hand directly (the sixth card on the second turn).
+    six = panel.get_by_role("button", name="Deal 6 cards")
+    if mobile:
+        six.tap()
+    else:
+        six.focus()
+        page.keyboard.press("Enter")
+    assert hand.count() == 6 and panel.locator("[data-odds]").inner_text() == previous
+    assert panel.locator("[data-hand-status]").inner_text() == f"6 in hand · {total - 6} left"
+    assert marked_right()
+    six_ids = hand.evaluate_all("els => els.map(e => +e.dataset.card)")
+    assert all(six_ids.count(id) <= counts[id] for id in six_ids)
+    panel.get_by_role("button", name="Draw a card").click()
+    assert hand.count() == 7
+    assert hand.evaluate_all("els => els.map(e => +e.dataset.card)")[:6] == six_ids
+    five = panel.get_by_role("button", name="Deal 5 cards")
+    if mobile:
+        five.tap()
+    else:
+        five.focus()
+        page.keyboard.press("Space")
     assert hand.count() == 5 and panel.locator("[data-odds]").inner_text() == previous
     assert marked_right()
     assert all(int(id) in counts for id in hand.evaluate_all("els => els.map(e => e.dataset.card)"))
