@@ -541,16 +541,20 @@ function makeCase(ticket) {
 const current = () => state.cases.get(state.selected);
 const active = c => c && state.selected === c.ticket.id;
 const needsReview = c => Boolean(c.analysis) && !c.busy && !c.reviewed;
+const orderedCases = () => [...state.cases.values()].sort((a,b)=>Number(b.custom)-Number(a.custom) || (a.custom&&b.custom ? b.ticket.id.localeCompare(a.ticket.id,undefined,{numeric:true}) : 0));
+const nextPendingReview = (all = orderedCases()) => all.find(c => needsReview(c) && c.urgency === 'urgent') || all.find(needsReview);
 
 function queue(resetScroll = false) {
   const q = $('search').value.trim().toLowerCase();
-  const all = [...state.cases.values()].sort((a,b)=>Number(b.custom)-Number(a.custom) || (a.custom&&b.custom ? b.ticket.id.localeCompare(a.ticket.id,undefined,{numeric:true}) : 0));
+  const all = orderedCases();
   const data = all.filter(c => (!q || [c.ticket.id, c.title, c.description, c.ticket.team].join(' ').toLowerCase().includes(q))
     && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && c.urgency === 'urgent') || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'reviewed' && c.reviewed)));
   $('queueCount').textContent = all.length;
   $('urgentCount').textContent = all.filter(c => c.urgency === 'urgent').length;
   $('reviewCount').textContent = all.filter(c => c.reviewed).length;
   $('reviewPendingCount').textContent = all.filter(needsReview).length;
+  const nextReview = $('nextReview');
+  if (nextReview) nextReview.hidden = !current()?.reviewed || !nextPendingReview(all);
   const list = $('tickets'), focusedId = document.activeElement?.dataset.ticketId, scrollTop = resetScroll ? 0 : list.scrollTop;
   let replacement;
   list.replaceChildren();
@@ -827,6 +831,15 @@ function makeReview(c) {
   const copy = el('button', 'btn', 'Copy reply'); copy.id='copyReply'; copy.disabled = !c.reviewed;
   const exportBtn = el('button', 'btn', 'Save as JSON'); exportBtn.id='exportJson'; exportBtn.disabled = !c.reviewed;
   const markdown = el('button','btn','Save report'); markdown.id='exportMd'; markdown.disabled=!c.reviewed;
+  const next = el('button', 'btn subtle', 'Next review'); next.id='nextReview'; next.type='button';
+  next.hidden = !c.reviewed || !nextPendingReview();
+  next.addEventListener('click', () => {
+    if (!active(c) || c.analysis !== data || !c.reviewed) return;
+    const pending = nextPendingReview();
+    if (!pending) return;
+    $('search').value = ''; changeFilter('pending');
+    choose(pending); focusPanel('planHeading');
+  });
   const info = el('div', 'review-status'); info.id='reviewStatus'; info.setAttribute('role', 'status');
   if (c.reviewed) info.textContent = 'Approved. You can copy it now.';
   else if(c.restoredDraft) info.textContent='Your saved reply is back. Check that it still fits the new plan.';
@@ -857,7 +870,7 @@ function makeReview(c) {
   const notes=el('textarea','notes');notes.id='analystNotes';notes.value=c.notes;notes.placeholder='Write down what you found, like error messages or what changed.';notes.setAttribute('aria-label','Your notes');
   notes.addEventListener('input',()=>{c.notes=notes.value;invalidateReview(c);renderProgress(c);});
   const notesDetails=add(el('details','notes-details'),el('summary','','Your notes'),notes);
-  const actions = add(el('div', 'review-actions'), mark, copy, exportBtn, markdown);
+  const actions = add(el('div', 'review-actions'), mark, copy, exportBtn, markdown, next);
   return add(review, el('h3', '', 'Reply to the person'), el('p', '', 'Change anything you want, then approve it to copy or save it. Relay never sends it for you.'), draft, label, actions, info, notesDetails);
 }
 function download(content, type, name) {
