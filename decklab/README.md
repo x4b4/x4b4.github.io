@@ -54,3 +54,17 @@ python decklab/source/stamp.py
 ```
 
 The lightweight version check avoids full catalog requests when unchanged; RSS uses conditional requests. New or changed cards/text and verified restriction fields become an additive generated `catalog_delta.json` overlay. Existing aliases, unverified restrictions, absent cards, tournament lists, and market ranking data are retained. Use `--rebuild-cached VERSION` to regenerate from already downloaded API responses without any network calls after a failed publish. The footer describes separate content update dates, not live availability. Tournament results still require a verified authorized source or a fresh local export; no automated scraping of undocumented endpoints. Raw caches never belong in Git.
+
+## Refresh ban and point lists
+
+The new Lists page uses a generated `format_lists.json` snapshot of explicit restrictions and positive point entries. TCG and OCG use [YAML Yugi's published JSON API](https://github.com/DawnbrandBots/yaml-yugi-limit-regulation), while Genesys uses the already-cached documented YGOPRODeck feed. All 256 TCG, 202 OCG and 803 Genesys entries in the initial snapshot were independently checked against Konami's effective lists and December 21 Genesys changes. No official HTML or pipeline source code is copied.
+
+Run after the daily public catalog operation, using persistent caches outside this repository:
+
+```sh
+python decklab/source/refresh_format_lists.py --cache-dir /path/to/persistent/format-list-cache --provider-cache /path/to/persistent/public-data-cache --refresh
+python decklab/source/test_format_lists.py
+python decklab/source/stamp.py
+```
+
+Only YAML Yugi TCG and OCG vectors are fetched (at most once per 24 hours); Genesys and card identity use the existing provider cache. Future-effective vectors, incomplete or unmapped lists, and malformed data fail closed and preserve the previous valid snapshot. `--genesys-effective YYYY-MM-DD --verified-on YYYY-MM-DD` is for an independently verified official effective date; unchanged Genesys entries retain the previous verified date, and changed entries without verification show the provider snapshot date and explicitly mark the effective date unverified. Unlisted cards are not inferred as unlimited or zero-point entries.

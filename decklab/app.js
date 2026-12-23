@@ -9,7 +9,7 @@
   const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const FORMATS = ['TCG', 'OCG', 'Genesys'], IMG = 'https://images.ygoprodeck.com/images/';
   const S = { cards: [], byId: new Map(), aliases: {}, decks: [], events: [], latest: '',
-    ui: { cards: { fmt: 'TCG', q: '' }, types: { fmt: 'TCG', q: '', page: 0 }, events: { fmt: 'TCG', q: '', page: 0 }, band: 0 } };
+    ui: { cards: { fmt: 'TCG', q: '' }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0 }, events: { fmt: 'TCG', q: '', page: 0 }, band: 0 } };
   const version = new URL(document.currentScript.src).search; // set by source/stamp.py
   const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
   let textJob; const texts = () => textJob ||= json('data/text.json').then(base => ({...base, ...(S.catalogDelta?.texts || {})})).catch(e => { textJob = null; throw e; });
@@ -51,13 +51,15 @@
   /* ---- cards ---- */
   const forbiddenSymbol = '<svg class="ban-symbol" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M3.75 12.25 12.25 3.75" stroke-linecap="round"/></svg>';
   const statusBadge = (kind, label, value) => `<span class="ban-badge ${kind}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${value === '⊘' ? forbiddenSymbol : esc(value)}</span>`;
+  const statusValue = (c, fmt) => c ? S.formatLimits?.[fmt]?.get(c.id) ?? (fmt === 'Genesys' ? c.points : fmt === 'OCG' ? c.ocg : c.tcg) : null;
   function badge(c, fmt, all) {
     if (!c) return '';
     if (fmt === 'Genesys') {
       if (/Link|Pendulum|Token/.test(c.type)) return statusBadge('genesys-b0', 'Not allowed in Genesys', '⊘');
-      return c.points != null && (c.points > 0 || all) ? statusBadge('pts', `${c.points} Genesys points per copy`, c.points) : '';
+      const points = statusValue(c, fmt);
+      return points != null && (points > 0 || all) ? statusBadge('pts', `${points} Genesys points per copy`, points) : '';
     }
-    const n = fmt === 'OCG' ? c.ocg : c.tcg; if (n == null || (n === 3 && !all)) return '';
+    const n = statusValue(c, fmt); if (n == null || (n === 3 && !all)) return '';
     return statusBadge('b' + n, `${['Banned', 'Limited', 'Semi-Limited', 'Unlimited'][n]} in ${fmt}`, n || '⊘');
   }
   const item = (id, fmt, mark, label = '', image = id) => `<a class="ygo-item" href="#card/${id}" data-card="${id}" data-img="${image}"><span class="ygo-art"><img src="${IMG}cards_small/${image}.jpg" alt="" width="168" height="246" loading="lazy" decoding="async">${badge(S.byId.get(id), fmt)}${mark}</span><span class="ygo-name">${esc(nameOf(id))}${label}</span></a>`;
@@ -105,7 +107,7 @@
     }
     return popularity.get(fmt);
   }
-  const inPool = (c, fmt) => (fmt === 'TCG' ? c.tcg : fmt === 'OCG' ? c.ocg : c.points) != null;
+  const inPool = (c, fmt) => statusValue(c, fmt) != null;
   const EXTRA = /Fusion|Synchro|XYZ|Link/i, KINDS = { Monsters: c => /Monster/.test(c.type) && !EXTRA.test(c.type), 'Extra Deck': c => /Monster/.test(c.type) && EXTRA.test(c.type), Spells: c => /Spell/.test(c.type), Traps: c => /Trap/.test(c.type) };
   const SORTS = { 'Most played': null, 'Name A–Z': (a, b) => a.name.localeCompare(b.name), 'Price: high to low': (a, b) => (b.price ?? -1) - (a.price ?? -1), 'Price: low to high': (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9) };
   function cards() {
@@ -162,6 +164,43 @@
     const t = $('#t'); try { t.textContent = (await texts())[c.id] || 'No card text recorded.'; } catch (_) { t.textContent = 'Card text could not be loaded.'; }
   }
 
+  /* ---- restriction and point lists ---- */
+  const FORMAT_SOURCES = {
+    TCG: ['https://www.yugioh-card.com/en/limited/', 'https://dawnbrandbots.github.io/yaml-yugi-limit-regulation/tcg/current.vector.json'],
+    OCG: ['https://www.yugioh-card.com/japan/event/limitregulation/', 'https://dawnbrandbots.github.io/yaml-yugi-limit-regulation/ocg/current.vector.json'],
+    Genesys: ['https://www.yugioh-card.com/en/genesys/', 'https://ygoprodeck.com/']
+  };
+  function banlist() {
+    const st = S.ui.banlist;
+    set('<h1 class="sub banlist-title">Ban &amp; point lists</h1>' + filters(st, 'Card', 'Search lists', false));
+    bind(st, () => {
+      const out = $('#out'), fmt = st.fmt, source = S.formatLists?.formats?.[fmt];
+      const [official, feed] = FORMAT_SOURCES[fmt];
+      const officialLink = fmt === 'Genesys' && source?.effective === '2026-12-21' ?
+        'https://yugiohblog.konami.com/2026/genesys/december-genesys-points-update/' :
+        fmt === 'OCG' && source?.effective ? official + '?list=' + source.effective.slice(0,7).replace('-', '') : official;
+      const links = `<a href="${officialLink}" target="_blank" rel="noopener">Official list ↗</a> · <a href="${feed}" target="_blank" rel="noopener">${fmt === 'Genesys' ? 'YGOPRODeck' : 'YAML Yugi'} ↗</a>`;
+      if (!source || !S.formatLimits?.[fmt]) {
+        out.innerHTML = `<p class="caption">List snapshot unavailable. ${links}</p>`; return;
+      }
+      const q = L.normalize(st.q), labels = ['Forbidden', 'Limited', 'Semi-Limited'], groups = new Map();
+      const rows = source.rows.filter(([id]) => S.byId.has(id));
+      const missing = source.rows.length - rows.length;
+      for (const [id, val] of rows) {
+        if (!L.normalize(nameOf(id)).includes(q)) continue;
+        if (!groups.has(val)) groups.set(val, []);
+        groups.get(val).push(id);
+      }
+      const effective = source.effective ? 'Effective ' + date(source.effective) : 'Effective date not verified';
+      const checked = fmt === 'Genesys' ? 'Provider ' + date(source.provider_date) : 'Checked ' + date(source.checked) + ' UTC';
+      const total = `${count(source.rows.length, fmt === 'Genesys' ? 'pointed card' : 'restricted card')}`;
+      out.innerHTML = `<p class="caption banlist-meta">${effective} · ${checked} · ${total}<br>${links}</p>${fmt === 'Genesys' ? '<p class="caption banlist-meta">Links and Pendulums excluded; unlisted zero-point cards not shown.</p>' : ''}${missing ? '<p class="caption">Art unavailable for ' + count(missing, 'card') + '. See official list.</p>' : ''}${groups.size ? [...groups].sort((a,b) => fmt === 'Genesys' ? b[0] - a[0] : a[0] - b[0]).map(([val, ids]) => {
+        ids.sort((a,b) => nameOf(a).localeCompare(nameOf(b), 'en', {sensitivity:'base'}) || a-b);
+        return `<section class="banlist-group" data-limit="${val}"><h2 class="sub">${fmt === 'Genesys' ? count(val, 'point') : labels[val]} <small>${count(ids.length, 'card')}</small></h2><div class="ygo-grid">${ids.map(id => item(id, fmt, '')).join('')}</div></section>`;
+      }).join('') : '<p class="caption">No matching cards.</p>'}`;
+    });
+  }
+
   /* ---- deck types ---- */
   const typeHref = (a, f) => `#type/${f}/${encodeURIComponent(a)}`;
   function grouped(ds) {
@@ -200,7 +239,7 @@
     const i = arg.indexOf('/'), fmt = arg.slice(0, i), name = arg.slice(i + 1);
     const ds = S.decks.filter(d => ev(d).format === fmt && d.archetype === name).sort((a, b) => ev(b).date.localeCompare(ev(a).date) || b.id - a.id);
     if (!ds.length) return missing('Deck type not found', 'types', 'Deck Types');
-    const cap = id => { const c = S.byId.get(id); if (fmt === 'Genesys') return !c || c.points == null || /Link|Pendulum|Token/.test(c.type) ? 0 : 3; return (fmt === 'OCG' ? c?.ocg : c?.tcg) ?? 3; };
+    const cap = id => { const c = S.byId.get(id), n = statusValue(c, fmt); if (fmt === 'Genesys') return !c || n == null || /Link|Pendulum|Token/.test(c.type) ? 0 : 3; return n ?? 3; };
     const s = L.sampleDeck(ds, cap, nameOf), title = esc(name) + (fmt === 'TCG' ? '' : ' · ' + fmt), state = { page: 0 };
     const sec = (label, m) => m.size ? `<div class="sample-section"><div class="sample-label">${label}<span>${L.size(m)} cards</span></div>${deckGrid(m, fmt)}</div>` : '';
     set(`<a class="btn back" href="#types">← Decks</a>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><p class="caption" style="margin:-12px 0 20px">Common cards across ${count(s.lists, 'list')}</p>${sec('Main Deck', s.main)}${sec('Extra Deck', s.extra)}</section>` : `<h2 class="sub">${title}</h2>`}<h3 class="sub">Tournament decks</h3><div id="out"></div>`);
@@ -209,7 +248,7 @@
   function deck(id) {
     const d = S.decks.find(x => x.id === +id); if (!d) return missing('Deck not found', 'types', 'Deck Types');
     const e = ev(d), all = [d.main, d.extra, d.side].flatMap(m => [...m]); let total = 0, priced = 0, copies = 0, points = 0, partial = false;
-    for (const [i, n] of all) { const c = S.byId.get(i); copies += n; if (c?.price != null) { total += c.price * n; priced += n; } if (c?.points != null) points += c.points * n; else partial = true; }
+    for (const [i, n] of all) { const c = S.byId.get(i); copies += n; if (c?.price != null) { total += c.price * n; priced += n; } const p = statusValue(c, 'Genesys'); if (p != null) points += p * n; else partial = true; }
     const mix = m => { const n = { monster: 0, spell: 0, trap: 0 }; for (const [i, k] of m) { const t = S.byId.get(i)?.type || ''; n[/Spell/.test(t) ? 'spell' : /Trap/.test(t) ? 'trap' : 'monster'] += k; } return m === d.main ? `<small>${Object.entries(n).filter(x => x[1]).map(([k, v]) => count(v, k)).join(' · ')}</small>` : ''; };
     const ydk = L.formatYdk(d.rawParts, S.byId, S.aliases);
     const pill = (k, v) => v ? `<span><b>${k}:</b> ${esc(v)}</span>` : '', sec = (label, m) => m.size ? `<section class="deck-section"><h3 class="section-heading">${label} · ${L.size(m)} cards${mix(m)}</h3>${deckGrid(m, e.format, d.images)}</section>` : '';
@@ -324,9 +363,9 @@
   function missing(title, route, label) { set(`<h2 class="sub">${title}</h2><a class="btn" href="#${route}">Go to ${label}</a>`); }
 
   /* ---- routing: Back returns to the same filters, page and scroll position ---- */
-  const routes = { home: news, cards, card, types, type, deck, events, event: eventPage, market }, parent = { card: 'cards', type: 'types', deck: 'events', event: 'events' };
+  const routes = { home: news, cards, card, types, type, deck, events, event: eventPage, market, banlist }, parent = { card: 'cards', type: 'types', deck: 'events', event: 'events' };
   const scrolls = new Map(); let current = null;
-  const titles = { cards: 'Card Search', types: 'Deck Types', events: 'Tournaments', market: 'Market' };
+  const titles = { cards: 'Card Search', types: 'Deck Types', events: 'Tournaments', market: 'Market', banlist: 'Ban & point lists' };
   try { const saved = JSON.parse(sessionStorage.getItem('decklab-ui') || '{}'); for (const k in S.ui) if (typeof saved[k] === typeof S.ui[k]) S.ui[k] = typeof saved[k] === 'object' ? { ...S.ui[k], ...saved[k] } : saved[k]; } catch (_) {}
   addEventListener('pagehide', () => { try { sessionStorage.setItem('decklab-ui', JSON.stringify(S.ui)); } catch (_) {} });
   history.scrollRestoration = 'manual';
@@ -353,7 +392,7 @@
 
   (async () => {
     try {
-      const [c, k, delta] = await Promise.all([json('data/cards.json'), json('data/decks.json'), json('data/catalog_delta.json').catch(() => null)]);
+      const [c, k, delta, formatLists] = await Promise.all([json('data/cards.json'), json('data/decks.json'), json('data/catalog_delta.json').catch(() => null), json('data/format_lists.json').catch(() => null)]);
       const catalog = new Map(c.cards.map(row => [row[0], row]));
       // Generated overlay is additive; never replace or discard the original deck artwork aliases.
       if (delta?.version === 1 && Array.isArray(delta.cards) && delta.texts && typeof delta.texts === 'object' && !Array.isArray(delta.texts)
@@ -365,6 +404,18 @@
       S.cards = [...catalog.values()].sort((a,b) => a[0]-b[0]).map(([id, name, type, race, attribute, level, atk, def, price, tcg, ocg, points]) => ({ id, name, type, race, attribute, level, atk, def, price: price || null, tcg, ocg, points, norm: L.normalize(name) }));
       for (const x of S.cards) S.byId.set(x.id, x);
       S.aliases = c.aliases;
+      // Only override explicit verified restricted/pointed rows; never infer unlisted status.
+      if (formatLists?.version === 1 && formatLists.formats) {
+        S.formatLists = formatLists; S.formatLimits = {};
+        for (const fmt of FORMATS) {
+          const source = formatLists.formats[fmt], rows = source?.rows;
+          if (!Array.isArray(rows) || !rows.length || !rows.every(r => Array.isArray(r) && r.length === 2 &&
+            Number.isSafeInteger(r[0]) && r[0] > 0 && Number.isSafeInteger(r[1]) &&
+            (fmt === 'Genesys' ? r[1] > 0 : r[1] >= 0 && r[1] <= 2)) ||
+            new Set(rows.map(r => r[0])).size !== rows.length) continue;
+          S.formatLimits[fmt] = new Map(rows);
+        }
+      }
       S.events = k.events.map(([name, date, format]) => ({ name, date, format }));
       S.decks = k.decks.map(([id, event, player, archetype, placement, url, headArt, tileArt, ...parts]) => {
         const images = new Map(), [main, extra, side] = parts.map(a => { const m = new Map(); for (let i = 0; i < a.length; i += 2) { const cid = c.aliases[a[i]] ?? a[i]; if (cid !== a[i]) images.set(cid, a[i]); m.set(cid, (m.get(cid) || 0) + a[i + 1]); } return m; });

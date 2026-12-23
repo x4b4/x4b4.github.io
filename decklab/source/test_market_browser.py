@@ -10,6 +10,7 @@ import json
 import os
 import re
 from pathlib import Path
+from urllib.parse import quote
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from playwright.sync_api import sync_playwright
@@ -26,6 +27,8 @@ DECK_DATA = json.loads((ROOT / "decklab/data/decks.json").read_text())
 REPORT = json.loads((ROOT / "decklab/data/home.json").read_text())["market"]
 SNAPSHOT = json.loads((ROOT / "decklab/data/market_prices.json").read_text())
 CARD_BY_ID = {row[0]: row for row in CATALOG}
+FORMAT_LISTS = json.loads((ROOT / "decklab/data/format_lists.json").read_text())["formats"]
+FORMAT_VALUES = {fmt: dict(info["rows"]) for fmt, info in FORMAT_LISTS.items()}
 FAKE_ART = '<svg xmlns="http://www.w3.org/2000/svg" width="168" height="246"><rect width="168" height="246" fill="#293a50"/></svg>'
 
 
@@ -193,11 +196,11 @@ def badge_expected(card, fmt, all_statuses=False):
     if fmt == "Genesys":
         if any(word in card[2] for word in ("Link", "Pendulum", "Token")):
             return "Not allowed in Genesys", "⊘"
-        points = card[11]
+        points = FORMAT_VALUES["Genesys"].get(card[0], card[11])
         if points is not None and (points > 0 or all_statuses):
             return f"{points} Genesys points per copy", str(points)
         return None
-    n = card[9 if fmt == "TCG" else 10]
+    n = FORMAT_VALUES[fmt].get(card[0], card[9 if fmt == "TCG" else 10])
     if n is None or (n == 3 and not all_statuses):
         return None
     return f"{('Banned', 'Limited', 'Semi-Limited', 'Unlimited')[n]} in {fmt}", str(n or "⊘")
@@ -290,6 +293,109 @@ def check_catalog_overlay(page, url):
     page.unroute(pattern)
     page.goto(url + "#home")
     page.wait_for_load_state("networkidle")
+
+
+def check_banlists(page, url, mobile=False):
+    page.goto(url + "#home")
+    link = page.locator('nav a[href="#banlist"]')
+    link.wait_for()
+    if mobile:
+        link.tap()
+    else:
+        link.focus()
+        page.keyboard.press("Enter")
+    page.locator(".banlist-group").first.wait_for()
+    assert link.get_attribute("aria-current") == "page"
+    for fmt in ("TCG", "OCG", "Genesys"):
+        page.locator(f'[data-fmt="{fmt}"]').click()
+        expected = FORMAT_VALUES[fmt]
+        groups = page.locator(".banlist-group").evaluate_all("""groups => groups.map(group => {
+            const items = [...group.querySelectorAll('.ygo-item')];
+            const names = items.map(a => a.querySelector('.ygo-name').textContent);
+            return {
+                value: Number(group.dataset.limit),
+                sorted: names.every((name, i) => i === 0 || names[i-1].localeCompare(name,'en',{sensitivity:'base'}) <= 0),
+                rows: items.map(a => {
+                    const badge = a.querySelector('.ban-badge');
+                    const img = a.querySelector('img');
+                    return {id:Number(a.dataset.card), href:a.getAttribute('href'), src:img.getAttribute('src'),
+                            lazy:img.loading, label:badge?.getAttribute('aria-label'),
+                            mark:badge?.querySelector('.ban-symbol') ? '⊘' : badge?.textContent};
+                })
+            };
+        })""")
+        assert [g["value"] for g in groups] == sorted(set(expected.values()), reverse=fmt == "Genesys")
+        actual = {}
+        for group in groups:
+            assert group["sorted"]
+            for row in group["rows"]:
+                cid = row["id"]
+                assert cid not in actual and cid in CARD_BY_ID
+                actual[cid] = group["value"]
+                assert row["href"] == f"#card/{cid}"
+                assert row["src"].endswith(f"/cards_small/{cid}.jpg")
+                assert row["lazy"] == "lazy"
+                assert (row["label"], row["mark"]) == badge_expected(CARD_BY_ID[cid], fmt)
+        assert actual == expected
+        assert len(actual) == len(FORMAT_LISTS[fmt]["rows"])
+        fits(page, f"{fmt} ban/point list")
+    # Exercise a listed card with an older/missing catalog field where available.
+    for fmt, index in (("Genesys", 11), ("TCG", 9)):
+        page.goto(url + "#banlist")
+        page.locator("#q").fill("")
+        page.locator(f'[data-fmt="{fmt}"]').click()
+        values = FORMAT_VALUES[fmt]
+        cid = next((i for i, n in values.items() if CARD_BY_ID[i][index] != n), next(iter(values)))
+        page.locator("#q").fill(CARD_BY_ID[cid][1])
+        page.locator(f'.ygo-item[data-card="{cid}"]').click()
+        page.locator(".card-statuses").wait_for()
+        found = page.locator(".card-status").nth(2 if fmt == "Genesys" else 0).locator(".ban-badge")
+        assert found.get_attribute("aria-label") == badge_expected(CARD_BY_ID[cid], fmt)[0]
+    if mobile:
+        page.set_viewport_size({"width":320, "height":844})
+        page.goto(url + "#banlist")
+        page.locator("#q").fill("")
+        page.locator(".banlist-group").first.wait_for()
+        fits(page, "320px banlist and navigation")
+        assert page.locator("nav a").count() == 6
+        page.set_viewport_size({"width":390, "height":844})
+    # The same explicit status must be used in search, sample copy caps, and deck totals.
+    changed = {i for i, n in FORMAT_VALUES["TCG"].items() if CARD_BY_ID[i][9] != n and n < 3}
+    if changed:
+        cid = next(iter(changed))
+        page.goto(url + "#cards")
+        page.locator('[data-fmt="TCG"]').click()
+        page.locator("#q").fill(CARD_BY_ID[cid][1])
+        page.locator(f'.ygo-item[data-card="{cid}"]').wait_for()
+        assert page.locator(f'.ygo-item[data-card="{cid}"] .ban-badge').get_attribute("aria-label") == badge_expected(CARD_BY_ID[cid], "TCG")[0]
+        page.locator("#q").fill("")
+    aliases = CARD_DATA["aliases"]
+    def pairs(deck):
+        return [(aliases.get(str(i), i), n) for part in deck[8:] for i,n in zip(part[::2], part[1::2])]
+    candidate = next((d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == "TCG"
+                      and 40 <= sum(d[8][1::2]) <= 60 and any(i in changed for i,_ in pairs(d))), None)
+    if candidate:
+        page.goto(url + "#type/TCG/" + quote(candidate[3], safe=""))
+        page.locator(".sample-deck").wait_for()
+        quantities = {}
+        for row in page.locator(".sample-deck .ygo-item").all():
+            cid = int(row.get_attribute("data-card"))
+            quantities[cid] = quantities.get(cid, 0) + int(row.locator(".ygo-qty").inner_text().rstrip("x"))
+        for cid, qty in quantities.items():
+            raw = CARD_BY_ID.get(cid, [None]*12)[9]
+            assert qty <= FORMAT_VALUES["TCG"].get(cid, raw if raw is not None else 3)
+    gen = FORMAT_VALUES["Genesys"]
+    candidate = next((d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == "Genesys"
+                      and any(i in gen and CARD_BY_ID[i][11] != gen[i] for i,_ in pairs(d))), None)
+    if candidate:
+        vals = [(gen.get(i, CARD_BY_ID.get(i, [None]*12)[11]), n) for i,n in pairs(candidate)]
+        points = sum(p*n for p,n in vals if p is not None)
+        partial = any(p is None for p,_ in vals)
+        page.goto(url + f"#deck/{candidate[0]}")
+        pill = page.locator(".deck-meta span").filter(has_text="Genesys points")
+        pill.wait_for()
+        assert pill.inner_text() == f"Genesys points: {points}" + (" (partial)" if partial else "")
+    print(f"Verified all ban/point list IDs, categories, artwork links and detail badges ({'phone' if mobile else 'desktop'})")
 
 
 def smoke_screens(page, url):
@@ -510,6 +616,7 @@ def main():
                 check_market(page, url, mobile)
                 check_catalog_overlay(page, url)
                 check_card_badges(page, url)
+                check_banlists(page, url, mobile)
                 smoke_screens(page, url)
                 check_deck_trends(page, url, mobile)
                 check_peer_compare(page, url, mobile)
