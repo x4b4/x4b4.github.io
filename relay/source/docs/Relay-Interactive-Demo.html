@@ -334,6 +334,7 @@ dialog::backdrop { background: #000b; }
   </main>
   <dialog id="removeDialog" aria-labelledby="removeHeading" aria-describedby="removeWarning"><div class="dialog-head"><h2 id="removeHeading">Remove ticket?</h2></div><p id="removeWarning">This removes the ticket, its plan, notes and reply from this session. Saved files are unchanged.</p><div class="workspace-actions"><button id="cancelRemove" class="btn" autofocus>Keep ticket</button><button id="confirmRemove" class="btn subtle">Remove ticket</button></div></dialog>
   <dialog id="replacePlanDialog" aria-labelledby="replacePlanHeading" aria-describedby="replacePlanWarning"><div class="dialog-head"><h2 id="replacePlanHeading">Get a new plan?</h2></div><p id="replacePlanWarning">A new plan resets your checked steps, reply and approval. Your notes stay.</p><div class="workspace-actions"><button id="keepPlan" class="btn" autofocus>Keep plan</button><button id="confirmReplacePlan" class="btn subtle">Replace plan</button></div></dialog>
+  <dialog id="replaceReplyDialog" aria-labelledby="replaceReplyHeading" aria-describedby="replaceReplyWarning"><div class="dialog-head"><h2 id="replaceReplyHeading">Replace your reply?</h2></div><p id="replaceReplyWarning">Your current draft will be replaced. You'll need to approve the new one.</p><div class="workspace-actions"><button id="keepReply" class="btn" autofocus>Keep reply</button><button id="confirmReplaceReply" class="btn subtle">Replace reply</button></div></dialog>
   <dialog id="kbDialog"><div class="dialog-head"><div><h2>Guides</h2><p class="quiet">Every guide Relay can pick from</p></div><button class="btn icon" id="closeKb" aria-label="Close knowledge base">×</button></div><p class="quiet">You can read these any time, even without a ticket.</p><label class="sr" for="kbSearch">Search guides</label><input type="search" id="kbSearch" placeholder="Search, like printer or password"><div id="kbArticles"></div></dialog>
   <dialog id="evalDialog"><div class="dialog-head"><div><h2>Test results</h2><p class="quiet">How I check that Relay picks the right guide</p></div><button class="btn icon" id="closeEval" aria-label="Close evaluation">×</button></div><p id="evalScope" class="quiet">Running the practice tickets…</p><div id="evalMetrics" class="eval-metrics"></div><div class="eval-toolbar"><span id="evalCount" class="quiet"></span><label class="switch-label"><input id="evalFailed" type="checkbox"> Show issues only</label><button id="evalRerun" class="btn subtle">Run again</button></div><div id="evalCases" class="eval-cases"></div></dialog>
   <dialog id="workspaceDialog"><div class="dialog-head"><div><h2>Save or open your work</h2><p class="quiet">Keep your tickets for next time</p></div><button class="btn icon" id="closeWorkspace" aria-label="Close workspace">×</button></div><p class="quiet">Relay doesn't save anything by itself, so closing the page clears your work. Download a file to keep your tickets, notes and replies. When you open it again, get a new plan for each ticket.</p><div class="workspace-actions"><button id="saveWorkspace" class="btn primary">Download my work</button><button id="importWorkspaceButton" class="btn">Open a saved file</button><input id="workspaceFile" type="file" accept=".json,application/json" hidden aria-label="Import workspace JSON"><span id="workspaceCount" class="quiet"></span></div><p id="workspaceStatus" role="status" class="quiet"></p></dialog>
@@ -781,6 +782,45 @@ function closingReply(c) {
   return "I'm glad it's working again. What fixed it was " + step.fixed + '. If it happens again, reply to this ticket and I\'ll take another look.';
 }
 const HANDOFF_REPLY = "Thanks for your patience. I've tried what I can from here, so I'm passing this to someone who can take a closer look. I sent them everything we've done so far, so you shouldn't have to start over.";
+// Changing an outcome should not silently replace a reply someone edited.
+let replyReplacement = null;
+function applyOutcomeReply(c, text) {
+  const draft = $('draft');
+  if (c.reply !== text) {
+    c.reply = text;
+    if (draft) draft.value = text;
+    invalidateReview(c);
+    const addQ = $('addQuestion');
+    if (addQ) addQ.disabled = c.reply.includes(c.analysis.question?.text || '');
+  }
+  draft?.scrollIntoView({block:'center'});
+  draft?.focus();
+}
+function requestOutcomeReply(c, text, focus) {
+  if (!active(c) || !c.analysis || $('replaceReplyDialog').open) return;
+  if (c.reply !== text && (c.reviewed || (c.reply.trim() && c.reply !== c.analysis.reply))) {
+    replyReplacement = {c, analysis:c.analysis, before:c.reply, text, focus};
+    $('replaceReplyDialog').showModal();
+    $('keepReply').focus();
+    return;
+  }
+  applyOutcomeReply(c, text);
+}
+function keepReply() {
+  const pending = replyReplacement;
+  replyReplacement = null;
+  $('replaceReplyDialog').close();
+  if (pending?.focus && $('result').contains(pending.focus)) pending.focus.focus({preventScroll:true});
+}
+function replaceReply() {
+  const pending = replyReplacement;
+  if (!$('replaceReplyDialog').open || !pending) return;
+  replyReplacement = null;
+  $('replaceReplyDialog').close();
+  const {c, analysis, before, text, focus} = pending;
+  if (!active(c) || c.analysis !== analysis || c.reply !== before || !$('result').contains(focus)) return;
+  applyOutcomeReply(c, text);
+}
 /* Keeps the banner and the handoff note in step with what has been tried. */
 function renderProgress(c) {
   const box = $('outcome'), note = $('handoffText'), panel = $('handoff');
@@ -789,7 +829,8 @@ function renderProgress(c) {
   box.replaceChildren(); box.className = 'outcome';
   const useReply = (label, text) => {
     const b = el('button', 'btn', label);
-    b.addEventListener('click', () => { c.reply = text; const draft = $('draft'); if (draft) draft.value = text; invalidateReview(c); draft?.scrollIntoView({ block: 'center' }); draft?.focus(); });
+    b.type = 'button';
+    b.addEventListener('click', () => requestOutcomeReply(c, text, b));
     return b;
   };
   if (c.solvedBy) {
@@ -1286,6 +1327,9 @@ $('analyze').addEventListener('click', () => requestPlan());
 $('keepPlan').addEventListener('click', keepPlan);
 $('confirmReplacePlan').addEventListener('click', replacePlan);
 $('replacePlanDialog').addEventListener('cancel', e => { e.preventDefault(); keepPlan(); });
+$('keepReply').addEventListener('click', keepReply);
+$('confirmReplaceReply').addEventListener('click', replaceReply);
+$('replaceReplyDialog').addEventListener('cancel', e => { e.preventDefault(); keepReply(); });
 $('cancelAnalysis').addEventListener('click',stopWaiting);
 $('backToTicket').addEventListener('click',()=>focusPanel('ticketHeading'));
 $('workspaceButton').addEventListener('click',openWorkspace);

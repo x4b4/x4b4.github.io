@@ -230,6 +230,45 @@ function closingReply(c) {
   return "I'm glad it's working again. What fixed it was " + step.fixed + '. If it happens again, reply to this ticket and I\'ll take another look.';
 }
 const HANDOFF_REPLY = "Thanks for your patience. I've tried what I can from here, so I'm passing this to someone who can take a closer look. I sent them everything we've done so far, so you shouldn't have to start over.";
+// Changing an outcome should not silently replace a reply someone edited.
+let replyReplacement = null;
+function applyOutcomeReply(c, text) {
+  const draft = $('draft');
+  if (c.reply !== text) {
+    c.reply = text;
+    if (draft) draft.value = text;
+    invalidateReview(c);
+    const addQ = $('addQuestion');
+    if (addQ) addQ.disabled = c.reply.includes(c.analysis.question?.text || '');
+  }
+  draft?.scrollIntoView({block:'center'});
+  draft?.focus();
+}
+function requestOutcomeReply(c, text, focus) {
+  if (!active(c) || !c.analysis || $('replaceReplyDialog').open) return;
+  if (c.reply !== text && (c.reviewed || (c.reply.trim() && c.reply !== c.analysis.reply))) {
+    replyReplacement = {c, analysis:c.analysis, before:c.reply, text, focus};
+    $('replaceReplyDialog').showModal();
+    $('keepReply').focus();
+    return;
+  }
+  applyOutcomeReply(c, text);
+}
+function keepReply() {
+  const pending = replyReplacement;
+  replyReplacement = null;
+  $('replaceReplyDialog').close();
+  if (pending?.focus && $('result').contains(pending.focus)) pending.focus.focus({preventScroll:true});
+}
+function replaceReply() {
+  const pending = replyReplacement;
+  if (!$('replaceReplyDialog').open || !pending) return;
+  replyReplacement = null;
+  $('replaceReplyDialog').close();
+  const {c, analysis, before, text, focus} = pending;
+  if (!active(c) || c.analysis !== analysis || c.reply !== before || !$('result').contains(focus)) return;
+  applyOutcomeReply(c, text);
+}
 /* Keeps the banner and the handoff note in step with what has been tried. */
 function renderProgress(c) {
   const box = $('outcome'), note = $('handoffText'), panel = $('handoff');
@@ -238,7 +277,8 @@ function renderProgress(c) {
   box.replaceChildren(); box.className = 'outcome';
   const useReply = (label, text) => {
     const b = el('button', 'btn', label);
-    b.addEventListener('click', () => { c.reply = text; const draft = $('draft'); if (draft) draft.value = text; invalidateReview(c); draft?.scrollIntoView({ block: 'center' }); draft?.focus(); });
+    b.type = 'button';
+    b.addEventListener('click', () => requestOutcomeReply(c, text, b));
     return b;
   };
   if (c.solvedBy) {
@@ -735,6 +775,9 @@ $('analyze').addEventListener('click', () => requestPlan());
 $('keepPlan').addEventListener('click', keepPlan);
 $('confirmReplacePlan').addEventListener('click', replacePlan);
 $('replacePlanDialog').addEventListener('cancel', e => { e.preventDefault(); keepPlan(); });
+$('keepReply').addEventListener('click', keepReply);
+$('confirmReplaceReply').addEventListener('click', replaceReply);
+$('replaceReplyDialog').addEventListener('cancel', e => { e.preventDefault(); keepReply(); });
 $('cancelAnalysis').addEventListener('click',stopWaiting);
 $('backToTicket').addEventListener('click',()=>focusPanel('ticketHeading'));
 $('workspaceButton').addEventListener('click',openWorkspace);
