@@ -283,8 +283,8 @@ def check_catalog_overlay(page, url):
     assert page.locator(".card-page h1").inner_text() == "Catalog Overlay Fixture"
     page.wait_for_function("document.querySelector('#t').textContent === 'Verified fixture text from overlay'")
     foot = page.locator("#snap").text_content()
-    assert "Catalog update" in foot and "Format field update" in foot
-    assert "Tournament lists through" in foot and "unverified prior fields retained" in foot
+    assert "Cards " in foot and "Format fields " in foot
+    assert "Tournaments through" in foot and "unverified prior fields retained" in page.locator("#snap").get_attribute("title")
     assert len(CATALOG) >= len(CARD_DATA["cards"])
     page.unroute(pattern)
     page.reload()

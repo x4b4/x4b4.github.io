@@ -106,9 +106,20 @@ def available_formats(row):
     return {x.casefold() for x in value}
 
 
-def region_limit(row, region, old):
+def released(row, region, today):
+    value = misc(row).get(region.casefold() + "_date")
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        return False
+    try:
+        return datetime.fromisoformat(value).date() <= datetime.fromisoformat(today).date()
+    except ValueError:
+        return False
+
+
+def region_limit(row, region, old, today=None):
+    today = today or datetime.now(timezone.utc).date().isoformat()
     formats = available_formats(row)
-    if formats is None or region.casefold() not in formats:
+    if formats is None or region.casefold() not in formats or not released(row, region, today):
         # No positive membership evidence: retain a last verified restriction.
         return old, old is not None
     info = row.get("banlist_info")
@@ -173,35 +184,86 @@ def effective(base, base_text, overlay):
     return cards, texts
 
 
+def stable_catalog_records(full, old, aliases):
+    """Keep original public/deck canonical IDs when provider rotates artwork IDs.
+
+    Resolve only a unique prior canonical via explicit image IDs and the same
+    name; exact prior IDs win. Never resolve an ambiguous/name-only match.
+    """
+    old_names = {}
+    for cid, row in old.items():
+        old_names.setdefault(row[1].strip().casefold(), set()).add(cid)
+    mapped, source_to_stable = {}, {}
+    for cid, card in full.items():
+        name = card["name"].strip().casefold()
+        if cid in old and (cid not in aliases or aliases[cid] == cid):
+            target = cid
+        elif cid in aliases:
+            target = aliases[cid]
+            if target not in old or old[target][1].strip().casefold() != name:
+                continue
+        else:
+            arts = card.get("card_images")
+            image_ids = {x["id"] for x in arts if isinstance(x, dict) and type(x.get("id")) is int} if isinstance(arts, list) else set()
+            matches = {aliases.get(i, i) for i in image_ids if aliases.get(i, i) in old and old[aliases.get(i, i)][1].strip().casefold() == name}
+            if len(matches) == 1:
+                target = next(iter(matches))
+            elif matches or name in old_names:
+                continue
+            else:
+                target = cid
+        source_to_stable[cid] = target
+        # If the provider exposes more than one row for the same old card,
+        # prefer the exact established canonical. Conflicting rotations alone
+        # are ambiguous, and should leave the prior row untouched.
+        if target not in mapped:
+            mapped[target] = (cid, card)
+        elif cid == target:
+            mapped[target] = (cid, card)
+        elif mapped[target] is not None and mapped[target][0] != target:
+            mapped[target] = None
+    return {cid: v[1] for cid, v in mapped.items() if v is not None}, source_to_stable
+
+
 def catalog_overlay(base, base_text, previous, full, genesys, version, provider_updated, today):
     old, old_text = effective(base, base_text, previous)
     original_ids = {r[0] for r in base["cards"]}
     if len(full) < max(1, int(len(original_ids) * .95)):
         raise ValueError("Catalog response suspiciously small, refusing overwrite")
-    known_in_source = original_ids & full.keys()
+    aliases = {int(k): int(v) for k, v in base["aliases"].items()}
+    records, provider_ids = stable_catalog_records(full, old, aliases)
+    known_in_source = original_ids & records.keys()
     if len(known_in_source) < max(1, int(len(original_ids) * .95)):
         raise ValueError("Catalog ID coverage too low, refusing overwrite")
     inherited_genesys = sum(r[11] is not None for r in old.values())
-    points = genres_points(genesys, inherited_genesys) if genesys is not None else None
-    aliases = {int(k): int(v) for k, v in base["aliases"].items()}
+    points = None
+    if genesys is not None:
+        raw_points = genres_points(genesys, inherited_genesys)
+        points = {}
+        for provider_id, val in raw_points.items():
+            target = provider_ids.get(provider_id)
+            if target is None or target not in records:
+                continue
+            if target in points and points[target] != val:
+                points[target] = None
+            else:
+                points[target] = val
     updated, texts = dict(old), dict(old_text)
     retained = 0
-    for cid, card in full.items():
-        if cid in aliases and aliases[cid] != cid:
-            continue  # preserve canonical identity and the existing deck art alias
+    for cid, card in records.items():
         prior = old.get(cid, [cid, "", "", None, None, None, None, None, None, None, None, None])
         name, kind = card["name"], card["type"]
         desc = card.get("desc")
         if not isinstance(desc, str) or not desc.strip():
             if cid not in old:
                 continue  # no new unknown text card
-        tcg, keep_t = region_limit(card, "tcg", prior[9])
-        ocg, keep_o = region_limit(card, "ocg", prior[10])
+        tcg, keep_t = region_limit(card, "tcg", prior[9], today)
+        ocg, keep_o = region_limit(card, "ocg", prior[10], today)
         gp = prior[11]
         keep_g = gp is not None
         if "Link" in kind or "Pendulum" in kind or kind == "Token":
             gp, keep_g = None, False
-        elif points is not None and cid in points:
+        elif points is not None and points.get(cid) is not None and released(card, "tcg", today):
             gp, keep_g = points[cid], False
         retained += int(keep_t) + int(keep_o) + int(keep_g)
         level = optional(card, "linkval", prior[5], int) if "linkval" in card else optional(card, "level", prior[5], int)
@@ -211,7 +273,7 @@ def catalog_overlay(base, base_text, previous, full, genesys, version, provider_
         if isinstance(desc, str) and desc.strip():
             texts[str(cid)] = desc.replace("\r\n", "\n")
     # Cards absent from the public source stay entirely unchanged, including restrictions.
-    retained += sum(sum(x is not None for x in old[cid][9:12]) for cid in old.keys() - full.keys())
+    retained += sum(sum(x is not None for x in old[cid][9:12]) for cid in old.keys() - records.keys())
     if not original_ids.issubset(updated) or not all(str(cid) in texts for cid in updated):
         raise ValueError("Would lose catalog IDs or text")
     changed_catalog = any(old.get(cid, [])[:9] != r[:9] for cid, r in updated.items()) or texts != old_text

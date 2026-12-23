@@ -354,9 +354,11 @@
       });
       S.latest = S.events.reduce((m, e) => e.date > m ? e.date : m, '');
       const provenance = S.catalogDelta?.sources || {};
-      const cardDate = provenance.catalog_date ? `Catalog update ${date(provenance.catalog_date)} (YGOPRODeck ${provenance.catalog_version})` : `Catalog base export ${date(k.snapshot)}`;
-      const formatDate = provenance.format_date ? `Format field update ${date(provenance.format_date)}${provenance.prior_fields_retained ? ' (unverified prior fields retained)' : ''}` : `Format base snapshot ${date(k.snapshot)}`;
-      document.getElementById('snap').textContent = `${count(S.cards.length, 'card')} · ${count(S.decks.length, 'deck')} · Tournament lists through ${date(S.latest)} · ${cardDate} · ${formatDate}.`;
+      const cardDate = `Cards ${date(provenance.catalog_date || k.snapshot)}`;
+      const formatDate = `Format fields ${date(provenance.format_date || k.snapshot)}`;
+      const foot = document.getElementById('snap');
+      foot.textContent = `${count(S.cards.length, 'card')} · ${count(S.decks.length, 'deck')} · ${cardDate} · ${formatDate} · Tournaments through ${date(S.latest)}.`;
+      foot.title = `Catalog and format content dates, not live availability. ${provenance.catalog_version ? 'YGOPRODeck catalog version ' + provenance.catalog_version + '. ' : ''}${provenance.prior_fields_retained ? 'Some unverified prior fields retained. ' : ''}Tournament dataset remains its separate saved export.`;
       addEventListener('hashchange', () => route(true)); route();
       (window.requestIdleCallback || setTimeout)(() => texts().catch(() => {}));
     } catch (e) { console.error(e); set('<h2 class="sub">Deck Lab couldn\'t load</h2><p class="caption">The card data didn\'t download. Check your connection and reload the page.</p>'); }

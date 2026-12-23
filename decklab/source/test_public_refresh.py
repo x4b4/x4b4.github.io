@@ -17,7 +17,7 @@ def raw(cid, name, formats=("TCG", "OCG"), desc="Old card text", ban=None, point
     rec = {"id": cid, "name": name, "type": "Effect Monster", "race": "Warrior", "attribute": "DARK",
            "level": 4, "atk": 1000, "def": 1000, "desc": desc,
            "card_prices": [{"tcgplayer_price": "1.00"}],
-           "misc_info": [{"formats": list(formats), "genesys_points": points}]}
+           "misc_info": [{"formats": list(formats), "genesys_points": points, "tcg_date": "2025-01-01", "ocg_date": "2025-01-01"}]}
     if ban is not None:
         rec["banlist_info"] = ban
     return rec
@@ -43,6 +43,26 @@ class PublicRefreshTests(unittest.TestCase):
         result2, c2, f2 = catalog_overlay(base, texts, result, cards, genesys, "148.51", "2026-12-23 16:00:00", "2026-12-24")
         self.assertEqual(result2, result)  # no date bump for unchanged data
         self.assertFalse(c2 or f2)
+
+    def test_canonical_art_rotation_and_future_release(self):
+        base = {"cards": [row(1, "Rotating Card", 3, 3, 2), row(2, "Future Card", None, None, None)], "aliases": {"10": 1}}
+        texts = {"1": "Old card text", "2": "Old card text"}
+        rotated = raw(11, "Rotating Card", desc="New canonical provider text", points=6)
+        rotated["card_images"] = [{"id": 1}, {"id": 11}, {"id": 10}]
+        future = raw(2, "Future Card", points=8)
+        future["misc_info"][0]["tcg_date"] = "2027-01-01"
+        del future["misc_info"][0]["ocg_date"]
+        # A same-name product without verified image identity must not duplicate.
+        ambiguous = raw(12, "Rotating Card", points=9)
+        result, _, _ = catalog_overlay(base, texts, EMPTY, {11: rotated, 2: future, 12: ambiguous},
+                                        {11: rotated, 2: future, 12: ambiguous}, "148.50", "", "2026-12-23")
+        delta = {r[0]: r for r in result["cards"]}
+        self.assertEqual(set(delta), {1})
+        self.assertEqual(delta[1][11], 6)
+        self.assertEqual(result["texts"], {"1": "New canonical provider text"})
+        self.assertEqual(base["aliases"], {"10": 1})
+        self.assertEqual(region_limit(future, "tcg", None, "2026-12-23"), (None, False))
+        self.assertEqual(region_limit(future, "ocg", 2, "2026-12-23"), (2, True))
 
     def test_partial_and_unknown_membership_fail_closed(self):
         base = {"cards": [row(i, str(i)) for i in range(1, 21)], "aliases": {}}
