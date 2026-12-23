@@ -112,5 +112,37 @@
       missing: missing.sort((a, b) => b.lists - a.lists || ties(a, b)).slice(0, 6),
       uncommon: uncommon.sort((a, b) => a.lists - b.lists || ties(a, b)).slice(0, 6) };
   }
-  return { normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks };
+  /** Historical share of recorded tournament decklists, by format and 30-day window. */
+  function deckTrends(decks, eventOf, latest, format) {
+    const end = Date.parse(latest + 'T00:00:00Z'), DAY = 86400000;
+    if (!['TCG', 'OCG', 'Genesys'].includes(format)) return { reason: 'Choose one format to compare.' };
+    if (!Number.isFinite(end)) return { reason: 'No recorded tournament dates.' };
+    const iso = d => new Date(d).toISOString().slice(0, 10);
+    const recent = { start: iso(end - 29 * DAY), end: iso(end), total: 0 };
+    const prior = { start: iso(end - 59 * DAY), end: iso(end - 30 * DAY), total: 0 };
+    const totals = new Map();
+    for (const d of decks) {
+      const event = eventOf(d);
+      if (event.format !== format) continue;
+      const age = end - Date.parse(event.date + 'T00:00:00Z');
+      if (!(age >= 0 && age < 60 * DAY)) continue;
+      const isRecent = age < 30 * DAY;
+      (isRecent ? recent : prior).total++;
+      // Keep unknown archetypes in the denominator so named shares represent all recorded lists.
+      if (!d.archetype || d.archetype === 'Unknown') continue;
+      if (!totals.has(d.archetype)) totals.set(d.archetype, { archetype: d.archetype, before: 0, after: 0 });
+      totals.get(d.archetype)[isRecent ? 'after' : 'before']++;
+    }
+    if (recent.total < 10 || prior.total < 10)
+      return { recent, prior, reason: 'At least 10 recorded decks in each period are needed.' };
+    const rows = [...totals.values()].filter(r => r.before + r.after >= 3).map(r => {
+      const beforeShare = 100 * r.before / prior.total, afterShare = 100 * r.after / recent.total;
+      return { ...r, beforeShare, afterShare, change: afterShare - beforeShare };
+    });
+    const ties = (a, b) => cmp(a.archetype, b.archetype);
+    return { recent, prior,
+      rising: rows.filter(r => r.change > 1e-9).sort((a,b) => b.change - a.change || ties(a,b)).slice(0,5),
+      falling: rows.filter(r => r.change < -1e-9).sort((a,b) => a.change - b.change || ties(a,b)).slice(0,5) };
+  }
+  return { normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends };
 });
