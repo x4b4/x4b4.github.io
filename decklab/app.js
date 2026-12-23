@@ -70,6 +70,22 @@
 
   const editGrid = (m, fmt, images, section, total) => `<div class="ygo-grid">${[...m].map(([id, n]) => `<div>${item(id, fmt, '', '', images.get(id))}<div class="copies"><button data-edit="${section}-${id}-less" aria-label="Remove one ${esc(nameOf(id))}">−</button><b>${n}</b><button data-edit="${section}-${id}-more" aria-label="Add one ${esc(nameOf(id))}"${total(id) >= 3 ? ' disabled' : ''}>+</button></div></div>`).join('')}</div>`;
 
+  /** What a list and its closest tournament decks don't share. */
+  function diffPanel(deck, near, fmt) {
+    const panel = document.createElement('details'), others = near.filter(n => n.share < 1);
+    if (!others.length) { panel.hidden = true; return panel; }
+    panel.className = 'data-details deck-diff';
+    panel.innerHTML = `<summary>See what's different</summary><label class="field">Compare with<select>${others.map(({ deck: d, share }, i) => `<option value="${i}">${Math.round(share * 100)}% · ${esc(ev(d).name)}</option>`).join('')}</select></label><div></div>`;
+    const select = panel.querySelector('select');
+    const side = (title, m, images) => {
+      let cost = 0, partial = false; for (const [id, n] of m) { const p = S.byId.get(id)?.price; if (p != null) cost += p * n; else partial = true; }
+      return m.size ? `<h3 class="section-heading">${title} · ${count(L.size(m), 'card')}${cost ? ` <small>About ${money(cost)}${partial ? ' (partial)' : ''}</small>` : ''}</h3>${deckGrid(m, fmt, images)}` : '';
+    };
+    const show = () => { hidePeek(); const other = others[+select.value].deck, { mine, theirs } = L.deckDiff(deck, other); panel.lastElementChild.innerHTML = side('More in this deck', mine, deck.images) + side('More in the tournament deck', theirs, other.images) + '<p class="caption">Main and Extra Deck only.</p>'; };
+    select.onchange = show; show();
+    return panel;
+  }
+
   /** Draw five random Main Deck cards, then one at a time. */
   function handPanel(main, fmt, images) {
     const panel = document.createElement('details'), total = L.size(main);
@@ -580,8 +596,9 @@
       out.innerHTML = unread + (!ydk.text && !deck.unknown.length && !editing ? '<p class="caption">Download unavailable: ' + esc(ydk.reason) + '.</p>' : '') + `<div class="verdicts" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}"><b>${f}</b><span class="${state(f)}">${verdict(f)}</span></button>`).join('')}</div>
         ${problems.length || unsure.length ? `<ul class="check-problems">${[...problems, ...unsure.map(id => ({ id, text: `no ${st.fmt} status in the saved card data` }))].map(p => `<li>${p.id ? `<a href="#card/${p.id}" data-card="${p.id}" data-img="${p.id}">${esc(nameOf(p.id))}</a>: ` : ''}${esc(p.text)}</li>`).join('')}</ul>` : ''}
         <p class="caption" id="check-facts">${effective ? `${st.fmt} list from ${date(effective)} · ` : ''}${total ? `About ${money(total)}${unpriced || deck.unknown.length ? ' (partial)' : ''}` : 'No price'}</p>
-        ${near.length ? `<h2 class="sub">Closest tournament decks</h2><div class="tiles">${near.map(({ deck: d, share }) => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.archetype === 'Unknown' ? d.player || 'Unknown player' : d.archetype)}</b>${Math.round(share * 100)}% the same<br>${esc(ev(d).name)} · ${date(ev(d).date)}</span></a>`).join('')}</div>` : ''}
+        ${near.length ? `<h2 class="sub">Closest tournament decks</h2><div class="tiles" id="near">${near.map(({ deck: d, share }) => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.archetype === 'Unknown' ? d.player || 'Unknown player' : d.archetype)}</b>${Math.round(share * 100)}% the same<br>${esc(ev(d).name)} · ${date(ev(d).date)}</span></a>`).join('')}</div>` : ''}
         ${parts.map(([label, m, key]) => `<section class="deck-section"><h3 class="section-heading">${label} · ${count(L.size(m), 'card')}</h3>${editing ? editGrid(m, st.fmt, deck.images, key, copiesOf) : deckGrid(m, st.fmt, deck.images)}</section>`).join('')}`;
+      if (near.length) $('#near').after(diffPanel(deck, near, st.fmt));
       if (!deck.unknown.length && !editing) $('#check-facts').after(handPanel(deck.main, st.fmt, deck.images));
       out.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { st.fmt = b.dataset.fmt; if (!shared) keepDeck(); draw(); $(`[data-fmt="${st.fmt}"]`).focus({ preventScroll: true }); });
     };
