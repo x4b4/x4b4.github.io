@@ -16,6 +16,7 @@ function makeCase(ticket) {
 }
 const current = () => state.cases.get(state.selected);
 const active = c => c && state.selected === c.ticket.id;
+const needsPlan = c => !c.analysis && !c.busy;
 const needsReview = c => Boolean(c.analysis) && !c.busy && !c.reviewed;
 // The plan may escalate a ticket whose original urgency was Normal.
 const isUrgent = c => c.urgency === 'urgent' || c.analysis?.priority === 'urgent';
@@ -32,7 +33,7 @@ function queue(resetScroll = false) {
   const q = searchWords($('search').value);
   const all = orderedCases();
   const data = all.filter(c => matchesWords(q, [c.ticket.id, c.title, c.description, c.ticket.team, c.ticket.requester])
-    && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && isUrgent(c)) || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'reviewed' && c.reviewed)));
+    && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && isUrgent(c)) || (state.filter === 'unplanned' && needsPlan(c)) || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'reviewed' && c.reviewed)));
   // Keep the review queue in the same urgent-first order as Next review.
   // Stable sorting preserves the usual ticket order within each priority.
   if (state.filter === 'pending') data.sort((a,b) => Number(isUrgent(b)) - Number(isUrgent(a)));
@@ -45,6 +46,7 @@ function queue(resetScroll = false) {
   if (clearFilters.hidden && document.activeElement === clearFilters) $('search').focus({preventScroll:true});
   $('urgentCount').textContent = all.filter(isUrgent).length;
   $('reviewCount').textContent = all.filter(c => c.reviewed).length;
+  $('unplannedCount').textContent = all.filter(needsPlan).length;
   $('reviewPendingCount').textContent = all.filter(needsReview).length;
   const nextReview = $('nextReview');
   if (nextReview) nextReview.hidden = !current()?.reviewed || !nextPendingReview(all);
@@ -71,7 +73,7 @@ function queue(resetScroll = false) {
     button.addEventListener('click', () => openTicket(c));
     list.append(button);
   }
-  if (!data.length) list.append(el('span', 'placeholder', state.filter === 'pending' && !q.length ? 'No plans need review.' : 'No tickets match this filter.'));
+  if (!data.length) list.append(el('span', 'placeholder', state.filter === 'pending' && !q.length ? 'No plans need review.' : state.filter === 'unplanned' && !q.length ? 'No tickets need a plan.' : 'No tickets match this filter.'));
   list.scrollTop = scrollTop;
   if (focusedId) (replacement || $('search')).focus({preventScroll:true});
 }

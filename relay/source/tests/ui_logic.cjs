@@ -31,7 +31,7 @@ function createHarness(){
  const elements={};const body=new Element('body');
  for(const match of html.matchAll(/<([a-z0-9]+)[^>]*\sid="([^"]+)"/g)){const [,tag,id]=match;let x=new Element(tag);x.id=id;elements[id]=x;body.append(x);}
  elements.urgency.value='normal';elements.mode.value='offline';
- elements.filters.append(...['all','custom','urgent','pending','reviewed'].map(filter=>{const b=new Element('button');b.dataset.filter=filter;return b;}));
+ elements.filters.append(...['all','custom','urgent','unplanned','pending','reviewed'].map(filter=>{const b=new Element('button');b.dataset.filter=filter;return b;}));
  const document={body,createElement:tag=>new Element(tag),getElementById:id=>elements[id]??descendants(body).find(n=>n.id===id)??null};
  let clipboard='',files=0;
  const context={document,TextEncoder,navigator:{clipboard:{writeText:async t=>{clipboard=t;}}},setTimeout:()=>0,Blob:class{},URL:{createObjectURL:()=>{files++;return 'blob:demo';},revokeObjectURL:()=>{}},console};
@@ -49,6 +49,14 @@ async function run(){
  assert.equal(e.queueCount.textContent,'20');
  assert.equal(e.queueCountStatus.textContent,'20 tickets');
  assert.equal(e.clearQueueFilters.hidden,true);
+ assert.equal(e.unplannedCount.textContent,'20');
+ context.changeFilter('unplanned');
+ assert.equal(e.queueCount.textContent,'20/20');
+ assert.equal(e.filters.children.find(n=>n.dataset.filter==='unplanned').attrs['aria-pressed'],'true');
+ e.search.value='Alex internet';await e.search.fire('input');
+ assert.equal(e.queueCount.textContent,'1/20');
+ assert.equal(e.ticketId.textContent,'HD-2401');
+ e.search.value='';await e.search.fire('input');context.changeFilter('all');
  // Count the intersection of search and filter; reset both without leaving the selected ticket.
  e.search.value='Alex internet';await e.search.fire('input');
  assert.equal(e.queueCount.textContent,'1/20');
@@ -75,6 +83,7 @@ async function run(){
  assert.equal(e.clearQueueFilters.hidden,false);
  await e.analyze.click();
  assert.equal(e.reviewPendingCount.textContent,'1');
+ assert.equal(e.unplannedCount.textContent,'19');
  assert.equal(e.queueCount.textContent,'1/20');
  assert.equal(e.clearQueueFilters.hidden,true);
  assert.equal(e.tickets.children.length,1);
@@ -102,6 +111,11 @@ async function run(){
  assert.equal(e.reviewCount.textContent,'1');
  assert.equal(e.reviewPendingCount.textContent,'0');
  assert.ok(e.tickets.textContent.includes('No plans need review'));
+ assert.equal(e.ticketId.textContent,'HD-2401');
+ assert.equal(find(e.result,'button','Copy reply').disabled,false);
+ context.changeFilter('unplanned');
+ assert.equal(e.tickets.children.length,19);
+ assert.ok(!e.tickets.children.some(n=>n.dataset.ticketId==='HD-2401'));
  assert.equal(e.ticketId.textContent,'HD-2401');
  assert.equal(find(e.result,'button','Copy reply').disabled,false);
  context.changeFilter('all');
@@ -315,7 +329,12 @@ async function run(){
  e.workspaceFile.files=[{size:JSON.stringify(snapshot).length,text:async()=>JSON.stringify(snapshot)}];
  await e.workspaceFile.fire('change');assert.ok(e.workspaceStatus.textContent.includes('1 ticket added'));
  assert.equal(e.ticketId.textContent,'HD-C02');assert.equal(e.analysisStatus.textContent,'READY');
- await e.closeWorkspace.click();await e.analyze.click();
+ await e.closeWorkspace.click();
+ context.changeFilter('unplanned');
+ assert.ok(e.tickets.children.some(n=>n.dataset.ticketId===e.ticketId.textContent));
+ await e.analyze.click();
+ assert.ok(!e.tickets.children.some(n=>n.dataset.ticketId===e.ticketId.textContent));
+ context.changeFilter('custom');
  assert.equal(document.getElementById('draft').value,'Imported draft');
  const addQuestion=document.getElementById('addQuestion');assert.equal(addQuestion.disabled,false);
  await addQuestion.click();
@@ -446,11 +465,30 @@ async function run(){
  const canceled=createHarness();await new Promise(r=>setImmediate(r));
  const cb=canceled.context.fetch, co=canceled.elements;let resolveStop;
  canceled.context.fetch=(url,options)=>url==='/api/analyze'?new Promise(resolve=>{resolveStop=async()=>resolve(await cb(url,options));}):cb(url,options);
+ canceled.context.changeFilter('unplanned');
+ co.search.value='Alex internet';await co.search.fire('input');
+ assert.equal(co.tickets.children[0].dataset.ticketId,'HD-2401');
  const late=co.analyze.click();assert.equal(co.cancelAnalysis.hidden,false);
+ assert.equal(co.unplannedCount.textContent,'19');
+ assert.equal(co.queueCount.textContent,'0/20');
+ assert.equal(co.ticketId.textContent,'HD-2401');
  await co.cancelAnalysis.click();assert.equal(co.analysisStatus.textContent,'READY');
+ assert.equal(co.unplannedCount.textContent,'20');
+ assert.equal(co.tickets.children[0].dataset.ticketId,'HD-2401');
  await resolveStop();await late;
  assert.equal(co.analysisStatus.textContent,'READY');
  assert.ok(co.error.textContent.includes('Stopped waiting'));
+ canceled.context.fetch=(url,opts)=>url==='/api/analyze'?Promise.reject(Error('Fictional service error')):cb(url,opts);
+ await co.analyze.click();
+ assert.equal(co.unplannedCount.textContent,'20');
+ assert.equal(co.tickets.children[0].dataset.ticketId,'HD-2401');
+ canceled.context.fetch=cb;await co.analyze.click();
+ assert.equal(co.unplannedCount.textContent,'19');
+ assert.equal(co.queueCount.textContent,'0/20');
+ assert.equal(canceled.document.getElementById('copyReply').disabled,true);
+ co.description.value='Printer queue stuck';await co.description.fire('input');
+ assert.equal(co.unplannedCount.textContent,'20');
+ assert.equal(co.tickets.children[0].dataset.ticketId,'HD-2401');
  // A failed or canceled replacement leaves the prior plan, progress and approval intact.
  const retry=createHarness();await new Promise(r=>setImmediate(r));
  const re=retry.elements,rdoc=retry.document,rf=retry.context.fetch;
