@@ -9,7 +9,7 @@
   const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const FORMATS = ['TCG', 'OCG', 'Genesys'], IMG = 'https://images.ygoprodeck.com/images/';
   const S = { cards: [], byId: new Map(), aliases: {}, decks: [], events: [], latest: '',
-    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0 }, events: { fmt: 'TCG', q: '', page: 0 }, check: { fmt: 'TCG', q: '' }, band: 0 } };
+    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0 }, events: { fmt: 'TCG', q: '', page: 0 }, check: { fmt: 'TCG', q: '', editing: false }, band: 0 } };
   const version = new URL(document.currentScript.src).search; // set by source/stamp.py
   const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
   let textJob; const texts = () => textJob ||= json('data/text.json').then(base => { if (!base || typeof base !== 'object' || Array.isArray(base)) throw Error('Invalid card text'); return {...base, ...(S.catalogDelta?.texts || {})}; }).catch(e => { textJob = null; throw e; });
@@ -66,6 +66,8 @@
   }
   const item = (id, fmt, mark, label = '', image = id) => `<a class="ygo-item" href="#card/${id}" data-card="${id}" data-img="${image}"><span class="ygo-art"><img src="${IMG}cards_small/${image}.jpg" alt="" width="168" height="246" loading="lazy" decoding="async">${badge(S.byId.get(id), fmt)}${mark}</span><span class="ygo-name">${esc(nameOf(id))}${label}</span></a>`;
   const deckGrid = (m, fmt, images) => `<div class="ygo-grid">${[...m].map(([id, n]) => item(id, fmt, `<span class="ygo-qty">${n}x</span>`, '', images?.get(id))).join('')}</div>`;
+
+  const editGrid = (m, fmt, images, section, total) => `<div class="ygo-grid">${[...m].map(([id, n]) => `<div>${item(id, fmt, '', '', images.get(id))}<div class="copies"><button data-edit="${section}-${id}-less" aria-label="Remove one ${esc(nameOf(id))}">−</button><b>${n}</b><button data-edit="${section}-${id}-more" aria-label="Add one ${esc(nameOf(id))}"${total(id) >= 3 ? ' disabled' : ''}>+</button></div></div>`).join('')}</div>`;
 
   /** Draw five random Main Deck cards, then one at a time. */
   function handPanel(main, fmt, images) {
@@ -339,7 +341,7 @@
     trends.className = 'data-details deck-compare deck-trends';
     trends.innerHTML = '<summary>Deck trends</summary><div id="deck-trends"></div>';
     $('.filters').after(trends);
-    trends.insertAdjacentHTML('beforebegin', '<a class="btn check-link" href="#check">Check your deck</a>');
+    trends.insertAdjacentHTML('beforebegin', '<a class="btn check-link" href="#check">Build or check a deck</a>');
     let shownFormat = null;
     const renderTrends = () => {
       if (!trends.open || shownFormat === st.fmt) return;
@@ -387,7 +389,7 @@
     const pill = (k, v) => v ? `<span><b>${k}:</b> ${esc(v)}</span>` : '', sec = (label, m) => m.size ? `<section class="deck-section"><h3 class="section-heading">${label} · ${L.size(m)} cards${mix(m)}</h3>${deckGrid(m, e.format, d.images)}</section>` : '';
     set(`<a class="btn back" href="#event/${d.event}">← Tournament</a><div class="deck-header"${art(d.headArt)}><h2>${esc(d.player || 'Unknown player')} — ${esc(d.archetype)} · ${e.format}</h2>
       <div class="deck-meta">${pill('Event', e.name)}${pill('Date', date(e.date))}${pill('Placement', d.placement)}${e.format === 'Genesys' ? pill('Genesys points', points + (partial ? ' (partial)' : '')) : ''}${pill('Catalog estimate (USD)', priced ? money(total) + (priced < copies ? ' (partial)' : '') : 'Unavailable')}</div>
-      <div class="links"><a class="btn" href="${typeHref(d.archetype, e.format)}">Similar decks</a>${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">View on YGOPRODeck ↗</a>` : ''}<button class="btn" id="copy">Copy decklist</button><button class="btn" id="ydk"${ydk.text ? '' : ' disabled aria-describedby="ydk-note"'}>Download .ydk</button></div>${ydk.text ? '' : '<p class="caption" id="ydk-note">Download unavailable: ' + esc(ydk.reason) + '.</p>'}</div>${sec('Main Deck', d.main)}${sec('Extra Deck', d.extra)}${sec('Side Deck', d.side)}`);
+      <div class="links"><a class="btn" href="${typeHref(d.archetype, e.format)}">Similar decks</a>${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">View on YGOPRODeck ↗</a>` : ''}${ydk.text ? '<button class="btn" id="edit-copy">Edit a copy</button>' : ''}<button class="btn" id="copy">Copy decklist</button><button class="btn" id="ydk"${ydk.text ? '' : ' disabled aria-describedby="ydk-note"'}>Download .ydk</button></div>${ydk.text ? '' : '<p class="caption" id="ydk-note">Download unavailable: ' + esc(ydk.reason) + '.</p>'}</div>${sec('Main Deck', d.main)}${sec('Extra Deck', d.extra)}${sec('Side Deck', d.side)}`);
     const compare = document.createElement('details');
     compare.className = 'data-details deck-compare';
     compare.innerHTML = '<summary>Compare similar decks</summary><div id="peer-compare"></div>';
@@ -405,6 +407,11 @@
     });
     const parts = [['Main Deck', d.main], ['Extra Deck', d.extra], ['Side Deck', d.side]], list = parts.filter(p => p[1].size).map(([label, m]) => `${label} (${L.size(m)})\n` + [...m].map(([i, n]) => `${n} ${nameOf(i)}`).join('\n')).join('\n\n');
     $('#copy').onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(list); b.textContent = 'Copied'; } catch (_) { b.textContent = 'Copy failed'; } setTimeout(() => { b.textContent = 'Copy decklist'; }, 2000); };
+    if (ydk.text) $('#edit-copy').onclick = () => {
+      const st = S.ui.check;
+      if (st.q.trim() && st.q !== ydk.text && !confirm('Replace the deck you already have?')) return;
+      Object.assign(st, { q: ydk.text, fmt: e.format, editing: true, inputError: false }); keepDeck(); scrolls.delete('#check'); location.hash = '#check';
+    };
     $('#ydk').onclick = () => {
       if (!ydk.text) return;
       downloadYdk(ydk.text, L.ydkFilename(d.archetype, d.player, d.id));
@@ -412,18 +419,34 @@
   }
 
   /* ---- check your own deck: read and checked in this browser, never sent anywhere ---- */
+  const DECK_KEY = 'decklab-deck';
+  const keepDeck = () => { try { localStorage.setItem(DECK_KEY, S.ui.check.q); } catch (_) {} };
   function check() {
     const st = S.ui.check, byName = new Map(S.cards.filter(c => c.type !== 'Token').map(c => [c.norm, c.id]));
-    set(`<a class="btn back" href="#types">← Decks</a><h1 class="sub check-title">Check your deck</h1>
+    set(`<a class="btn back" href="#types">← Decks</a><h1 class="sub check-title">Build or check a deck</h1>
       <textarea id="deck-text" rows="4" spellcheck="false" aria-label="Your deck" placeholder="Paste a .ydk file, ydke:// link or card list">${esc(st.q)}</textarea>
-      <div class="links check-links"><button class="btn" id="open">Open .ydk file</button><input type="file" id="file" accept=".ydk,.txt" hidden><button class="btn" id="example">Try an example</button><button class="btn" id="clear">Clear</button><button class="btn" id="own-ydk" hidden>Download .ydk</button></div><div id="out"></div>`);
-    const box = $('#deck-text'), out = $('#out'), download = $('#own-ydk');
+      <div class="links check-links"><button class="btn" id="open">Open .ydk file</button><input type="file" id="file" accept=".ydk,.txt" hidden><button class="btn" id="example">Try an example</button><button class="btn" id="edit"></button><button class="btn" id="clear">Clear</button><button class="btn" id="own-ydk" hidden>Download .ydk</button></div>
+      <div id="add" hidden><div class="refine"><label class="field">Add a card<input type="search" id="add-name" placeholder="Card name" maxlength="128" autocomplete="off"></label><div class="field">To<div class="seg" role="group" aria-label="Add to"><button data-to="" aria-pressed="true">Main / Extra</button><button data-to="side" aria-pressed="false">Side</button></div></div></div><p class="caption" id="add-note" role="status"></p><div class="ygo-grid" id="add-found"></div></div><div id="out"></div>`);
+    const box = $('#deck-text'), out = $('#out'), download = $('#own-ydk'), edit = $('#edit'), add = $('#add'), addName = $('#add-name');
+    let deck, addTo = '';
+    const copiesOf = id => ['main', 'extra', 'side'].reduce((n, k) => n + (deck[k].get(id) || 0), 0);
+    const change = (section, id, by) => { st.q = box.value = L.editDeck(deck.rawParts, S.aliases, section, id, by); keepDeck(); draw(); };
+    const drawFound = () => {
+      const q = L.normalize(addName.value), seen = popular(st.fmt).seen;
+      const found = q ? S.cards.filter(c => c.norm.includes(q) && !/Token|Skill/.test(c.type)).sort((a, b) => (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || (seen.get(b.id) || 0) - (seen.get(a.id) || 0) || a.name.localeCompare(b.name)).slice(0, 8) : [];
+      $('#add-note').textContent = q && !found.length ? 'No matches.' : '';
+      $('#add-found').innerHTML = found.map(c => { const n = copiesOf(c.id); return `<button class="ygo-item" data-add="${c.id}" data-card="${c.id}" data-img="${c.id}" aria-label="Add ${esc(c.name)}"${n >= 3 ? ' disabled' : ''}><span class="ygo-art"><img src="${IMG}cards_small/${c.id}.jpg" alt="" width="168" height="246" decoding="async">${badge(c, st.fmt)}${n ? `<span class="ygo-qty">${n}x</span>` : ''}</span><span class="ygo-name">${esc(c.name)}</span></button>`; }).join('');
+    };
     const draw = () => {
+      deck = L.parseDeck(st.q, S.byId, S.aliases, byName);
+      const canEdit = !st.inputError && !deck.unknown.length, editing = st.editing && canEdit;
+      edit.hidden = !canEdit; edit.textContent = editing ? 'Done editing' : st.q.trim() ? 'Edit cards' : 'Build a deck';
+      add.hidden = !editing; box.hidden = editing; if (editing) drawFound();
       download.hidden = true; download.onclick = null;
-      $('#clear').hidden = !st.q && !st.inputError; $('#example').hidden = !!st.q.trim() || !!st.inputError;
+      $('#clear').hidden = !st.q && !st.inputError; $('#example').hidden = !!st.q.trim() || !!st.inputError || editing;
       if (st.inputError) { out.innerHTML = '<p class="check-unread" role="status">Deck text is too long.</p>'; return; }
       if (!st.q.trim()) { out.innerHTML = ''; return; }
-      const deck = L.parseDeck(st.q, S.byId, S.aliases, byName), parts = [['Main Deck', deck.main], ['Extra Deck', deck.extra], ['Side Deck', deck.side]].filter(p => p[1].size);
+      const parts = [['Main Deck', deck.main, 'main'], ['Extra Deck', deck.extra, 'extra'], ['Side Deck', deck.side, 'side']].filter(p => p[1].size);
       const ydk = L.formatParsedDeck(deck, S.byId, S.aliases);
       if (ydk.text) {
         download.hidden = false;
@@ -436,22 +459,43 @@
       const verdict = f => { const { problems: p, points } = results.get(f); return state(f) === 'unsure' ? 'Not sure' : p.length ? count(p.length, 'problem') : f === 'Genesys' ? `Passes · ${points} pts` : 'Passes checks'; };
       const { problems, unsure } = results.get(st.fmt), effective = S.formatLists?.formats?.[st.fmt]?.effective;
       let total = 0, unpriced = 0; for (const [, m] of parts) for (const [id, n] of m) { const p = S.byId.get(id).price; if (p != null) total += p * n; else unpriced += n; }
-      const near = deck.unknown.length ? [] : L.closestDecks(deck, S.decks.filter(d => ev(d).format === st.fmt));
-      out.innerHTML = unread + (!ydk.text && !deck.unknown.length ? '<p class="caption">Download unavailable: ' + esc(ydk.reason) + '.</p>' : '') + `<div class="verdicts" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}"><b>${f}</b><span class="${state(f)}">${verdict(f)}</span></button>`).join('')}</div>
+      const near = deck.unknown.length || editing ? [] : L.closestDecks(deck, S.decks.filter(d => ev(d).format === st.fmt));
+      out.innerHTML = unread + (!ydk.text && !deck.unknown.length && !editing ? '<p class="caption">Download unavailable: ' + esc(ydk.reason) + '.</p>' : '') + `<div class="verdicts" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}"><b>${f}</b><span class="${state(f)}">${verdict(f)}</span></button>`).join('')}</div>
         ${problems.length || unsure.length ? `<ul class="check-problems">${[...problems, ...unsure.map(id => ({ id, text: `no ${st.fmt} status in the saved card data` }))].map(p => `<li>${p.id ? `<a href="#card/${p.id}" data-card="${p.id}" data-img="${p.id}">${esc(nameOf(p.id))}</a>: ` : ''}${esc(p.text)}</li>`).join('')}</ul>` : ''}
         <p class="caption" id="check-facts">${effective ? `${st.fmt} list from ${date(effective)} · ` : ''}${total ? `About ${money(total)}${unpriced || deck.unknown.length ? ' (partial)' : ''}` : 'No price'}</p>
         ${near.length ? `<h2 class="sub">Closest tournament decks</h2><div class="tiles">${near.map(({ deck: d, share }) => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.archetype === 'Unknown' ? d.player || 'Unknown player' : d.archetype)}</b>${Math.round(share * 100)}% the same<br>${esc(ev(d).name)} · ${date(ev(d).date)}</span></a>`).join('')}</div>` : ''}
-        ${parts.map(([label, m]) => `<section class="deck-section"><h3 class="section-heading">${label} · ${count(L.size(m), 'card')}</h3>${deckGrid(m, st.fmt, deck.images)}</section>`).join('')}`;
-      if (!deck.unknown.length) $('#check-facts').after(handPanel(deck.main, st.fmt, deck.images));
+        ${parts.map(([label, m, key]) => `<section class="deck-section"><h3 class="section-heading">${label} · ${count(L.size(m), 'card')}</h3>${editing ? editGrid(m, st.fmt, deck.images, key, copiesOf) : deckGrid(m, st.fmt, deck.images)}</section>`).join('')}`;
+      if (!deck.unknown.length && !editing) $('#check-facts').after(handPanel(deck.main, st.fmt, deck.images));
       out.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { st.fmt = b.dataset.fmt; draw(); $(`[data-fmt="${st.fmt}"]`).focus({ preventScroll: true }); });
     };
-    const read = text => { st.inputError = text.length > 20000; st.q = st.inputError ? '' : text; draw(); };
+    const read = text => { st.inputError = text.length > 20000; st.q = st.inputError ? '' : text; keepDeck(); draw(); };
     const load = text => { box.value = text; read(text); };
+    edit.onclick = () => { st.editing = !st.editing; draw(); if (st.editing) addName.focus(); };
+    addName.oninput = drawFound;
+    add.querySelectorAll('[data-to]').forEach(b => b.onclick = () => { addTo = b.dataset.to; add.querySelectorAll('[data-to]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+    $('#add-found').onclick = e => {
+      const b = e.target.closest('[data-add]'); if (!b) return;
+      const id = +b.dataset.add; hidePeek();
+      change(addTo || (L.isExtra(S.byId.get(id).type) ? 'extra' : 'main'), id, 1);
+      $('#add-note').textContent = `Added ${nameOf(id)}. ${copiesOf(id)} of 3 in the deck.`;
+      const again = $(`[data-add="${id}"]`); (again.disabled ? addName : again).focus({ preventScroll: true });
+    };
+    out.addEventListener('click', e => {
+      const b = e.target.closest('[data-edit]'); if (!b) return;
+      const [section, id, way] = b.dataset.edit.split('-'), top = b.getBoundingClientRect().top;
+      const all = [...out.querySelectorAll('[data-edit]')], at = all.indexOf(b); hidePeek();
+      change(section, +id, way === 'more' ? 1 : -1);
+      // Stay on the same card, or the next one when its last copy goes, without the page jumping.
+      const now = $(`[data-edit="${b.dataset.edit}"]`), left = [...out.querySelectorAll('[data-edit]')];
+      const next = now && !now.disabled ? now : now ? $(`[data-edit="${section}-${id}-less"]`) : left[Math.min(at, left.length - 2)];
+      if (!next) return addName.focus();
+      next.focus({ preventScroll: true }); if (now) scrollBy(0, next.getBoundingClientRect().top - top);
+    });
     box.oninput = () => read(box.value);
     $('#open').onclick = () => $('#file').click();
     $('#file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { if (f.size > 80000) { box.value = st.q = ''; st.inputError = true; draw(); } else load(await f.text()); } };
     $('#example').onclick = () => { const d = S.decks.filter(d => ev(d).format === 'TCG' && rank(d.placement) === 1 && L.size(d.main) >= 40).sort((a, b) => ev(b).date.localeCompare(ev(a).date) || b.id - a.id).find(d => L.formatYdk(d.rawParts, S.byId, S.aliases).text); if (d) load(L.formatYdk(d.rawParts, S.byId, S.aliases).text); };
-    $('#clear').onclick = () => { load(''); box.focus(); };
+    $('#clear').onclick = () => { load(''); (st.editing ? addName : box).focus(); };
     draw();
   }
 
@@ -492,7 +536,7 @@
       || '<p class="caption">No matches. Try another search.</p>';
   }
   function news() {
-    set(`<section class="home-find"><h1>Find cards &amp; decks</h1><input type="search" id="find" aria-label="Search cards, decks, players and tournaments" placeholder="Card, deck, player, event" value="${esc(S.ui.find || '')}" maxlength="128" autocomplete="off"><a class="btn check-link" href="#check">Check your deck</a></section><div id="out"></div>`);
+    set(`<section class="home-find"><h1>Find cards &amp; decks</h1><input type="search" id="find" aria-label="Search cards, decks, players and tournaments" placeholder="Card, deck, player, event" value="${esc(S.ui.find || '')}" maxlength="128" autocomplete="off"><a class="btn check-link" href="#check">Build or check a deck</a></section><div id="out"></div>`);
     const since = new Date(new Date(S.latest + 'T12:00:00Z') - 30 * 864e5).toISOString().slice(0, 10), tcg = S.decks.filter(d => ev(d).format === 'TCG');
     const overview = heading('Latest tournaments', 'events', 'All tournaments') + `<div class="tiles">${byEvent(tcg).slice(0, 4).map(([i, ds]) => eventTile(i, ds)).join('')}</div>`
       + heading('Top decks this month', 'types', 'All deck types') + typeTiles(grouped(tcg.filter(d => ev(d).date >= since)).slice(0, 4))
@@ -538,8 +582,9 @@
   /* ---- routing: Back returns to the same filters, page and scroll position ---- */
   const routes = { home: news, cards, card, types, type, deck, events, event: eventPage, market, banlist, check }, parent = { check: 'types', card: 'cards', type: 'types', deck: 'events', event: 'events' };
   const scrolls = new Map(); let current = null;
-  const titles = { cards: 'Card Search', types: 'Deck Types', events: 'Tournaments', market: 'Market', banlist: 'Ban & point lists', check: 'Check your deck' };
+  const titles = { cards: 'Card Search', types: 'Deck Types', events: 'Tournaments', market: 'Market', banlist: 'Ban & point lists', check: 'Build or check a deck' };
   try { const saved = JSON.parse(sessionStorage.getItem('decklab-ui') || '{}'); for (const k in S.ui) if (typeof saved[k] === typeof S.ui[k]) S.ui[k] = typeof saved[k] === 'object' ? { ...S.ui[k], ...saved[k] } : saved[k]; } catch (_) {}
+  try { S.ui.check.q ||= localStorage.getItem(DECK_KEY) || ''; } catch (_) {}
   addEventListener('pagehide', () => { try { sessionStorage.setItem('decklab-ui', JSON.stringify(S.ui)); } catch (_) {} });
   history.scrollRestoration = 'manual';
   addEventListener('scroll', () => { if (current != null) scrolls.set(current, scrollY); }, { passive: true });

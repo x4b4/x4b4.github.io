@@ -860,7 +860,7 @@ def check_ydk(page, url, mobile=False):
 
 def check_own_deck(page, url, mobile=False):
     page.goto(url + "#home")
-    page.get_by_role("link", name="Check your deck").click()
+    page.get_by_role("link", name="Build or check a deck").click()
     box = page.get_by_label("Your deck")
     page.get_by_role("button", name="Try an example").click()
     verdicts = page.locator(".verdicts button")
@@ -962,6 +962,86 @@ def check_own_deck(page, url, mobile=False):
     print(f"Verified checking a pasted or opened deck ({'phone' if mobile else 'desktop'})")
 
 
+def check_edit_deck(page, url, mobile=False):
+    page.goto(url + "#check")
+    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
+    fusion = next(c for c in CATALOG if c[2] == "Fusion Monster" and "Token" not in c[1])
+    text = page.locator("#deck-text")
+    name = page.get_by_label("Add a card")
+    # Build from nothing.
+    page.get_by_role("button", name="Build a deck").click()
+    assert page.evaluate("document.activeElement.id") == "add-name" and not text.is_visible()
+    name.fill("no such card at all")
+    assert page.locator("#add-note").inner_text() == "No matches."
+    name.fill(ash[1])
+    add = page.get_by_role("button", name=f"Add {ash[1]}", exact=True)
+    add.focus()
+    for n in (1, 2, 3):
+        page.keyboard.press("Enter")
+        assert f"{n} of 3 in the deck" in page.locator("#add-note").inner_text()
+    assert add.is_disabled() and page.evaluate("document.activeElement.id") == "add-name"
+    more, less = (page.locator(f'[data-edit="main-{ash[0]}-{way}"]') for way in ("more", "less"))
+    assert more.is_disabled()
+    less.click()
+    assert page.evaluate("document.activeElement.dataset.edit") == f"main-{ash[0]}-less"
+    page.get_by_role("button", name="Side", exact=True).click()
+    add.click()
+    page.get_by_role("button", name="Main / Extra").click()
+    name.fill(fusion[1])
+    page.get_by_role("button", name=f"Add {fusion[1]}", exact=True).click()
+    built = f"#created by Deck Lab\n#main\n{ash[0]}\n{ash[0]}\n#extra\n{fusion[0]}\n!side\n{ash[0]}\n"
+    assert text.input_value() == built
+    assert "Main Deck has 2 cards" in page.locator(".check-problems").inner_text()
+    fits(page, "deck editing")
+    # A new tab still has it.
+    other = page.context.new_page()
+    other.goto(url + "#check")
+    other.locator(".deck-section").first.wait_for()
+    assert other.locator("#deck-text").input_value() == built
+    other.close()
+    for _ in range(2):
+        less.click()
+    assert less.count() == 0
+    page.get_by_role("button", name="Clear").click()
+    assert page.locator(".deck-section").count() == 0 and page.locator(".check-problems").count() == 0
+    page.get_by_role("button", name="Done editing").click()
+    assert text.is_visible()
+    # A line that can't be read would be lost, so there is nothing to edit until it's fixed.
+    text.fill(ash[1] + "\nnot a card")
+    assert not page.locator("#edit").is_visible()
+    # Copy a tournament deck; the deck already there is only replaced after asking.
+    text.fill(ash[1])
+    page.locator("#edit").wait_for()
+    page.get_by_role("button", name="Clear").click()
+    page.get_by_role("button", name="Try an example").click()
+    page.locator(".tile").last.click()
+    page.once("dialog", lambda d: d.accept())
+    page.get_by_role("button", name="Edit a copy").click()
+    page.get_by_role("button", name="Done editing").wait_for()
+    copied = text.input_value()
+    second = page.locator(".deck-section").last.locator("[data-edit$=less]").last
+    second.scroll_into_view_if_needed()
+    before = second.bounding_box()["y"]
+    plus = page.locator(".deck-section").last.locator("[data-edit$=more]").last
+    if plus.is_enabled():
+        plus.click()
+        assert abs(second.bounding_box()["y"] - before) < 2, "the page must not jump"
+        second.click()
+        assert text.input_value() == copied
+    second.click()
+    mine = text.input_value()
+    assert mine != copied
+    page.go_back()
+    page.once("dialog", lambda d: d.dismiss())
+    page.get_by_role("button", name="Edit a copy").click()
+    assert "#deck/" in page.url
+    page.goto(url + "#check")
+    assert text.input_value() == mine
+    page.get_by_role("button", name="Clear").click()
+    page.get_by_role("button", name="Done editing").click()
+    print(f"Verified building and editing a deck ({'phone' if mobile else 'desktop'})")
+
+
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -998,6 +1078,7 @@ def main():
                 check_peer_compare(page, url, mobile)
                 check_ydk(page, url, mobile)
                 check_own_deck(page, url, mobile)
+                check_edit_deck(page, url, mobile)
                 context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
             stale.route("**/*", offline_assets)

@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: build and edit decks
+
+- Build a deck from nothing, change the one you pasted, or edit a copy of a tournament deck. The format checks and price update with every card. The deck is kept in your browser until you clear it.
+
 ## December 23, 2026: Deck Lab portfolio card
 
 - The home page describes the live browser site, its current card search and deck tools, and the scope of its format checks.

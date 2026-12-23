@@ -228,6 +228,15 @@
       return { text: null, reason: 'Incomplete deck data' };
     return formatYdk(deck.rawParts, known, aliases);
   }
+  /** Add (+1) or remove (-1) one copy, as .ydk text. Artwork and card order stay as they were; an empty deck is ''. */
+  function editDeck(rawParts, aliases, section, id, change) {
+    const parts = rawParts.map(raw => { const codes = []; for (let i = 0; i < raw.length; i += 2) for (let n = 0; n < raw[i + 1]; n++) codes.push(raw[i]); return codes; });
+    const same = raw => raw === id || Object.prototype.hasOwnProperty.call(aliases, raw) && aliases[raw] === id;
+    const codes = parts[['main', 'extra', 'side'].indexOf(section)], last = codes.findLastIndex(same);
+    if (change > 0) codes.splice(last < 0 ? codes.length : last + 1, 0, last < 0 ? parts.flat().find(same) ?? id : codes[last]);
+    else if (last >= 0) codes.splice(last, 1);
+    return parts.flat().length ? ['#created by Deck Lab', ...['#main', '#extra', '!side'].flatMap((label, i) => [label, ...parts[i]])].join('\n') + '\n' : '';
+  }
   /** Checks supported by the saved deck/card data. status(id): copies allowed, or Genesys points; null = unknown. */
   function deckProblems(deck, cards, status, format) {
     const out = [], unsure = [], total = new Map(), main = size(deck.main);
@@ -299,5 +308,5 @@
       .slice(0, limit).sort((a, b) => b.share - a.share || b.extra - a.extra || a.id - b.id);
     return { using, cards };
   }
-  return { cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
+  return { editDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
 });
