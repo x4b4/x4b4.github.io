@@ -1244,6 +1244,69 @@ def check_share(page, url, mobile=False):
     print(f"Verified shared deck links ({'phone' if mobile else 'desktop'})")
 
 
+def check_my_decks(page, url, mobile=False):
+    page.goto(url + "#check")
+    box, save, name = page.get_by_label("Your deck"), page.locator("#save"), page.get_by_label("Deck name")
+    stored = lambda: json.loads(page.evaluate("localStorage.getItem('decklab-decks')") or "[]")
+    assert not save.is_visible() and not page.locator("#my-decks").is_visible()
+    page.get_by_role("button", name="Try an example").click()
+    example = box.input_value()
+    page.locator('.verdicts [data-fmt="TCG"]').click()
+    save.click()
+    assert name.input_value() and page.evaluate("document.activeElement.id") == "save-name"
+    name.fill("<b>Main</b> & more")
+    page.keyboard.press("Enter")
+    assert save.inner_text() == "Saved" and save.is_disabled() and not name.is_visible()
+    assert stored() == [{"name": "<b>Main</b> & more", "q": example, "fmt": "TCG"}]
+    # A saved deck can be swapped without a question. An unsaved one can't.
+    page.get_by_role("button", name="Clear").click()
+    second = "3 Ash Blossom & Joyous Spring"
+    box.fill(second)
+    page.locator('.verdicts [data-fmt="OCG"]').click()
+    page.locator("#my-decks summary").click()
+    page.once("dialog", lambda d: d.dismiss())
+    page.locator("#my-decks .tile").click()
+    assert box.input_value() == second
+    save.click()
+    assert name.input_value() == "My deck"
+    name.fill("Ash")
+    page.get_by_role("button", name="Save deck").click()
+    page.get_by_role("button", name="Clear").click()
+    page.reload()
+    page.locator("#my-decks .tile").first.wait_for()
+    assert page.locator("#my-decks .tile b").all_inner_texts() == ["Ash", "<b>Main</b> & more"]
+    assert re.search(r"OCG · \d problems?", page.locator("#my-decks .tile").first.inner_text())
+    fits(page, "my decks")
+    page.locator("#my-decks .tile").first.focus()
+    page.keyboard.press("Enter")
+    assert box.input_value() == second and save.is_disabled()
+    assert page.locator('.verdicts [data-fmt="OCG"]').get_attribute("aria-pressed") == "true"
+    # Saving again under its name replaces it.
+    box.fill("2 Ash Blossom & Joyous Spring")
+    save.click()
+    assert name.input_value() == "Ash"
+    page.get_by_role("button", name="Replace", exact=True).click()
+    assert [d["q"] for d in stored()] == ["2 Ash Blossom & Joyous Spring", example]
+    page.locator("#my-decks summary").click()
+    page.once("dialog", lambda d: d.dismiss())
+    page.get_by_role("button", name="Delete Ash").click()
+    assert len(stored()) == 2
+    for label in ("Delete Ash", "Delete <b>Main</b> & more"):
+        page.once("dialog", lambda d: d.accept())
+        page.get_by_role("button", name=label).click()
+    assert stored() == [] and not page.locator("#my-decks").is_visible()
+    assert box.input_value() == "2 Ash Blossom & Joyous Spring", "deleting a saved copy leaves the open deck"
+    # Storage that refuses says so.
+    page.evaluate("() => { Storage.prototype.setItem = () => { throw Error('full'); }; }")
+    save.click()
+    page.get_by_role("button", name="Save deck").click()
+    assert "couldn't save" in page.locator("#file-note").inner_text() and name.is_visible()
+    page.reload()
+    box.wait_for()
+    box.fill("")
+    print(f"Verified saved decks ({'phone' if mobile else 'desktop'})")
+
+
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -1285,6 +1348,7 @@ def main():
                 check_deck_undo(page, url, mobile)
                 check_card_to_deck(page, url, mobile)
                 check_share(page, url, mobile)
+                check_my_decks(page, url, mobile)
                 context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
             stale.route("**/*", offline_assets)

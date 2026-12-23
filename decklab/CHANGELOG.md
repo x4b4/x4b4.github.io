@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: save several decks
+
+- **Save** keeps a deck under a name in your browser. **My decks** opens or deletes them, and shows whether each still passes its format checks.
+
 ## December 23, 2026: current project cards
 
 - The portfolio reflects Deck Lab sharing and suggestions, Relay’s newer fictional-ticket tests, and Signal’s Okta support.
