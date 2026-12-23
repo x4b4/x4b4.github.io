@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: brighter restriction stickers
+
+- Forbidden, limited and semi-limited badges have more distinct red, amber and blue colors, with the same compact sticker dimensions. The forbidden slash is centered by geometry instead of font metrics; other badges and rankings are unchanged.
+
 ## December 23, 2026: cleaner card badges
 
 - Popularity rankings and restrictions retain their sticker placement on card art, but use smaller dark chips with subtle tinted borders. Labels remain readable on mobile and accessible; format rules, Genesys points and deck quantities are unchanged.
