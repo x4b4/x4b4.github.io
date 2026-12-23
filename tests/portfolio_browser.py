@@ -242,7 +242,16 @@ def exercise_mobile_taps(browser, iphone, base):
           const b = window.__bubbles.B.find(o => o.el.dataset.open === card);
           const h = document.querySelector('#hero').getBoundingClientRect();
           const y = Math.max(h.bottom + scrollY + b.r + 14, scrollY + 240);
-          Object.assign(b, {x: innerWidth / 2, y, vx: 0, vy: 0, hov: false, st: 9});
+          const H = document.querySelector('#top').clientHeight;
+          // Clear the target's landing area so random collisions cannot move
+          // it out from under the touch between coordinate read and dispatch.
+          for (const o of window.__bubbles.B) {
+            if (o === b) continue;
+            Object.assign(o, {x: o.r + (o.x % Math.max(1, innerWidth - 2 * o.r)),
+                y: H - o.r - o.labelSpace, vx: 0, vy: 0, hov: false, st: 9, tx: ''});
+            o.el.style.transform = 'translate3d(' + (o.x - o.r) + 'px,' + (o.y - o.r) + 'px,0)';
+          }
+          Object.assign(b, {x: innerWidth / 2, y, vx: 0, vy: 0, hov: false, st: 9, tx: ''});
           b.el.style.transform = 'translate3d(' + (b.x - b.r) + 'px,' + (b.y - b.r) + 'px,0)';
           b.el.style.zIndex = '12';
           const r = b.el.getBoundingClientRect();
@@ -263,6 +272,11 @@ def exercise_mobile_taps(browser, iphone, base):
         page.wait_for_function("document.querySelector('#sheet')?.classList.contains('open')", timeout=5000)
         assert page.url.endswith('/?debug'), page.url
         assert page.locator('#sheet .inner').evaluate("el => el.children.length === 1")
+        assert page.evaluate("""card => {
+          const original = document.getElementById(card).querySelector('h2,h3,h4');
+          const shown = document.querySelector('#sheet .inner h2, #sheet .inner h3, #sheet .inner h4');
+          return !!original && !!shown && original.textContent === shown.textContent;
+        }""", card), card
         all_present()
         clear_target(card)
 
