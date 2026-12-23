@@ -209,8 +209,15 @@ def check_card_badges(page, url):
             const read = badge => {
                 if(!badge) return null;
                 const r = badge.getBoundingClientRect(), style = getComputedStyle(badge);
+                const icon = badge.querySelector('.ban-symbol');
+                const s = icon?.getBoundingClientRect();
+                const centered = s ? Math.abs((s.left+s.right-r.left-r.right)/2) < .6 &&
+                    Math.abs((s.top+s.bottom-r.top-r.bottom)/2) < .6 : false;
                 return {role:badge.getAttribute('role'), label:badge.getAttribute('aria-label'),
-                        value:badge.textContent, inside:r.left >= art.left && r.right <= art.right &&
+                        value:icon ? '⊘' : badge.textContent,
+                        icon:!!icon, centered, iconSemantics:icon?.getAttribute('aria-hidden') === 'true' &&
+                            !!icon.querySelector('circle[cx="8"][cy="8"]') && !!icon.querySelector('path'),
+                        inside:r.left >= art.left && r.right <= art.right &&
                         r.top >= art.top && r.bottom <= art.bottom, height:r.height, border:style.borderTopWidth};
             };
             return {id:Number(item.dataset.card), rank:read(item.querySelector('.ygo-rank')),
@@ -227,6 +234,10 @@ def check_card_badges(page, url):
             else:
                 assert (badge["label"], badge["value"]) == expected
                 assert badge["role"] == "img" and badge["inside"] and badge["border"] == "1px" and badge["height"] <= 22
+                if expected[1] == "⊘":
+                    assert badge["icon"] and badge["centered"] and badge["iconSemantics"]
+                else:
+                    assert not badge["icon"]
         fits(page, f"{fmt} popularity badges")
     called = next(c for c in CATALOG if c[1] == "Called by the Grave")
     page.goto(url + f"#card/{called[0]}")
@@ -235,8 +246,17 @@ def check_card_badges(page, url):
         expected = badge_expected(called, fmt, True)
         if expected:
             badge = status.locator(".ban-badge")
-            assert (badge.get_attribute("aria-label"), badge.inner_text()) == expected
+            assert badge.get_attribute("aria-label") == expected[0]
             assert badge.get_attribute("role") == "img"
+            if expected[1] == "⊘":
+                icon = badge.locator(".ban-symbol")
+                assert icon.get_attribute("aria-hidden") == "true"
+                assert icon.locator('circle[cx="8"][cy="8"]').count() == 1 and icon.locator("path").count() == 1
+                outer, inner = badge.bounding_box(), icon.bounding_box()
+                assert abs(outer["x"] + outer["width"]/2 - inner["x"] - inner["width"]/2) < .6
+                assert abs(outer["y"] + outer["height"]/2 - inner["y"] - inner["height"]/2) < .6
+            else:
+                assert badge.inner_text() == expected[1]
         else:
             assert "Not available" in status.inner_text()
     fits(page, "Card restriction details")
