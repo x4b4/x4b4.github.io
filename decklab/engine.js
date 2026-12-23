@@ -7,6 +7,10 @@
   'use strict';
   const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   const normalize = v => String(v ?? '').normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  /** Cached, normalized text for literal phrase matching; unavailable text never matches. */
+  const cardTextIndex = texts => new Map(Object.entries(texts || {})
+    .filter(([, text]) => typeof text === 'string' && text.trim())
+    .map(([id, text]) => [+id, normalize(text)]));
   /** Card search: keep level, Xyz rank and Link rating distinct. */
   const monsterScale = c => /Monster/.test(c.type) && Number.isInteger(c.level)
     ? (/Link/i.test(c.type) ? 'Link' : /Xyz/i.test(c.type) ? 'Rank' : 'Level') + ' ' + c.level : '';
@@ -295,5 +299,5 @@
       .slice(0, limit).sort((a, b) => b.share - a.share || b.extra - a.extra || a.id - b.id);
     return { using, cards };
   }
-  return { monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
+  return { cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
 });

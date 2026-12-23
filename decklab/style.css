@@ -303,3 +303,9 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 .monster-filter-fields .btn{min-height:44px}
 #monster-filter-count{font-weight:500;color:#8eb7de}
 @media(max-width:650px){.monster-filters{margin:-8px 0 14px}.monster-filter-fields .field{flex-basis:calc(50% - 10px)}}
+
+/* Keep the optional text search mode beside the search box. */
+.card-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+.card-search .field{min-width:0}
+.card-search select{width:128px;padding:0 8px}
+@media(max-width:360px){.card-search select{width:108px;padding:0 5px}}

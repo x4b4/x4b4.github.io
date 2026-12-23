@@ -523,6 +523,67 @@ def smoke_screens(page, url, mobile=False):
 
 
 
+def check_text_search(page, url, mobile=False):
+    # Reload to verify ordinary name search never downloads the 4MB text catalog.
+    calls = []
+    fail_once = True
+    def serve_text(route):
+        nonlocal fail_once
+        calls.append(route.request.url)
+        if fail_once:
+            fail_once = False
+            route.fulfill(status=200, content_type="application/json", body="null")
+        else:
+            route.continue_()
+    page.route("**/data/text.json*", serve_text)
+    page.goto(url + "#cards")
+    page.reload()
+    mode, query = page.locator("#search-in"), page.locator("#q")
+    mode.wait_for()
+    assert mode.input_value() == "Name"
+    query.fill("Ash Blossom")
+    page.locator("#out .ygo-item").first.wait_for()
+    assert not calls
+    query.fill("")
+    mode.select_option("Card text")
+    assert not calls
+    query.fill("BANISH 1 DRAGON")
+    page.get_by_text("Card text unavailable.", exact=True).wait_for()
+    assert page.locator("#out .ygo-item").count() == 0
+    page.locator("#retry-text").click()
+    page.locator("#out .ygo-item").first.wait_for()
+    def norm(s):
+        return re.sub(r"[^a-z0-9]+", " ", "".join(c for c in unicodedata.normalize("NFKD", s).lower()
+                      if not unicodedata.category(c).startswith("M"))).strip()
+    def expected(fmt, kind=None):
+        return {c[0] for c in CATALOG if "banish 1 dragon" in norm(CARD_TEXT.get(str(c[0]), ""))
+                and FORMAT_VALUES[fmt].get(c[0], c[{"TCG":9,"OCG":10,"Genesys":11}[fmt]]) is not None
+                and (kind is None or kind in c[2])}
+    def ids():
+        return set(page.locator("#out .ygo-item").evaluate_all("els => els.map(e => Number(e.dataset.card))"))
+    assert len(calls) == 2 and expected("TCG") and ids() == expected("TCG")
+    page.locator('[data-fmt="OCG"]').click()
+    assert ids() == expected("OCG")
+    page.locator("#kind").select_option("Spells")
+    assert ids() == expected("OCG", "Spell")
+    page.locator("#kind").select_option("All cards")
+    page.locator("#out .ygo-item").first.click()
+    page.locator(".card-page").wait_for()
+    page.locator(".back").click()
+    page.wait_for_url("**#cards")
+    assert mode.input_value() == "Card text" and query.input_value() == "BANISH 1 DRAGON"
+    assert ids() == expected("OCG")
+    fits(page, "card text search")
+    mode.select_option("Name")
+    assert not ids()
+    query.fill("")
+    page.locator('[data-fmt="TCG"]').click()
+    assert page.locator(".ygo-rank").count() == 32
+    assert len(calls) == 2
+    page.unroute("**/data/text.json*", serve_text)
+    print(f"Verified lazy card text search, retry, phrase matches, type/format and Back ({'phone' if mobile else 'desktop'})")
+
+
 def check_monster_filters(page, url, mobile=False):
     page.goto(url + "#cards")
     panel = page.locator(".monster-filters")
@@ -926,6 +987,7 @@ def main():
                 page.clock.set_fixed_time(datetime.fromisoformat(SNAPSHOT["updated_at"]) + timedelta(hours=6))
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+                check_text_search(page, url, mobile)
                 check_market(page, url, mobile)
                 check_catalog_overlay(page, url)
                 check_card_badges(page, url)
