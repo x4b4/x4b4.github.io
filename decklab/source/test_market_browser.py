@@ -1,5 +1,6 @@
 """Offline Deck Lab browser price regression.
-Run with Python Playwright and Chromium; DECKLAB_CHROMIUM optionally selects executable.
+Run with Python Playwright and Chromium (default) or DECKLAB_BROWSER=webkit.
+DECKLAB_CHROMIUM optionally selects the Chromium executable.
 Real local JSON is used; external artwork and fonts are stubbed.
 """
 import functools
@@ -224,6 +225,15 @@ def check_ydk(page, url, mobile=False):
         expected.append(label)
         for code, qty in zip(raw[::2], raw[1::2]):
             expected.extend([str(code)] * qty)
+    # Inspect the actual Blob at the entry point to guard against Safari's .txt suffix.
+    page.evaluate("""() => {
+        const create = URL.createObjectURL.bind(URL);
+        window.__ydkDownload = null;
+        URL.createObjectURL = blob => {
+            window.__ydkDownload = {type: blob.type, size: blob.size};
+            return create(blob);
+        };
+    }""")
     with page.expect_download() as received:
         if mobile:
             button.tap()
@@ -232,7 +242,11 @@ def check_ydk(page, url, mobile=False):
             page.keyboard.press("Enter")
     download = received.value
     assert re.fullmatch(r"deck-[a-z0-9-]+\.ydk", download.suggested_filename)
-    assert download.path().read_bytes() == ("\n".join(expected) + "\n").encode("utf-8")
+    expected_bytes = ("\n".join(expected) + "\n").encode("utf-8")
+    assert download.path().read_bytes() == expected_bytes
+    assert page.evaluate("window.__ydkDownload") == {
+        "type": "application/octet-stream", "size": len(expected_bytes)
+    }
     fits(page, "YDK deck detail")
 
     # Inject an unknown raw ID in the test response, never in checked-in data.
@@ -258,9 +272,11 @@ def main():
     try:
         with sync_playwright() as p:
             launch = {"headless": True}
-            if os.environ.get("DECKLAB_CHROMIUM"):
+            engine = os.environ.get("DECKLAB_BROWSER", "chromium")
+            assert engine in ("chromium", "webkit"), "Choose chromium or webkit"
+            if engine == "chromium" and os.environ.get("DECKLAB_CHROMIUM"):
                 launch["executable_path"] = os.environ["DECKLAB_CHROMIUM"]
-            browser = p.chromium.launch(**launch)
+            browser = getattr(p, engine).launch(**launch)
             for mobile in (False, True):
                 context = browser.new_context(
                     viewport={"width": 390 if mobile else 1440, "height": 844 if mobile else 900},
