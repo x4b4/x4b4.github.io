@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: Signal and Stride cards match the latest apps
+
+- The Signal card links to the new ransomware case and has the current numbers: 36 checks and 11 practice cases. The Stride card mentions repeating tasks.
+
 ## December 23, 2026: more reliable deck imports
 
 - Deck checks no longer guess unknown card IDs or silently discard malformed YDK rows and deck links. Incomplete decks show an uncertain result, not a legality or exact-match claim. Exact known card aliases and valid deck exports still work.
