@@ -20,7 +20,7 @@ Relay only gives advice. It doesn't change anything on a computer or send anythi
 - **You can pick the guide yourself.** If Relay gets it wrong, choose another one. Relay asks before replacing checked steps or an edited or approved reply. If a replacement fails or you stop waiting, your previous plan stays.
 - **It hides private details** it recognizes, like email addresses and passwords, in the notes it writes. It can miss some, so use made-up tickets here.
 - **Review queue.** Search by ticket details, requester or team using words in any order. Choose **To review** to find plans that still need approval. The **Urgent** filter includes both tickets marked urgent and plans Relay escalates as urgent. After approval, choose **Next review** to go to the next pending plan (urgent first). Editing an approved draft puts it back in the queue. On phones, reopening a ticket with a plan takes you straight to it. You can remove your own or imported tickets after confirming; sample tickets always remain.
-- **You can save your work** to a file and open it later. Nothing is saved unless you do that.
+- **You can save your work** to a file and open it later. If a ticket exceeds the file limits, Relay tells you before downloading anything. Nothing is saved automatically.
 - **You can check my testing.** The **Test results** button runs Relay on 52 practice tickets and shows if it picked the right guide.
 
 ## Run it on your computer

@@ -506,9 +506,26 @@ const WorkspaceCodec = (() => {
   function reviewSafeEntry(c){
     return {original_id:c.ticket.id,title:c.title,description:c.description,urgency:c.urgency,notes:c.notes||'',draft:c.reply||c.pendingReply||''};
   }
+  // Use the same field constraints for writing and reading a portable file.
+  // A download must never silently contain data that Relay cannot reopen.
+  function entryError(item, seen){
+    if(!item||typeof item!=='object'||!validText(item.original_id,32)||!/^HD-(?:C\d{1,5}|\d{4})$/.test(item.original_id)||seen.has(item.original_id))
+      return 'Invalid or duplicate ticket';
+    for(const [field,limit] of [['title',120],['description',4000],['notes',8000],['draft',8000]]){
+      if(!validText(item[field],limit)) return item.original_id+': '+field+' must be text of '+limit+' characters or fewer';
+    }
+    if(!['normal','urgent'].includes(item.urgency)) return item.original_id+': invalid urgency';
+    return '';
+  }
   function encode(cases,createdAt=new Date().toISOString()){
     const entries=[...cases].filter(touched).map(reviewSafeEntry);
     if(entries.length>MAX_CASES)throw Error('A workspace can contain up to 100 touched tickets.');
+    const seen=new Set();
+    for(const item of entries){
+      const error=entryError(item,seen);
+      if(error)throw Error(error+'. Edit the ticket and try again.');
+      seen.add(item.original_id);
+    }
     const text=JSON.stringify({format:FORMAT,version:VERSION,created_at:createdAt,cases:entries},null,2);
     if(bytes(text)>MAX_BYTES)throw Error('Workspace is too large. Export a smaller set of fictional cases.');
     return text;
@@ -520,9 +537,7 @@ const WorkspaceCodec = (() => {
       throw Error('Unsupported Relay workspace format or more than 100 tickets.');
     const seen=new Set();
     return data.cases.map((item,i)=>{
-      if(!item||typeof item!=='object'||!validText(item.original_id,32)||!/^HD-(?:C\d{1,5}|\d{4})$/.test(item.original_id)||seen.has(item.original_id)
-        ||!validText(item.title,120)||!validText(item.description,4000)||!['normal','urgent'].includes(item.urgency)
-        ||!validText(item.notes,8000)||!validText(item.draft,8000))
+      if(entryError(item,seen))
         throw Error('Invalid or duplicate ticket at row '+(i+1)+'. No cases were imported.');
       seen.add(item.original_id);
       // Explicit allowlist: never import prior analysis, IDs, approval, model options, or scripts.

@@ -241,7 +241,13 @@ async function run(){
  e.description.value='Printer paper jam and print queue stuck again';await e.description.fire('input');await e.analyze.click();
  assert.equal(document.getElementById('stepProgress').textContent,'0 of 4 done');
  e.description.value='Printer paper jam and print queue stuck';await e.description.fire('input');await e.analyze.click();
- await e.workspaceButton.click();assert.equal(e.workspaceDialog.open,true);await e.saveWorkspace.click();
+ // A too-long note must not download an unreadable workspace or erase live work.
+ const oversized='x'.repeat(8001);document.getElementById('analystNotes').value=oversized;await document.getElementById('analystNotes').fire('input');
+ const filesBefore=files();await e.workspaceButton.click();assert.equal(e.workspaceDialog.open,true);await e.saveWorkspace.click();
+ assert.ok(e.workspaceStatus.textContent.includes('HD-C01: notes'));assert.equal(files(),filesBefore);
+ await e.closeWorkspace.click();assert.equal(document.getElementById('analystNotes').value,oversized);
+ document.getElementById('analystNotes').value='My fictional findings';await document.getElementById('analystNotes').fire('input');
+ await e.workspaceButton.click();await e.saveWorkspace.click();assert.equal(files(),filesBefore+1);
  assert.ok(e.workspaceStatus.textContent.includes('downloaded'));
  const snapshot={format:'relay-workspace',version:1,cases:[{original_id:'HD-C22',title:'Imported VPN ticket',description:'VPN connects but internal apps unavailable',urgency:'normal',notes:'Fictional note',draft:'Imported draft',reviewed:true,analysis:{fake:true}}]};
  e.workspaceFile.files=[{size:JSON.stringify(snapshot).length,text:async()=>JSON.stringify(snapshot)}];
