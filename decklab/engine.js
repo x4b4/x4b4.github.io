@@ -7,6 +7,16 @@
   'use strict';
   const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   const normalize = v => String(v ?? '').normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  /** Resolve an exact printed passcode or exported artwork ID; otherwise search names. */
+  const cardNameMatcher = (value, known, aliases = {}) => {
+    const raw = String(value ?? '').trim(), q = normalize(raw);
+    // Numeric text such as "39" still finds Number 39 by name unless it is a known card ID.
+    const code = /^\d{1,10}$/.test(raw) ? Number(raw) : 0;
+    const id = code > 0 && code <= 0xffffffff
+      ? known.has(code) ? code : Object.hasOwn(aliases, code) && known.has(aliases[code]) ? aliases[code] : null
+      : null;
+    return c => !!c && (id === null ? c.norm.includes(q) : c.id === id);
+  };
   /** Cached, normalized text for literal phrase matching; unavailable text never matches. */
   const cardTextIndex = texts => new Map(Object.entries(texts || {})
     .filter(([, text]) => typeof text === 'string' && text.trim())
@@ -404,5 +414,5 @@
     for (const [id, copies] of section) { const t = cards.get(id)?.type; if (t) n[/Spell/.test(t) ? 'spell' : /Trap/.test(t) ? 'trap' : 'monster'] += copies; }
     return Object.entries(n).filter(kind => kind[1]);
   }
-  return { typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
+  return { cardNameMatcher, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
 });
