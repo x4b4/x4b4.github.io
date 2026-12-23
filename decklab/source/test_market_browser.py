@@ -1227,9 +1227,19 @@ def check_share(page, url, mobile=False):
     assert box.input_value() == original
     page.get_by_role("button", name="Undo", exact=True).click()
     assert box.input_value() == mine
-    page.goto(url + "#check/TCG/broken")
-    page.get_by_role("heading", name="This deck link doesn't work").wait_for()
-    page.goto(url + "#check")
+    # Known cards alone do not make a whole deck. A hand-crafted side-only
+    # or oversized shared deck must not offer Edit a copy and overwrite mine.
+    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
+    encode = lambda data: base64.urlsafe_b64encode(data).decode().rstrip("=")
+    code = struct.pack("<I", ash[0])
+    for bad in ("broken", ".." + encode(code), encode(code * 1001) + "..", encode(code + b"x") + ".."):
+        page.goto(url + "#check/TCG/" + bad)
+        page.get_by_role("heading", name="This deck link doesn't work").wait_for()
+        assert page.get_by_role("button", name="Edit a copy").count() == 0
+        assert page.evaluate("localStorage.getItem('decklab-deck')") == mine
+        page.get_by_role("link", name="Go to Build or check a deck").click()
+        box.wait_for()
+        assert box.input_value() == mine
     box.fill("")
     print(f"Verified shared deck links ({'phone' if mobile else 'desktop'})")
 

@@ -428,6 +428,7 @@
   const deckCardNames = () => new Map(S.cards.filter(c => c.type !== 'Token').map(c => [c.norm, c.id]));
   /** Make a tournament or shared deck your own and open it for editing. */
   function editCopy(text, fmt) {
+    if (typeof text !== 'string' || !text.trim()) return;
     const st = S.ui.check;
     if (st.q.trim() && st.q !== text && !confirm('Replace the deck you already have?')) return;
     rememberDeck(); Object.assign(st, { q: text, fmt, editing: true, inputError: false }); keepDeck(); scrolls.delete('#check'); location.hash = '#check';
@@ -457,9 +458,12 @@
   }
   /** Your own deck, or with `arg` one from a shared link, which is only shown until you choose to edit a copy. */
   function check(arg) {
-    const shared = arg ? L.readShare(arg) : null;
-    if (arg && !shared) return missing("This deck link doesn't work", 'check', 'Build or check a deck');
-    const st = shared || S.ui.check, byName = deckCardNames();
+    const shared = arg ? L.readShare(arg) : null, byName = deckCardNames();
+    // A shared link must contain a complete exportable deck before it offers
+    // any copy action. Hand-crafted links can have known IDs but no Main Deck.
+    if (arg && (!shared || !L.formatParsedDeck(L.parseDeck(shared.q, S.byId, S.aliases, byName), S.byId, S.aliases).text))
+      return missing("This deck link doesn't work", 'check', 'Build or check a deck');
+    const st = shared || S.ui.check;
     set(`<a class="btn back" href="#types">← Decks</a><h1 class="sub check-title">${shared ? 'Shared deck' : 'Build or check a deck'}</h1>
       <textarea id="deck-text" rows="4" spellcheck="false" aria-label="Your deck" placeholder="Paste a .ydk file, ydke:// link or card list">${esc(st.q)}</textarea>
       <div class="links check-links"><button class="btn" id="open">Open .ydk file</button><input type="file" id="file" accept=".ydk,.txt" hidden><button class="btn" id="example">Try an example</button><button class="btn" id="edit"></button><button class="btn" id="clear">Clear</button><button class="btn" id="undo" hidden>Undo</button><button class="btn" id="share" hidden>Copy link</button><button class="btn" id="own-ydk" hidden>Download .ydk</button></div><p class="caption" id="file-note" role="status" hidden></p>
