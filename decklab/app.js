@@ -14,6 +14,37 @@
   const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
   let textJob; const texts = () => textJob ||= json('data/text.json').catch(e => { textJob = null; throw e; });
   let homeJob; const home = () => homeJob ||= json('data/home.json').then(h => S.home = h).catch(e => { homeJob = null; throw e; });
+  // Market prices are a daily server-generated TCGCSV snapshot, never fetched from TCGCSV by the browser.
+  let pricesJob;
+  const currentPrices = () => pricesJob ||= json('data/market_prices.json').then(p => {
+    if (p.version !== 1 || !Array.isArray(p.rows) || !Number.isFinite(Date.parse(p.updated_at))) return null;
+    return S.marketPrices = p;
+  }).catch(() => null);
+  const priceNorm = value => String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+  const marketRows = (full, setName) => (S.marketPrices?.rows || []).filter(r =>
+    priceNorm(r.product_name) === priceNorm(full) && priceNorm(r.set_name) === priceNorm(setName));
+  function priceSnapshot() {
+    const p = S.marketPrices;
+    if (!p) return { label: 'Market price', note: 'Market price snapshot unavailable', stale: true };
+    const ts = Date.parse(p.updated_at), ms = Date.now() - ts;
+    const stale = ms > 48 * 3600 * 1000 || ms < -300000;
+    const day = new Date(ts).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    return { label: stale ? 'Cached price (stale)' : 'Market price', note: `TCGplayer via TCGCSV · ${day} UTC build${stale ? ' · stale, check TCGplayer' : ' · daily snapshot, not live'}`, stale };
+  }
+  const marketMoney = value => Number.isFinite(value) && value >= 0 ? money(value) : 'Unavailable';
+  function marketValues(rows) {
+    const { label } = priceSnapshot();
+    if (!rows.length) return priceLabel(label, 'Unavailable');
+    return rows.map(r => `<span class="market-value">${priceLabel(label + (rows.length > 1 && r.edition ? ' · ' + r.edition : ''), marketMoney(r.market_price))}</span>`).join('');
+  }
+  function productLinks(rows, full, setName) {
+    const unique = [...new Map(rows.filter(r => Number.isSafeInteger(r.product_id) && r.product_id > 0).map(r => [r.product_id, r])).values()];
+    if (!unique.length) {
+      const q = encodeURIComponent([full, setName].join(' '));
+      return `<a class="sale-live" href="https://www.tcgplayer.com/search/yugioh/product?productLineName=yugioh&amp;q=${q}" target="_blank" rel="noopener">Search TCGplayer ↗</a>`;
+    }
+    return unique.map(r => `<a class="sale-live" href="https://www.tcgplayer.com/product/${r.product_id}" target="_blank" rel="noopener" aria-label="Check TCGplayer: ${esc(r.product_name)} ${esc(r.number)} ${esc(r.rarity)}">Check TCGplayer${unique.length > 1 ? ' · ' + esc(r.rarity) : ''} ↗</a>`).join('');
+  }
   const $ = s => view.querySelector(s), set = html => { view.innerHTML = html; };
   const nameOf = id => S.byId.get(id)?.name ?? `Card #${id}`;
   const art = id => id ? ` style="--art:url('${IMG}cards_cropped/${+id}.jpg')"` : '';
@@ -44,9 +75,9 @@
     // A market row refers to one sales-report product, not the catalog's generic card price.
     const marketRow = el.hasAttribute('data-sale-price');
     const previewPrice = marketRow
-      ? priceLabel('Average sale (USD)', saleMoney(Number(el.dataset.salePrice)))
+      ? marketValues(marketRows(el.dataset.saleProduct, el.dataset.saleSet))
       : c.price != null ? priceLabel('Catalog estimate (USD)', money(c.price)) : '';
-    const previewContext = marketRow ? '<div class="peek-sale-context">' + esc(el.dataset.saleProduct) + '<br>' + esc(el.dataset.saleSet) + '<br>' + esc(el.dataset.salePeriod) + '</div>' : '';
+    const previewContext = marketRow ? '<div class="peek-sale-context">' + esc(el.dataset.saleProduct) + '<br>' + esc(el.dataset.saleSet) + '<br>' + esc(priceSnapshot().note) + '<br>Historical avg. sale: ' + esc(saleMoney(Number(el.dataset.salePrice))) + ' · ' + esc(el.dataset.salePeriod) + '</div>' : '';
     peek.innerHTML = `<div class="peek-left"><img src="${IMG}cards_small/${+el.dataset.img}.jpg" alt="" width="168" height="246" style="height:auto">${previewPrice ? `<div class="card-price">${previewPrice}</div>` : ''}</div><div class="peek-copy"><b>${esc(c.name)}</b><i>${esc(c.type)}</i>${previewContext}<p>${esc(text[c.id] || 'Card text is unavailable right now.')}</p></div>`;
     peek.classList.add('on');
     const r = el.getBoundingClientRect(), w = peek.offsetWidth, h = peek.offsetHeight, gap = 12;
@@ -103,8 +134,16 @@
     set(`<a class="btn back" href="#cards">← Back to Card Search</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614"><div class="detail-price">${priceLabel('Catalog estimate (USD)', c.price != null ? money(c.price) : 'Unavailable')}</div></div>
       <div><h1>${esc(c.name)}</h1><p class="caption">${esc(facts)}</p><p class="card-text" id="t">Loading card text…</p>
       <div class="card-statuses">${FORMATS.map(f => `<div class="card-status">${f} ${badge(c, f, true) || 'Not available'}</div>`).join('')}</div></div></div>
-      <section id="market-card-sales" hidden></section><h2 class="sub">Decks using this card</h2>${using.length ? `<p class="caption" style="margin:-8px 0 16px">${FORMATS.map(f => { const p = popular(f), n = p.seen.get(c.id); return n ? `In ${Math.round(n / p.total * 100) || 'under 1'}% of ${f} lists (${n.toLocaleString('en-US')})` : ''; }).filter(Boolean).join(' · ')}</p>` : ''}<div id="out"></div>`);
+      <section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><h2 class="sub">Decks using this card</h2>${using.length ? `<p class="caption" style="margin:-8px 0 16px">${FORMATS.map(f => { const p = popular(f), n = p.seen.get(c.id); return n ? `In ${Math.round(n / p.total * 100) || 'under 1'}% of ${f} lists (${n.toLocaleString('en-US')})` : ''; }).filter(Boolean).join(' · ')}</p>` : ''}<div id="out"></div>`);
     const state = { page: 0 }, groups = grouped(using), draw = () => { $('#out').innerHTML = groups.length ? typeTiles(groups.slice(state.page * 12, state.page * 12 + 12)) + pager(state, groups.length, 12) : '<p class="caption">No tournament list here uses this card.</p>'; step($('#out'), state, draw); }; draw();
+    const currentBox = $('#market-card-current');
+    currentPrices().then(p => {
+      if (!currentBox.isConnected || !p) return;
+      const rows = p.rows.filter(r => r.card_id === c.id);
+      if (!rows.length) return;
+      currentBox.innerHTML = `<h2 class="sub">TCGplayer market prices by printing</h2><p class="caption">${esc(priceSnapshot().note)} · USD · Matched products in ranked sets only, not every printing of this card</p><ul class="card-sales current-sales">${rows.map(r => `<li data-product-id="${Number(r.product_id)}"><span><b>${esc(r.product_name)}</b><small>${esc(r.set_name)} · ${esc(r.number)} · ${esc(r.rarity)}${r.edition ? ' · ' + esc(r.edition) : ''}</small>${productLinks([r], r.product_name, r.set_name)}</span><strong>${priceLabel(priceSnapshot().label, marketMoney(r.market_price))}</strong></li>`).join('')}</ul>`;
+      currentBox.hidden = false;
+    });
     const salesBox = $('#market-card-sales');
     home().then(({ market: m }) => {
       if (!salesBox.isConnected) return;
@@ -222,18 +261,19 @@
   }
   async function market() {
     const here = location.hash; if (!S.home) set('<p class="caption">Loading rankings…</p>');
-    try { const { market: m } = S.home || await home(); if (here !== location.hash) return;
+    try { const [{ market: m }] = await Promise.all([S.home || home(), currentPrices()]); if (here !== location.hash) return;
       const byName = new Map(S.cards.map(c => [c.norm, c.id]));
       if (!m.bands[S.ui.band]) S.ui.band = 0;
-      set(`<h2 class="sub" style="margin-top:6px">TCGplayer best-selling Yu-Gi-Oh! cards</h2><p class="caption">${esc(m.period)} · Ranked by copies sold · Average sale prices in USD (report, not live quotes)</p><div class="bands" role="group" aria-label="Average sale price range">${m.bands.map((b, i) => `<button class="btn" data-band="${i}">${esc(b.label)}</button>`).join('')}</div><div id="out"></div>`);
+      set(`<h2 class="sub" style="margin-top:6px">TCGplayer best-selling Yu-Gi-Oh! cards</h2><p class="caption market-snapshot">${esc(priceSnapshot().note)} · Market price in USD</p><p class="caption historical-caption">Historical bestseller rank: ${esc(m.period)} · Ranked by copies sold. Price bands use the report's average sale, not today's market price.</p><div class="bands" role="group" aria-label="Historical average sale price range">${m.bands.map((b, i) => `<button class="btn" data-band="${i}">${esc(b.label)}</button>`).join('')}</div><div id="out"></div>`);
       const sale = ([r, full, setName, price], i) => {
-        const { print, name, id } = marketProduct(full, byName), top = i < 3;
-        const body = `<span class="sale-rank">${r}</span><span class="sale-pic">${id ? `<img src="${IMG}cards_small/${id}.jpg" alt="" width="168" height="246"${top ? '' : ' loading="lazy"'} decoding="async">` : ''}</span><span class="sale-copy"><b>${esc(name)}</b>${print ? `<em>${esc(print)}</em>` : ''}<span>${esc(setName)}</span></span><span class="sale-price">${priceLabel('Avg. sale', saleMoney(price))}</span>`;
-        return `<li${top ? ' class="top"' : ''}>${id ? `<a class="sale" href="#card/${id}" data-card="${id}" data-img="${id}" data-sale-price="${Number.isFinite(price) ? price : ''}" data-sale-product="${esc(full)}" data-sale-set="${esc(setName)}" data-sale-period="${esc(m.period)}"${top ? art(id) : ''}>${body}</a>` : `<div class="sale">${body}</div>`}</li>`;
+        const { print, name, id } = marketProduct(full, byName), top = i < 3, quoted = marketRows(full, setName);
+        const identities = [...new Set(quoted.map(r => [r.number, r.rarity, r.edition].filter(Boolean).join(' · ')))];
+        const body = `<span class="sale-rank">${r}</span><span class="sale-pic">${id ? `<img src="${IMG}cards_small/${id}.jpg" alt="" width="168" height="246"${top ? '' : ' loading="lazy"'} decoding="async">` : ''}</span><span class="sale-copy"><b>${esc(name)}</b>${print ? `<em>${esc(print)}</em>` : ''}<span>${esc(setName)}</span>${identities.map(label => `<small>${esc(label)}</small>`).join('')}</span><span class="sale-price">${marketValues(quoted)}<small class="historical-price">Report avg. ${esc(saleMoney(price))}</small></span>`;
+        return `<li${top ? ' class="top"' : ''}>${id ? `<a class="sale" href="#card/${id}" data-card="${id}" data-img="${id}" data-sale-price="${Number.isFinite(price) ? price : ''}" data-sale-product="${esc(full)}" data-sale-set="${esc(setName)}" data-sale-period="${esc(m.period)}"${top ? art(id) : ''}>${body}</a>` : `<div class="sale">${body}</div>`}<div class="sale-market-links">${productLinks(quoted, full, setName)}</div></li>`;
       };
       const draw = () => {
         const b = m.bands[S.ui.band]; view.querySelectorAll('[data-band]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.band === S.ui.band));
-        $('#out').innerHTML = `<ol class="sales">${b.cards.map(sale).join('')}</ol><p class="caption">These TCGplayer averages cover the report period and listed product. Different sets or named printings may have different averages; conditions and other variants can be combined, and cards under $1 are excluded. Catalog estimates on card pages are a separate saved data source (YGOPRODeck's TCGplayer price), not the price of a particular printing. Pictures show the standard card, so special printings may look different.</p><div class="links">${m.report ? `<a class="btn" href="${esc(m.report)}" target="_blank" rel="noopener">View TCGplayer report ↗</a>` : ''}${b.csv ? `<a class="btn" href="${esc(b.csv)}">Download sales report</a>` : ''}</div>`;
+        $('#out').innerHTML = `<ol class="sales">${b.cards.map(sale).join('')}</ol><p class="caption">Market prices use the exact matched TCGplayer set, product and edition from a daily TCGCSV snapshot. Check TCGplayer for live prices when needed. Missing quotes are unavailable, not filled with old report averages. Historical rankings and report averages cover ${esc(m.period)}; different products may have different prices, even if their names match. Catalog estimates on card pages use YGOPRODeck separately. Pictures show the standard card, so special printings may look different.</p><div class="links">${m.report ? `<a class="btn" href="${esc(m.report)}" target="_blank" rel="noopener">View TCGplayer report ↗</a>` : ''}${b.csv ? `<a class="btn" href="${esc(b.csv)}">Download sales report</a>` : ''}</div>`;
       };
       view.querySelectorAll('[data-band]').forEach(x => x.onclick = () => { S.ui.band = +x.dataset.band; draw(); }); draw();
     } catch (_) { set('<p class="caption">Rankings could not be loaded. Reload the page to try again.</p>'); }
