@@ -34,6 +34,8 @@ The YDK format follows the [EDOPro deck writer](https://github.com/edo9300/edopr
 
 A deck type page shows a typical list and the share of recorded 40–60 card lists that play each card, once there are five. Test it with `node decklab/source/test_card_shares.cjs`.
 
+**Print list** on a deck prints names and counts on plain paper. Test it with `node decklab/source/test_paper_list.cjs`.
+
 The bar above each Main Deck counts its monsters, spells and traps. Test it with `node decklab/source/test_type_mix.cjs`.
 
 ## Refresh Market prices

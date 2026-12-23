@@ -333,3 +333,18 @@ button.ygo-item{padding:0;border:0;background:none;font:inherit;text-align:left;
 .deck-mix i{flex:0 1 0;min-width:4px;background:var(--kind)}.deck-mix p{display:flex;flex-wrap:wrap;gap:3px 16px;margin-top:8px;color:#c6d6e8;font-size:.82rem}
 .deck-mix span::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:2px;background:var(--kind)}
 .deck-mix .monster{--kind:#d9944a}.deck-mix .spell{--kind:#2fae96}.deck-mix .trap{--kind:#d0609c}
+/* Printed deck list */
+@page{margin:12mm}
+@media print{
+  body.has-paper{background:#fff}
+  body.has-paper>*{display:none!important}
+  body.has-paper>#paper{display:block!important;color:#000;font:9.5pt/1.35 Manrope,Arial,sans-serif}
+  #paper h1{margin:0;font-size:16pt;color:#000}
+  #paper p{margin:2pt 0 10pt}
+  #paper .blanks{display:flex;gap:14pt;margin-top:12pt}
+  #paper .blanks span{flex:1;border-bottom:.75pt solid #000}
+  #paper>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10pt 16pt;align-items:start}
+  #paper h2{display:flex;justify-content:space-between;margin:0 0 3pt;border-bottom:1.5pt solid #000;font-size:10.5pt;color:#000}
+  #paper ul{margin:0;padding:0;list-style:none}
+  #paper li{display:flex;gap:6pt;border-bottom:.5pt solid #ccc;break-inside:avoid}
+}

@@ -50,6 +50,15 @@
   const ev = d => S.events[d.event];
   const rank = p => /^(winner|champion|1st place)$/i.test(p) ? 1 : /^(runner-up|finalist)$/i.test(p) ? 2 : +(String(p).match(/\d+/)?.[0] ?? 9999);
 
+  /* ---- paper deck list: on a page with a deck, printing gives the list instead of the screen ---- */
+  let paper = null; // { deck, title, details, own } for the deck on this page
+  const sheet = document.getElementById('paper');
+  addEventListener('beforeprint', () => {
+    document.body.classList.toggle('has-paper', !!paper);
+    if (!paper) return;
+    sheet.innerHTML = `<h1>${esc(paper.title)}</h1>${paper.own ? '<p class="blanks"><span>Name</span><span>Event</span><span>Date</span></p>' : `<p>${esc(paper.details)}</p>`}<div>${L.paperList(paper.deck, S.byId).map(([label, total, rows]) => `<section><h2>${label}<b>${total}</b></h2><ul>${rows.map(([name, n]) => `<li><b>${n}</b>${esc(name)}</li>`).join('')}</ul></section>`).join('')}</div>`;
+  });
+
   /* ---- cards ---- */
   const forbiddenSymbol = '<svg class="ban-symbol" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M3.75 12.25 12.25 3.75" stroke-linecap="round"/></svg>';
   const statusBadge = (kind, label, value) => `<span class="ban-badge ${kind}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${value === '⊘' ? forbiddenSymbol : esc(value)}</span>`;
@@ -428,7 +437,9 @@
     const pill = (k, v) => v ? `<span><b>${k}:</b> ${esc(v)}</span>` : '', sec = (label, m) => m.size ? `<section class="deck-section"><h3 class="section-heading">${label} · ${L.size(m)} cards</h3>${m === d.main ? mixBar(m) : ''}${deckGrid(m, e.format, d.images)}</section>` : '';
     set(`<a class="btn back" href="#event/${d.event}">← Tournament</a><div class="deck-header"${art(d.headArt)}><h2>${esc(d.player || 'Unknown player')} — ${esc(d.archetype)} · ${e.format}</h2>
       <div class="deck-meta">${pill('Event', e.name)}${pill('Date', date(e.date))}${pill('Placement', d.placement)}${e.format === 'Genesys' ? pill('Genesys points', points + (partial ? ' (partial)' : '')) : ''}${pill('Catalog estimate (USD)', priced ? money(total) + (priced < copies ? ' (partial)' : '') : 'Unavailable')}</div>
-      <div class="links"><a class="btn" href="${typeHref(d.archetype, e.format)}">Similar decks</a>${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">View on YGOPRODeck ↗</a>` : ''}${ydk.text ? '<button class="btn" id="edit-copy">Edit a copy</button>' : ''}<button class="btn" id="copy">Copy decklist</button><button class="btn" id="ydk"${ydk.text ? '' : ' disabled aria-describedby="ydk-note"'}>Download .ydk</button></div>${ydk.text ? '' : '<p class="caption" id="ydk-note">Download unavailable: ' + esc(ydk.reason) + '.</p>'}</div>${sec('Main Deck', d.main)}${sec('Extra Deck', d.extra)}${sec('Side Deck', d.side)}`);
+      <div class="links"><a class="btn" href="${typeHref(d.archetype, e.format)}">Similar decks</a>${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">YGOPRODeck ↗</a>` : ''}${ydk.text ? '<button class="btn" id="edit-copy">Edit a copy</button>' : ''}<button class="btn" id="copy">Copy decklist</button><button class="btn" id="ydk"${ydk.text ? '' : ' disabled aria-describedby="ydk-note"'}>Download .ydk</button><button class="btn" id="print">Print list</button></div>${ydk.text ? '' : '<p class="caption" id="ydk-note">Download unavailable: ' + esc(ydk.reason) + '.</p>'}</div>${sec('Main Deck', d.main)}${sec('Extra Deck', d.extra)}${sec('Side Deck', d.side)}`);
+    paper = { deck: d, title: d.archetype === 'Unknown' ? d.player || 'Deck list' : d.archetype, details: [d.player, d.placement, e.name, date(e.date), e.format].filter(Boolean).join(' · ') };
+    $('#print').onclick = () => print();
     const compare = document.createElement('details');
     compare.className = 'data-details deck-compare';
     compare.innerHTML = '<summary>Compare similar decks</summary><div id="peer-compare"></div>';
@@ -517,11 +528,11 @@
     const st = shared || S.ui.check;
     set(`<a class="btn back" href="#types">← Decks</a><h1 class="sub check-title">${shared ? 'Shared deck' : 'Build or check a deck'}</h1>
       <textarea id="deck-text" rows="4" spellcheck="false" aria-label="Your deck" placeholder="Paste a .ydk file, ydke:// link or card list">${esc(st.q)}</textarea>
-      <div class="links check-links"><button class="btn" id="open">Open .ydk file</button><input type="file" id="file" accept=".ydk,.txt" hidden><button class="btn" id="example">Try an example</button><button class="btn" id="edit"></button><button class="btn" id="clear">Clear</button><button class="btn" id="undo" hidden>Undo</button><button class="btn" id="save" hidden></button><button class="btn" id="share" hidden>Copy link</button><button class="btn" id="own-ydk" hidden>Download .ydk</button></div><p class="caption" id="file-note" role="status" hidden></p>
+      <div class="links check-links"><button class="btn" id="open">Open .ydk file</button><input type="file" id="file" accept=".ydk,.txt" hidden><button class="btn" id="example">Try an example</button><button class="btn" id="edit"></button><button class="btn" id="clear">Clear</button><button class="btn" id="undo" hidden>Undo</button><button class="btn" id="save" hidden></button><button class="btn" id="share" hidden>Copy link</button><button class="btn" id="own-ydk" hidden>Download .ydk</button><button class="btn" id="own-print" hidden>Print list</button></div><p class="caption" id="file-note" role="status" hidden></p>
       <form id="save-form" hidden><label class="field">Deck name<input id="save-name" maxlength="40" required autocomplete="off"></label><button class="btn"></button></form>
       <details class="data-details" id="my-decks" hidden><summary></summary><div class="tiles"></div></details>
       <div id="add" hidden><div class="refine"><label class="field">Add a card<input type="search" id="add-name" placeholder="Card name" maxlength="128" autocomplete="off"></label><div class="field">To<div class="seg" role="group" aria-label="Add to"><button data-to="" aria-pressed="true">Main / Extra</button><button data-to="side" aria-pressed="false">Side</button></div></div></div><p class="caption" id="add-note" role="status"></p><h2 class="sub" id="add-title" hidden>Often in similar decks</h2><div class="ygo-grid" id="add-found"></div></div><div id="out"></div>`);
-    const box = $('#deck-text'), out = $('#out'), download = $('#own-ydk'), edit = $('#edit'), share = $('#share'), add = $('#add'), addName = $('#add-name');
+    const box = $('#deck-text'), out = $('#out'), download = $('#own-ydk'), printList = $('#own-print'), edit = $('#edit'), share = $('#share'), add = $('#add'), addName = $('#add-name');
     const undo = $('#undo'), fileNote = $('#file-note'), save = $('#save'), saveForm = $('#save-form'), saveName = $('#save-name'), mine = $('#my-decks');
     let deck, addTo = '', revision = 0;
     const copiesOf = id => copiesIn(deck, id);
@@ -592,14 +603,15 @@
       const canEdit = !st.inputError && !deck.unknown.length, editing = st.editing && canEdit;
       edit.hidden = !canEdit; edit.textContent = shared ? 'Edit a copy' : editing ? 'Done editing' : st.q.trim() ? 'Edit cards' : 'Build a deck';
       add.hidden = !editing; box.hidden = editing || !!shared; if (editing) drawFound();
-      share.hidden = download.hidden = true; download.onclick = null; undo.hidden = !!shared || !deckHistory.length; $('#open').hidden = !!shared;
+      share.hidden = download.hidden = printList.hidden = true; download.onclick = paper = null; undo.hidden = !!shared || !deckHistory.length; $('#open').hidden = !!shared;
       $('#clear').hidden = !!shared || !st.q && !st.inputError; $('#example').hidden = !!st.q.trim() || !!st.inputError || editing;
       if (st.inputError) { out.innerHTML = '<p class="check-unread" role="status">Deck text is too long.</p>'; return; }
       if (!st.q.trim()) { out.innerHTML = ''; return; }
       const parts = [['Main Deck', deck.main, 'main'], ['Extra Deck', deck.extra, 'extra'], ['Side Deck', deck.side, 'side']].filter(p => p[1].size);
       const ydk = L.formatParsedDeck(deck, S.byId, S.aliases);
       if (ydk.text) {
-        share.hidden = download.hidden = false;
+        share.hidden = download.hidden = printList.hidden = false;
+        paper = { deck, own: true, get title() { return !shared && st.name || 'Deck list'; } }; // the name can change on Save
         download.onclick = () => downloadYdk(ydk.text, !shared && st.name ? L.ydkFilename(st.name, '') : 'deck-my-list.ydk');
       }
       const unread = deck.unknown.length ? `<p class="check-unread" role="status"><b>Not recognized:</b> ${esc(deck.unknown.slice(0, 8).join(', '))}${deck.unknown.length > 8 ? ` and ${deck.unknown.length - 8} more` : ''}</p>` : '';
@@ -630,6 +642,7 @@
       if (text !== st.q) { rememberDeck(); myStarters.clear(); st.name = ''; }
       box.value = text; read(text);
     };
+    printList.onclick = () => print();
     undo.onclick = () => {
       const previous = deckHistory.pop(); if (!previous) return;
       revision++; fileNote.hidden = true;
@@ -809,7 +822,7 @@
     if (name === 'card' && clicked && current !== null && current !== location.hash) {
       history.replaceState({ ...history.state, decklabCardReturn: current || '#home' }, '');
     }
-    current = null; view.dataset.route = name; const rendered = routes[name](arg);
+    current = paper = null; view.dataset.route = name; const rendered = routes[name](arg);
     const heading = (name === 'check' && arg ? '' : titles[name]) || (name !== 'home' && $('h1,h2')?.textContent); document.title = (heading ? heading + ' · ' : '') + 'Yu-Gi-Oh! Deck Lab';
     const hash = location.hash, offset = clicked ? 0 : scrolls.get(hash) || 0;
     if (moved) {
