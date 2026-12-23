@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: Stride fits laptops
+
+- The Stride demo shows all four columns on a laptop, and its sidebar can hide. The project cards mention Signal's SSH key case and sharing a daily ECHO.EXE result.
+
 ## December 23, 2026: remember draft formats
 
 - Open Deck Lab in a new tab to find the same draft format and saved name. Switching back to a saved deck protects unsaved format changes and can be undone.
