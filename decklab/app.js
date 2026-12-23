@@ -611,7 +611,7 @@
       const ydk = L.formatParsedDeck(deck, S.byId, S.aliases);
       if (ydk.text) {
         share.hidden = download.hidden = printList.hidden = false;
-        paper = { deck, title: !shared && st.name || 'Deck list', own: true };
+        paper = { deck, own: true, get title() { return !shared && st.name || 'Deck list'; } }; // the name can change on Save
         download.onclick = () => downloadYdk(ydk.text, !shared && st.name ? L.ydkFilename(st.name, '') : 'deck-my-list.ydk');
       }
       const unread = deck.unknown.length ? `<p class="check-unread" role="status"><b>Not recognized:</b> ${esc(deck.unknown.slice(0, 8).join(', '))}${deck.unknown.length > 8 ? ` and ${deck.unknown.length - 8} more` : ''}</p>` : '';

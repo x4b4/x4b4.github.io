@@ -1433,6 +1433,12 @@ def check_paper_list(page, url, mobile=False):
     assert sum(totals) == sum(int(re.search(r"(\d+) card", h).group(1)) for h in page.locator(".deck-section h3").all_text_contents())
     assert paper.locator(".blanks span").all_inner_texts() == ["Name", "Event", "Date"]
     page.emulate_media(media="screen")
+    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_label("Deck name").fill("Paper test")
+    page.keyboard.press("Enter")
+    button.click()
+    assert paper.locator("h1").text_content() == "Paper test"
+    page.evaluate("localStorage.removeItem('decklab-decks')")
     # A tournament deck names its player and event. Other pages print as they look.
     deck = DECK_DATA["decks"][0]
     page.evaluate(f"location.hash = '#deck/{deck[0]}'")
