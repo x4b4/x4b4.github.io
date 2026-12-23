@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: compare similar tournament decks
+
+- Each individual deck can now compare its Main, Extra and Side sections with verified lists of the same archetype and format from the 90 days ending on its tournament date. Shows common absent cards and uncommon picks with exact counts and typical copies, in a collapsed panel. No legality or recommendation claims.
+
 ## December 23, 2026: keep the .ydk file extension on Safari
 
 - Downloads now use a generic binary MIME type rather than plain text, preventing Safari's unwanted `.txt` filename suffix while preserving identical YDK bytes. Browser regression checks the actual Blob type, filename and contents.
