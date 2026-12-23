@@ -46,6 +46,7 @@ async function run(){
  // Allow the app's Promise.all and init() to complete.
  await new Promise(r=>setImmediate(r));
  assert.equal(e.queueCount.textContent,'20');
+ assert.equal(e.removeTicket.hidden,true);
  assert.equal(e.urgentCount.textContent,'3');
  assert.equal(e.ticketId.textContent,'HD-2401');
  assert.equal(e.reviewPendingCount.textContent,'0');
@@ -199,6 +200,25 @@ async function run(){
  assert.equal(addQuestion.disabled,true);
  assert.equal(document.getElementById('analystNotes').value,'Fictional note');
  assert.equal(find(e.result,'button','Copy reply').disabled,true);
+ // Removing an imported ticket requires confirmation and only discards that case.
+ assert.equal(e.removeTicket.hidden,false);
+ await e.removeTicket.click();
+ assert.equal(e.removeDialog.open,true);
+ assert.equal(e.removeHeading.textContent,'Remove HD-C02?');
+ await e.cancelRemove.click();
+ assert.equal(e.removeDialog.open,false);
+ assert.equal(document.getElementById('analystNotes').value,'Fictional note');
+ assert.equal(e.queueCount.textContent,'22');
+ await e.removeTicket.click();await e.confirmRemove.click();
+ assert.equal(e.queueCount.textContent,'21');
+ assert.equal(e.ticketId.textContent,'HD-C01');
+ assert.ok(!e.tickets.textContent.includes('HD-C02'));
+ const saved=JSON.parse(vm.runInContext('WorkspaceCodec.encode(state.cases.values())',context));
+ assert.ok(saved.cases.some(c=>c.original_id==='HD-C01'));
+ assert.ok(!saved.cases.some(c=>c.original_id==='HD-C02'));
+ await e.tickets.children.find(n=>n.textContent.includes('HD-2401')).click();
+ assert.equal(e.removeTicket.hidden,true);
+ await e.removeTicket.click();assert.equal(e.removeDialog.open,false);
  // A guide chosen before analysis cannot override a security incident, and guides remain readable without a ticket.
  const safety=createHarness();await new Promise(r=>setImmediate(r));const ss=safety.elements;
  await ss.newTicket.click();await ss.kbButton.click();
@@ -241,6 +261,26 @@ async function run(){
  await resolveStop();await late;
  assert.equal(co.analysisStatus.textContent,'READY');
  assert.ok(co.error.textContent.includes('Stopped waiting'));
+ // Deleting an analyzing ticket ignores a late response and frees a queue slot.
+ const removed=createHarness();await new Promise(r=>setImmediate(r));
+ const rb=removed.context.fetch, ro=removed.elements;let resolveRemoved;
+ await ro.newTicket.click();
+ ro.description.value='Printer stuck';await ro.description.fire('input');
+ removed.context.fetch=(url,options)=>url==='/api/analyze'?new Promise(resolve=>{resolveRemoved=async()=>resolve(await rb(url,options));}):rb(url,options);
+ const outstanding=ro.analyze.click();
+ await ro.removeTicket.click();await ro.confirmRemove.click();
+ assert.equal(ro.queueCount.textContent,'20');assert.equal(ro.ticketId.textContent,'HD-2401');
+ await resolveRemoved();await outstanding;
+ assert.equal(ro.queueCount.textContent,'20');assert.equal(ro.analysisStatus.textContent,'READY');
+ assert.equal(ro.reviewPendingCount.textContent,'0');
+ await ro.newTicket.click();assert.equal(ro.ticketId.textContent,'HD-C02');
+ // At the 200-case limit a removal permits creation without reusing IDs.
+ for(let i=0;i<179;i++)await ro.newTicket.click();
+ assert.equal(ro.queueCount.textContent,'200');
+ await ro.newTicket.click();assert.equal(ro.queueCount.textContent,'200');
+ await ro.removeTicket.click();await ro.confirmRemove.click();
+ assert.equal(ro.queueCount.textContent,'199');
+ await ro.newTicket.click();assert.equal(ro.queueCount.textContent,'200');assert.equal(ro.ticketId.textContent,'HD-C182');
  console.log('PASS in-memory UI workflow: sample load, analysis, citations, review lock, copy/export, edit invalidation, incident routing, KB and evaluation lab.');
 }
 const deadline=setTimeout(()=>{console.error('UI harness timed out before completing assertions');process.exit(1);},10000);
