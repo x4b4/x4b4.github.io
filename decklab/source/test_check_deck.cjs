@@ -16,6 +16,18 @@ const b64 = ids => { const b = Buffer.alloc(ids.length * 4); ids.forEach((n, i) 
 assert.deepEqual(plain(parse('#created by x\r\n#main\r\n1000100\r\n1000100\r\n1000200\r\n#extra\r\n1000300\r\n!side\r\n1000200')), deck);
 assert.deepEqual(plain(parse(`ydke://${b64([1000100, 1000100, 1000200])}!${b64([1000300])}!${b64([1000200])}!`)), deck);
 assert.deepEqual(plain(parse('Main Deck (3)\n2 Alpha\nbeta x1\n\nExtra Deck (1)\n1x Gamma\n\nSide Deck (1)\nBeta')), deck);
+// Download a parsed list with original order, including mixed artwork copies.
+const download = text => L.formatParsedDeck(parse(text), cards, {55: 1000100});
+const mixed = '#created by Deck Lab\n#main\n55\n1000200\n1000100\n55\n#extra\n1000300\n!side\n1000100\n55\n';
+assert.equal(download(mixed).text, mixed);
+assert.equal(download(`ydke://${b64([55,1000200,1000100,55])}!${b64([1000300])}!${b64([1000100,55])}!`).text, mixed);
+const named = download('Main Deck (3)\n2 Alpha\nBeta\nExtra Deck (1)\nGamma\nSide Deck (1)\nAlpha');
+assert.equal(named.text, '#created by Deck Lab\n#main\n1000100\n1000100\n1000200\n#extra\n1000300\n!side\n1000100\n');
+for (const text of ['#main\n1000100\nunknown row', '#main\n1000100\n1000101', 'ydke://%%%!!!',
+  '0 Alpha', 'Alpha\n' + 'x'.repeat(20000), '#extra\n1000300', '',
+  Array(11).fill('99 Alpha').join('\n')]) {
+  assert.equal(download(text).text, null, text.slice(0,60));
+}
 // Card names that start or end with a number.
 assert.deepEqual(plain(parse('3 7 Completed\n7 Completed\nLevel 8\n2 Level 8')).main, [[1000400, 4], [1000600, 3]]);
 // Alternate artwork: only an exact known alias is accepted; nearby codes are not evidence.
@@ -60,6 +72,7 @@ for (const row of decks) {
   const parts = row.slice(8), { text } = L.formatYdk(parts, real, catalog.aliases); if (!text) continue;
   const got = L.parseDeck(text, real, catalog.aliases);
   assert.deepEqual(got.unknown, []);
+  assert.equal(L.formatParsedDeck(got, real, catalog.aliases).text, text, 'exact raw ID order for deck '+ row[0]);
   parts.forEach((raw, i) => {
     const original = new Map();
     for (let k = 0; k < raw.length; k += 2) {

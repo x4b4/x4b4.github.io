@@ -161,13 +161,18 @@
   /** Read a pasted deck: a .ydk file, a ydke:// link or a list of card names. cards: id -> {name, type}. */
   const EXTRA_TYPE = /Fusion|Synchro|XYZ|Link/i;
   function parseDeck(text, cards, aliases = {}, byName = new Map()) {
-    const deck = { main: new Map(), extra: new Map(), side: new Map(), images: new Map(), unknown: [] };
-    const add = (section, id, n = 1) => deck[section].set(id, (deck[section].get(id) || 0) + n);
+    const deck = { main: new Map(), extra: new Map(), side: new Map(), images: new Map(), unknown: [], rawParts: [[], [], []] };
+    const add = (section, id, n = 1, raw = id) => {
+      deck[section].set(id, (deck[section].get(id) || 0) + n);
+      // Keep each verified input code and its position; canonical maps combine
+      // aliases for analysis, not for downloads.
+      deck.rawParts[['main', 'extra', 'side'].indexOf(section)].push(raw, n);
+    };
     const code = (section, raw) => {
       const id = cards.has(raw) ? raw : Object.prototype.hasOwnProperty.call(aliases, raw) ? aliases[raw] : null;
       if (id == null || !cards.has(id)) return deck.unknown.push('Card #' + raw);
       if (id !== raw) deck.images.set(id, raw);
-      add(section, id);
+      add(section, id, 1, raw);
     };
     text = String(text ?? '').trim();
     if (text.length > 20000) { deck.unknown.push('Deck text is too long'); return deck; }
@@ -205,6 +210,11 @@
       else add(section === 'main' && EXTRA_TYPE.test(cards.get(id).type) ? 'extra' : section, id, n);
     }
     return deck;
+  }
+  function formatParsedDeck(deck, known, aliases = {}) {
+    if (!deck || !Array.isArray(deck.unknown) || deck.unknown.length)
+      return { text: null, reason: 'Incomplete deck data' };
+    return formatYdk(deck.rawParts, known, aliases);
   }
   /** Checks supported by the saved deck/card data. status(id): copies allowed, or Genesys points; null = unknown. */
   function deckProblems(deck, cards, status, format) {
@@ -277,5 +287,5 @@
       .slice(0, limit).sort((a, b) => b.share - a.share || b.extra - a.extra || a.id - b.id);
     return { using, cards };
   }
-  return { playedWith, openingChance, shuffled, parseDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
+  return { playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, normalize, size, sectionStats, sampleDeck, formatYdk, ydkFilename, compareDecks, deckTrends, listTypeRank };
 });

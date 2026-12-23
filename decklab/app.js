@@ -318,6 +318,14 @@
     set(`<a class="btn back" href="#types">← Decks</a>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><p class="caption" style="margin:-12px 0 20px">Common cards across ${count(s.lists, 'list')}</p>${sec('Main Deck', s.main)}${sec('Extra Deck', s.extra)}</section>` : `<h2 class="sub">${title}</h2>`}<h3 class="sub">Tournament decks</h3><div id="out"></div>`);
     const draw = () => { $('#out').innerHTML = `<div class="tiles">${ds.slice(state.page * 12, state.page * 12 + 12).map(d => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.player || 'Unknown player')}</b>${esc(d.placement || '')}${d.placement ? ' · ' : ''}${esc(ev(d).name)}<br>${date(ev(d).date)}</span></a>`).join('')}</div>` + pager(state, ds.length, 12); step($('#out'), state, draw); }; draw();
   }
+  function downloadYdk(text, filename) {
+    // Safari can append .txt to text/plain downloads despite the .ydk filename.
+    // Generic binary MIME preserves the requested extension; bytes remain YDK text.
+    const a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' }));
+    a.href = url; a.download = filename;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   function deck(id) {
     const d = S.decks.find(x => x.id === +id); if (!d) return missing('Deck not found', 'types', 'Deck Types');
     const e = ev(d), all = [d.main, d.extra, d.side].flatMap(m => [...m]); let total = 0, priced = 0, copies = 0, points = 0, partial = false;
@@ -347,12 +355,7 @@
     $('#copy').onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(list); b.textContent = 'Copied'; } catch (_) { b.textContent = 'Copy failed'; } setTimeout(() => { b.textContent = 'Copy decklist'; }, 2000); };
     $('#ydk').onclick = () => {
       if (!ydk.text) return;
-      // Safari can append .txt to text/plain downloads despite the .ydk filename.
-      // Generic binary MIME preserves the requested extension; bytes remain YDK text.
-      const a = document.createElement('a'), url = URL.createObjectURL(new Blob([ydk.text], { type: 'application/octet-stream' }));
-      a.href = url; a.download = L.ydkFilename(d.archetype, d.player, d.id);
-      document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadYdk(ydk.text, L.ydkFilename(d.archetype, d.player, d.id));
     };
   }
 
@@ -361,13 +364,19 @@
     const st = S.ui.check, byName = new Map(S.cards.filter(c => c.type !== 'Token').map(c => [c.norm, c.id]));
     set(`<a class="btn back" href="#types">← Decks</a><h1 class="sub check-title">Check your deck</h1>
       <textarea id="deck-text" rows="4" spellcheck="false" aria-label="Your deck" placeholder="Paste a .ydk file, ydke:// link or card list">${esc(st.q)}</textarea>
-      <div class="links check-links"><button class="btn" id="open">Open .ydk file</button><input type="file" id="file" accept=".ydk,.txt" hidden><button class="btn" id="example">Try an example</button><button class="btn" id="clear">Clear</button></div><div id="out"></div>`);
-    const box = $('#deck-text'), out = $('#out');
+      <div class="links check-links"><button class="btn" id="open">Open .ydk file</button><input type="file" id="file" accept=".ydk,.txt" hidden><button class="btn" id="example">Try an example</button><button class="btn" id="clear">Clear</button><button class="btn" id="own-ydk" hidden>Download .ydk</button></div><div id="out"></div>`);
+    const box = $('#deck-text'), out = $('#out'), download = $('#own-ydk');
     const draw = () => {
+      download.hidden = true; download.onclick = null;
       $('#clear').hidden = !st.q && !st.inputError; $('#example').hidden = !!st.q.trim() || !!st.inputError;
       if (st.inputError) { out.innerHTML = '<p class="check-unread" role="status">Deck text is too long.</p>'; return; }
       if (!st.q.trim()) { out.innerHTML = ''; return; }
       const deck = L.parseDeck(st.q, S.byId, S.aliases, byName), parts = [['Main Deck', deck.main], ['Extra Deck', deck.extra], ['Side Deck', deck.side]].filter(p => p[1].size);
+      const ydk = L.formatParsedDeck(deck, S.byId, S.aliases);
+      if (ydk.text) {
+        download.hidden = false;
+        download.onclick = () => downloadYdk(ydk.text, 'deck-my-list.ydk');
+      }
       const unread = deck.unknown.length ? `<p class="check-unread" role="status"><b>Not recognized:</b> ${esc(deck.unknown.slice(0, 8).join(', '))}${deck.unknown.length > 8 ? ` and ${deck.unknown.length - 8} more` : ''}</p>` : '';
       if (!parts.length) { out.innerHTML = unread; return; }
       const results = new Map(FORMATS.map(f => [f, L.deckProblems(deck, S.byId, id => statusValue(S.byId.get(id), f), f)]));
@@ -376,7 +385,7 @@
       const { problems, unsure } = results.get(st.fmt), effective = S.formatLists?.formats?.[st.fmt]?.effective;
       let total = 0, unpriced = 0; for (const [, m] of parts) for (const [id, n] of m) { const p = S.byId.get(id).price; if (p != null) total += p * n; else unpriced += n; }
       const near = deck.unknown.length ? [] : L.closestDecks(deck, S.decks.filter(d => ev(d).format === st.fmt));
-      out.innerHTML = unread + `<div class="verdicts" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}"><b>${f}</b><span class="${state(f)}">${verdict(f)}</span></button>`).join('')}</div>
+      out.innerHTML = unread + (!ydk.text && !deck.unknown.length ? '<p class="caption">Download unavailable: ' + esc(ydk.reason) + '.</p>' : '') + `<div class="verdicts" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}"><b>${f}</b><span class="${state(f)}">${verdict(f)}</span></button>`).join('')}</div>
         ${problems.length || unsure.length ? `<ul class="check-problems">${[...problems, ...unsure.map(id => ({ id, text: `no ${st.fmt} status in the saved card data` }))].map(p => `<li>${p.id ? `<a href="#card/${p.id}" data-card="${p.id}" data-img="${p.id}">${esc(nameOf(p.id))}</a>: ` : ''}${esc(p.text)}</li>`).join('')}</ul>` : ''}
         <p class="caption" id="check-facts">${effective ? `${st.fmt} list from ${date(effective)} · ` : ''}${total ? `About ${money(total)}${unpriced || deck.unknown.length ? ' (partial)' : ''}` : 'No price'}</p>
         ${near.length ? `<h2 class="sub">Closest tournament decks</h2><div class="tiles">${near.map(({ deck: d, share }) => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.archetype === 'Unknown' ? d.player || 'Unknown player' : d.archetype)}</b>${Math.round(share * 100)}% the same<br>${esc(ev(d).name)} · ${date(ev(d).date)}</span></a>`).join('')}</div>` : ''}

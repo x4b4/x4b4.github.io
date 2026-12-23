@@ -5,6 +5,8 @@ Real local JSON is used; external artwork and fonts are stubbed.
 """
 import functools
 from math import comb
+import base64
+import struct
 from datetime import datetime, timedelta
 import unicodedata
 import json
@@ -739,6 +741,54 @@ def check_own_deck(page, url, mobile=False):
     fits(page, "check deck example")
     check_hand_panel(page, mobile)
     example = box.input_value()
+    button = page.get_by_role("button", name="Download .ydk", exact=True)
+    page.evaluate("""() => {
+        const create = URL.createObjectURL.bind(URL);
+        window.__ownDownload = null;
+        URL.createObjectURL = blob => {
+            window.__ownDownload = {type: blob.type, size: blob.size};
+            return create(blob);
+        };
+    }""")
+    def download(expected):
+        assert button.is_visible() and button.is_enabled()
+        with page.expect_download() as received:
+            if mobile:
+                button.tap()
+            else:
+                button.focus()
+                page.keyboard.press("Enter")
+        file = received.value
+        assert file.suggested_filename == "deck-my-list.ydk"
+        expected_bytes = expected.encode("utf-8")
+        assert file.path().read_bytes() == expected_bytes
+        assert page.evaluate("window.__ownDownload") == {
+            "type": "application/octet-stream", "size": len(expected_bytes)
+        }
+        return expected_bytes
+    download(example)
+    # A complete, numeric import keeps artwork aliases in exact original order.
+    alias, canonical = next((int(a), c) for a,c in CARD_DATA["aliases"].items()
+                            if c in CARD_BY_ID and a.isdigit() and int(a) not in CARD_BY_ID)
+    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
+    fusion = next(c for c in CATALOG if c[2] == "Fusion Monster")
+    def encoded(ids):
+        return base64.b64encode(struct.pack("<" + "I"*len(ids), *ids)).decode("ascii")
+    mixed = ("#created by Deck Lab\n#main\n" + f"{alias}\n{ash[0]}\n{canonical}\n{alias}\n"
+             + "#extra\n" + f"{fusion[0]}\n!side\n{canonical}\n{alias}\n")
+    box.fill("ydke://" + encoded([alias, ash[0], canonical, alias]) + "!" + encoded([fusion[0]])
+             + "!" + encoded([canonical, alias]) + "!")
+    raw = download(mixed)
+    page.locator("#file").set_input_files({"name": "deck-my-list.ydk", "mimeType": "application/octet-stream", "buffer": raw})
+    page.wait_for_function("(text) => document.getElementById('deck-text').value === text", arg=mixed)
+    download(mixed)
+    box.fill(f"2 {ash[1]}\nExtra Deck (1)\n{fusion[1]}\nSide Deck (1)\n{ash[1]}")
+    download(f"#created by Deck Lab\n#main\n{ash[0]}\n{ash[0]}\n#extra\n{fusion[0]}\n!side\n{ash[0]}\n")
+    box.fill("#extra\n" + str(fusion[0]))
+    assert button.count() == 0
+    box.fill("\n".join([f"99 {ash[1]}"] * 11))
+    assert button.count() == 0
+    assert "Invalid card quantity" in page.locator("#out").inner_text()
     # A malformed line cannot silently turn a partial deck into a complete match.
     box.fill(example + "\nnot a card")
     page.locator(".check-unread").wait_for()
@@ -746,17 +796,20 @@ def check_own_deck(page, url, mobile=False):
     assert all("Not sure" in b for b in verdicts.all_inner_texts())
     assert page.locator(".tile").count() == 0
     assert page.locator(".test-hand").count() == 0
+    assert button.count() == 0
     box.fill(example)
     assert "100% the same" in page.locator(".tile").first.inner_text()
     # A malformed link with one incomplete passcode cannot be parsed as a card.
     box.fill("ydke://AAAAAAE=!!!")
     assert "Part of the link" in page.locator(".check-unread").inner_text()
     assert page.locator(".deck-section").count() == 0
+    assert button.count() == 0
 
     # Large input is not silently trimmed into a valid deck.
     box.fill(example + "\n" + "x" * 20000)
     assert "Deck text is too long" in page.locator(".check-unread").inner_text()
     assert verdicts.count() == 0
+    assert button.count() == 0
     page.get_by_role("button", name="Clear").click()
     assert box.input_value() == ""
     # A file, with a card over its limit, one unknown line and text that must stay text.

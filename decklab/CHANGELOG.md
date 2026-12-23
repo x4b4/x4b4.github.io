@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: download your own deck
+
+- Check your deck can save a complete recognized list as a .ydk. Numeric imports retain original artwork IDs and copy order, while named imports use canonical IDs. Invalid or incomplete lists cannot be downloaded.
+
 ## December 23, 2026: cards often played together
 
 - Card pages show up to eight cards that decks with this card play more often than the rest of the format does. Cards in fewer than five decks, and staples with no clear partners, show nothing.
