@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: remove closed overlay from Safari edge sampling
+
+- Closed project sheets and image dialogs no longer create a fixed renderer, which reduces the chance of Safari retaining the dark toolbar tint after tapping a bubble. Open/close animation and touch safeguards stay intact.
+
 ## December 23, 2026: reliable phone bubble taps
 
 - Project bubbles stay visible while opening a card; rapid taps and interrupted closing animations no longer leave them missing. Dragging, keyboard activation and decorative bubbles still work.

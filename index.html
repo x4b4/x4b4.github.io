@@ -250,8 +250,9 @@
 
   /* Bubble → sheet */
   .sheet { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; pointer-events: none; }
-  /* An invisible fixed overlay should not be sampled for browser-chrome tint. */
-  .sheet[aria-hidden="true"] { visibility: hidden; }
+  /* Remove the closed full-viewport renderer from Safari's edge sampling.
+     Visibility alone can retain a previously sampled native toolbar tint. */
+  .sheet[aria-hidden="true"] { display: none; visibility: hidden; }
   .sheet.open, .sheet.closing { pointer-events: auto; }
   .sheet.closing .box { pointer-events: none; }
   .scrim { position: absolute; inset: 0; background: rgba(8,4,30,.55); opacity: 0; transition: opacity .35s; }
@@ -271,6 +272,7 @@
   .close svg { width: 15px; height: 15px; stroke: #fff; stroke-width: 2.4; }
 
   dialog.lb { border: 0; background: transparent; max-width: min(1200px, 94vw); margin: auto; padding: 0; }
+  dialog.lb:not([open]) { display: none; }
   dialog.lb::backdrop { background: rgba(4,2,16,.9); }
   dialog.lb img { width: 100%; border-radius: 14px; image-rendering: pixelated; }
 
@@ -1043,7 +1045,10 @@
     const session = active = { b, stop: initWidgets(inner), animation: null, closing: false };
     // Project bubbles remain in the scene, unlike the intentionally popped
     // decorations. A canceled morph can never strand a project offscreen.
-    sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); box.scrollTop = 0;
+    // Lay out the newly rendered but still transparent sheet first, so the
+    // scrim/inner fades remain when opening from display:none.
+    sheet.setAttribute('aria-hidden', 'false'); box.getBoundingClientRect();
+    sheet.classList.add('open'); box.scrollTop = 0;
     const an = session.animation = morph(rect(b), true);
     an.onfinish = () => { if (active === session && !session.closing) { session.animation = null; an.cancel(); } };
     sheet.querySelector('.close').focus({ preventScroll: true });
