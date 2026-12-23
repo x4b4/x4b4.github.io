@@ -60,9 +60,13 @@ def check_market(page, url, mobile=False):
     page.goto(url + "#market")
     page.locator(".sales .sale").first.wait_for()
     assert REPORT["period"] in page.locator("#view").inner_text()
-    assert "TCGplayer via TCGCSV" in page.locator(".market-snapshot").inner_text()
-    assert "daily snapshot, not live" in page.locator(".market-snapshot").inner_text()
-    assert "Price bands use the report's average sale" in page.locator(".historical-caption").inner_text()
+    assert "Daily snapshot (not live)" in page.locator(".market-snapshot").inner_text()
+    assert "Ranked by copies sold" in page.locator(".historical-caption").inner_text()
+    assert page.locator(".band-label").inner_text() == "Report avg."
+    about = page.locator(".data-details")
+    assert about.get_attribute("open") is None
+    assert "TCGplayer via TCGCSV" in about.text_content()
+    assert not about.locator("p").is_visible()
     bands = page.locator("[data-band]")
     candidates = []
     for i, band in enumerate(REPORT["bands"]):
@@ -120,12 +124,19 @@ def check_market(page, url, mobile=False):
     generic = CARD_BY_ID[cid][8]
     detail = page.locator(".detail-price").inner_text()
     assert "Catalog estimate (USD)" in detail and usd(generic) in detail
-    assert REPORT["period"] in page.locator("#market-card-sales").inner_text()
+    history = page.locator("#market-card-sales details")
+    assert history.get_attribute("open") is None
+    assert not history.locator("p").is_visible()
+    history.locator("summary").focus()
+    page.keyboard.press("Enter")
+    assert history.get_attribute("open") is not None
+    assert REPORT["period"] in history.inner_text()
     for _, _, _, amount, set_name, _ in same_card:
         assert page.locator("#market-card-sales li").filter(has_text=set_name).filter(has_text=usd(amount)).count() > 0
     page.locator("#market-card-current").wait_for(state="visible")
     for quote in [r for r in SNAPSHOT["rows"] if r["card_id"] == cid]:
-        product = page.locator("#market-card-current li").filter(has_text=quote["product_name"]).filter(has_text=quote["number"])
+        product = page.locator(f'#market-card-current li[data-product-id="{quote["product_id"]}"]')
+        assert quote["set_name"] in product.inner_text() and quote["rarity"] in product.inner_text()
         assert product.filter(has_text=maybe_usd(quote["market_price"])).count() > 0
         assert product.locator(f'a[href="{quote["url"]}"]').count() > 0
     # Verify a concrete user-reported card has independent rarities; amounts may update daily.
@@ -140,6 +151,26 @@ def check_market(page, url, mobile=False):
                 assert r["rarity"] in row.inner_text()
                 assert maybe_usd(r["market_price"]) in row.inner_text()
                 assert row.locator("a").get_attribute("href") == r["url"]
+    ash = next((c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring"), None)
+    if ash:
+        page.goto(url + f"#card/{ash[0]}")
+        page.locator("#market-card-current").wait_for(state="visible")
+        current = page.locator("#market-card-current")
+        assert current.locator("h2").inner_text() == "Market prices"
+        assert len(current.locator(".market-snapshot").inner_text()) <= 90
+        assert not current.locator(".data-details p").is_visible()
+        for quote in [r for r in SNAPSHOT["rows"] if r["card_id"] == ash[0]]:
+            row = current.locator(f'li[data-product-id="{quote["product_id"]}"]')
+            assert row.locator("b").inner_text() == quote["set_name"]
+            assert quote["product_name"] not in row.inner_text()
+            assert maybe_usd(quote["market_price"]) in row.inner_text()
+        current.locator("summary").click()
+        assert "ranked sets only" in current.locator(".data-details p").inner_text()
+        current.locator("summary").click()
+        assert not current.locator(".data-details p").is_visible()
+        exact_text = json.loads((ROOT / "decklab/data/text.json").read_text())[str(ash[0])]
+        page.wait_for_function("text => document.querySelector('#t').textContent === text", arg=exact_text)
+        fits(page, "Ash Blossom card")
     print(f"Verified {len(same_card)} separate market values versus catalog for card {cid} ({'phone' if mobile else 'desktop'})")
 
 
@@ -203,7 +234,7 @@ def main():
             page.clock.set_fixed_time(datetime.fromisoformat(SNAPSHOT["updated_at"]) + timedelta(hours=72))
             page.goto(url + "#market")
             page.locator(".sales .sale").first.wait_for()
-            assert "stale, check TCGplayer" in page.locator(".market-snapshot").inner_text()
+            assert "Stale snapshot" in page.locator(".market-snapshot").inner_text()
             assert "Cached price (stale)" in page.locator(".sale-price").first.inner_text()
             assert "Report avg." in page.locator(".historical-price").first.inner_text()
             stale.close()

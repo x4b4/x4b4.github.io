@@ -1,5 +1,10 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: easier-to-scan Deck Lab
+
+- Shortened card market rows and grouped price information; dates, stale and missing values stay visible, while sources and historical sales open on demand.
+- Reduced repetitive labels and excess spacing across Home, Cards, Decks, Events and Market; official card text, printing identities, controls and sources remain intact.
+
 ## December 23, 2026: Signal's replay on its card
 
 - The Signal card shows the new replay, which plays an attack back one step at a time next to its log lines. The picture spans the card, above the two smaller ones.
