@@ -106,6 +106,36 @@ def closed_overlays(page):
     })""")
 
 
+def project_collision_at_walls(browser, base):
+    """A neighboring project cannot push a circle through a wall."""
+    for width, height in ((820, 1180), (390, 844), (1440, 900)):
+        page = browser.new_page(viewport={"width": width, "height": height})
+        page.goto(base + "/?debug", wait_until="domcontentloaded")
+        page.wait_for_function("window.__bubbles")
+        bounds = page.evaluate("""() => {
+          const {B, step} = window.__bubbles, play = document.getElementById('top');
+          const W = play.clientWidth, H = play.clientHeight;
+          const [a, c] = B.filter(b => b.el.dataset.open && b.labelSpace);
+          const saved = B.map(b => ({...b})), result = {};
+          B.forEach(b => b.gone = b !== a && b !== c);
+          for (const dir of ['left', 'right', 'bottom']) {
+            const x = dir === 'left' ? a.r : dir === 'right' ? W - a.r : W / 2;
+            const y = H - a.r - a.labelSpace;
+            Object.assign(a, {x, y, vx: 0, vy: 0, st: 9, hov: false, drag: null});
+            Object.assign(c, {x: dir === 'left' ? x + a.r + c.r - 24 :
+              dir === 'right' ? x - a.r - c.r + 24 : x,
+              y: dir === 'bottom' ? y - a.r - c.r + 24 : y,
+              vx: 0, vy: 0, st: 9, hov: false, drag: null});
+            step(1 / 120, 0);
+            result[dir] = Math.min(a.x - a.r, W - a.x - a.r, H - a.y - a.r - a.labelSpace);
+          }
+          B.forEach((b, i) => Object.assign(b, saved[i]));
+          return result;
+        }""")
+        assert min(bounds.values()) >= -0.1, (width, height, bounds)
+        page.close()
+
+
 def clear_introduction(browser, base):
     """Project bubbles never settle over the name or its buttons, or leave the screen."""
     for width, height in ((1440, 900), (1366, 768), (1280, 720), (1024, 768), (900, 700), (820, 1180), (390, 844)):
@@ -444,6 +474,7 @@ def main(engine):
             # non-touch interaction and reduced-motion legacy state.
             exercise(browser, p.devices["iPhone 13"], base)
             clear_introduction(browser, base)
+            project_collision_at_walls(browser, base)
             exercise_iphone_sizes(browser, p.devices["iPhone 13"], base)
             exercise_mobile_taps(browser, p.devices["iPhone 13"], base)
             exercise(browser, {"viewport": {"width": 1440, "height": 900}, "reduced_motion": "reduce"}, base)

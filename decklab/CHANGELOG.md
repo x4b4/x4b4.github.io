@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: project bubbles stay inside the edges
+
+- Project bubbles can no longer be pushed past a wall by another bubble. Their motion and bottom labels stay intact.
+
 ## December 23, 2026: share a deck
 
 - **Copy link** puts your whole deck in a link. Opening it shows the deck, its format checks and an opening hand. Your own deck stays as it was unless you choose **Edit a copy**.

@@ -962,6 +962,15 @@
       if (!b.drag && b.vy > 0) b.vy = -b.vy * .85;
     }
     for (const b of B) if (!b.gone && !b.drag) avoidIntro(b);
+    // The last pair or introduction correction can shove a project circle
+    // past the edge after the first wall check. The wall still wins.
+    for (const b of B) {
+      if (b.gone || loose(b)) continue;
+      if (b.x < b.r) { b.x = b.r; if (!b.drag && b.vx < 0) b.vx = -b.vx * .85; }
+      else if (b.x > W - b.r) { b.x = W - b.r; if (!b.drag && b.vx > 0) b.vx = -b.vx * .85; }
+      if (b.y < TOP + b.r) { b.y = TOP + b.r; if (!b.drag && b.vy < 0) b.vy = -b.vy * .85; }
+      else if (b.y > bottomFor(b)) { b.y = bottomFor(b); if (!b.drag && b.vy > 0) b.vy = -b.vy * .85; }
+    }
   };
 
   // Use bounded adaptive substeps instead of 240 physics ticks per second.
