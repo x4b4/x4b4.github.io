@@ -93,13 +93,14 @@
     if (total < 6) { panel.hidden = true; return panel; }
     panel.className = 'data-details test-hand';
     panel.innerHTML = '<summary>Test an opening hand</summary><div class="hand-bar"><button class="btn" data-new>New hand</button><button class="btn" data-draw disabled>Draw a card</button><span class="caption" data-hand-status role="status"></span></div><div class="ygo-grid"></div>' +
-      '<div class="hand-odds" role="group" aria-label="Opening odds"><p data-odds role="status"></p><div class="starters">' +
+      '<div class="hand-odds" role="group" aria-label="Opening odds"><div class="odds-heading"><p data-odds role="status"></p><button class="btn" data-clear-starters hidden>Clear picks</button></div><div class="starters">' +
       [...main].map(([id, n]) => `<button data-starter="${id}" data-card="${id}" data-img="${images?.get(id) ?? id}" aria-label="${esc(nameOf(id))}, ${n} in deck" aria-pressed="${starters.has(id)}"><small>${esc(nameOf(id))}</small><img src="${IMG}cards_small/${images?.get(id) ?? id}.jpg" alt="" width="168" height="246" loading="lazy" decoding="async"><span class="ygo-qty">${n}x</span></button>`).join('') + '</div></div>';
-    const odds = panel.querySelector('[data-odds]');
+    const odds = panel.querySelector('[data-odds]'), clear = panel.querySelector('[data-clear-starters]');
     const showOdds = () => {
       const picked = [...main].filter(([id]) => starters.has(id)), copies = L.size(new Map(picked));
       const chance = draws => `<b>${(100 * L.openingChance(total, copies, draws)).toFixed(1)}%</b> in ${draws} cards`;
       odds.innerHTML = picked.length ? `Chance to open ${picked.length === 1 ? esc(nameOf(picked[0][0])) : `any of these ${picked.length} cards`}: ${chance(5)} · ${chance(6)}` : 'Tap the cards you want to open with.';
+      clear.hidden = !starters.size;
       panel.querySelectorAll('.ygo-grid [data-card]').forEach(a => a.classList.toggle('starter', starters.has(+a.dataset.card)));
     };
     panel.querySelector('.starters').onclick = e => {
@@ -107,6 +108,10 @@
       const id = +button.dataset.starter, on = !starters.has(id);
       if (on) starters.add(id); else starters.delete(id);
       button.setAttribute('aria-pressed', on); showOdds();
+    };
+    clear.onclick = () => {
+      starters.clear(); panel.querySelectorAll('[data-starter]').forEach(b => b.setAttribute('aria-pressed', false));
+      showOdds(); panel.querySelector('[data-starter]')?.focus({ preventScroll: true });
     };
     let pile = [], held = 0; const more = panel.querySelector('[data-draw]'), grid = panel.querySelector('.ygo-grid');
     const show = () => {
@@ -449,7 +454,7 @@
   function rememberDeck() {
     const { q, fmt, editing, inputError, name } = S.ui.check;
     if (inputError) return;
-    deckHistory.push({ q, fmt, editing, name, inputError: false });
+    deckHistory.push({ q, fmt, editing, name, inputError: false, starters: [...myStarters] });
     if (deckHistory.length > 20) deckHistory.shift();
   }
   const keepDeck = () => {
@@ -472,7 +477,7 @@
     if (typeof text !== 'string' || !text.trim()) return;
     const st = S.ui.check;
     if (!mayReplace(text, fmt)) return;
-    rememberDeck(); Object.assign(st, { q: text, fmt, name: '', editing: true, inputError: false }); keepDeck(); scrolls.delete('#check'); location.hash = '#check';
+    rememberDeck(); myStarters.clear(); Object.assign(st, { q: text, fmt, name: '', editing: true, inputError: false }); keepDeck(); scrolls.delete('#check'); location.hash = '#check';
   }
   const copiesIn = (deck, id) => ['main', 'extra', 'side'].reduce((n, k) => n + (deck[k].get(id) || 0), 0);
   function bindCardDeck(c) {
@@ -574,7 +579,7 @@
         return (mine.querySelector('[data-drop]') || (box.hidden ? edit : box)).focus({ preventScroll: true });
       }
       if (!mayReplace(d.q, d.fmt)) return;
-      if (d.q !== st.q || d.fmt !== st.fmt || d.name !== st.name) rememberDeck();
+      if (d.q !== st.q || d.fmt !== st.fmt || d.name !== st.name) { rememberDeck(); myStarters.clear(); }
       Object.assign(st, { fmt: d.fmt, name: d.name }); box.value = d.q; mine.open = false; read(d.q); scrollTo(0, 0); edit.focus({ preventScroll: true });
     };
     const draw = () => {
@@ -617,13 +622,14 @@
     };
     const load = text => {
       if (text.length > 20000) { read(text); return; }
-      if (text !== st.q) { rememberDeck(); st.name = ''; }
+      if (text !== st.q) { rememberDeck(); myStarters.clear(); st.name = ''; }
       box.value = text; read(text);
     };
     undo.onclick = () => {
       const previous = deckHistory.pop(); if (!previous) return;
       revision++; fileNote.hidden = true;
-      Object.assign(st, previous); box.value = st.q; keepDeck(); hidePeek(); draw();
+      const { starters, ...draft } = previous; myStarters.clear(); starters.forEach(id => myStarters.add(id));
+      Object.assign(st, draft); box.value = st.q; keepDeck(); hidePeek(); draw();
       (undo.hidden ? (box.hidden ? addName : box) : undo).focus({ preventScroll: true });
     };
     share.onclick = async () => {
@@ -655,7 +661,7 @@
       next.focus({ preventScroll: true }); if (now) scrollBy(0, next.getBoundingClientRect().top - top);
     });
     // Textarea typing uses the browser's native undo; never restore an older deck over it.
-    box.oninput = () => { if (box.value.length <= 20000) deckHistory.length = 0; read(box.value); };
+    box.oninput = () => { if (box.value.length <= 20000) { deckHistory.length = 0; if (!box.value.trim()) myStarters.clear(); } read(box.value); };
     $('#open').onclick = () => $('#file').click();
     $('#file').onchange = async e => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;

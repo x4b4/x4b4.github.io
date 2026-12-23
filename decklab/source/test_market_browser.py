@@ -792,7 +792,9 @@ def check_hand_panel(page, mobile=False):
               for item in main.locator(".ygo-item").all()}
     total = sum(counts.values())
     assert panel.locator("[data-hand-status]").inner_text() == f"5 in hand · {total - 5} left"
-    starters = panel.get_by_role("group", name="Opening odds").get_by_role("button")
+    starters = panel.locator("[data-starter]")
+    clear = panel.get_by_role("button", name="Clear picks")
+    assert not clear.is_visible()
     options = starters.evaluate_all("els => els.map(e => +e.dataset.starter)")
     assert set(options) == set(counts) and len(options) == len(counts)
     box = starters.first.bounding_box()
@@ -828,9 +830,24 @@ def check_hand_panel(page, mobile=False):
     assert marked_right()
     assert all(int(id) in counts for id in hand.evaluate_all("els => els.map(e => e.dataset.card)"))
     fits(page, "Opening hand and odds")
-    starters.last.click()
+    if mobile:
+        starters.last.tap()
+    else:
+        starters.last.focus()
+        page.keyboard.press("Space")
     assert starters.last.get_attribute("aria-pressed") == "false"
     assert "any of these" not in panel.locator("[data-odds]").inner_text()
+    assert clear.is_visible()
+    if mobile:
+        clear.tap()
+    else:
+        clear.focus()
+        page.keyboard.press("Enter")
+    assert not clear.is_visible()
+    assert panel.locator('[data-starter][aria-pressed="true"]').count() == 0
+    assert hand.locator(".starter").count() == 0
+    assert "Tap the cards" in panel.locator("[data-odds]").inner_text()
+    assert starters.first.evaluate("(el) => el === document.activeElement")
 
 
 def check_ydk(page, url, mobile=False):
@@ -1470,6 +1487,53 @@ def check_card_chain_back(page, url, mobile=False):
     print(f"Verified related-card Back trail ({'phone' if mobile else 'desktop'})")
 
 
+def check_starter_reset(page, url, mobile=False):
+    page.goto(url + "#check")
+    box = page.get_by_label("Your deck")
+    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
+    droll = next(c for c in CATALOG if c[1] == "Droll & Lock Bird")
+    first = "3 Ash Blossom & Joyous Spring\n3 Droll & Lock Bird"
+    second = "2 Ash Blossom & Joyous Spring\n4 Droll & Lock Bird"
+    # Load both directly into the test browser's local storage, then use the actual saved-deck UI.
+    page.evaluate("(decks) => localStorage.setItem('decklab-decks', JSON.stringify(decks))",
+                  [{"name": "First", "q": first, "fmt": "TCG"}, {"name": "Second", "q": second, "fmt": "TCG"}])
+    box.fill(first)
+    mine = page.locator("#my-decks")
+    if not mine.evaluate("(d) => d.open"):
+        mine.locator("summary").click()
+    mine.get_by_role("button", name=re.compile("^First")).click()
+    def panel():
+        p = page.locator(".test-hand")
+        if not p.evaluate("(d) => d.open"):
+            p.locator("summary").click()
+        return p
+    p = panel()
+    pick = p.locator(f"[data-starter='{ash[0]}']")
+    pick.click()
+    assert pick.get_attribute("aria-pressed") == "true"
+    page.locator(".verdicts [data-fmt='OCG']").click()
+    assert panel().locator(f"[data-starter='{ash[0]}']").get_attribute("aria-pressed") == "true"
+    page.locator(".verdicts [data-fmt='TCG']").click()
+    if not mine.evaluate("(d) => d.open"):
+        mine.locator("summary").click()
+    mine.get_by_role("button", name=re.compile("^Second")).click()
+    assert box.input_value() == second
+    assert panel().locator(f"[data-starter='{ash[0]}']").get_attribute("aria-pressed") == "false"
+    page.get_by_role("button", name="Undo", exact=True).click()
+    assert box.input_value() == first
+    assert panel().locator(f"[data-starter='{ash[0]}']").get_attribute("aria-pressed") == "true"
+    page.get_by_role("button", name="Clear", exact=True).click()
+    assert not page.locator(".test-hand").count()
+    page.get_by_role("button", name="Undo", exact=True).click()
+    assert panel().locator(f"[data-starter='{ash[0]}']").get_attribute("aria-pressed") == "true"
+    page.evaluate("localStorage.removeItem('decklab-decks')")
+    page.get_by_role("button", name="Clear", exact=True).click()
+    assert not mine.is_visible()
+    page.evaluate("location.hash = 'home'")
+    page.get_by_role("link", name="Build or check a deck").wait_for()
+    print(f"Verified independent starter picks and undo ({'phone' if mobile else 'desktop'})")
+
+
 def check_draft_format(page, url, mobile=False):
     # A draft's chosen format and its saved name must survive a fresh tab.
     page.goto(url + "#check")
@@ -1582,6 +1646,7 @@ def main():
                 check_card_to_deck(page, url, mobile)
                 check_share(page, url, mobile)
                 check_my_decks(page, url, mobile)
+                check_starter_reset(page, url, mobile)
                 check_draft_format(page, url, mobile)
                 check_card_chain_back(page, url, mobile)
                 context.close()

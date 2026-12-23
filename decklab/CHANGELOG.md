@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 23, 2026: reset opening-hand picks
+
+- Clear starter picks in one tap. Opening a different deck starts fresh; undo restores your previous choices.
+
 ## December 23, 2026: monsters, spells and traps at a glance
 
 - A bar above every Main Deck shows how it splits, on tournament decks, deck types, shared decks and your own.
