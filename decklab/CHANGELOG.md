@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: decks you can build
+
+- **Decks I can build** takes the cards you own and lists the tournament decks closest to complete. Each deck then shows what you still need.
+
 ## December 23, 2026: redo deck edits
 
 - Redo an undone deck edit, import or clear. A different edit clears the old redo history; original card IDs and starter picks stay intact.

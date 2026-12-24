@@ -209,7 +209,7 @@
   }
   /** Read a pasted deck: a .ydk file, a ydke:// link or a list of card names. cards: id -> {name, type}. */
   const EXTRA_TYPE = /Fusion|Synchro|XYZ|Link/i;
-  function parseDeck(text, cards, aliases = {}, byName = new Map()) {
+  function parseDeck(text, cards, aliases = {}, byName = new Map(), limit = 20000) {
     const deck = { main: new Map(), extra: new Map(), side: new Map(), images: new Map(), unknown: [], rawParts: [[], [], []] };
     const add = (section, id, n = 1, raw = id) => {
       deck[section].set(id, (deck[section].get(id) || 0) + n);
@@ -224,7 +224,7 @@
       add(section, id, 1, raw);
     };
     text = String(text ?? '').trim();
-    if (text.length > 20000) { deck.unknown.push('Deck text is too long'); return deck; }
+    if (text.length > limit) { deck.unknown.push('Deck text is too long'); return deck; }
     if (/^ydke:\/\//i.test(text)) {
       const parts = text.slice(7).split('!');
       if (parts.length !== 4 || parts[3] !== '') { deck.unknown.push('Malformed deck link'); return deck; }
@@ -362,6 +362,35 @@
     };
     return { mine: only(a, b), theirs: only(b, a) };
   }
+  /** Every copy in a parsed list, whatever section it was in. */
+  function copiesOwned(list) {
+    const out = new Map();
+    for (const key of deckSections) for (const [id, n] of list[key]) out.set(id, (out.get(id) || 0) + n);
+    return out;
+  }
+  /** Two lists of cards may be the same cards twice, so keep the larger count of each instead of adding them up. */
+  function mergeOwned(a, b) {
+    const out = new Map(a);
+    for (const [id, n] of b) out.set(id, Math.max(n, out.get(id) || 0));
+    return out;
+  }
+  /** Main and Extra Deck copies still needed to build a deck. */
+  function neededCards(owned, deck) {
+    const need = new Map();
+    for (const key of ['main', 'extra']) for (const [id, n] of deck[key]) if (n > (owned.get(id) || 0)) need.set(id, n - (owned.get(id) || 0));
+    return need;
+  }
+  /** The recorded list of each deck type that needs the fewest new cards, closest first. Skips decks you own little of. */
+  function buildableDecks(owned, decks, least = .25) {
+    const best = new Map();
+    for (const d of decks) {
+      const total = size(d.main) + size(d.extra); if (size(d.main) < 40) continue;
+      const need = neededCards(owned, d), left = size(need); if (1 - left / total < least) continue;
+      const key = d.archetype === 'Unknown' ? d.id : d.archetype, old = best.get(key);
+      if (!old || left < old.left || left === old.left && d.id > old.deck.id) best.set(key, { deck: d, need, left });
+    }
+    return [...best.values()].sort((a, b) => a.left - b.left || b.deck.id - a.deck.id);
+  }
   /** Probability of at least one copy when drawing without replacement. */
   function openingChance(total, copies, draws) {
     if (![total, copies, draws].every(Number.isSafeInteger) ||
@@ -428,5 +457,5 @@
     for (const [id, copies] of section) { const t = cards.get(id)?.type; if (t) n[/Spell/.test(t) ? 'spell' : /Trap/.test(t) ? 'trap' : 'monster'] += copies; }
     return Object.entries(n).filter(kind => kind[1]);
   }
-  return { cardNameMatcher, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { cardNameMatcher, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
