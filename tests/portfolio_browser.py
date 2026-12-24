@@ -222,7 +222,15 @@ def exercise(browser, options, base):
             assert details.last.is_visible()
     assert page.locator("#card-relay a[href*='/relay/']").count() >= 1
     assert page.locator("#card-decklab a[href='/decklab/']").count() == 1
-    assert "opening-hand odds" in page.locator("#card-decklab .proof").inner_text()
+    decklab = page.locator("#card-decklab")
+    proof = decklab.locator(".proof").inner_text()
+    assert "opening-hand odds" in proof and "Recorded lists" in proof
+    assert "Main, Extra or Side Deck" in proof
+    assert all(term not in decklab.inner_text().lower() for term in
+               ("your deck:", "build, fix", "cards can build", "deck checker", "deck checks"))
+    assert decklab.locator('img[src="assets/decklab/fix.jpg"]').count() == 0
+    assert decklab.locator('img[src="assets/decklab/research.jpg"]').count() == 1
+    assert decklab.locator('.peeks figcaption').first.inner_text() == "Compare a list with similar tournament decks."
     assert page.locator("#card-mirage .project-links a").count() == 1
     assert "v2.1" in page.locator("#card-mirage h3").inner_text()
     mirage = page.evaluate("""async () => Promise.all([...document.querySelectorAll('#card-mirage .zoom img')].map(async i => {

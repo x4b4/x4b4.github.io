@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: tournament research on the portfolio
+
+- The portfolio now describes recorded deck and card research, with a real comparison screenshot instead of the old builder image.
+
 ## December 24, 2026: research-only Deck Lab
 
 - Removed personal deck builders, drafts, saved decks and owned-card planning. Old builder links open Deck Types without accessing or deleting saved browser data. Recorded tournament deck viewing, copying, downloads, printing, comparisons and opening-hand analysis remain.
