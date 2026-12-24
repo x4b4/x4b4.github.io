@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: fix a deck in one tap
+
+- In **Build or check a deck**, each problem with a card has a button that removes the extra copies or moves the card to the right deck. **Undo** takes it back.
+
 ## December 24, 2026: card usage by format
 
 - Switch TCG, OCG or Genesys on a card to see matching deck types, related cards and monthly usage. The selection stays in place when returning to that card.

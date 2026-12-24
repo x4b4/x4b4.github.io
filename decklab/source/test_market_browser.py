@@ -1276,6 +1276,38 @@ def check_own_deck(page, url, mobile=False):
     print(f"Verified checking a pasted or opened deck ({'phone' if mobile else 'desktop'})")
 
 
+def check_fix_deck(page, url, mobile=False):
+    page.goto(url + "#check")
+    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
+    fusion = next(c for c in CATALOG if c[2] == "Fusion Monster" and "Token" not in c[1])
+    banned = next(c for c in CATALOG if FORMAT_VALUES["TCG"].get(c[0]) == 0 and "Spell" in c[2])
+    text, note = page.locator("#deck-text"), page.locator("#file-note")
+    start = "\n".join(["#main", *[str(ash[0])] * 4, str(fusion[0]), str(banned[0]), "#extra", "!side", str(ash[0])])
+    text.fill(start)
+    page.locator('[data-fmt="TCG"]').click()
+    # Too few cards has no button; each card with a problem has one.
+    rows = page.locator(".check-problems li")
+    assert rows.count() == 4 and page.locator("[data-fix]").count() == 3
+    fits(page, "deck fixes")
+    page.get_by_role("button", name=f"Move {fusion[1]} to the Extra Deck", exact=True).click()
+    assert note.inner_text() == f"Moved {fusion[1]} to the Extra Deck."
+    assert page.evaluate("document.activeElement.dataset.fix") is not None
+    page.get_by_role("button", name=f"Remove 2 {ash[1]}", exact=True).press("Enter")
+    page.get_by_role("button", name=f"Remove 1 {banned[1]}", exact=True).press("Enter")
+    assert page.evaluate("document.activeElement.id") == "undo"
+    assert rows.count() == 1 and "Main Deck has 3 cards" in rows.inner_text()
+    built = "\n".join(["#created by Deck Lab", "#main", *[str(ash[0])] * 3, "#extra", str(fusion[0]), "!side", ""])
+    assert text.input_value() == built and page.evaluate("localStorage.getItem('decklab-deck')") == built
+    for _ in range(3):
+        page.locator("#undo").click()
+    assert text.input_value() == start
+    # A deck that can't be fully read would lose cards, so it can't be fixed here.
+    text.fill(start + "\nnot a card")
+    assert page.locator("[data-fix]").count() == 0
+    page.get_by_role("button", name="Clear").click()
+    print(f"Verified one-click deck fixes ({'phone' if mobile else 'desktop'})")
+
+
 def check_edit_deck(page, url, mobile=False):
     page.goto(url + "#check")
     ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
@@ -2098,6 +2130,7 @@ def main():
                 check_ydk(page, url, mobile)
                 check_missing_card_list(page, url, mobile)
                 check_own_deck(page, url, mobile)
+                check_fix_deck(page, url, mobile)
                 check_edit_deck(page, url, mobile)
                 check_side_moves(page, url, mobile)
                 check_suggestions(page, url, mobile)

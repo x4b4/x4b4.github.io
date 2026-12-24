@@ -676,16 +676,24 @@
       const results = new Map(FORMATS.map(f => [f, L.deckProblems(deck, S.byId, id => statusValue(S.byId.get(id), f), f)]));
       const state = f => deck.unknown.length ? 'unsure' : results.get(f).problems.length ? 'bad' : results.get(f).unsure.length ? 'unsure' : 'good';
       const verdict = f => { const { problems: p, points } = results.get(f); return state(f) === 'unsure' ? 'Not sure' : p.length ? count(p.length, 'problem') : f === 'Genesys' ? `Passes · ${points} pts` : 'Passes checks'; };
-      const { problems, unsure } = results.get(st.fmt), effective = S.formatLists?.formats?.[st.fmt]?.effective;
+      const { problems, unsure } = results.get(st.fmt);
+      const canFix = p => !shared && canEdit && (p.to || p.max != null), fixWords = p => p.to ? `Move ${nameOf(p.id)} to the ${p.to === 'main' ? 'Main' : 'Extra'} Deck` : `Remove ${copiesOf(p.id) - p.max} ${nameOf(p.id)}`;
+      const effective = S.formatLists?.formats?.[st.fmt]?.effective;
       let total = 0, unpriced = 0; for (const [, m] of parts) for (const [id, n] of m) { const p = S.byId.get(id).price; if (p != null) total += p * n; else unpriced += n; }
       const near = deck.unknown.length || editing ? [] : L.closestDecks(deck, S.decks.filter(d => ev(d).format === st.fmt));
       out.innerHTML = unread + (!ydk.text && !deck.unknown.length && !editing ? '<p class="caption">Download unavailable: ' + esc(ydk.reason) + '.</p>' : '') + `<div class="verdicts" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}"><b>${f}</b><span class="${state(f)}">${verdict(f)}</span></button>`).join('')}</div>
-        ${problems.length || unsure.length ? `<ul class="check-problems">${[...problems, ...unsure.map(id => ({ id, text: `no ${st.fmt} status in the saved card data` }))].map(p => `<li>${p.id ? `<a href="#card/${p.id}" data-card="${p.id}" data-img="${p.id}">${esc(nameOf(p.id))}</a>: ` : ''}${esc(p.text)}</li>`).join('')}</ul>` : ''}
+        ${problems.length || unsure.length ? `<ul class="check-problems">${[...problems, ...unsure.map(id => ({ id, text: `no ${st.fmt} status in the saved card data` }))].map(p => `<li><span>${p.id ? `<a href="#card/${p.id}" data-card="${p.id}" data-img="${p.id}">${esc(nameOf(p.id))}</a>: ` : ''}${esc(p.text)}</span>${canFix(p) ? `<button class="btn" data-fix="${problems.indexOf(p)}" aria-label="${esc(fixWords(p))}">${p.to ? 'Move' : 'Remove'}${p.max ? ` ${copiesOf(p.id) - p.max}` : ''}</button>` : ''}</li>`).join('')}</ul>` : ''}
         <p class="caption" id="check-facts">${effective ? `${st.fmt} list from ${date(effective)} · ` : ''}${total ? `About ${money(total)}${unpriced || deck.unknown.length ? ' (partial)' : ''}` : 'No price'}</p>
         ${near.length ? `<h2 class="sub">Closest tournament decks</h2><div class="tiles" id="near">${near.map(({ deck: d, share }) => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.archetype === 'Unknown' ? d.player || 'Unknown player' : d.archetype)}</b>${Math.round(share * 100)}% the same<br>${esc(ev(d).name)} · ${date(ev(d).date)}</span></a>`).join('')}</div>` : ''}
         ${parts.map(([label, m, key]) => `<section class="deck-section"><h3 class="section-heading">${label} · ${count(L.size(m), 'card')}</h3>${key === 'main' ? mixBar(m) : ''}${editing ? editGrid(m, st.fmt, deck.images, key, copiesOf) : deckGrid(m, st.fmt, deck.images)}</section>`).join('')}`;
       if (near.length) $('#near').after(diffPanel(deck, near, st.fmt));
       if (!deck.unknown.length && !editing) $('#check-facts').after(handPanel(deck.main, st.fmt, deck.images, shared ? undefined : myStarters, shared ? undefined : discardRedo));
+      out.querySelectorAll('[data-fix]').forEach((b, at) => b.onclick = () => {
+        const p = problems[+b.dataset.fix], done = fixWords(p).replace('Move', 'Moved').replace('Remove', 'Removed'); hidePeek();
+        if (!changeText(L.fixProblem(deck.rawParts, S.aliases, p))) return;
+        fileNote.textContent = done + '.'; fileNote.hidden = false;
+        const left = out.querySelectorAll('[data-fix]'); (left[Math.min(at, left.length - 1)] || undo).focus({ preventScroll: true });
+      });
       out.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { if (!shared && st.fmt !== b.dataset.fmt) discardRedo(); st.fmt = b.dataset.fmt; if (!shared) keepDeck(); draw(); $(`[data-fmt="${st.fmt}"]`).focus({ preventScroll: true }); });
     };
     const read = text => {
