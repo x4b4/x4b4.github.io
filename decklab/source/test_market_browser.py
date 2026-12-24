@@ -766,169 +766,6 @@ def check_event_card_search(page, url, mobile=False):
     print(f"Verified card search through tournaments, true totals/winner, exact ID, name, Home and Back ({'phone' if mobile else 'desktop'})")
 
 
-def check_missing_card_list(page, url, mobile=False):
-    # Work entirely from a verified recorded list and synthetic owned copies.
-    aliases = CARD_DATA["aliases"]
-    canonical = lambda code: aliases.get(str(code), code)
-    deck = next(d for d in reversed(DECK_DATA["decks"])
-                if DECK_DATA["events"][d[1]][2] == "TCG" and d[9] and d[10]
-                and sum(d[8][1::2]) >= 40
-                and all(canonical(code) in CARD_BY_ID for part in d[8:] for code in part[::2]))
-    required = Counter()
-    for part in deck[8:10]:
-        for code, qty in zip(part[::2], part[1::2]):
-            required[canonical(code)] += qty
-    owned_codes = [code for code, qty in zip(deck[8][::2], deck[8][1::2]) for _ in range(qty)][:20]
-    have = Counter(canonical(code) for code in owned_codes)
-    missing = required - have
-    assert missing and have
-    text = "#main\n" + "\n".join(map(str, owned_codes)) + "\n4294967295\n"
-    open_screen(page, url, "#owned", "#owned-text")
-    page.reload()  # discard any intercepted deck snapshot from an earlier test
-    page.locator("#owned-text").wait_for()
-    page.locator("#owned-text").fill(text)
-    page.get_by_text("20 cards saved in this browser", exact=True).wait_for()
-    page.locator("#owned-unread").get_by_text("Card #4294967295", exact=False).wait_for()
-    page.locator("#out .tiles a").first.wait_for()
-    fits(page, "owned deck matches")
-    # Calculate expected collection rankings independently from the public fixtures.
-    def ranked(by_price, budget=None):
-        latest = max(datetime.fromisoformat(e[1]) for e in DECK_DATA["events"])
-        since = (latest - timedelta(days=183)).date().isoformat()
-        candidates = {}
-        for d in DECK_DATA["decks"]:
-            e = DECK_DATA["events"][d[1]]
-            if e[2] != "TCG" or e[1] < since or sum(d[8][1::2]) < 40:
-                continue
-            needed = Counter()
-            for part in d[8:10]:
-                for code, qty in zip(part[::2], part[1::2]):
-                    needed[canonical(code)] += qty
-            remaining = needed - have
-            left = sum(remaining.values())
-            if 1 - left / sum(needed.values()) < .25:
-                continue
-            prices = [CARD_BY_ID.get(code, [None] * 12)[8] for code in remaining]
-            value = round(sum(qty * price for qty, price in zip(remaining.values(), prices)), 2) if all(p and p > 0 for p in prices) else None
-            if budget is not None and (value is None or value > budget):
-                continue
-            key = (left, -d[0]) if not by_price else (value is None, value or 0, left, -d[0])
-            group = d[0] if d[3] == "Unknown" else d[3]
-            if group not in candidates or candidates[group][0] > key:
-                candidates[group] = (key, d[0], value)
-        return sorted(candidates.values())[:12]
-    rows = page.locator("#out .tiles a")
-    def check_order(by_price, budget=None):
-        expected = ranked(by_price, budget)
-        assert [int(row.get_attribute("href").split("/")[-1]) for row in rows.all()] == [r[1] for r in expected]
-        for row, (_, _, value) in zip(rows.all(), expected):
-            if value is None:
-                assert "No full estimate" in row.inner_text()
-            elif value:
-                assert usd(value) in row.inner_text()
-    check_order(False)
-    select = page.get_by_label("Sort by")
-    if mobile:
-        select.select_option("price")
-    else:
-        select.focus()
-        page.keyboard.press("End")
-        page.keyboard.press("Enter")
-    assert select.input_value() == "price"
-    check_order(True)
-    fits(page, "lowest missing price")
-    assert page.locator("#owned-text").input_value() == text
-    budget_select = page.get_by_label("Max missing cost (USD)")
-    assert budget_select.input_value() == ""
-    if mobile:
-        budget_select.select_option("0")
-    else:
-        budget_select.focus()
-        page.keyboard.press("Home")
-        page.keyboard.press("ArrowDown")
-        page.keyboard.press("Enter")
-    assert budget_select.input_value() == "0"
-    check_order(True, 0)
-    assert not rows.count()
-    page.get_by_text("No decks with a full missing-card estimate within budget.").wait_for()
-    cap = next(cap for cap in (5, 10, 25, 50, 100, 200) if ranked(True, cap))
-    budget_select.select_option(str(cap))
-    check_order(True, cap)
-    fits(page, "owned deck budget")
-    select.select_option("")
-    check_order(False, cap)
-    select.select_option("price")
-    check_order(True, cap)
-    first = rows.first.get_attribute("href")
-    rows.first.click()
-    page.wait_for_url("**" + first)
-    page.locator(".deck-header").wait_for()
-    back = page.locator(".back")
-    assert back.get_attribute("href") == "#owned"
-    assert "Decks I can build" in back.inner_text()
-    back.click()
-    page.wait_for_url("**#owned")
-    select.wait_for()
-    assert select.input_value() == "price"
-    assert page.locator('[data-fmt="TCG"]').get_attribute("aria-pressed") == "true"
-    assert page.locator("#owned-text").input_value() == text
-    assert budget_select.input_value() == str(cap)
-    check_order(True, cap)
-    budget_select.select_option("")
-    check_order(True)
-    select.select_option("")
-    check_order(False)
-    # The deck-detail action remains tucked into its existing collapsed panel.
-    open_screen(page, url, f"#deck/{deck[0]}", ".deck-header")
-    panel = page.locator("#need")
-    button = panel.get_by_role("button", name="Download missing cards")
-    panel.locator("summary").wait_for()
-    assert f"{sum(missing.values())} more card" in panel.locator("summary").inner_text()
-    assert not button.is_visible()
-    if mobile:
-        panel.locator("summary").tap()
-    else:
-        panel.locator("summary").focus()
-        page.keyboard.press("Enter")
-    button.wait_for()
-    assert "Unrecognized owned cards not counted." in panel.locator(".caption").inner_text()
-    expected = {CARD_BY_ID[code][1]: qty for code, qty in missing.items()}
-    with page.expect_download() as received:
-        if mobile:
-            button.tap()
-        else:
-            button.focus(); page.keyboard.press("Enter")
-    download = received.value
-    assert re.fullmatch(r"missing-[a-z0-9-]+\.txt", download.suggested_filename)
-    lines = download.path().read_text(encoding="utf-8").splitlines()
-    actual = {name: int(n) for n, name in (line.split(" ", 1) for line in lines)}
-    assert len(lines) == len(actual) and actual == expected
-    fits(page, "missing cards")
-    # An incomplete recorded deck must not offer a partial shopping list as complete.
-    bad = json.loads(json.dumps(DECK_DATA))
-    affected = next(d for d in bad["decks"] if d[0] == deck[0])
-    affected[8][-2] = 0xffffffff
-    pattern = "**/data/decks.json*"
-    page.route(pattern, lambda route: route.fulfill(json=bad))
-    page.reload()
-    panel.locator("summary").wait_for()
-    panel.locator("summary").click()
-    panel.locator(".caption").get_by_text("Incomplete tournament list.", exact=False).wait_for()
-    assert button.count() == 0
-    page.unroute(pattern)
-    # With all necessary cards saved, no unnecessary export appears; reload preserves them.
-    every = "#main\n" + "\n".join(str(code) for code, n in required.items() for _ in range(n))
-    page.evaluate("text => localStorage.setItem('decklab-owned', text)", every)
-    page.reload()
-    panel.locator("summary").get_by_text("You own this Main and Extra Deck", exact=True).wait_for()
-    assert button.count() == 0
-    page.evaluate("localStorage.removeItem('decklab-owned')")
-    page.reload()
-    page.locator(".deck-header").wait_for()
-    assert not panel.is_visible()
-    print(f"Verified missing-card text, saved ownership and fail-closed export ({'phone' if mobile else 'desktop'})")
-
-
 def check_text_search(page, url, mobile=False):
     # Reload to verify ordinary name search never downloads the 4MB text catalog.
     calls = []
@@ -1051,28 +888,13 @@ def check_card_id_search(page, url, mobile=False):
     page.locator("#q").fill("")
     fits(page, "restriction ID search")
 
-    page.goto(url + "#check")
-    page.get_by_role("button", name="Build a deck").click()
-    page.get_by_label("Add a card").fill(str(alias))
-    tile = page.locator("#add-found [data-card]")
-    assert ids("#add-found [data-card]") == [canonical]
-    if mobile:
-        tile.tap()
-    else:
-        tile.focus()
-        page.keyboard.press("Enter")
-    # A search alias selects its canonical card. Existing imported artwork IDs are untouched.
-    assert page.locator(f'[data-edit$="-{canonical}-less"]').count() == 1
-    page.get_by_role("button", name="Undo", exact=True).click()
-    assert not page.locator(f'[data-edit$="-{canonical}-less"]').count()
-    page.get_by_role("button", name="Done editing").click()
     page.goto(url + "#home")
     page.locator("#find").fill("")
     page.goto(url + "#cards")
     # Same-document hash navigation can complete before the target route renders.
     page.locator(".ygo-rank").last.wait_for()
     assert page.locator(".ygo-rank").count() == 32
-    print(f"Verified passcode search, aliases, filters, Home handoff, Back, list and deck edits ({'phone' if mobile else 'desktop'})")
+    print(f"Verified passcode search, aliases, filters, Home handoff, Back and restriction lists ({'phone' if mobile else 'desktop'})")
 
 
 def check_monster_filters(page, url, mobile=False):
@@ -1665,232 +1487,6 @@ def check_peer_compare(page, url, mobile=False):
     print(f"Verified historical peer comparison ({'phone' if mobile else 'desktop'})")
 
 
-def check_saved_comparison(page, url, mobile=False):
-    aliases = CARD_DATA["aliases"]
-    def canonical(code):
-        return code if code in CARD_BY_ID else aliases.get(str(code), code)
-    deck = next(d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == "TCG"
-                and all(part and all(canonical(code) in CARD_BY_ID for code in part[::2]) for part in d[8:]))
-    codes = [[code for code, qty in zip(part[::2], part[1::2]) for _ in range(qty)] for part in deck[8:]]
-    def ydk(parts):
-        return "#created by Deck Lab\n" + "".join(mark + "\n" + "\n".join(map(str, part)) + "\n"
-                                                    for mark, part in zip(("#main", "#extra", "!side"), parts))
-    original = [part[:] for part in codes]
-    edited = [part[:] for part in codes]
-    moved_main = edited[0].pop()
-    edited[2].append(moved_main)
-    moved_extra = edited[1].pop()
-    edited[2].append(moved_extra)
-    changed = [{"name": "<b>My copy</b>", "fmt": "TCG", "q": ydk(edited)},
-               {"name": "Exact list", "fmt": "TCG", "q": ydk(original)},
-               {"name": "Bad list", "fmt": "TCG", "q": "not a recognized card"},
-               {"name": "OCG list", "fmt": "OCG", "q": ydk(original)}]
-    open_screen(page, url, f"#deck/{deck[0]}", ".deck-header")
-    old = page.evaluate("localStorage.getItem('decklab-decks')")
-    draft = page.evaluate("localStorage.getItem('decklab-deck')")
-    page.evaluate("(rows) => localStorage.setItem('decklab-decks', JSON.stringify(rows))", changed)
-    page.reload()
-    panel = page.locator(".saved-compare")
-    panel.wait_for()
-    assert not panel.evaluate("e => e.open")
-    summary = panel.locator("summary")
-    if mobile:
-        summary.tap()
-    else:
-        summary.focus()
-        page.keyboard.press("Enter")
-    select = panel.get_by_label("Saved deck")
-    assert select.locator("option").all_inner_texts() == ["<b>My copy</b>", "Exact list", "Bad list"]
-    assert panel.locator("option b").count() == 0
-    result = panel.locator("#saved-diff")
-    def verify_differences():
-        expected = []
-        for section, mine, theirs in zip(("main", "extra", "side"), edited, original):
-            mine = Counter(map(canonical, mine))
-            theirs = Counter(map(canonical, theirs))
-            if mine - theirs or theirs - mine:
-                expected.append((section, mine - theirs, theirs - mine))
-        assert result.locator(".saved-diff-part").count() == len(expected)
-        for part, (section, mine, theirs) in zip(result.locator(".saved-diff-part").all(), expected):
-            assert part.get_attribute("data-section") == section
-            groups = part.locator(".compare-group")
-            for group, want in zip(groups.all(), (mine, theirs)):
-                got = {int(row.get_attribute("data-diff-card")): int(row.locator("span").inner_text().rstrip("×"))
-                       for row in group.locator("li").all()}
-                assert got == want
-        fits(page, "saved deck comparison")
-    result.locator(".saved-diff-part").first.wait_for()
-    verify_differences()
-    select.select_option("1")
-    assert "Same cards and copy counts" in result.inner_text()
-    select.select_option("2")
-    assert "Fix the saved list" in result.inner_text()
-    assert result.locator("li").count() == 0
-    select.select_option("0")
-    verify_differences()
-    link = result.locator("a").first
-    if mobile:
-        link.tap()
-    else:
-        link.focus()
-        page.keyboard.press("Enter")
-    page.locator(".card-page").wait_for()
-    page.locator(".back").click()
-    panel.wait_for()
-    assert panel.evaluate("e => e.open") and select.input_value() == "0"
-    verify_differences()
-    assert page.evaluate("JSON.parse(localStorage.getItem('decklab-decks'))") == changed
-    assert page.evaluate("localStorage.getItem('decklab-deck')") == draft
-    page.evaluate("(rows) => localStorage.setItem('decklab-decks', JSON.stringify(rows))", [changed[3]])
-    page.reload()
-    page.locator(".deck-header").wait_for()
-    assert panel.count() == 0
-    page.evaluate("(old) => old === null ? localStorage.removeItem('decklab-decks') : localStorage.setItem('decklab-decks', old)", old)
-    print(f"Verified saved deck comparison, exact section differences, invalid list and Back ({'phone' if mobile else 'desktop'})")
-
-
-def check_draft_saved_comparison(page, url, mobile=False):
-    """Compare a current list with another saved version, never changing either."""
-    aliases = CARD_DATA["aliases"]
-    def canonical(code):
-        return code if code in CARD_BY_ID else aliases.get(str(code), code)
-
-    recorded = next(d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == "TCG"
-                    and all(part and all(canonical(code) in CARD_BY_ID for code in part[::2]) for part in d[8:]))
-    baseline = [[code for code, qty in zip(part[::2], part[1::2]) for _ in range(qty)] for part in recorded[8:]]
-    draft = [part[:] for part in baseline]
-    draft[2].append(draft[0].pop())
-    draft[2].append(draft[1].pop())
-
-    def ydk(parts):
-        return "#created by Deck Lab\n" + "".join(mark + "\n" + "\n".join(map(str, part)) + "\n"
-                                                 for mark, part in zip(("#main", "#extra", "!side"), parts))
-
-    current_text = ydk(draft)
-    saved = [{"name": "Current", "fmt": "TCG", "q": current_text},
-             {"name": "<b>Baseline</b>", "fmt": "TCG", "q": ydk(baseline)},
-             {"name": "Same list", "fmt": "TCG", "q": current_text},
-             {"name": "Bad list", "fmt": "TCG", "q": "not a recognized card"},
-             {"name": "OCG version", "fmt": "OCG", "q": ydk(baseline)}]
-    keys = ["decklab-deck", "decklab-draft-meta", "decklab-decks"]
-    page.goto(url + "#check")
-    page.locator("#deck-text").wait_for()
-    old = page.evaluate("ks => Object.fromEntries(ks.map(k => [k, localStorage.getItem(k)]))", keys)
-    page.evaluate("""({q, rows}) => {
-      localStorage.setItem('decklab-deck', q);
-      localStorage.setItem('decklab-draft-meta',JSON.stringify({q,fmt:'TCG',name:'Current'}));
-      localStorage.setItem('decklab-decks',JSON.stringify(rows));
-    }""", {"q": current_text, "rows": saved})
-    page.reload()
-    panel = page.locator(".draft-compare")
-    panel.wait_for()
-    assert not panel.evaluate("e => e.open")
-    assert panel.locator("summary").inner_text() == "Compare with saved deck"
-
-    def activate(button):
-        if mobile:
-            button.tap()
-        else:
-            button.focus()
-            page.keyboard.press("Enter")
-
-    activate(panel.locator("summary"))
-    select = panel.get_by_label("Saved deck")
-    result = panel.locator("#saved-diff")
-    assert select.locator("option").all_inner_texts() == ["<b>Baseline</b>", "Same list", "Bad list"]
-    assert panel.locator("option b").count() == 0
-
-    def verify_differences():
-        expected = []
-        for section, before, after in zip(("main", "extra", "side"), baseline, draft):
-            before, after = Counter(map(canonical, before)), Counter(map(canonical, after))
-            if before - after or after - before:
-                expected.append((section, before - after, after - before))
-        rows = result.locator(".saved-diff-part")
-        assert rows.count() == len(expected)
-        for row, (section, before, after) in zip(rows.all(), expected):
-            assert row.get_attribute("data-section") == section
-            for group, label, copies in zip(row.locator(".compare-group").all(), ("More in saved", "More in current"), (before, after)):
-                assert group.locator("h4").inner_text() == f"{label} · {sum(copies.values())}"
-                got = {int(item.get_attribute("data-diff-card")): int(item.locator("span").inner_text().rstrip("×"))
-                       for item in group.locator("li").all()}
-                assert got == copies
-        fits(page, "draft saved comparison")
-
-    result.locator(".saved-diff-part").first.wait_for()
-    verify_differences()
-    select.select_option(label="Same list")
-    assert "Same cards and copy counts" in result.inner_text()
-    select.select_option(label="Bad list")
-    assert "Fix the saved list" in result.inner_text()
-    assert result.locator("li").count() == 0
-    select.select_option(label="<b>Baseline</b>")
-    verify_differences()
-    href = result.locator("a").first.get_attribute("href")
-    activate(result.locator("a").first)
-    page.wait_for_url("**" + href)
-    page.locator(".card-page").wait_for()
-    assert page.locator(".back").inner_text() == "← Your deck"
-    page.locator(".back").click()
-    page.wait_for_url("**#check")
-    panel.wait_for()
-    assert panel.evaluate("e => e.open")
-    assert select.locator("option:checked").inner_text() == "<b>Baseline</b>"
-    verify_differences()
-    assert page.evaluate("localStorage.getItem('decklab-deck')") == current_text
-    assert page.evaluate("JSON.parse(localStorage.getItem('decklab-decks'))") == saved
-    assert page.evaluate("JSON.parse(localStorage.getItem('decklab-draft-meta')).name") == "Current"
-
-    # Format and editing mode don't bring unrelated, invalid or stale lists into the panel.
-    activate(page.locator('.verdicts [data-fmt="Genesys"]'))
-    assert panel.count() == 0
-    activate(page.locator('.verdicts [data-fmt="OCG"]'))
-    panel.wait_for()
-    activate(panel.locator("summary"))
-    assert select.locator("option").all_inner_texts() == ["OCG version"]
-    verify_differences()
-    activate(page.locator('.verdicts [data-fmt="TCG"]'))
-    assert select.locator("option:checked").inner_text() == "<b>Baseline</b>"
-    activate(page.locator("#edit"))
-    assert panel.count() == 0
-    activate(page.locator("#edit"))
-    panel.wait_for()
-    assert panel.evaluate("e => e.open")
-    verify_differences()
-
-    # Deleting the selected version refreshes the comparison without replacing the draft.
-    decks = page.locator("#my-decks")
-    if not decks.evaluate("e => e.open"):
-        activate(decks.locator("summary"))
-    page.once("dialog", lambda d: d.accept())
-    activate(decks.get_by_role("button", name="Delete <b>Baseline</b>", exact=True))
-    assert select.locator("option").all_inner_texts() == ["Same list", "Bad list"]
-    assert "Same cards and copy counts" in result.inner_text()
-    assert page.evaluate("localStorage.getItem('decklab-deck')") == current_text
-
-    # Saving a renamed current list must still exclude that exact saved item.
-    page.once("dialog", lambda d: d.accept())
-    activate(decks.get_by_role("button", name="Delete Current", exact=True))
-    activate(page.locator("#save"))
-    page.locator("#save-name").fill("Latest")
-    activate(page.locator("#save-form button"))
-    assert select.locator("option").all_inner_texts() == ["Same list", "Bad list"]
-    assert page.evaluate("JSON.parse(localStorage.getItem('decklab-decks')).find(x=>x.name==='Latest').q") == current_text
-
-    # Shared links must not expose saved local lists, even for the same format.
-    chars = lambda part: base64.urlsafe_b64encode(b"".join(struct.pack("<I", code) for code in part)).decode().rstrip("=")
-    page.goto(url + "#check/TCG/" + ".".join(chars(part) for part in draft))
-    page.get_by_role("heading", name="Shared deck").wait_for()
-    assert panel.count() == 0
-    page.goto(url + "#check")
-    page.get_by_label("Your deck").fill("not a recognized card")
-    assert panel.count() == 0
-
-    page.evaluate("old => Object.entries(old).forEach(([k,v]) => v===null ? localStorage.removeItem(k) : localStorage.setItem(k,v))", old)
-    page.reload()
-    print(f"Verified private draft comparison, exact section differences, edits, format, save/delete, shared links and Back ({'phone' if mobile else 'desktop'})")
-
-
 def check_hand_panel(page, mobile=False):
     panel = page.locator(".test-hand")
     assert panel.count() == 1 and panel.get_attribute("open") is None
@@ -2046,586 +1642,24 @@ def check_ydk(page, url, mobile=False):
     print(f"Verified original-code YDK download and fail-closed UI ({'phone' if mobile else 'desktop'})")
 
 
-def check_deck_diff(page):
-    panel = page.locator(".deck-diff")
-    panel.locator("summary").focus()
-    page.keyboard.press("Enter")
-    choice = panel.get_by_label("Compare with")
-    options = choice.locator("option").all_inner_texts()
-    assert options and not any(text.startswith("100%") for text in options)
-    assert "More in the" in panel.inner_text() and panel.locator(".ygo-item").count()
-    before = panel.locator(".ygo-grid").all_inner_texts()
-    if len(options) > 1:
-        choice.select_option(str(len(options) - 1))
-        assert panel.locator(".ygo-grid").all_inner_texts() != before
-    fits(page, "deck differences")
-    panel.locator("summary").click()
-
-
-def check_own_deck(page, url, mobile=False):
-    page.goto(url + "#home")
-    page.get_by_role("link", name="Build or check a deck").click()
-    box = page.get_by_label("Your deck")
-    page.get_by_role("button", name="Try an example").click()
-    verdicts = page.locator(".verdicts button")
-    assert verdicts.count() == 3 and "TCG" in verdicts.first.inner_text()
-    assert page.locator(".tile").first.inner_text().count("100% the same") == 1
-    assert page.locator(".deck-section").count() >= 2
-    fits(page, "check deck example")
-    check_hand_panel(page, mobile)
-    check_deck_diff(page)
-    example = box.input_value()
-    button = page.get_by_role("button", name="Download .ydk", exact=True)
-    page.evaluate("""() => {
-        const create = URL.createObjectURL.bind(URL);
-        window.__ownDownload = null;
-        URL.createObjectURL = blob => {
-            window.__ownDownload = {type: blob.type, size: blob.size};
-            return create(blob);
-        };
-    }""")
-    def download(expected):
-        assert button.is_visible() and button.is_enabled()
-        with page.expect_download() as received:
-            if mobile:
-                button.tap()
-            else:
-                button.focus()
-                page.keyboard.press("Enter")
-        file = received.value
-        assert file.suggested_filename == "deck-my-list.ydk"
-        expected_bytes = expected.encode("utf-8")
-        assert file.path().read_bytes() == expected_bytes
-        assert page.evaluate("window.__ownDownload") == {
-            "type": "application/octet-stream", "size": len(expected_bytes)
-        }
-        return expected_bytes
-    download(example)
-    # A complete, numeric import keeps artwork aliases in exact original order.
-    alias, canonical = next((int(a), c) for a,c in CARD_DATA["aliases"].items()
-                            if c in CARD_BY_ID and a.isdigit() and int(a) not in CARD_BY_ID)
-    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
-    fusion = next(c for c in CATALOG if c[2] == "Fusion Monster")
-    def encoded(ids):
-        return base64.b64encode(struct.pack("<" + "I"*len(ids), *ids)).decode("ascii")
-    mixed = ("#created by Deck Lab\n#main\n" + f"{alias}\n{ash[0]}\n{canonical}\n{alias}\n"
-             + "#extra\n" + f"{fusion[0]}\n!side\n{canonical}\n{alias}\n")
-    box.fill("ydke://" + encoded([alias, ash[0], canonical, alias]) + "!" + encoded([fusion[0]])
-             + "!" + encoded([canonical, alias]) + "!")
-    raw = download(mixed)
-    page.locator("#file").set_input_files({"name": "deck-my-list.ydk", "mimeType": "application/octet-stream", "buffer": raw})
-    page.wait_for_function("(text) => document.getElementById('deck-text').value === text", arg=mixed)
-    download(mixed)
-    box.fill(f"2 {ash[1]}\nExtra Deck (1)\n{fusion[1]}\nSide Deck (1)\n{ash[1]}")
-    download(f"#created by Deck Lab\n#main\n{ash[0]}\n{ash[0]}\n#extra\n{fusion[0]}\n!side\n{ash[0]}\n")
-    box.fill("#extra\n" + str(fusion[0]))
-    assert button.count() == 0
-    box.fill("\n".join([f"99 {ash[1]}"] * 11))
-    assert button.count() == 0
-    assert "Invalid card quantity" in page.locator("#out").inner_text()
-    # A malformed line cannot silently turn a partial deck into a complete match.
-    box.fill(example + "\nnot a card")
-    page.locator(".check-unread").wait_for()
-    assert "not a card" in page.locator(".check-unread").inner_text()
-    assert all("Not sure" in b for b in verdicts.all_inner_texts())
-    assert page.locator(".tile").count() == 0
-    assert page.locator(".test-hand").count() == 0
-    assert button.count() == 0
-    box.fill(example)
-    assert "100% the same" in page.locator(".tile").first.inner_text()
-    # A malformed link with one incomplete passcode cannot be parsed as a card.
-    box.fill("ydke://AAAAAAE=!!!")
-    assert "Part of the link" in page.locator(".check-unread").inner_text()
-    assert page.locator(".deck-section").count() == 0
-    assert button.count() == 0
-
-    # Reject a large replacement rather than clearing or trimming the existing draft.
-    box.fill(example)
-    box.fill(example + "\n" + "x" * 20000)
-    assert "Deck text is too long" in page.locator("#file-note").inner_text()
-    assert box.input_value() == example and verdicts.count() == 3
-    assert page.evaluate("localStorage.getItem('decklab-deck')") == example
-    download(example)
-    # A fresh tab can still load the unchanged draft from storage.
-    other = page.context.new_page()
-    other.goto(url + "#check")
-    other.get_by_label("Your deck").wait_for()
-    assert other.get_by_label("Your deck").input_value() == example
-    other.close()
-    page.get_by_role("button", name="Clear").click()
-    assert box.input_value() == ""
-    # A file, with a card over its limit, one unknown line and text that must stay text.
-    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
-    page.locator("#file").set_input_files({"name": "mine.txt", "mimeType": "text/plain",
-        "buffer": f"4 {ash[1]}\n1 <img src=x onerror=alert(1)>".encode()})
-    page.locator(".check-unread").wait_for()
-    assert "<img src=x" in page.locator(".check-unread").inner_text()
-    assert "4 copies, limit 3" in page.locator(".check-problems").inner_text()
-    verdicts.nth(2).click()
-    assert verdicts.nth(2).get_attribute("aria-pressed") == "true"
-    assert page.evaluate("document.activeElement.dataset.fmt") == "Genesys"
-    # The deck is still there after looking at a card.
-    page.locator(".check-problems a").first.click()
-    page.locator(".card-page").wait_for()
-    page.get_by_role("link", name="Your deck").click()
-    assert ash[1] in box.input_value()
-    page.get_by_role("button", name="Clear").click()
-    assert box.input_value() == "" and page.locator(".verdicts").count() == 0
-    fits(page, "check deck empty")
-    print(f"Verified checking a pasted or opened deck ({'phone' if mobile else 'desktop'})")
-
-
-def check_fix_deck(page, url, mobile=False):
-    page.goto(url + "#check")
-    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
-    fusion = next(c for c in CATALOG if c[2] == "Fusion Monster" and "Token" not in c[1])
-    banned = next(c for c in CATALOG if FORMAT_VALUES["TCG"].get(c[0]) == 0 and "Spell" in c[2])
-    text, note = page.locator("#deck-text"), page.locator("#file-note")
-    start = "\n".join(["#main", *[str(ash[0])] * 4, str(fusion[0]), str(banned[0]), "#extra", "!side", str(ash[0])])
-    text.fill(start)
-    page.locator('[data-fmt="TCG"]').click()
-    # Too few cards has no button; each card with a problem has one.
-    rows = page.locator(".check-problems li")
-    assert rows.count() == 4 and page.locator("[data-fix]").count() == 3
-    fits(page, "deck fixes")
-    page.get_by_role("button", name=f"Move {fusion[1]} to the Extra Deck", exact=True).click()
-    assert note.inner_text() == f"Moved {fusion[1]} to the Extra Deck."
-    assert page.evaluate("document.activeElement.dataset.fix") is not None
-    page.get_by_role("button", name=f"Remove 2 {ash[1]}", exact=True).press("Enter")
-    page.get_by_role("button", name=f"Remove 1 {banned[1]}", exact=True).press("Enter")
-    assert page.evaluate("document.activeElement.id") == "undo"
-    assert rows.count() == 1 and "Main Deck has 3 cards" in rows.inner_text()
-    built = "\n".join(["#created by Deck Lab", "#main", *[str(ash[0])] * 3, "#extra", str(fusion[0]), "!side", ""])
-    assert text.input_value() == built and page.evaluate("localStorage.getItem('decklab-deck')") == built
-    for _ in range(3):
-        page.locator("#undo").click()
-    assert text.input_value() == start
-    # A deck that can't be fully read would lose cards, so it can't be fixed here.
-    text.fill(start + "\nnot a card")
-    assert page.locator("[data-fix]").count() == 0
-    page.get_by_role("button", name="Clear").click()
-    print(f"Verified one-click deck fixes ({'phone' if mobile else 'desktop'})")
-
-
-def check_edit_deck(page, url, mobile=False):
-    page.goto(url + "#check")
-    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
-    fusion = next(c for c in CATALOG if c[2] == "Fusion Monster" and "Token" not in c[1])
-    text = page.locator("#deck-text")
-    name = page.get_by_label("Add a card")
-    # Build from nothing.
-    page.get_by_role("button", name="Build a deck").click()
-    assert page.evaluate("document.activeElement.id") == "add-name" and not text.is_visible()
-    name.fill("no such card at all")
-    assert page.locator("#add-note").inner_text() == "No matches."
-    name.fill(ash[1])
-    add = page.get_by_role("button", name=f"Add {ash[1]}", exact=True)
-    add.focus()
-    for n in (1, 2, 3):
-        page.keyboard.press("Enter")
-        assert f"{n} of 3 in the deck" in page.locator("#add-note").inner_text()
-    assert add.is_disabled() and page.evaluate("document.activeElement.id") == "add-name"
-    more, less = (page.locator(f'[data-edit="main-{ash[0]}-{way}"]') for way in ("more", "less"))
-    assert more.is_disabled()
-    less.click()
-    assert page.evaluate("document.activeElement.dataset.edit") == f"main-{ash[0]}-less"
-    page.get_by_role("button", name="Side", exact=True).click()
-    add.click()
-    page.get_by_role("button", name="Main / Extra").click()
-    name.fill(fusion[1])
-    page.get_by_role("button", name=f"Add {fusion[1]}", exact=True).click()
-    built = f"#created by Deck Lab\n#main\n{ash[0]}\n{ash[0]}\n#extra\n{fusion[0]}\n!side\n{ash[0]}\n"
-    assert text.input_value() == built
-    assert "Main Deck has 2 cards" in page.locator(".check-problems").inner_text()
-    fits(page, "deck editing")
-    # A new tab still has it.
-    other = page.context.new_page()
-    other.goto(url + "#check")
-    other.locator(".deck-section").first.wait_for()
-    assert other.locator("#deck-text").input_value() == built
-    other.close()
-    for _ in range(2):
-        less.click()
-    assert less.count() == 0
-    page.get_by_role("button", name="Clear").click()
-    assert page.locator(".deck-section").count() == 0 and page.locator(".check-problems").count() == 0
-    page.get_by_role("button", name="Done editing").click()
-    assert text.is_visible()
-    # A line that can't be read would be lost, so there is nothing to edit until it's fixed.
-    text.fill(ash[1] + "\nnot a card")
-    assert not page.locator("#edit").is_visible()
-    # Compact input can expand beyond the text limit when edited as YDK.
-    compact = "\n".join([f"99 {ash[1]}"] * 30)
-    text.fill(compact)
-    page.get_by_role("button", name="Edit cards").click()
-    name.fill(fusion[1])
-    page.get_by_role("button", name=f"Add {fusion[1]}", exact=True).click()
-    assert "Deck text is too long" in page.locator("#add-note").inner_text()
-    assert text.input_value() == compact
-    assert page.evaluate("localStorage.getItem('decklab-deck')") == compact
-    page.locator(f'[data-edit="main-{ash[0]}-less"]').click()
-    assert "Deck text is too long" in page.locator("#file-note").inner_text()
-    assert text.input_value() == compact
-    page.get_by_role("button", name="Done editing").click()
-    # Copy a tournament deck; the deck already there is only replaced after asking.
-    text.fill(ash[1])
-    page.locator("#edit").wait_for()
-    page.get_by_role("button", name="Clear").click()
-    page.get_by_role("button", name="Try an example").click()
-    page.locator(".tile").last.click()
-    page.once("dialog", lambda d: d.accept())
-    page.get_by_role("button", name="Edit a copy").click()
-    page.get_by_role("button", name="Done editing").wait_for()
-    copied = text.input_value()
-    second = page.locator(".deck-section").last.locator("[data-edit$=less]").last
-    second.scroll_into_view_if_needed()
-    before = second.bounding_box()["y"]
-    plus = page.locator(".deck-section").last.locator("[data-edit$=more]").last
-    if plus.is_enabled():
-        plus.click()
-        assert abs(second.bounding_box()["y"] - before) < 2, "the page must not jump"
-        second.click()
-        assert text.input_value() == copied
-    second.click()
-    mine = text.input_value()
-    assert mine != copied
-    page.go_back()
-    page.once("dialog", lambda d: d.dismiss())
-    page.get_by_role("button", name="Edit a copy").click()
-    assert "#deck/" in page.url
-    page.goto(url + "#check")
-    assert text.input_value() == mine
-    page.get_by_role("button", name="Clear").click()
-    page.get_by_role("button", name="Done editing").click()
-    print(f"Verified building and editing a deck ({'phone' if mobile else 'desktop'})")
-
-
-def check_side_moves(page, url, mobile=False):
-    page.goto(url + "#check")
-    if page.get_by_role("button", name="Done editing").is_visible():
-        page.get_by_role("button", name="Done editing").click()
-    box = page.get_by_label("Your deck")
-    alias, canonical = next((int(a), c) for a, c in CARD_DATA["aliases"].items()
-                            if c in CARD_BY_ID and a.isdigit() and int(a) not in CARD_BY_ID
-                            and CARD_BY_ID[c][2] == "Effect Monster")
-    fusion = next(c for c in CATALOG if c[2] == "Fusion Monster")
-    def ydk(main, extra, side):
-        return "#created by Deck Lab\n#main\n" + "".join(f"{i}\n" for i in main) + "#extra\n" + "".join(f"{i}\n" for i in extra) + "!side\n" + "".join(f"{i}\n" for i in side)
-    initial = ydk([canonical, alias], [fusion[0]], [canonical])
-    box.fill(initial)
-    page.get_by_role("button", name="Edit cards").click()
-    def move(section, id, expected):
-        button = page.locator(f'[data-move="{section}-{id}"]')
-        assert button.is_enabled()
-        if mobile:
-            button.tap()
-        else:
-            button.focus()
-            page.keyboard.press("Enter")
-        assert box.input_value() == expected
-        assert page.evaluate("localStorage.getItem('decklab-deck')") == expected
-    # Three total copies are already in the deck; moving is still possible.
-    assert page.locator(f'[data-edit="main-{canonical}-more"]').is_disabled()
-    sided = ydk([canonical], [fusion[0]], [canonical, alias])
-    move("main", canonical, sided)
-    assert page.evaluate("document.activeElement.dataset.move") == f"main-{canonical}"
-    assert page.locator(f'[data-edit="side-{canonical}-more"]').is_disabled()
-    # The moved art code survived and can be moved back.
-    move("side", canonical, initial)
-    extra_sided = ydk([canonical, alias], [], [canonical, fusion[0]])
-    move("extra", fusion[0], extra_sided)
-    assert "Extra" in page.locator(f'[data-move="side-{fusion[0]}"]').inner_text()
-    move("side", fusion[0], initial)
-    page.get_by_role("button", name="Undo", exact=True).click()
-    assert box.input_value() == extra_sided
-    page.get_by_role("button", name="Undo", exact=True).click()
-    assert box.input_value() == initial
-    fits(page, "side deck moves")
-    page.get_by_role("button", name="Done editing").click()
-    # Unknown data stays uneditable, and overlong expansion leaves the draft in place.
-    compact = "\n".join([f"99 {CARD_BY_ID[canonical][1]}"] * 30)
-    box.fill(compact)
-    page.get_by_role("button", name="Edit cards").click()
-    page.locator(f'[data-move="main-{canonical}"]').click()
-    assert "Deck text is too long" in page.locator("#file-note").inner_text()
-    assert box.input_value() == compact
-    assert page.evaluate("localStorage.getItem('decklab-deck')") == compact
-    page.get_by_role("button", name="Clear").click()
-    page.get_by_role("button", name="Done editing").click()
-    print(f"Verified moving cards to/from Side Deck ({'phone' if mobile else 'desktop'})")
-
-
-def check_suggestions(page, url, mobile=False):
-    page.goto(url + "#check")
-    page.get_by_role("button", name="Build a deck").click()
-    name, title, tiles = page.get_by_label("Add a card"), page.locator("#add-title"), page.locator("#add-found [data-add]")
-    for i, card in enumerate(("Snake-Eye Ash", "Snake-Eyes Poplar", "Ash Blossom & Joyous Spring")):
-        assert not title.is_visible(), f"{i} cards are too few"
-        name.fill(card)
-        assert not title.is_visible()
-        page.get_by_role("button", name=f"Add {card}", exact=True).click()
-        name.fill("")
-    title.wait_for()
-    for fmt in ("OCG", "TCG"):
-        page.locator(f'.verdicts [data-fmt="{fmt}"]').click()
-        ids = [int(x) for x in tiles.evaluate_all("all => all.map(b => b.dataset.add)")]
-        # OCG decks may not play this theme, and then nothing is suggested.
-        assert (fmt == "OCG" or ids) and len(ids) <= 8
-        assert all(FORMAT_VALUES[fmt].get(i) != 0 for i in ids), f"forbidden cards are never suggested in {fmt}"
-    fits(page, "suggested cards")
-    # Adding one puts it in the deck, and the keyboard moves on to the next.
-    tiles.first.focus()
-    page.keyboard.press("Enter")
-    assert page.locator(f'[data-edit$="-{ids[0]}-less"]').count() == 1
-    assert ids[0] not in [int(x) for x in tiles.evaluate_all("all => all.map(b => b.dataset.add)")]
-    assert page.evaluate("'add' in document.activeElement.dataset")
-    page.get_by_role("button", name="Clear").click()
-    page.get_by_role("button", name="Done editing").click()
-    print(f"Verified suggested cards ({'phone' if mobile else 'desktop'})")
-
-
-def check_deck_undo(page, url, mobile=False):
-    page.goto(url + "#check")
-    box = page.get_by_label("Your deck")
-    if page.get_by_role("button", name="Done editing").is_visible():
-        page.get_by_role("button", name="Done editing").click()
-    alias, canonical = next((int(a), c) for a, c in CARD_DATA["aliases"].items()
-                            if c in CARD_BY_ID and a.isdigit() and int(a) not in CARD_BY_ID
-                            and "Monster" in CARD_BY_ID[c][2])
-    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
-    original = f"#created by player\n#main\n{alias}\n#extra\n!side\n{alias}\n"
-    box.fill(original)
-    undo = page.get_by_role("button", name="Undo", exact=True)
-    redo = page.get_by_role("button", name="Redo", exact=True)
-    assert not undo.is_visible() and not redo.is_visible()
-    page.get_by_role("button", name="Edit cards").click()
-    page.get_by_label("Add a card").fill(ash[1])
-    page.get_by_role("button", name=f"Add {ash[1]}", exact=True).click()
-    added = box.input_value()
-    assert added != original
-    page.get_by_role("button", name="Clear").click()
-    assert box.input_value() == ""
-    if mobile:
-        undo.tap()
-    else:
-        undo.focus()
-        page.keyboard.press("Enter")
-    assert box.input_value() == added
-    undo.click()
-    assert box.input_value() == original and not undo.is_visible() and redo.is_visible()
-    assert redo.evaluate("(el) => el === document.activeElement")
-    # Undo twice and redo twice restores the exact edited list and the clear.
-    if mobile:
-        redo.tap()
-    else:
-        redo.focus()
-        page.keyboard.press("Enter")
-    assert box.input_value() == added
-    redo.click()
-    assert box.input_value() == "" and not redo.is_visible()
-    assert undo.evaluate("(el) => el === document.activeElement")
-    undo.click()
-    undo.click()
-    assert box.input_value() == original and redo.is_visible()
-    # A different card edit replaces the abandoned future, not the older undo step.
-    page.get_by_role("button", name=f"Add {ash[1]}", exact=True).click()
-    assert box.input_value() == added and not redo.is_visible()
-    undo.click()
-    assert box.input_value() == original
-    page.get_by_role("button", name="Done editing").click()
-    assert box.is_visible()
-    # Rejected files do not discard the saved deck, even if bytes fit but text does not.
-    for length in (20001, 80001):
-        page.locator("#file").set_input_files({
-            "name": "large.ydk", "mimeType": "text/plain", "buffer": b"x" * length})
-        page.locator("#file-note").wait_for()
-        assert "unchanged" in page.locator("#file-note").inner_text()
-        assert box.input_value() == original and not undo.is_visible()
-        assert page.evaluate("localStorage.getItem('decklab-deck')") == original
-    replacement = str(ash[0])
-    page.locator("#file").set_input_files({
-        "name": "mine.ydk", "mimeType": "text/plain", "buffer": replacement.encode()})
-    page.wait_for_function("(value) => document.getElementById('deck-text').value === value", arg=replacement)
-    assert not page.locator("#file-note").is_visible()
-    box.fill("x" * 20001)
-    assert box.input_value() == replacement and undo.is_visible() and not redo.is_visible()
-    assert "unchanged" in page.locator("#file-note").inner_text()
-    undo.click()
-    assert box.input_value() == original
-    assert page.evaluate("localStorage.getItem('decklab-deck')") == original
-    redo.click()
-    assert box.input_value() == replacement
-    assert page.evaluate("localStorage.getItem('decklab-deck')") == replacement
-    # A recognized card plus an unknown line is retained exactly; redo doesn't invent an export.
-    malformed = replacement + "\nnot a card in the catalog"
-    page.locator("#file").set_input_files({
-        "name": "broken.ydk", "mimeType": "text/plain", "buffer": malformed.encode()})
-    page.wait_for_function("(value) => document.getElementById('deck-text').value === value", arg=malformed)
-    assert not page.locator("#own-ydk").is_visible()
-    undo.click()
-    assert box.input_value() == replacement
-    redo.click()
-    assert box.input_value() == malformed and not page.locator("#own-ydk").is_visible()
-    undo.click()
-    assert box.input_value() == replacement and redo.is_visible()
-    assert page.evaluate("localStorage.getItem('decklab-deck')") == replacement
-    # Typing takes precedence over both old undo and redo snapshots.
-    box.fill(ash[1])
-    assert not undo.is_visible() and not redo.is_visible()
-    page.get_by_role("button", name="Clear").click()
-    page.get_by_role("button", name="Try an example").click()
-    example = box.input_value()
-    page.locator(".tile").last.click()
-    page.once("dialog", lambda d: d.accept())
-    page.get_by_role("button", name="Edit a copy").click()
-    undo.wait_for()
-    undo.click()
-    assert box.input_value() == example and box.is_visible()
-    fits(page, "undo deck changes")
-    print(f"Verified undo, redo, safe imports and exact original artwork ({'phone' if mobile else 'desktop'})")
-
-
-def check_card_to_deck(page, url, mobile=False):
-    page.goto(url + "#check")
-    box = page.get_by_label("Your deck")
-    if page.get_by_role("button", name="Done editing").is_visible():
-        page.get_by_role("button", name="Done editing").click()
-    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
-    extra = next(c for c in CATALOG if c[1] == "S:P Little Knight")
-    alias, canonical = next((int(a), c) for a, c in CARD_DATA["aliases"].items()
-                            if c in CARD_BY_ID and a.isdigit() and int(a) not in CARD_BY_ID
-                            and "Monster" in CARD_BY_ID[c][2] and c not in (ash[0], extra[0]))
-    original = f"#created by player\n#main\n{alias}\n#extra\n!side\n"
-    box.fill(original)
-    page.goto(url + f"#card/{ash[0]}")
-    main = page.get_by_role("button", name="Add to Main Deck")
-    side = page.get_by_role("button", name="Add to Side Deck")
-    note = page.locator("#card-deck-note")
-    main.wait_for()
-    assert note.inner_text() == "0 of 3 in your deck"
-    if mobile:
-        main.tap()
-    else:
-        main.focus()
-        page.keyboard.press("Enter")
-    assert note.inner_text() == "Added · 1 of 3 in your deck"
-    side.click()
-    side.click()
-    assert main.is_disabled() and side.is_disabled()
-    assert note.inner_text() == "Added · 3 of 3 in your deck"
-    assert page.locator("#open-my-deck").evaluate("(a) => a === document.activeElement")
-    fits(page, "add from card page")
-    page.goto(url + f"#card/{extra[0]}")
-    page.get_by_role("button", name="Add to Extra Deck").click()
-    page.get_by_role("link", name="Deck builder →").click()
-    undo = page.get_by_role("button", name="Undo", exact=True)
-    undo.wait_for()
-    raw = box.input_value()
-    assert f"#main\n{alias}\n{ash[0]}\n#extra\n{extra[0]}\n!side\n{ash[0]}\n{ash[0]}\n" in raw
-    assert page.evaluate("localStorage.getItem('decklab-deck')") == raw
-    for _ in range(4):
-        undo.click()
-    assert box.input_value() == original and not undo.is_visible()
-    # Invalid text remains untouched rather than silently losing unrecognized rows.
-    box.fill("not a known card")
-    page.goto(url + f"#card/{ash[0]}")
-    main.wait_for()
-    assert main.is_disabled() and side.is_disabled()
-    assert "Fix unrecognized" in note.inner_text()
-    assert page.evaluate("localStorage.getItem('decklab-deck')") == "not a known card"
-    page.get_by_role("link", name="Deck builder →").click()
-    box.wait_for()
-    assert box.input_value() == "not a known card"
-    box.fill("")
-    print(f"Verified card-to-deck additions and undo ({'phone' if mobile else 'desktop'})")
-
-
-def check_share(page, url, mobile=False):
-    page.goto(url + "#check")
-    box = page.get_by_label("Your deck")
-    page.evaluate("Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.copiedText = t; } } })")
-    share = page.locator("#share")
-    assert not share.is_visible(), "an empty deck has no link"
-    page.get_by_role("button", name="Try an example").click()
-    original = box.input_value()
-    page.locator('.verdicts [data-fmt="OCG"]').click()
-    share.click()
-    page.get_by_role("button", name="Copied").wait_for()
-    link = page.evaluate("copiedText")
-    assert re.fullmatch(re.escape(url) + r"#check/OCG/[\w.-]+", link), link
-    # The friend already has a deck of their own. Looking must not touch it.
-    mine = "3 Ash Blossom & Joyous Spring"
-    box.fill(mine)
-    page.goto(link)
-    page.get_by_role("heading", name="Shared deck").wait_for()
-    assert page.title().startswith("Shared deck")
-    assert page.locator('.verdicts [data-fmt="OCG"]').get_attribute("aria-pressed") == "true"
-    shown = page.locator("#view .links button:visible").all_inner_texts()
-    assert shown == ["Edit a copy", "Copy link", "Download .ydk", "Print list"], shown
-    assert not box.is_visible() and page.locator(".deck-section").count() >= 1
-    fits(page, "shared deck")
-    with page.expect_download() as received:
-        page.get_by_role("button", name="Download .ydk", exact=True).click()
-    assert received.value.suggested_filename == "deck-my-list.ydk"
-    assert received.value.path().read_bytes() == original.encode("utf-8")
-    assert page.evaluate("localStorage.getItem('decklab-deck')") == mine
-    meta = page.evaluate("localStorage.getItem('decklab-draft-meta')")
-    page.locator('.verdicts [data-fmt="Genesys"]').click()
-    assert page.evaluate("localStorage.getItem('decklab-draft-meta')") == meta
-    page.locator('.verdicts [data-fmt="OCG"]').click()
-    page.once("dialog", lambda d: d.dismiss())
-    page.get_by_role("button", name="Edit a copy").click()
-    assert page.evaluate("localStorage.getItem('decklab-deck')") == mine
-    page.once("dialog", lambda d: d.accept())
-    page.get_by_role("button", name="Edit a copy").focus()
-    page.keyboard.press("Enter")
-    page.get_by_role("button", name="Done editing").click()
-    assert box.input_value() == original
-    page.get_by_role("button", name="Undo", exact=True).click()
-    assert box.input_value() == mine
-    # Known cards alone do not make a whole deck. A hand-crafted side-only
-    # or oversized shared deck must not offer Edit a copy and overwrite mine.
-    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
-    encode = lambda data: base64.urlsafe_b64encode(data).decode().rstrip("=")
-    code = struct.pack("<I", ash[0])
-    for bad in ("broken", ".." + encode(code), encode(code * 1001) + "..", encode(code + b"x") + ".."):
-        page.goto(url + "#check/TCG/" + bad)
-        page.get_by_role("heading", name="This deck link doesn't work").wait_for()
-        assert page.get_by_role("button", name="Edit a copy").count() == 0
-        assert page.evaluate("localStorage.getItem('decklab-deck')") == mine
-        page.get_by_role("link", name="Go to Build or check a deck").click()
-        box.wait_for()
-        assert box.input_value() == mine
-    box.fill("")
-    print(f"Verified shared deck links ({'phone' if mobile else 'desktop'})")
-
-
 def check_paper_list(page, url, mobile=False):
-    page.goto(url + "#check")
+    deck = DECK_DATA["decks"][0]
+    page.goto(url + f"#deck/{deck[0]}")
+    button, paper = page.locator("#print"), page.locator("#paper")
+    button.wait_for()
     page.evaluate("() => { window.printed = 0; window.print = () => { printed++; dispatchEvent(new Event('beforeprint')); }; }")
-    box, button, paper = page.get_by_label("Your deck"), page.get_by_role("button", name="Print list"), page.locator("#paper")
-    assert not button.is_visible(), "an empty deck has no list"
-    page.get_by_role("button", name="Try an example").click()
-    button.focus()
-    page.keyboard.press("Enter")
-    assert page.evaluate("printed") == 1 and not paper.is_visible(), "the list is only for paper"
+    if mobile:
+        button.tap()
+    else:
+        button.focus()
+        page.keyboard.press("Enter")
+    assert page.evaluate("printed") == 1 and not paper.is_visible()
     page.emulate_media(media="print")
     assert paper.is_visible() and not page.locator("#view").is_visible()
     totals = [int(n) for n in paper.locator("h2 b").all_inner_texts()]
     assert sum(totals) == sum(int(re.search(r"(\d+) card", h).group(1)) for h in page.locator(".deck-section h3").all_text_contents())
-    assert paper.locator(".blanks span").all_inner_texts() == ["Name", "Event", "Date"]
-    page.emulate_media(media="screen")
-    page.get_by_role("button", name="Save", exact=True).click()
-    page.get_by_label("Deck name").fill("Paper test")
-    page.keyboard.press("Enter")
-    button.click()
-    assert paper.locator("h1").text_content() == "Paper test"
-    page.evaluate("localStorage.removeItem('decklab-decks')")
-    # A tournament deck names its player and event. Other pages print as they look.
-    deck = DECK_DATA["decks"][0]
-    page.evaluate(f"location.hash = '#deck/{deck[0]}'")
-    page.locator("#print").click()
     assert DECK_DATA["events"][deck[1]][0] in paper.text_content() and not paper.locator(".blanks").count()
+    page.emulate_media(media="screen")
     fits(page, "deck with print button")
     page.evaluate("location.hash = '#events'")
     page.locator(".tiles .tile").first.wait_for()
@@ -2633,160 +1667,7 @@ def check_paper_list(page, url, mobile=False):
     page.emulate_media(media="print")
     assert page.locator("#view").is_visible() and not paper.is_visible()
     page.emulate_media(media="screen")
-    page.goto(url + "#check")
-    box.fill("")
-    print(f"Verified printed deck list ({'phone' if mobile else 'desktop'})")
-
-
-def check_my_decks(page, url, mobile=False):
-    page.goto(url + "#check")
-    box, save, name = page.get_by_label("Your deck"), page.locator("#save"), page.get_by_label("Deck name")
-    stored = lambda: json.loads(page.evaluate("localStorage.getItem('decklab-decks')") or "[]")
-    assert not save.is_visible() and not page.locator("#my-decks").is_visible()
-    page.get_by_role("button", name="Try an example").click()
-    example = box.input_value()
-    page.locator('.verdicts [data-fmt="TCG"]').click()
-    save.click()
-    assert name.input_value() and page.evaluate("document.activeElement.id") == "save-name"
-    name.fill("<b>Main</b> & more")
-    page.keyboard.press("Enter")
-    assert save.inner_text() == "Saved" and save.is_disabled() and not name.is_visible()
-    assert stored() == [{"name": "<b>Main</b> & more", "q": example, "fmt": "TCG"}]
-    def download_named(filename, expected):
-        button = page.get_by_role("button", name="Download .ydk", exact=True)
-        with page.expect_download() as received:
-            if mobile:
-                button.tap()
-            else:
-                button.focus()
-                page.keyboard.press("Enter")
-        assert received.value.suggested_filename == filename
-        assert received.value.path().read_bytes() == expected.encode("utf-8")
-    # Saving a name is enough; no redraw or reload should be required.
-    download_named("deck-b-main-b-more.ydk", example)
-    # A saved deck can be swapped without a question. An unsaved one can't.
-    page.get_by_role("button", name="Clear").click()
-    second = "3 Ash Blossom & Joyous Spring"
-    box.fill(second)
-    page.locator('.verdicts [data-fmt="OCG"]').click()
-    # The initial empty-draft route may already have opened My decks.
-    if not page.locator("#my-decks").evaluate("(details) => details.open"):
-        page.locator("#my-decks summary").click()
-    page.once("dialog", lambda d: d.dismiss())
-    page.locator("#my-decks .tile").click()
-    assert box.input_value() == second
-    save.click()
-    assert name.input_value() == "My deck"
-    name.fill("Ash")
-    page.get_by_role("button", name="Save deck").click()
-    page.get_by_role("button", name="Clear").click()
-    page.reload()
-    page.locator("#my-decks .tile").first.wait_for()
-    assert page.locator("#my-decks .tile b").all_inner_texts() == ["Ash", "<b>Main</b> & more"]
-    assert re.search(r"OCG · \d problems?", page.locator("#my-decks .tile").first.inner_text())
-    fits(page, "my decks")
-    page.locator("#my-decks .tile").first.focus()
-    page.keyboard.press("Enter")
-    assert box.input_value() == second and save.is_disabled()
-    assert page.locator('.verdicts [data-fmt="OCG"]').get_attribute("aria-pressed") == "true"
-    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
-    download_named("deck-ash.ydk", "#created by Deck Lab\n#main\n" + f"{ash[0]}\n" * 3 + "#extra\n!side\n")
-    # Saving again under its name replaces it.
-    box.fill("2 Ash Blossom & Joyous Spring")
-    save.click()
-    assert name.input_value() == "Ash"
-    page.get_by_role("button", name="Replace", exact=True).click()
-    assert [d["q"] for d in stored()] == ["2 Ash Blossom & Joyous Spring", example]
-    page.locator("#my-decks summary").click()
-    page.once("dialog", lambda d: d.dismiss())
-    page.get_by_role("button", name="Delete Ash").click()
-    assert len(stored()) == 2
-    for label in ("Delete Ash", "Delete <b>Main</b> & more"):
-        page.once("dialog", lambda d: d.accept())
-        page.get_by_role("button", name=label).click()
-    assert stored() == [] and not page.locator("#my-decks").is_visible()
-    assert box.input_value() == "2 Ash Blossom & Joyous Spring", "deleting a saved copy leaves the open deck"
-    # Storage that refuses says so.
-    page.evaluate("() => { Storage.prototype.setItem = () => { throw Error('full'); }; }")
-    save.click()
-    page.get_by_role("button", name="Save deck").click()
-    assert "couldn't save" in page.locator("#file-note").inner_text() and name.is_visible()
-    page.reload()
-    box.wait_for()
-    box.fill("")
-    print(f"Verified saved decks ({'phone' if mobile else 'desktop'})")
-
-
-
-
-def check_saved_download(page, url, mobile=False):
-    # Exact original artwork IDs, counts and all sections without opening a saved list.
-    alias, canonical = next((int(a), c) for a, c in CARD_DATA["aliases"].items()
-                            if c in CARD_BY_ID and a.isdigit() and int(a) not in CARD_BY_ID)
-    fusion = next(c[0] for c in CATALOG if c[2] == "Fusion Monster")
-    ash = next(c[0] for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
-    original = f"#created by Deck Lab\n#main\n{alias}\n{ash}\n{canonical}\n{alias}\n#extra\n{fusion}\n!side\n{canonical}\n{alias}\n"
-    name = "<b>Saved</b> / test"
-    saved = [{"name": name, "q": original, "fmt": "OCG"},
-             {"name": "Incomplete", "q": original + "unknown card", "fmt": "TCG"}]
-    page.goto(url + "#check")
-    box = page.get_by_label("Your deck")
-    box.wait_for()
-    page.evaluate("(saved) => localStorage.setItem('decklab-decks', JSON.stringify(saved))", saved)
-    page.reload()
-    box.wait_for()
-    draft = "2 Ash Blossom & Joyous Spring"
-    box.fill(draft)
-    page.locator('.verdicts [data-fmt="Genesys"]').click()
-    mine = page.locator("#my-decks")
-    if not mine.evaluate("(el) => el.open"):
-        mine.locator("summary").click()
-    button = page.get_by_role("button", name=f"Download {name} .ydk", exact=True)
-    assert button.is_visible()
-    assert not page.get_by_role("button", name="Download Incomplete .ydk").count()
-    before = page.evaluate("Object.fromEntries(Object.entries(localStorage))")
-    page.evaluate("""() => {
-        const create = URL.createObjectURL.bind(URL);
-        window.__savedDownload = null;
-        URL.createObjectURL = blob => {
-            window.__savedDownload = {type: blob.type, size: blob.size};
-            return create(blob);
-        };
-    }""")
-    with page.expect_download() as received:
-        if mobile:
-            assert button.bounding_box()["width"] >= 44 and button.bounding_box()["height"] >= 44
-            button.tap()
-        else:
-            button.focus()
-            page.keyboard.press("Enter")
-    file = received.value
-    expected = original.encode("utf-8")
-    assert file.suggested_filename == "deck-b-saved-b-test.ydk"
-    assert file.path().read_bytes() == expected
-    assert page.evaluate("window.__savedDownload") == {"type": "application/octet-stream", "size": len(expected)}
-    assert box.input_value() == draft and mine.evaluate("(el) => el.open")
-    assert page.locator('.verdicts [data-fmt="Genesys"]').get_attribute("aria-pressed") == "true"
-    assert page.evaluate("Object.fromEntries(Object.entries(localStorage))") == before
-    assert not page.locator("#undo").is_visible()
-    fits(page, "direct saved deck download")
-
-    # Another tab can change the saved list before a click; revalidate instead
-    # of exporting stale or unverified bytes.
-    saved[0]["q"] += "unknown card"
-    page.evaluate("""(saved) => {
-        localStorage.setItem('decklab-decks', JSON.stringify(saved));
-        window.__savedDownload = null;
-    }""", saved)
-    button.click()
-    assert page.evaluate("window.__savedDownload") is None
-    assert not button.count()
-    assert box.input_value() == draft
-    page.evaluate("localStorage.removeItem('decklab-decks')")
-    page.reload()
-    box.wait_for()
-    box.fill("")
-    print(f"Verified direct saved deck download, untouched draft, invalid list ({'phone' if mobile else 'desktop'})")
+    print(f"Verified printed recorded deck list ({'phone' if mobile else 'desktop'})")
 
 
 def check_follow(page, url, mobile=False):
@@ -3088,145 +1969,80 @@ def check_card_chain_back(page, url, mobile=False):
     print(f"Verified related-card Back trail ({'phone' if mobile else 'desktop'})")
 
 
-def check_starter_reset(page, url, mobile=False):
-    page.goto(url + "#check")
-    box = page.get_by_label("Your deck")
-    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
-    droll = next(c for c in CATALOG if c[1] == "Droll & Lock Bird")
-    first = "3 Ash Blossom & Joyous Spring\n3 Droll & Lock Bird"
-    second = "2 Ash Blossom & Joyous Spring\n4 Droll & Lock Bird"
-    # Load both directly into the test browser's local storage, then use the actual saved-deck UI.
-    page.evaluate("(decks) => localStorage.setItem('decklab-decks', JSON.stringify(decks))",
-                  [{"name": "First", "q": first, "fmt": "TCG"}, {"name": "Second", "q": second, "fmt": "TCG"}])
-    box.fill(first)
-    # The preceding regression cases may leave a different draft format.
-    # Select the saved deck's format before opening the identical list by name.
-    page.locator(".verdicts [data-fmt='TCG']").click()
-    mine = page.locator("#my-decks")
-    if not mine.evaluate("(d) => d.open"):
-        mine.locator("summary").click()
-    mine.get_by_role("button", name=re.compile("^First")).click()
-    assert page.evaluate("JSON.parse(localStorage.getItem('decklab-draft-meta')).name") == "First"
-    def panel():
-        p = page.locator(".test-hand")
-        if not p.evaluate("(d) => d.open"):
-            p.locator("summary").click()
-        return p
-    p = panel()
-    pick = p.locator(f"[data-starter='{ash[0]}']")
-    pick.click()
-    assert pick.get_attribute("aria-pressed") == "true"
-    page.locator(".verdicts [data-fmt='OCG']").click()
-    assert panel().locator(f"[data-starter='{ash[0]}']").get_attribute("aria-pressed") == "true"
-    page.locator(".verdicts [data-fmt='TCG']").click()
-    if not mine.evaluate("(d) => d.open"):
-        mine.locator("summary").click()
-    mine.get_by_role("button", name=re.compile("^Second")).click()
-    assert box.input_value() == second
-    assert panel().locator(f"[data-starter='{ash[0]}']").get_attribute("aria-pressed") == "false"
-    page.get_by_role("button", name="Undo", exact=True).click()
-    assert box.input_value() == first
-    assert panel().locator(f"[data-starter='{ash[0]}']").get_attribute("aria-pressed") == "true"
-    redo = page.get_by_role("button", name="Redo", exact=True)
-    assert redo.is_visible()
-    assert page.evaluate("JSON.parse(localStorage.getItem('decklab-draft-meta')).name") == "First"
-    redo.click()
-    assert box.input_value() == second
-    assert panel().locator(f"[data-starter='{ash[0]}']").get_attribute("aria-pressed") == "false"
-    assert page.evaluate("JSON.parse(localStorage.getItem('decklab-draft-meta')).name") == "Second"
-    page.get_by_role("button", name="Undo", exact=True).click()
-    assert box.input_value() == first and redo.is_visible()
-    assert panel().locator(f"[data-starter='{ash[0]}']").get_attribute("aria-pressed") == "true"
-    # Diverging after undo must not restore stale format or starter picks.
-    page.locator(".verdicts [data-fmt='OCG']").click()
-    assert not redo.is_visible()
-    page.locator(".verdicts [data-fmt='TCG']").click()
-    page.get_by_role("button", name="Clear", exact=True).click()
-    page.get_by_role("button", name="Undo", exact=True).click()
-    assert redo.is_visible()
-    panel().locator(f"[data-starter='{ash[0]}']").click()
-    assert not redo.is_visible()
-    panel().locator(f"[data-starter='{ash[0]}']").click()
-    page.get_by_role("button", name="Clear", exact=True).click()
-    assert not page.locator(".test-hand").count()
-    page.get_by_role("button", name="Undo", exact=True).click()
-    assert panel().locator(f"[data-starter='{ash[0]}']").get_attribute("aria-pressed") == "true"
-    page.evaluate("localStorage.removeItem('decklab-decks')")
-    page.get_by_role("button", name="Clear", exact=True).click()
-    assert not mine.is_visible()
-    page.evaluate("location.hash = 'home'")
-    page.get_by_role("link", name="Build or check a deck").wait_for()
-    print(f"Verified independent starter picks, undo and redo ({'phone' if mobile else 'desktop'})")
-
-
-def check_draft_format(page, url, mobile=False):
-    # A draft's chosen format and its saved name must survive a fresh tab.
-    page.goto(url + "#check")
-    box = page.get_by_label("Your deck")
-    text = "3 Ash Blossom & Joyous Spring"
-    box.fill(text)
-    page.locator('.verdicts [data-fmt="TCG"]').click()
-    page.get_by_role("button", name="Save", exact=True).click()
-    page.get_by_label("Deck name").fill("Format test")
-    page.get_by_role("button", name="Save deck").click()
-    page.locator('.verdicts [data-fmt="Genesys"]').click()
-    other = page.context.new_page()
-    errors = []
-    other.on("pageerror", lambda e: errors.append(str(e)))
-    other.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-    try:
-        other.goto(url + "#check")
-        other_box = other.get_by_label("Your deck")
-        other_box.wait_for()
-        assert other_box.input_value() == text
-        assert other.locator('.verdicts [data-fmt="Genesys"]').get_attribute("aria-pressed") == "true"
-        other.get_by_role("button", name="Save", exact=True).click()
-        assert other.get_by_label("Deck name").input_value() == "Format test"
-        other.get_by_role("button", name="Save", exact=True).click()
-        # The same text in a different format is not a saved draft.
-        if not other.locator("#my-decks").evaluate("(details) => details.open"):
-            other.locator("#my-decks summary").click()
-        other.once("dialog", lambda d: d.dismiss())
-        other.locator("#my-decks .tile").first.click()
-        assert other.locator('.verdicts [data-fmt="Genesys"]').get_attribute("aria-pressed") == "true"
-        other.once("dialog", lambda d: d.accept())
-        other.locator("#my-decks .tile").first.click()
-        assert other.locator('.verdicts [data-fmt="TCG"]').get_attribute("aria-pressed") == "true"
-        other.get_by_role("button", name="Undo", exact=True).click()
-        assert other.locator('.verdicts [data-fmt="Genesys"]').get_attribute("aria-pressed") == "true"
-        fits(other, "draft format")
-        assert not errors, errors
-    finally:
-        other.close()
-    # Edit a copy of a typical deck from a deck type (the new entry point).
-    # Dismissing the guard leaves the chosen draft format exactly as it was.
-    typical = next(d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == "TCG"
-                   and 40 <= sum(d[8][1::2]) <= 60 and d[3] != "Unknown")
-    page.goto(url + "#type/TCG/" + quote(typical[3], safe=""))
-    copy = page.get_by_role("button", name="Edit a copy")
-    copy.wait_for()
-    meta = page.evaluate("localStorage.getItem('decklab-draft-meta')")
-    page.once("dialog", lambda d: d.dismiss())
-    copy.click()
-    assert page.evaluate("localStorage.getItem('decklab-draft-meta')") == meta
-    page.once("dialog", lambda d: d.accept())
-    copy.click()
-    page.get_by_role("button", name="Done editing").click()
-    assert page.locator('.verdicts [data-fmt="TCG"]').get_attribute("aria-pressed") == "true"
-    assert box.input_value() != text
-    page.get_by_role("button", name="Undo", exact=True).click()
-    assert box.input_value() == text
-    assert page.locator('.verdicts [data-fmt="Genesys"]').get_attribute("aria-pressed") == "true"
-    # A legacy tab changing only the text must not inherit mismatched metadata.
-    page.evaluate("localStorage.setItem('decklab-deck', '1 Ash Blossom & Joyous Spring')")
-    legacy = page.context.new_page()
-    try:
-        legacy.goto(url + "#check")
-        assert legacy.get_by_label("Your deck").input_value() == "1 Ash Blossom & Joyous Spring"
-        assert legacy.locator('.verdicts [data-fmt="TCG"]').get_attribute("aria-pressed") == "true"
-    finally:
-        legacy.close()
-    print(f"Verified draft format and saved name ({'phone' if mobile else 'desktop'})")
+def check_removed_builder(page, url, mobile=False):
+    # Seed fictional prior data before the app runs; monitor access, not just writes.
+    # The test's raw getters deliberately bypass the instrumentation.
+    page.add_init_script("""(() => {
+        const keys = ['decklab-deck', 'decklab-draft-meta', 'decklab-decks', 'decklab-owned'];
+        const sessionKey = 'decklab-ui';
+        const get = Storage.prototype.getItem, set = Storage.prototype.setItem;
+        const remove = Storage.prototype.removeItem, clear = Storage.prototype.clear;
+        if (!get.call(sessionStorage, '__retiredFixture')) {
+            keys.forEach(key => set.call(localStorage, key, 'fictional prior ' + key));
+            set.call(sessionStorage, sessionKey, JSON.stringify({check: {q: 'private fictional draft'}, owned: {q: 'private fictional owned'}}));
+            set.call(sessionStorage, '__retiredFixture', '1');
+        }
+        window.__retiredAccess = [];
+        const watched = (store, key) => store === localStorage ? keys.includes(key) : store === sessionStorage && key === sessionKey;
+        const record = (store, key, method) => { if (watched(store, key)) window.__retiredAccess.push([method,key]); };
+        Storage.prototype.getItem = function(key) { record(this,key,'get'); return get.call(this,key); };
+        Storage.prototype.setItem = function(key,value) { record(this,key,'set'); return set.call(this,key,value); };
+        Storage.prototype.removeItem = function(key) { record(this,key,'remove'); return remove.call(this,key); };
+        Storage.prototype.clear = function() { window.__retiredAccess.push(['clear']); return clear.call(this); };
+        window.__retiredValues = () => [...keys.map(key => get.call(localStorage,key)), get.call(sessionStorage,sessionKey)];
+    })()""")
+    forbidden = ('a[href^="#check"],a[href^="#owned"],#add-to-deck,#add-to-side,#edit-copy,'
+                 '.draft-compare,.saved-compare,#need,#deck-text,#owned-text,#my-decks,#save-form,input[type=file]')
+    labels = re.compile(r"Build or check a deck|Build a deck|Deck builder|Edit a copy|Decks I can build|Compare with my deck|My decks|Add to (?:Main|Extra|Side) Deck", re.I)
+    def absent():
+        assert not page.locator(forbidden).count()
+        assert not labels.search(page.locator("#view").inner_text())
+        assert page.evaluate("window.__retiredAccess") == []
+        fits(page, "research-only")
+    page.goto(url + "?retired-fixture=1#home")
+    url += "?retired-fixture=1"
+    page.locator("#find").wait_for()
+    original = page.evaluate("window.__retiredValues()")
+    assert original[0] == "fictional prior decklab-deck" and "private fictional draft" in original[-1]
+    absent()
+    for legacy in ("#check", "#check/TCG/fictional-share", "#owned"):
+        page.goto(url + "#home")
+        page.locator("#find").wait_for()
+        page.goto(url + legacy)
+        page.wait_for_url("**#types")
+        page.locator("#type-period").wait_for()
+        absent()
+        page.go_back()
+        page.wait_for_url("**#home")
+        page.locator("#find").wait_for()
+        absent()
+    page.goto(url + "#types")
+    page.locator("#type-period").wait_for()
+    absent()
+    page.locator("#out a.tile").first.click()
+    page.locator("#follow").wait_for()
+    absent()
+    page.goto(url + "#card/14558127")
+    page.locator(".card-page h1").wait_for()
+    absent()
+    deck = next(d for d in DECK_DATA["decks"] if sum(d[8][1::2]) >= 40 and all(
+        int(code) in CARD_BY_ID or CARD_DATA["aliases"].get(str(code)) in CARD_BY_ID
+        for raw in d[8:] for code in raw[::2]))
+    page.goto(url + f"#deck/{deck[0]}")
+    page.locator("#ydk").wait_for()
+    absent()
+    assert page.locator("#ydk").is_enabled()
+    for selector in ("#copy", "#print", ".deck-compare", ".test-hand"):
+        assert page.locator(selector).is_visible(), selector
+    assert page.evaluate("window.__retiredValues()") == original
+    # Reload legacy sharing URL; the prior session key survives pagehide unchanged.
+    page.goto(url + "&reloaded=1#check/TCG/fictional-share")
+    page.wait_for_url("**#types")
+    page.reload()
+    page.locator("#type-period").wait_for()
+    absent()
+    assert page.evaluate("window.__retiredValues()") == original
+    print(f"Verified research-only routes, legacy redirects and untouched prior storage ({'phone' if mobile else 'desktop'})")
 
 
 def main():
@@ -3271,43 +2087,28 @@ def main():
                 check_type_return(page, url, mobile)
                 check_type_result_search(page, url, mobile)
                 check_peer_compare(page, url, mobile)
-                check_saved_comparison(page, url, mobile)
                 check_ydk(page, url, mobile)
-                check_missing_card_list(page, url, mobile)
-                check_own_deck(page, url, mobile)
-                check_fix_deck(page, url, mobile)
-                check_edit_deck(page, url, mobile)
-                check_side_moves(page, url, mobile)
-                check_suggestions(page, url, mobile)
-                check_deck_undo(page, url, mobile)
-                check_card_to_deck(page, url, mobile)
-                check_share(page, url, mobile)
                 check_paper_list(page, url, mobile)
-                check_my_decks(page, url, mobile)
-                check_saved_download(page, url, mobile)
                 check_follow(page, url, mobile)
-                check_starter_reset(page, url, mobile)
-                check_draft_format(page, url, mobile)
                 check_card_usage_format(page, url, mobile)
                 check_card_tournament_lists(page, url, mobile)
                 check_card_chain_back(page, url, mobile)
                 context.close()
-                # This test intentionally exercises a saved draft across reloads and
-                # must not leave its sessionStorage draft in unrelated older tests.
-                draft_context = browser.new_context(
+                # Exercise the period selector in a separate clean context, then seed retired storage.
+                research_context = browser.new_context(
                     viewport={"width": 390 if mobile else 1440, "height": 844 if mobile else 900},
                     is_mobile=mobile, has_touch=mobile,
                     reduced_motion="reduce" if mobile else "no-preference",
                     color_scheme="light" if mobile else "dark",
                 )
-                draft_context.route("**/*", offline_assets)
-                draft_page = draft_context.new_page()
-                draft_page.clock.set_fixed_time(datetime.fromisoformat(SNAPSHOT["updated_at"]) + timedelta(hours=6))
-                draft_page.on("pageerror", lambda e: errors.append(str(e)))
-                draft_page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-                check_draft_saved_comparison(draft_page, url, mobile)
-                check_deck_type_period(draft_page, url, mobile)
-                draft_context.close()
+                research_context.route("**/*", offline_assets)
+                research_page = research_context.new_page()
+                research_page.clock.set_fixed_time(datetime.fromisoformat(SNAPSHOT["updated_at"]) + timedelta(hours=6))
+                research_page.on("pageerror", lambda e: errors.append(str(e)))
+                research_page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+                check_deck_type_period(research_page, url, mobile)
+                check_removed_builder(research_page, url, mobile)
+                research_context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
             stale.route("**/*", offline_assets)
             page = stale.new_page()

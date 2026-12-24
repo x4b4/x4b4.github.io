@@ -9,7 +9,7 @@
   const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const FORMATS = ['TCG', 'OCG', 'Genesys'], IMG = 'https://images.ygoprodeck.com/images/';
   const S = { cards: [], byId: new Map(), aliases: {}, decks: [], events: [], latest: '',
-    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false, pointsCap: '', limit: '' }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0, sort: '', period: '30' }, events: { fmt: 'TCG', q: '', page: 0 }, check: { fmt: 'TCG', q: '', editing: false, name: '' }, owned: { fmt: 'TCG', page: 0, sort: '', budget: '' }, band: 0, marketQuery: '' } };
+    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false, pointsCap: '', limit: '' }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0, sort: '', period: '30' }, events: { fmt: 'TCG', q: '', page: 0 }, band: 0, marketQuery: '' } };
   const version = new URL(document.currentScript.src).search; // set by source/stamp.py
   const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
   let textJob; const texts = () => textJob ||= json('data/text.json').then(base => { if (!base || typeof base !== 'object' || Array.isArray(base)) throw Error('Invalid card text'); return {...base, ...(S.catalogDelta?.texts || {})}; }).catch(e => { textJob = null; throw e; });
@@ -51,12 +51,12 @@
   const rank = L.placing;
 
   /* ---- paper deck list: on a page with a deck, printing gives the list instead of the screen ---- */
-  let paper = null; // { deck, title, details, own } for the deck on this page
+  let paper = null; // { deck, title, details } for the deck on this page
   const sheet = document.getElementById('paper');
   addEventListener('beforeprint', () => {
     document.body.classList.toggle('has-paper', !!paper);
     if (!paper) return;
-    sheet.innerHTML = `<h1>${esc(paper.title)}</h1>${paper.own ? '<p class="blanks"><span>Name</span><span>Event</span><span>Date</span></p>' : `<p>${esc(paper.details)}</p>`}<div>${L.paperList(paper.deck, S.byId).map(([label, total, rows]) => `<section><h2>${label}<b>${total}</b></h2><ul>${rows.map(([name, n]) => `<li><b>${n}</b>${esc(name)}</li>`).join('')}</ul></section>`).join('')}</div>`;
+    sheet.innerHTML = `<h1>${esc(paper.title)}</h1><p>${esc(paper.details)}</p><div>${L.paperList(paper.deck, S.byId).map(([label, total, rows]) => `<section><h2>${label}<b>${total}</b></h2><ul>${rows.map(([name, n]) => `<li><b>${n}</b>${esc(name)}</li>`).join('')}</ul></section>`).join('')}</div>`;
   });
 
   /* ---- cards ---- */
@@ -77,32 +77,10 @@
   const shareLabel = share => share == null ? '' : `<span class="usage-label">${share < 1 ? Math.min(99, Math.round(share * 100)) : 100}%</span>`;
   const deckGrid = (m, fmt, images, shares) => `<div class="ygo-grid">${[...m].map(([id, n]) => item(id, fmt, `<span class="ygo-qty">${n}x</span>`, shareLabel(shares?.get(id)), images?.get(id))).join('')}</div>`;
 
-  const moveTarget = (section, id) => section === 'side' ? L.isExtra(S.byId.get(id).type) ? 'extra' : 'main' : 'side';
   const sectionName = section => section[0].toUpperCase() + section.slice(1);
-  const editGrid = (m, fmt, images, section, total) => `<div class="ygo-grid">${[...m].map(([id, n]) => {
-    const target = sectionName(moveTarget(section, id));
-    return `<div>${item(id, fmt, '', '', images.get(id))}<div class="copies"><button data-edit="${section}-${id}-less" aria-label="Remove one ${esc(nameOf(id))}">−</button><b>${n}</b><button data-edit="${section}-${id}-more" aria-label="Add one ${esc(nameOf(id))}"${total(id) >= 3 ? ' disabled' : ''}>+</button></div><button class="move-copy" data-move="${section}-${id}" aria-label="Move one ${esc(nameOf(id))} from ${sectionName(section)} to ${target} Deck">→ ${target}</button></div>`;
-  }).join('')}</div>`;
-
-  /** What a list and its closest tournament decks don't share. */
-  function diffPanel(deck, near, fmt) {
-    const panel = document.createElement('details'), others = near.filter(n => n.share < 1);
-    if (!others.length) { panel.hidden = true; return panel; }
-    panel.className = 'data-details deck-diff';
-    panel.innerHTML = `<summary>See what's different</summary><label class="field">Compare with<select>${others.map(({ deck: d, share }, i) => `<option value="${i}">${Math.round(share * 100)}% · ${esc(ev(d).name)}</option>`).join('')}</select></label><div></div>`;
-    const select = panel.querySelector('select');
-    const side = (title, m, images) => {
-      let cost = 0, partial = false; for (const [id, n] of m) { const p = S.byId.get(id)?.price; if (p != null) cost += p * n; else partial = true; }
-      return m.size ? `<h3 class="section-heading">${title} · ${count(L.size(m), 'card')}${cost ? ` <small>About ${money(cost)}${partial ? ' (partial)' : ''}</small>` : ''}</h3>${deckGrid(m, fmt, images)}` : '';
-    };
-    const show = () => { hidePeek(); const other = others[+select.value].deck, { mine, theirs } = L.deckDiff(deck, other); panel.lastElementChild.innerHTML = side('More in this deck', mine, deck.images) + side('More in the tournament deck', theirs, other.images) + '<p class="caption">Main and Extra Deck only.</p>'; };
-    select.onchange = show; show();
-    return panel;
-  }
-
   /** Draw five random Main Deck cards, then one at a time. Picked starters show the odds of opening any of them. */
-  const myStarters = new Set(); // your own deck's picks, kept while you edit it
-  function handPanel(main, fmt, images, starters = new Set(), onPick = () => {}) {
+  function handPanel(main, fmt, images) {
+    const starters = new Set();
     const panel = document.createElement('details'), total = L.size(main);
     if (total < 6) { panel.hidden = true; return panel; }
     panel.className = 'data-details test-hand';
@@ -121,11 +99,11 @@
       const button = e.target.closest('[data-starter]'); if (!button) return;
       const id = +button.dataset.starter, on = !starters.has(id);
       if (on) starters.add(id); else starters.delete(id);
-      button.setAttribute('aria-pressed', on); showOdds(); onPick();
+      button.setAttribute('aria-pressed', on); showOdds();
     };
     clear.onclick = () => {
       starters.clear(); panel.querySelectorAll('[data-starter]').forEach(b => b.setAttribute('aria-pressed', false));
-      showOdds(); onPick(); panel.querySelector('[data-starter]')?.focus({ preventScroll: true });
+      showOdds(); panel.querySelector('[data-starter]')?.focus({ preventScroll: true });
     };
     let pile = [], held = 0; const more = panel.querySelector('[data-draw]'), grid = panel.querySelector('.ygo-grid');
     const show = () => {
@@ -288,13 +266,12 @@
     if (using.length) cardUsage.set(c.id, state);
     const returnHash = history.state?.decklabCardReturn;
     const returnRoute = typeof returnHash === 'string' ? returnHash.slice(1).split('/')[0] : '';
-    const backLabels = {home:'Home', cards:'Cards', card:'Previous card', types:'Decks', type:'Deck type', deck:'Deck', events:'Events', event:'Event', market:'Market', banlist:'Lists', check:'Your deck'};
+    const backLabels = {home:'Home', cards:'Cards', card:'Previous card', types:'Decks', type:'Deck type', deck:'Deck', events:'Events', event:'Event', market:'Market', banlist:'Lists'};
     const knownReturn = typeof returnHash === 'string' && returnHash.startsWith('#') && Object.hasOwn(backLabels, returnRoute);
     set(`<a class="btn back" href="${esc(knownReturn ? returnHash : '#cards')}">← ${knownReturn ? backLabels[returnRoute] : 'Cards'}</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614"><div class="detail-price">${priceLabel('Catalog estimate (USD)', c.price != null ? money(c.price) : 'Unavailable')}</div></div>
       <div><h1>${esc(c.name)}</h1><p class="caption">${esc(facts)}</p><p class="card-text" id="t">Loading card text…</p>
-      <div class="card-statuses">${FORMATS.map(f => `<div class="card-status">${f} ${badge(c, f, true) || 'Not available'}</div>`).join('')}</div>${/Token|Skill/i.test(c.type) ? '' : `<div class="links"><button class="btn" id="add-to-deck">Add to ${L.isExtra(c.type) ? 'Extra' : 'Main'} Deck</button><button class="btn" id="add-to-side">Add to Side Deck</button><a class="btn" href="#check" id="open-my-deck">Deck builder →</a></div><p class="caption" id="card-deck-note" role="status"></p>`}</div></div>
+      <div class="card-statuses">${FORMATS.map(f => `<div class="card-status">${f} ${badge(c, f, true) || 'Not available'}</div>`).join('')}</div></div></div>
       <section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><section class="card-usage"><h2 class="sub">Tournament usage</h2>${using.length ? `<div class="seg usage-formats" role="group" aria-label="Usage format">${FORMATS.map(f => `<button data-usage-fmt="${f}" aria-pressed="${f === state.fmt}">${f}</button>`).join('')}</div>` : ''}<p id="usage-stat" class="caption" role="status"></p><div id="usage-sections"></div><details class="data-details card-tournament-lists" id="usage-list-panel" hidden${state.lists.open ? ' open' : ''}><summary>Tournament lists</summary><div id="usage-lists" class="list-target"></div></details><div id="partners"></div><div id="usage-trend"></div><h3 class="sub" id="usage-decks" hidden>Played in</h3><div id="out"></div></section>`);
-    if ($('#add-to-deck')) bindCardDeck(c);
     const drawGroups = groups => {
       const out = $('#out');
       $('#usage-decks').hidden = !groups.length;
@@ -479,7 +456,6 @@
     trends.className = 'data-details deck-compare deck-trends';
     trends.innerHTML = '<summary>Deck trends</summary><div id="deck-trends"></div>';
     $('.filters').after(trends);
-    trends.insertAdjacentHTML('beforebegin', '<div class="links type-links"><a class="btn" href="#check">Build or check a deck</a><a class="btn" href="#owned">Decks I can build</a></div>');
     $('#out').insertAdjacentHTML('beforebegin', `<div class="list-head type-range-head"><p class="caption" id="type-window"></p><div class="type-range-controls"><label class="sort-pick">Period<select id="type-period">${periods.map(([key, label]) => `<option value="${key}"${key === st.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${sortPick(st.sort, [['', 'Most played'], ['wins', 'Most wins'], ['price', 'Lowest price']])}</div></div>`);
     let shownFormat = null;
     const renderTrends = () => {
@@ -554,12 +530,11 @@
     const since = monthStart(), cheap = ds.filter(d => ev(d).date >= since && deckPrice(d) != null).sort((a, b) => deckPrice(a) - deckPrice(b));
     if (!cheap.length && state.sort === 'price') state.sort = '';
     const best = [...ds].sort((a, b) => rank(a.placement) - rank(b.placement));
-    const use = L.cardShares(ds, s, cap, nameOf), ydk = s ? L.formatYdk([[...s.main].flat(), [...s.extra].flat(), []], S.byId, S.aliases).text : null;
+    const use = L.cardShares(ds, s, cap, nameOf);
     const sec = (label, m, key) => m.size ? `<div class="sample-section"><div class="sample-label">${label}<span>${L.size(m)} cards</span></div>${key === 'main' ? mixBar(m) : ''}${deckGrid(m, fmt, null, use?.shares[key])}</div>` : '';
     const more = (label, cards) => cards?.length ? `<div class="sample-section"><div class="sample-label">${label}</div>${deckGrid(cards.map(c => [c.id, c.typical]), fmt, null, new Map(cards.map(c => [c.id, c.usage])))}</div>` : '';
-    set(`<div class="type-top"><a class="btn back" href="#types">← Decks</a><button class="btn" id="follow" aria-live="polite"></button></div>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><div class="sample-bar"><p class="caption">${use ? `% of ${s.lists} lists that play each card` : `Common cards across ${count(s.lists, 'list')}`}</p>${ydk ? '<button class="btn" id="edit-copy">Edit a copy</button>' : ''}</div>${sec('Main Deck', s.main, 'main')}${sec('Extra Deck', s.extra, 'extra')}${more('Also played', use?.others)}${more('Side Deck picks', use?.side)}</section>` : `<h2 class="sub">${title}</h2>`}${cardMoves(ds)}${monthBars(fmt, d => d.archetype === name)}<div class="list-head"><h3 class="sub">Tournament decks</h3>${ds.length > 1 ? sortPick(state.sort, [['', 'Newest'], ['wins', 'Best finish'], ...(cheap.length ? [['price', 'Lowest price']] : [])]) : ''}</div>${ds.length > 1 ? `<label class="field event-find"><input type="search" id="type-find" aria-label="Find a tournament deck" placeholder="Player, event or card" value="${esc(state.q)}" maxlength="128" autocomplete="off"></label><p class="caption" id="type-matches" role="status"></p>` : ''}<div id="out"></div>`);
+    set(`<div class="type-top"><a class="btn back" href="#types">← Decks</a><button class="btn" id="follow" aria-live="polite"></button></div>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><div class="sample-bar"><p class="caption">${use ? `% of ${s.lists} lists that play each card` : `Common cards across ${count(s.lists, 'list')}`}</p></div>${sec('Main Deck', s.main, 'main')}${sec('Extra Deck', s.extra, 'extra')}${more('Also played', use?.others)}${more('Side Deck picks', use?.side)}</section>` : `<h2 class="sub">${title}</h2>`}${cardMoves(ds)}${monthBars(fmt, d => d.archetype === name)}<div class="list-head"><h3 class="sub">Tournament decks</h3>${ds.length > 1 ? sortPick(state.sort, [['', 'Newest'], ['wins', 'Best finish'], ...(cheap.length ? [['price', 'Lowest price']] : [])]) : ''}</div>${ds.length > 1 ? `<label class="field event-find"><input type="search" id="type-find" aria-label="Find a tournament deck" placeholder="Player, event or card" value="${esc(state.q)}" maxlength="128" autocomplete="off"></label><p class="caption" id="type-matches" role="status"></p>` : ''}<div id="out"></div>`);
     followButton(arg, ds);
-    if (ydk) $('#edit-copy').onclick = () => editCopy(ydk, fmt);
     const draw = () => {
       const byPrice = cheap.length && state.sort === 'price', base = byPrice ? cheap : state.sort === 'wins' ? best : ds;
       const q = L.normalize(state.q), list = q ? base.filter(L.deckSearchMatcher(state.q, S.byId, S.aliases)) : base;
@@ -581,40 +556,6 @@
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  // Compare a recorded or current list with a saved local list without changing either.
-  const savedComparisons = new Map();
-  function savedComparison(d, fmt, draft = null) {
-    const choices = myDecks().filter(x => x.fmt === fmt && (!draft || x.name !== draft.name || x.q !== draft.q));
-    if (!choices.length) return null;
-    const key = draft ? 'draft:' + fmt : d.id;
-    const state = savedComparisons.get(key) || { open: false, name: '' };
-    savedComparisons.set(key, state);
-    const panel = document.createElement('details');
-    panel.className = 'data-details saved-compare' + (draft ? ' draft-compare' : '');
-    panel.innerHTML = `<summary>${draft ? 'Compare with saved deck' : 'Compare with my deck'}</summary><label class="field">Saved deck<select>${choices.map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('')}</select></label><div id="saved-diff" role="status"></div>`;
-    const select = panel.querySelector('select'), result = panel.querySelector('#saved-diff');
-    select.value = String(Math.max(0, choices.findIndex(x => x.name === state.name)));
-    const render = () => {
-      hidePeek();
-      const choice = choices[+select.value];
-      state.name = choice.name;
-      const mine = L.parseDeck(choice.q, S.byId, S.aliases, deckCardNames());
-      if (!L.formatParsedDeck(mine, S.byId, S.aliases).text) {
-        result.innerHTML = '<p class="caption">Fix the saved list before comparing.</p>'; return;
-      }
-      const parts = L.sectionDiff(mine, d).filter(p => p.mine.size || p.theirs.size);
-      const rows = (title, cards) => `<div class="compare-group"><h4>${title} · ${L.size(cards)}</h4>${cards.size ? '<ul>' + [...cards].map(([id, n]) => `<li data-diff-card="${id}"><a href="#card/${id}" data-card="${id}" data-img="${id}">${esc(nameOf(id))}</a><span>${n}×</span></li>`).join('') + '</ul>' : ''}</div>`;
-      result.innerHTML = parts.length ? parts.map(({ section, mine, theirs }) => `<section class="saved-diff-part" data-section="${section}"><h3>${sectionName(section)} Deck</h3><div class="compare-grid">${rows(draft ? 'More in saved' : 'More in yours', mine)}${rows(draft ? 'More in current' : 'More in this deck', theirs)}</div></section>`).join('') : '<p class="caption">Same cards and copy counts in every section.</p>';
-    };
-    select.onchange = render;
-    panel.addEventListener('toggle', () => {
-      if (!panel.isConnected) return;
-      state.open = panel.open;
-      if (panel.open) render();
-    });
-    if (state.open) { panel.open = true; render(); }
-    return panel;
-  }
   function deck(id) {
     const d = S.decks.find(x => x.id === +id); if (!d) return missing('Deck not found', 'types', 'Deck Types');
     const e = ev(d), all = [d.main, d.extra, d.side].flatMap(m => [...m]); let total = 0, priced = 0, copies = 0, points = 0, partial = false;
@@ -623,11 +564,11 @@
     const pill = (k, v) => v ? `<span><b>${k}:</b> ${esc(v)}</span>` : '', sec = (label, m) => m.size ? `<section class="deck-section"><h3 class="section-heading">${label} · ${L.size(m)} cards</h3>${m === d.main ? mixBar(m) : ''}${deckGrid(m, e.format, d.images)}</section>` : '';
     const returnHash = history.state?.decklabDeckReturn;
     const returnRoute = typeof returnHash === 'string' ? returnHash.slice(1).split('/')[0] : '';
-    const backLabels = { home: 'Home', types: 'Decks', type: 'Deck type', events: 'Events', event: 'Tournament', owned: 'Decks I can build', deck: 'Previous deck', card: 'Card' };
+    const backLabels = { home: 'Home', types: 'Decks', type: 'Deck type', events: 'Events', event: 'Tournament', deck: 'Previous deck', card: 'Card' };
     const knownReturn = typeof returnHash === 'string' && returnHash.startsWith('#') && Object.hasOwn(backLabels, returnRoute);
     set(`<a class="btn back" href="${esc(knownReturn ? returnHash : '#event/' + d.event)}">← ${knownReturn ? backLabels[returnRoute] : 'Tournament'}</a><div class="deck-header"${art(d.headArt)}><h2>${esc(d.player || 'Unknown player')} — ${esc(d.archetype)} · ${e.format}</h2>
       <div class="deck-meta">${pill('Event', e.name)}${pill('Date', date(e.date))}${pill('Placement', d.placement)}${e.format === 'Genesys' ? pill('Genesys points', points + (partial ? ' (partial)' : '')) : ''}${pill('Catalog estimate (USD)', priced ? money(total) + (priced < copies ? ' (partial)' : '') : 'Unavailable')}</div>
-      <div class="links"><a class="btn" href="${typeHref(d.archetype, e.format)}">Similar decks</a>${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">YGOPRODeck ↗</a>` : ''}${ydk.text ? '<button class="btn" id="edit-copy">Edit a copy</button>' : ''}<button class="btn" id="copy">Copy decklist</button><button class="btn" id="ydk"${ydk.text ? '' : ' disabled aria-describedby="ydk-note"'}>Download .ydk</button><button class="btn" id="print">Print list</button></div>${ydk.text ? '' : '<p class="caption" id="ydk-note">Download unavailable: ' + esc(ydk.reason) + '.</p>'}</div>${sec('Main Deck', d.main)}${sec('Extra Deck', d.extra)}${sec('Side Deck', d.side)}`);
+      <div class="links"><a class="btn" href="${typeHref(d.archetype, e.format)}">Similar decks</a>${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">YGOPRODeck ↗</a>` : ''}<button class="btn" id="copy">Copy decklist</button><button class="btn" id="ydk"${ydk.text ? '' : ' disabled aria-describedby="ydk-note"'}>Download .ydk</button><button class="btn" id="print">Print list</button></div>${ydk.text ? '' : '<p class="caption" id="ydk-note">Download unavailable: ' + esc(ydk.reason) + '.</p>'}</div>${sec('Main Deck', d.main)}${sec('Extra Deck', d.extra)}${sec('Side Deck', d.side)}`);
     if (knownReturn) $('.back').onclick = event => { event.preventDefault(); history.back(); };
     paper = { deck: d, title: d.archetype === 'Unknown' ? d.player || 'Deck list' : d.archetype, details: [d.player, d.placement, e.name, date(e.date), e.format].filter(Boolean).join(' · ') };
     $('#print').onclick = () => print();
@@ -636,11 +577,6 @@
     compare.innerHTML = '<summary>Compare similar decks</summary><div id="peer-compare"></div>';
     $('.deck-header').after(compare);
     if (ydk.text) $('.deck-header').after(handPanel(d.main, e.format, d.images));
-    if (ydk.text) {
-      const comparison = savedComparison(d, e.format);
-      if (comparison) $('.deck-header').after(comparison);
-    }
-    $('.deck-header').after(needPanel(d, e.format, !!ydk.text));
     compare.addEventListener('toggle', () => {
       if (!compare.open || compare.dataset.ready) return;
       compare.dataset.ready = 'true';
@@ -653,360 +589,10 @@
     });
     const parts = [['Main Deck', d.main], ['Extra Deck', d.extra], ['Side Deck', d.side]], list = parts.filter(p => p[1].size).map(([label, m]) => `${label} (${L.size(m)})\n` + [...m].map(([i, n]) => `${n} ${nameOf(i)}`).join('\n')).join('\n\n');
     $('#copy').onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(list); b.textContent = 'Copied'; } catch (_) { b.textContent = 'Copy failed'; } setTimeout(() => { b.textContent = 'Copy decklist'; }, 2000); };
-    if (ydk.text) $('#edit-copy').onclick = () => editCopy(ydk.text, e.format);
     $('#ydk').onclick = () => {
       if (!ydk.text) return;
       downloadText(ydk.text, L.ydkFilename(d.archetype, d.player, d.id));
     };
-  }
-
-  /* ---- check your own deck: read and checked in this browser, never sent anywhere ---- */
-  const DECK_KEY = 'decklab-deck', DRAFT_META = 'decklab-draft-meta', DECKS_KEY = 'decklab-decks', deckHistory = [], deckFuture = [];
-  // Keep history in this tab only. Store the exact input, not a re-serialized list.
-  function rememberDraft(stack) {
-    const { q, fmt, editing, inputError, name } = S.ui.check;
-    if (inputError) return;
-    stack.push({ q, fmt, editing, name, inputError: false, starters: [...myStarters] });
-    if (stack.length > 20) stack.shift();
-  }
-  function discardRedo() {
-    deckFuture.length = 0;
-    const redo = $('#redo'); if (redo) redo.hidden = true;
-  }
-  function rememberDeck() {
-    discardRedo(); rememberDraft(deckHistory);
-  }
-  const keepDeck = () => {
-    const { q, fmt, name } = S.ui.check;
-    // Keep the original text key compatible with older visits. Match the metadata
-    // to that exact text, so an older tab cannot associate a new draft with it.
-    try { localStorage.setItem(DECK_KEY, q); localStorage.setItem(DRAFT_META, JSON.stringify({ q, fmt, name })); } catch (_) {}
-  };
-  // Read again each time, so two open tabs don't drop each other's decks.
-  const myDecks = () => { try { return L.readDecks(localStorage.getItem(DECKS_KEY)); } catch (_) { return []; } };
-  const storeDecks = decks => { try { localStorage.setItem(DECKS_KEY, JSON.stringify(decks)); return true; } catch (_) { return false; } };
-  /** Another deck may take this one's place: it's empty, saved, or you said so. */
-  const mayReplace = (q, fmt) => {
-    const st = S.ui.check;
-    return !st.q.trim() || st.q === q && st.fmt === fmt || myDecks().some(d => d.q === st.q && d.fmt === st.fmt) || confirm('Replace the deck you already have?');
-  };
-  const deckCardNames = () => new Map(S.cards.filter(c => c.type !== 'Token').map(c => [c.norm, c.id]));
-  /** Make a tournament or shared deck your own and open it for editing. */
-  function editCopy(text, fmt) {
-    if (typeof text !== 'string' || !text.trim()) return;
-    const st = S.ui.check;
-    if (!mayReplace(text, fmt)) return;
-    rememberDeck(); myStarters.clear(); Object.assign(st, { q: text, fmt, name: '', editing: true, inputError: false }); keepDeck(); scrolls.delete('#check'); location.hash = '#check';
-  }
-  const copiesIn = (deck, id) => ['main', 'extra', 'side'].reduce((n, k) => n + (deck[k].get(id) || 0), 0);
-  function bindCardDeck(c) {
-    const st = S.ui.check, byName = deckCardNames(), note = $('#card-deck-note'), viewDeck = $('#open-my-deck');
-    const main = $('#add-to-deck'), side = $('#add-to-side');
-    const read = () => L.parseDeck(st.q, S.byId, S.aliases, byName);
-    const update = (deck, added = false) => {
-      const n = copiesIn(deck, c.id), invalid = st.inputError || deck.unknown.length;
-      main.disabled = side.disabled = !!invalid || n >= 3;
-      note.textContent = invalid ? 'Fix unrecognized deck text first.' : `${added ? 'Added · ' : ''}${n} of 3 in your deck`;
-    };
-    const add = (section, button) => {
-      const deck = read();
-      if (st.inputError || deck.unknown.length || copiesIn(deck, c.id) >= 3) return update(deck);
-      const next = L.editDeck(deck.rawParts, S.aliases, section, c.id, 1);
-      if (next.length > 20000) { note.textContent = 'Deck text is too long. Your deck is unchanged.'; return; }
-      rememberDeck(); st.q = next; st.editing = true; keepDeck();
-      update(read(), true);
-      if (button.disabled) viewDeck.focus({ preventScroll: true });
-    };
-    main.onclick = () => add(L.isExtra(c.type) ? 'extra' : 'main', main);
-    side.onclick = () => add('side', side);
-    update(read());
-  }
-  /** Your own deck, or with `arg` one from a shared link, which is only shown until you choose to edit a copy. */
-  function check(arg) {
-    const shared = arg ? L.readShare(arg) : null, byName = deckCardNames();
-    // A shared link must contain a complete exportable deck before it offers
-    // any copy action. Hand-crafted links can have known IDs but no Main Deck.
-    if (arg && (!shared || !L.formatParsedDeck(L.parseDeck(shared.q, S.byId, S.aliases, byName), S.byId, S.aliases).text))
-      return missing("This deck link doesn't work", 'check', 'Build or check a deck');
-    const st = shared || S.ui.check;
-    set(`<a class="btn back" href="#types">← Decks</a><h1 class="sub check-title">${shared ? 'Shared deck' : 'Build or check a deck'}</h1>
-      <textarea id="deck-text" rows="4" spellcheck="false" aria-label="Your deck" placeholder="Paste a .ydk file, ydke:// link or card list">${esc(st.q)}</textarea>
-      <div class="links check-links"><button class="btn" id="open">Open .ydk file</button><input type="file" id="file" accept=".ydk,.txt" hidden><button class="btn" id="example">Try an example</button><button class="btn" id="edit"></button><button class="btn" id="clear">Clear</button><button class="btn" id="undo" hidden>Undo</button><button class="btn" id="redo" hidden>Redo</button><button class="btn" id="save" hidden></button><button class="btn" id="share" hidden>Copy link</button><button class="btn" id="own-ydk" hidden>Download .ydk</button><button class="btn" id="own-print" hidden>Print list</button></div><p class="caption" id="file-note" role="status" hidden></p>
-      <form id="save-form" hidden><label class="field">Deck name<input id="save-name" maxlength="40" required autocomplete="off"></label><button class="btn"></button></form>
-      <details class="data-details" id="my-decks" hidden><summary></summary><div class="tiles"></div></details>
-      <div id="add" hidden><div class="refine"><label class="field">Add a card<input type="search" id="add-name" placeholder="Card name or ID" maxlength="128" autocomplete="off"></label><div class="field">To<div class="seg" role="group" aria-label="Add to"><button data-to="" aria-pressed="true">Main / Extra</button><button data-to="side" aria-pressed="false">Side</button></div></div></div><p class="caption" id="add-note" role="status"></p><h2 class="sub" id="add-title" hidden>Often in similar decks</h2><div class="ygo-grid" id="add-found"></div></div><div id="out"></div>`);
-    const box = $('#deck-text'), out = $('#out'), download = $('#own-ydk'), printList = $('#own-print'), edit = $('#edit'), share = $('#share'), add = $('#add'), addName = $('#add-name');
-    const undo = $('#undo'), redo = $('#redo'), fileNote = $('#file-note'), save = $('#save'), saveForm = $('#save-form'), saveName = $('#save-name'), mine = $('#my-decks');
-    let deck, addTo = '', revision = 0;
-    const copiesOf = id => copiesIn(deck, id);
-    const limitNote = (note = fileNote) => { fileNote.hidden = true; note.textContent = 'Deck text is too long. Your deck is unchanged.'; note.hidden = false; };
-    const changeText = (next, note) => {
-      if (next === null || next === st.q) return false;
-      if (next.length > 20000) { revision++; limitNote(note); return false; }
-      rememberDeck(); revision++; fileNote.hidden = true; st.q = box.value = next; keepDeck(); draw(); return true;
-    };
-    const change = (section, id, by, note) => changeText(L.editDeck(deck.rawParts, S.aliases, section, id, by), note);
-    const allowed = id => {
-      const c = S.byId.get(id), status = statusValue(c, st.fmt);
-      return status != null && !/Token|Skill/.test(c.type) && (st.fmt === 'Genesys' ? !/Link|Pendulum/.test(c.type) : status > 0);
-    };
-    const drawFound = () => {
-      const q = L.normalize(addName.value), matchName = L.cardNameMatcher(addName.value, S.byId, S.aliases), seen = popular(st.fmt).seen;
-      const shares = new Map(q ? [] : L.suggestCards(deck, S.decks.filter(d => ev(d).format === st.fmt), seen, allowed).map(c => [c.id, c.share]));
-      $('#add-title').hidden = !shares.size;
-      const found = !q ? [...shares.keys()].map(id => S.byId.get(id)) : S.cards.filter(c => matchName(c) && !/Token|Skill/.test(c.type)).sort((a, b) => (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || (seen.get(b.id) || 0) - (seen.get(a.id) || 0) || a.name.localeCompare(b.name)).slice(0, 8);
-      $('#add-note').textContent = q && !found.length ? 'No matches.' : '';
-      $('#add-found').innerHTML = found.map(c => { const n = copiesOf(c.id); return `<button class="ygo-item" data-add="${c.id}" data-card="${c.id}" data-img="${c.id}" aria-label="Add ${esc(c.name)}"${n >= 3 ? ' disabled' : ''}><span class="ygo-art"><img src="${IMG}cards_small/${c.id}.jpg" alt="" width="168" height="246" decoding="async">${badge(c, st.fmt)}${n ? `<span class="ygo-qty">${n}x</span>` : ''}</span><span class="ygo-name">${esc(c.name)}</span>${shares.has(c.id) ? `<span class="usage-label">${Math.round(shares.get(c.id) * 100)}%</span>` : ''}</button>`; }).join('');
-    };
-    const verdictOf = (deck, fmt) => {
-      const { problems, unsure } = L.deckProblems(deck, S.byId, id => statusValue(S.byId.get(id), fmt), fmt);
-      return deck.unknown.length || !problems.length && unsure.length ? 'Not sure' : problems.length ? count(problems.length, 'problem') : 'Passes checks';
-    };
-    const drawMine = () => {
-      const decks = shared ? [] : myDecks();
-      mine.hidden = !decks.length || st.editing; mine.querySelector('summary').textContent = `My decks · ${decks.length}`;
-      mine.querySelector('.tiles').innerHTML = decks.map((d, i) => {
-        const own = L.parseDeck(d.q, S.byId, S.aliases, byName), face = [...own.main].filter(([id]) => /Monster/.test(S.byId.get(id).type)).sort((a, b) => b[1] - a[1])[0] || [...own.main, ...own.extra][0];
-        const exportable = L.formatParsedDeck(own, S.byId, S.aliases).text;
-        const get = exportable ? `<button class="my-deck-download" data-download="${i}" aria-label="Download ${esc(d.name)} .ydk" title="Download .ydk"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button>` : '';
-        return `<div class="my-deck"><button class="tile" data-mine="${i}"${art(face?.[0])}><span><b>${esc(d.name)}</b>${d.fmt} · ${verdictOf(own, d.fmt)}</span></button><button class="my-deck-x" data-drop="${i}" aria-label="Delete ${esc(d.name)}">×</button>${get}</div>`;
-      }).join('');
-      const kept = decks.some(d => d.name === st.name && d.q === st.q && d.fmt === st.fmt);
-      save.hidden = !!shared || !!st.inputError || !st.q.trim() || !L.size(deck.main) && !L.size(deck.extra) && !L.size(deck.side);
-      save.disabled = kept; save.textContent = kept ? 'Saved' : 'Save';
-      if (kept || save.hidden) saveForm.hidden = true;
-    };
-    const refreshDraftComparison = () => {
-      out.querySelector('.draft-compare')?.remove();
-      const facts = out.querySelector('#check-facts');
-      if (!facts || shared || st.editing || st.inputError || !L.formatParsedDeck(deck, S.byId, S.aliases).text) return;
-      const panel = savedComparison(deck, st.fmt, { name: st.name, q: st.q });
-      if (panel) facts.after(panel);
-    };
-    const nameSave = () => { saveForm.lastElementChild.textContent = myDecks().some(d => d.name === saveName.value.trim()) ? 'Replace' : 'Save deck'; };
-    save.onclick = () => {
-      saveForm.hidden = !saveForm.hidden; if (saveForm.hidden) return;
-      const near = L.closestDecks(deck, S.decks.filter(d => ev(d).format === st.fmt), 1)[0]?.deck.archetype;
-      saveName.value = st.name || L.freeName(near && near !== 'Unknown' ? near : 'My deck', myDecks()); nameSave(); saveName.focus(); saveName.select();
-    };
-    saveName.oninput = nameSave;
-    saveForm.onsubmit = e => {
-      e.preventDefault(); const name = saveName.value.trim(); if (!name) return;
-      const ok = storeDecks(L.saveDeck(myDecks(), { name, q: st.q, fmt: st.fmt }));
-      if (ok) { if (st.name !== name) discardRedo(); st.name = name; keepDeck(); saveForm.hidden = true; }
-      fileNote.textContent = ok ? `Saved ${name} in this browser.` : "This browser couldn't save the deck."; fileNote.hidden = false;
-      drawMine(); refreshDraftComparison(); if (ok) edit.focus({ preventScroll: true });
-    };
-    mine.onclick = e => {
-      const open = e.target.closest('[data-mine]'), drop = e.target.closest('[data-drop]'), get = e.target.closest('[data-download]'); if (!open && !drop && !get) return;
-      const decks = myDecks(), shownName = (open || drop || get).closest('.my-deck').querySelector('b').textContent, d = decks.find(d => d.name === shownName);
-      if (!d) return drawMine();
-      if (get) {
-        // Re-read and validate the saved list: another tab may have changed it.
-        const ydk = L.formatParsedDeck(L.parseDeck(d.q, S.byId, S.aliases, byName), S.byId, S.aliases);
-        if (!ydk.text) { drawMine(); return; }
-        return downloadText(ydk.text, L.ydkFilename(d.name, ''));
-      }
-      if (drop) {
-        if (!confirm(`Delete ${d.name}?`)) return;
-        storeDecks(decks.filter(x => x !== d)); drawMine(); refreshDraftComparison();
-        return (mine.querySelector('[data-drop]') || (box.hidden ? edit : box)).focus({ preventScroll: true });
-      }
-      if (!mayReplace(d.q, d.fmt)) return;
-      if (d.q !== st.q || d.fmt !== st.fmt || d.name !== st.name) { rememberDeck(); myStarters.clear(); }
-      Object.assign(st, { fmt: d.fmt, name: d.name }); box.value = d.q; mine.open = false; read(d.q); scrollTo(0, 0); edit.focus({ preventScroll: true });
-    };
-    const draw = () => {
-      deck = L.parseDeck(st.q, S.byId, S.aliases, byName); drawMine();
-      const canEdit = !st.inputError && !deck.unknown.length, editing = st.editing && canEdit;
-      edit.hidden = !canEdit; edit.textContent = shared ? 'Edit a copy' : editing ? 'Done editing' : st.q.trim() ? 'Edit cards' : 'Build a deck';
-      add.hidden = !editing; box.hidden = editing || !!shared; if (editing) drawFound();
-      share.hidden = download.hidden = printList.hidden = true; download.onclick = paper = null; undo.hidden = !!shared || !deckHistory.length; redo.hidden = !!shared || !deckFuture.length; $('#open').hidden = !!shared;
-      $('#clear').hidden = !!shared || !st.q && !st.inputError; $('#example').hidden = !!st.q.trim() || !!st.inputError || editing;
-      if (st.inputError) { out.innerHTML = '<p class="check-unread" role="status">Deck text is too long.</p>'; return; }
-      if (!st.q.trim()) { out.innerHTML = ''; return; }
-      const parts = [['Main Deck', deck.main, 'main'], ['Extra Deck', deck.extra, 'extra'], ['Side Deck', deck.side, 'side']].filter(p => p[1].size);
-      const ydk = L.formatParsedDeck(deck, S.byId, S.aliases);
-      if (ydk.text) {
-        share.hidden = download.hidden = printList.hidden = false;
-        paper = { deck, own: true, get title() { return !shared && st.name || 'Deck list'; } }; // the name can change on Save
-        download.onclick = () => downloadText(ydk.text, !shared && st.name ? L.ydkFilename(st.name, '') : 'deck-my-list.ydk');
-      }
-      const unread = deck.unknown.length ? `<p class="check-unread" role="status"><b>Not recognized:</b> ${esc(deck.unknown.slice(0, 8).join(', '))}${deck.unknown.length > 8 ? ` and ${deck.unknown.length - 8} more` : ''}</p>` : '';
-      if (!parts.length) { out.innerHTML = unread; return; }
-      const results = new Map(FORMATS.map(f => [f, L.deckProblems(deck, S.byId, id => statusValue(S.byId.get(id), f), f)]));
-      const state = f => deck.unknown.length ? 'unsure' : results.get(f).problems.length ? 'bad' : results.get(f).unsure.length ? 'unsure' : 'good';
-      const verdict = f => { const { problems: p, points } = results.get(f); return state(f) === 'unsure' ? 'Not sure' : p.length ? count(p.length, 'problem') : f === 'Genesys' ? `Passes · ${points} pts` : 'Passes checks'; };
-      const { problems, unsure } = results.get(st.fmt);
-      const canFix = p => !shared && canEdit && (p.to || p.max != null), fixWords = p => p.to ? `Move ${nameOf(p.id)} to the ${p.to === 'main' ? 'Main' : 'Extra'} Deck` : `Remove ${copiesOf(p.id) - p.max} ${nameOf(p.id)}`;
-      const effective = S.formatLists?.formats?.[st.fmt]?.effective;
-      let total = 0, unpriced = 0; for (const [, m] of parts) for (const [id, n] of m) { const p = S.byId.get(id).price; if (p != null) total += p * n; else unpriced += n; }
-      const near = deck.unknown.length || editing ? [] : L.closestDecks(deck, S.decks.filter(d => ev(d).format === st.fmt));
-      out.innerHTML = unread + (!ydk.text && !deck.unknown.length && !editing ? '<p class="caption">Download unavailable: ' + esc(ydk.reason) + '.</p>' : '') + `<div class="verdicts" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}"><b>${f}</b><span class="${state(f)}">${verdict(f)}</span></button>`).join('')}</div>
-        ${problems.length || unsure.length ? `<ul class="check-problems">${[...problems, ...unsure.map(id => ({ id, text: `no ${st.fmt} status in the saved card data` }))].map(p => `<li><span>${p.id ? `<a href="#card/${p.id}" data-card="${p.id}" data-img="${p.id}">${esc(nameOf(p.id))}</a>: ` : ''}${esc(p.text)}</span>${canFix(p) ? `<button class="btn" data-fix="${problems.indexOf(p)}" aria-label="${esc(fixWords(p))}">${p.to ? 'Move' : 'Remove'}${p.max ? ` ${copiesOf(p.id) - p.max}` : ''}</button>` : ''}</li>`).join('')}</ul>` : ''}
-        <p class="caption" id="check-facts">${effective ? `${st.fmt} list from ${date(effective)} · ` : ''}${total ? `About ${money(total)}${unpriced || deck.unknown.length ? ' (partial)' : ''}` : 'No price'}</p>
-        ${near.length ? `<h2 class="sub">Closest tournament decks</h2><div class="tiles" id="near">${near.map(({ deck: d, share }) => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.archetype === 'Unknown' ? d.player || 'Unknown player' : d.archetype)}</b>${Math.round(share * 100)}% the same<br>${esc(ev(d).name)} · ${date(ev(d).date)}</span></a>`).join('')}</div>` : ''}
-        ${parts.map(([label, m, key]) => `<section class="deck-section"><h3 class="section-heading">${label} · ${count(L.size(m), 'card')}</h3>${key === 'main' ? mixBar(m) : ''}${editing ? editGrid(m, st.fmt, deck.images, key, copiesOf) : deckGrid(m, st.fmt, deck.images)}</section>`).join('')}`;
-      if (near.length) $('#near').after(diffPanel(deck, near, st.fmt));
-      if (!deck.unknown.length && !editing) $('#check-facts').after(handPanel(deck.main, st.fmt, deck.images, shared ? undefined : myStarters, shared ? undefined : discardRedo));
-      refreshDraftComparison();
-      out.querySelectorAll('[data-fix]').forEach((b, at) => b.onclick = () => {
-        const p = problems[+b.dataset.fix], done = fixWords(p).replace('Move', 'Moved').replace('Remove', 'Removed'); hidePeek();
-        if (!changeText(L.fixProblem(deck.rawParts, S.aliases, p))) return;
-        fileNote.textContent = done + '.'; fileNote.hidden = false;
-        const left = out.querySelectorAll('[data-fix]'); (left[Math.min(at, left.length - 1)] || undo).focus({ preventScroll: true });
-      });
-      out.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { if (!shared && st.fmt !== b.dataset.fmt) discardRedo(); st.fmt = b.dataset.fmt; if (!shared) keepDeck(); draw(); $(`[data-fmt="${st.fmt}"]`).focus({ preventScroll: true }); });
-    };
-    const read = text => {
-      revision++;
-      // Reject oversized input before changing the current draft or browser storage.
-      if (text.length > 20000) { box.value = st.q; limitNote(); return; }
-      fileNote.hidden = true; st.inputError = false; st.q = text; keepDeck(); draw();
-    };
-    const load = text => {
-      if (text.length > 20000) { read(text); return; }
-      if (text !== st.q) { rememberDeck(); myStarters.clear(); st.name = ''; }
-      box.value = text; read(text);
-    };
-    printList.onclick = () => print();
-    const restore = (from, to, control, other) => {
-      if (shared) return;
-      const previous = from.pop(); if (!previous) return;
-      rememberDraft(to); revision++; fileNote.hidden = true;
-      const { starters, ...draft } = previous; myStarters.clear(); starters.forEach(id => myStarters.add(id));
-      Object.assign(st, draft); box.value = st.q; keepDeck(); hidePeek(); draw();
-      (!control.hidden ? control : !other.hidden ? other : box.hidden ? addName : box).focus({ preventScroll: true });
-    };
-    undo.onclick = () => restore(deckHistory, deckFuture, undo, redo);
-    redo.onclick = () => restore(deckFuture, deckHistory, redo, undo);
-    share.onclick = async () => {
-      const url = `${location.href.split('#')[0]}#check/${st.fmt}/${L.shareCode(deck.rawParts)}`;
-      try { await navigator.clipboard.writeText(url); share.textContent = 'Copied'; } catch (_) { share.textContent = 'Copy failed'; }
-      setTimeout(() => { share.textContent = 'Copy link'; }, 2000);
-    };
-    edit.onclick = () => { if (shared) return editCopy(L.formatParsedDeck(deck, S.byId, S.aliases).text, st.fmt); st.editing = !st.editing; draw(); if (st.editing) addName.focus(); };
-    addName.oninput = drawFound;
-    add.querySelectorAll('[data-to]').forEach(b => b.onclick = () => { addTo = b.dataset.to; add.querySelectorAll('[data-to]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
-    $('#add-found').onclick = e => {
-      const b = e.target.closest('[data-add]'); if (!b) return;
-      const id = +b.dataset.add, at = [...view.querySelectorAll('[data-add]')].indexOf(b); hidePeek();
-      if (!change(addTo || (L.isExtra(S.byId.get(id).type) ? 'extra' : 'main'), id, 1, $('#add-note'))) return;
-      $('#add-note').textContent = `Added ${nameOf(id)}. ${copiesOf(id)} of 3 in the deck.`;
-      // A suggestion leaves the list once it's in the deck, so move to the one that took its place.
-      const all = [...view.querySelectorAll('[data-add]')], again = $(`[data-add="${id}"]`) || all[Math.min(at, all.length - 1)];
-      (!again || again.disabled ? addName : again).focus({ preventScroll: true });
-    };
-    out.addEventListener('click', e => {
-      const move = e.target.closest('[data-move]');
-      if (move) {
-        const [section, id] = move.dataset.move.split('-'), target = moveTarget(section, +id);
-        const top = move.getBoundingClientRect().top, before = [...out.querySelectorAll(`[data-move^="${section}-"]`)], at = before.indexOf(move);
-        hidePeek();
-        if (!changeText(L.moveDeck(deck.rawParts, S.aliases, section, target, +id))) return;
-        const same = $(`[data-move="${move.dataset.move}"]`), remaining = [...out.querySelectorAll(`[data-move^="${section}-"]`)];
-        const next = same || remaining[Math.min(at, remaining.length - 1)] || $(`[data-move="${target}-${id}"]`) || addName;
-        next.focus({ preventScroll: !!same });
-        if (same) scrollBy(0, same.getBoundingClientRect().top - top);
-        return;
-      }
-      const b = e.target.closest('[data-edit]'); if (!b) return;
-      const [section, id, way] = b.dataset.edit.split('-'), top = b.getBoundingClientRect().top;
-      const all = [...out.querySelectorAll('[data-edit]')], at = all.indexOf(b); hidePeek();
-      if (!change(section, +id, way === 'more' ? 1 : -1)) return;
-      // Stay on the same card, or the next one when its last copy goes, without the page jumping.
-      const now = $(`[data-edit="${b.dataset.edit}"]`), left = [...out.querySelectorAll('[data-edit]')];
-      const next = now && !now.disabled ? now : now ? $(`[data-edit="${section}-${id}-less"]`) : left[Math.min(at, left.length - 2)];
-      if (!next) return addName.focus();
-      next.focus({ preventScroll: true }); if (now) scrollBy(0, next.getBoundingClientRect().top - top);
-    });
-    // Textarea typing uses the browser's native undo; never restore an older deck over it.
-    box.oninput = () => { if (box.value.length <= 20000) { deckHistory.length = 0; discardRedo(); if (!box.value.trim()) myStarters.clear(); } read(box.value); };
-    $('#open').onclick = () => $('#file').click();
-    $('#file').onchange = async e => {
-      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-      const request = ++revision, current = () => box.isConnected && request === revision;
-      const note = message => { if (current()) { fileNote.textContent = message; fileNote.hidden = false; } };
-      if (f.size > 80000) return note('File is too large. Your deck is unchanged.');
-      try {
-        const text = await f.text();
-        if (!current()) return;
-        if (text.length > 20000) return note('File is too large. Your deck is unchanged.');
-        load(text);
-      } catch (_) { note('File could not be read. Your deck is unchanged.'); }
-    };
-    $('#example').onclick = () => { const d = S.decks.filter(d => ev(d).format === 'TCG' && rank(d.placement) === 1 && L.size(d.main) >= 40).sort((a, b) => ev(b).date.localeCompare(ev(a).date) || b.id - a.id).find(d => L.formatYdk(d.rawParts, S.byId, S.aliases).text); if (d) load(L.formatYdk(d.rawParts, S.byId, S.aliases).text); };
-    $('#clear').onclick = () => { load(''); (undo.hidden ? (st.editing ? addName : box) : undo).focus(); };
-    mine.open = !st.q.trim(); draw();
-  }
-
-  /* ---- decks you can build from the cards you own: kept in this browser, never sent anywhere ---- */
-  const OWNED_KEY = 'decklab-owned', OWNED_LIMIT = 200000;
-  let ownedText = null, ownedCards = null, ownedUnknown = 0; // read when first needed
-  const ownedList = () => { if (ownedText === null) try { ownedText = localStorage.getItem(OWNED_KEY) || ''; } catch (_) { ownedText = ''; } return ownedText; };
-  const readOwned = text => L.parseDeck(text, S.byId, S.aliases, deckCardNames(), OWNED_LIMIT);
-  const owned = () => {
-    if (!ownedCards) { const list = readOwned(ownedList()); ownedCards = L.copiesOwned(list); ownedUnknown = list.unknown.length; }
-    return ownedCards;
-  };
-  const cost = cards => { let sum = 0, partial = false; for (const [id, n] of cards) { const p = S.byId.get(id)?.price; if (p != null) sum += p * n; else partial = true; } return sum ? ` · about ${money(sum)}${partial ? ' (partial)' : ''}` : ''; };
-  /** On a tournament deck: the cards you'd still need. Nothing until you've listed cards that are in it. */
-  function needPanel(d, fmt, verified) {
-    const panel = document.createElement('details'), need = L.neededCards(owned(), d), left = L.size(need);
-    if (left === L.size(d.main) + L.size(d.extra)) { panel.hidden = true; return panel; }
-    panel.className = 'data-details'; panel.id = 'need';
-    const text = verified ? L.missingCardText(need, S.byId) : null;
-    panel.innerHTML = left ? `<summary>You need ${count(left, 'more card')}${cost(need)}</summary>${text ? '<div class="links"><button class="btn" id="missing-text">Download missing cards</button></div>' : ''}${deckGrid(need, fmt, d.images)}<p class="caption">Main and Extra Deck only.${ownedUnknown ? ' Unrecognized owned cards not counted.' : ''}${verified ? '' : ' Incomplete tournament list.'}</p>` : verified ? '<summary>You own this Main and Extra Deck</summary><a class="btn" href="#owned">My cards</a>' : '<summary>You own the recorded cards</summary><p class="caption">Incomplete tournament list.</p>';
-    if (text) panel.querySelector('#missing-text').onclick = () => downloadText(text, L.ydkFilename(d.archetype, d.player, d.id).replace(/^deck-/, 'missing-').replace(/\.ydk$/, '.txt'), 'text/plain;charset=utf-8');
-    return panel;
-  }
-  function ownedDecks() {
-    const st = S.ui.owned, saved = myDecks(), budgetLevels = [0, 5, 10, 25, 50, 100, 200], since = new Date(new Date(S.latest + 'T12:00:00Z') - 183 * 864e5).toISOString().slice(0, 10);
-    set(`<a class="btn back" href="#types">← Decks</a><h1 class="sub check-title">Decks I can build</h1>
-      <textarea id="owned-text" rows="6" spellcheck="false" aria-label="My cards" aria-describedby="owned-note" placeholder="Paste the cards you own&#10;3 Ash Blossom &amp; Joyous Spring&#10;1 Raigeki">${esc(ownedList())}</textarea>
-      <div class="links check-links"><button class="btn" id="owned-open">Add .ydk files</button><input type="file" id="owned-files" accept=".ydk,.txt" multiple hidden>${saved.length ? '<button class="btn" id="owned-saved">Add my saved decks</button>' : ''}<button class="btn" id="owned-clear">Clear</button></div>
-      <p class="caption" id="owned-note" role="status"></p><p class="check-unread" id="owned-unread" hidden></p>
-      <div class="filters owned-filters"><div class="field">Format<div class="seg" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}">${f}</button>`).join('')}</div></div><label class="field">Sort by<select id="owned-sort"><option value="">Fewest missing cards</option><option value="price"${st.sort === 'price' ? ' selected' : ''}>Lowest missing price</option></select></label><label class="field">Max missing cost (USD)<select id="owned-budget"><option value="">Any</option>${budgetLevels.map(n => `<option value="${n}"${st.budget === String(n) ? ' selected' : ''}>$${n}</option>`).join('')}</select></label></div><div id="out"></div>`);
-    const box = $('#owned-text'), out = $('#out'), note = $('#owned-note'), unread = $('#owned-unread');
-    const draw = () => {
-      const have = owned(), any = have.size > 0;
-      view.querySelector('.filters').hidden = !any; $('#owned-clear').hidden = !box.value;
-      const budget = st.budget === '' ? null : +st.budget;
-      const found = any ? L.buildableDecks(have, S.decks.filter(d => ev(d).format === st.fmt && ev(d).date >= since), .25, S.byId, st.sort, budget) : [];
-      st.page = Math.min(st.page, Math.max(0, Math.ceil(found.length / 12) - 1));
-      out.innerHTML = !any ? '' : found.length ? `<div class="tiles">${found.slice(st.page * 12, st.page * 12 + 12).map(({ deck: d, left, price }) => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.archetype === 'Unknown' ? d.player || 'Unknown player' : d.archetype)}</b>${left ? `Need ${count(left, 'card')} · ${price == null ? 'No full estimate' : 'about ' + money(price)}` : '<i class="won">You own it all</i>'}<br>${esc(ev(d).name)}</span></a>`).join('')}</div>${pager(st, found.length, 12)}<p class="caption">Main and Extra Deck · Since ${date(since)} · Catalog estimates (USD)</p>` : budget != null ? '<p class="caption">No decks with a full missing-card estimate within budget.</p>' : '<p class="caption">No recent tournament deck shares a quarter of its cards with yours yet. Add more cards.</p>';
-      step(out, st, draw);
-    };
-    const read = text => {
-      if (text.length > OWNED_LIMIT) { note.textContent = 'That list is too long. Your cards are unchanged.'; box.value = ownedList(); return; }
-      const list = readOwned(text), n = L.size(L.copiesOwned(list));
-      ownedText = text; ownedCards = L.copiesOwned(list); ownedUnknown = list.unknown.length; st.page = 0;
-      let kept = true; try { localStorage.setItem(OWNED_KEY, text); } catch (_) { kept = false; }
-      note.textContent = !text.trim() ? '' : count(n, 'card') + (kept ? ' saved in this browser' : ". This browser couldn't save them.");
-      unread.hidden = !list.unknown.length;
-      unread.innerHTML = list.unknown.length ? `<b>Not recognized:</b> ${esc(list.unknown.slice(0, 8).join(', '))}${list.unknown.length > 8 ? ` and ${list.unknown.length - 8} more` : ''}` : '';
-      draw();
-    };
-    /** Add whole decks. What couldn't be read stays in the box, so nothing you typed is lost. */
-    const addLists = texts => {
-      const now = readOwned(box.value); let all = L.copiesOwned(now); const lost = [...now.unknown];
-      for (const text of texts) { const list = readOwned(text); all = L.mergeOwned(all, L.copiesOwned(list)); lost.push(...list.unknown); }
-      box.value = [...lost, ...[...all].map(([id, n]) => [n, nameOf(id)]).sort((a, b) => a[1].localeCompare(b[1], 'en')).map(([n, name]) => `${n} ${name}`)].join('\n'); read(box.value);
-    };
-    let typing; box.oninput = () => { clearTimeout(typing); typing = setTimeout(() => { if (box.isConnected) read(box.value); }, 250); };
-    box.onchange = () => { clearTimeout(typing); if (box.value !== ownedText) read(box.value); }; // redrawing here would swallow a tap on a deck
-    $('#owned-open').onclick = () => $('#owned-files').click();
-    $('#owned-files').onchange = async e => {
-      const files = [...e.target.files]; e.target.value = '';
-      if (files.some(f => f.size > 80000)) { note.textContent = 'A file is too large. Your cards are unchanged.'; return; }
-      try { const texts = await Promise.all(files.map(f => f.text())); if (box.isConnected) addLists(texts); } catch (_) { note.textContent = 'A file could not be read. Your cards are unchanged.'; }
-    };
-    if (saved.length) $('#owned-saved').onclick = () => addLists(saved.map(d => d.q));
-    $('#owned-clear').onclick = () => { if (!confirm('Clear your cards?')) return; clearTimeout(typing); box.value = ''; read(''); box.focus(); };
-    view.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { st.fmt = b.dataset.fmt; st.page = 0; view.querySelectorAll('[data-fmt]').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); });
-    $('#owned-sort').onchange = e => { st.sort = e.target.value; st.page = 0; draw(); };
-    $('#owned-budget').onchange = e => { st.budget = e.target.value; st.page = 0; draw(); };
-    const page = st.page; if (ownedList()) { read(ownedList()); st.page = page; } draw();
   }
 
   /* ---- tournaments ---- */
@@ -1072,7 +658,7 @@
       || '<p class="caption">No matches. Try another search.</p>';
   }
   function news() {
-    set(`<section class="home-find"><h1>Find cards &amp; decks</h1><input type="search" id="find" aria-label="Search cards by name or ID, decks, players and tournaments" placeholder="Card, ID, deck, player, event" value="${esc(S.ui.find || '')}" maxlength="128" autocomplete="off"><a class="btn check-link" href="#check">Build or check a deck</a></section><div id="out"></div>`);
+    set(`<section class="home-find"><h1>Find cards &amp; decks</h1><input type="search" id="find" aria-label="Search cards by name or ID, decks, players and tournaments" placeholder="Card, ID, deck, player, event" value="${esc(S.ui.find || '')}" maxlength="128" autocomplete="off"></section><div id="out"></div>`);
     const since = new Date(new Date(S.latest + 'T12:00:00Z') - 30 * 864e5).toISOString().slice(0, 10), tcg = S.decks.filter(d => ev(d).format === 'TCG');
     const overview = followedTiles() + heading('Latest tournaments', 'events', 'All tournaments') + `<div class="tiles">${byEvent(tcg).slice(0, 4).map(([i, ds]) => eventTile(i, ds)).join('')}</div>`
       + heading('Top decks this month', 'types', 'All deck types') + typeTiles(grouped(tcg.filter(d => ev(d).date >= since)).slice(0, 4))
@@ -1128,29 +714,21 @@
   function missing(title, route, label) { set(`<h2 class="sub">${title}</h2><a class="btn" href="#${route}">Go to ${label}</a>`); }
 
   /* ---- routing: Back returns to the same filters, page and scroll position ---- */
-  const routes = { home: news, cards, card, types, type, deck, events, event: eventPage, market, banlist, check, owned: ownedDecks }, parent = { check: 'types', owned: 'types', card: 'cards', type: 'types', deck: 'events', event: 'events' };
+  const routes = { home: news, cards, card, types, type, deck, events, event: eventPage, market, banlist }, parent = { card: 'cards', type: 'types', deck: 'events', event: 'events' };
   const scrolls = new Map(); let current = null;
-  const titles = { cards: 'Card Search', types: 'Deck Types', events: 'Tournaments', market: 'Market', banlist: 'Ban & point lists', check: 'Build or check a deck', owned: 'Decks I can build' };
-  try { const saved = JSON.parse(sessionStorage.getItem('decklab-ui') || '{}'); for (const k in S.ui) if (typeof saved[k] === typeof S.ui[k]) S.ui[k] = typeof saved[k] === 'object' ? { ...S.ui[k], ...saved[k] } : saved[k]; } catch (_) {}
-  try {
-    if (!S.ui.check.q) {
-      const q = localStorage.getItem(DECK_KEY) || '';
-      S.ui.check.q = q;
-      const meta = JSON.parse(localStorage.getItem(DRAFT_META) || 'null');
-      if (meta?.q === q && FORMATS.includes(meta.fmt)) {
-        S.ui.check.fmt = meta.fmt;
-        S.ui.check.name = typeof meta.name === 'string' && meta.name.length <= 40 ? meta.name : '';
-      }
-    }
-  } catch (_) {}
-  addEventListener('pagehide', () => { try { sessionStorage.setItem('decklab-ui', JSON.stringify(S.ui)); } catch (_) {} });
+  const titles = { cards: 'Card Search', types: 'Deck Types', events: 'Tournaments', market: 'Market', banlist: 'Ban & point lists' };
+  try { const saved = JSON.parse(sessionStorage.getItem('decklab-research-ui') || '{}'); for (const k in S.ui) if (typeof saved[k] === typeof S.ui[k]) S.ui[k] = typeof saved[k] === 'object' ? { ...S.ui[k], ...saved[k] } : saved[k]; } catch (_) {}
+  addEventListener('pagehide', () => { try { sessionStorage.setItem('decklab-research-ui', JSON.stringify(S.ui)); } catch (_) {} });
   history.scrollRestoration = 'manual';
   addEventListener('scroll', () => { if (current != null) scrolls.set(current, scrollY); }, { passive: true });
   let clicked = false, clickedScroll = 0; document.addEventListener('click', e => { const a = e.target.closest?.('a[href^="#"]'); clicked = !!a && !a.matches('.back'); if (clicked) clickedScroll = scrollY; });
   let restoreController = null;
   function route(moved) {
     restoreController?.abort(); restoreController = null;
-    hidePeek(); const [r, ...rest] = location.hash.slice(1).split('/'), name = Object.hasOwn(routes, r) ? r : 'home';
+    hidePeek();
+    // Legacy builder links go to research without loading their drafts or adding history.
+    if (/^#(?:check|owned)(?:\/|$)/.test(location.hash)) history.replaceState(null, '', '#types');
+    const [r, ...rest] = location.hash.slice(1).split('/'), name = Object.hasOwn(routes, r) ? r : 'home';
     document.querySelectorAll('nav a').forEach(a => { if (a.hash === '#' + (parent[name] || name)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     let arg = rest.join('/'); try { arg = decodeURIComponent(arg); } catch (_) {}
     // The touch browser may scroll again while following a link. Remember the
@@ -1161,7 +739,7 @@
       history.replaceState({ ...history.state, [key]: current || '#home' }, '');
     }
     current = paper = null; view.dataset.route = name; const rendered = routes[name](arg);
-    const heading = (name === 'check' && arg ? '' : titles[name]) || (name !== 'home' && $('h1,h2')?.textContent); document.title = (heading ? heading + ' · ' : '') + 'Yu-Gi-Oh! Deck Lab';
+    const heading = titles[name] || (name !== 'home' && $('h1,h2')?.textContent); document.title = (heading ? heading + ' · ' : '') + 'Yu-Gi-Oh! Deck Lab';
     const hash = location.hash, offset = clicked ? 0 : scrolls.get(hash) || 0;
     if (moved) {
       view.focus({ preventScroll: true }); scrollTo(0, offset);
