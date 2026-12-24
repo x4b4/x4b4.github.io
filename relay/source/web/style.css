@@ -196,9 +196,6 @@ dialog::backdrop { background: #000b; }
 .steps-head h3 { margin: 0; }
 .check-progress { font-size: 12px; color: var(--accent); white-space: nowrap; }
 .step-check { align-self: start; width: 19px; height: 19px; margin-top: 3px; accent-color: var(--accent); }
-.notes-details { margin: 0 0 9px; }
-.notes-details summary { margin-bottom: 6px; }
-.review textarea.notes { min-height: 75px; }
 #planHeading { scroll-margin-top: 10px; }
 #kbSearch { margin: 5px 0 8px; }
 .dialog-article.source { border: 1px solid var(--line); padding: 0; }
@@ -256,7 +253,7 @@ dialog::backdrop { background: #000b; }
 .outcome strong { font-size: 17px; } .outcome p { margin: 3px 0 10px; font-size: 14px; color: #d0e0d5; }
 .handoff { margin: 14px 0; padding: 12px 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); } .handoff summary { cursor: pointer; font-weight: 650; font-size: 14px; }
 .handoff textarea { min-height: 230px; font-size: 13px; margin-bottom: 9px; } .handoff .review-actions { align-items: center; }
-.notes-details { margin-top: 12px; } .notes-details summary { cursor: pointer; font-size: 13px; } .notes-details textarea { margin-top: 8px; }
+.notes-details { margin: 14px 0; padding: 12px 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); } .notes-details summary { font-size: 14px; font-weight: 650; } .notes-details textarea { margin-top: 8px; min-height: 90px; }
 .source li { margin: 9px 0; } .source li strong { color: var(--text); }
 @media(max-width: 1200px) { .intro { flex-direction: column; align-items: flex-start; } .how { flex-wrap: wrap; } }
 @media(max-width: 760px) { .how { flex-direction: column; gap: 10px; } }
