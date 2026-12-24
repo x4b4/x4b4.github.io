@@ -569,7 +569,9 @@ function makeCase(ticket) {
   return { ticket, title: ticket.title, description: ticket.text, urgency: ticket.severity, mode: 'offline', model: '', revision: 0, guide: '', busy: false, controller:null, previousPlan: null, analysis: null, reply: '', pendingReply: '', restoredDraft: false, editedReply: false, reviewed: false, reviewedAt: null, checkedSteps: new Set(), solvedBy: '', notes: '', readyNotesOpen: false, error: '', custom: ticket.custom || false };
 }
 const current = () => state.cases.get(state.selected);
-const active = c => c && state.selected === c.ticket.id;
+const active = c => c && state.selected === c.ticket.id && state.cases.get(c.ticket.id) === c;
+// Practice tickets stay in the queue, but only changed ones need a reset action.
+const canDiscard = c => c && (WorkspaceCodec.touched(c) || c.busy || c.error || c.mode !== 'offline' || c.model);
 const needsPlan = c => !c.analysis && !c.busy;
 const needsReview = c => Boolean(c.analysis) && !c.busy && !c.reviewed;
 // The plan may escalate a ticket whose original urgency was Normal.
@@ -596,6 +598,9 @@ function matchingQueueCases(q, all = orderedCases()) {
   return data;
 }
 function queue(resetScroll = false) {
+  const selected = current(), discard = $('removeTicket');
+  discard.hidden = !canDiscard(selected);
+  discard.textContent = selected?.custom ? 'Remove ticket' : 'Reset sample';
   const q = searchWords($('search').value);
   const all = orderedCases();
   const data = matchingQueueCases(q, all);
@@ -725,7 +730,6 @@ function choose(c) {
   state.selected = c.ticket.id;
   const t = c.ticket;
   $('ticketId').textContent = t.id;
-  $('removeTicket').hidden = !c.custom;
   $('title').value = c.title;
   $('description').value = c.description;
   $('urgency').value = c.urgency;
@@ -774,20 +778,34 @@ function newTicket() {
 let removalTarget = null;
 function askRemoveTicket() {
   const c = current();
-  if (!c?.custom) return;
+  if (!canDiscard(c)) return;
   removalTarget = c;
-  $('removeHeading').textContent = 'Remove ' + c.ticket.id + '?';
+  $('removeHeading').textContent = (c.custom ? 'Remove ' : 'Reset ') + c.ticket.id + '?';
+  $('removeWarning').textContent = c.custom
+    ? 'This removes the ticket, its plan, notes and reply from this session. Saved files are unchanged.'
+    : 'Restore the original details and clear its plan, notes, reply and approval. Other tickets and saved files stay unchanged.';
+  $('confirmRemove').textContent = c.custom ? 'Remove ticket' : 'Reset sample';
   $('removeDialog').showModal();
   $('cancelRemove').focus();
 }
 function removeTicket() {
   const c = removalTarget;
-  if (!$('removeDialog').open || !c?.custom || !active(c) || state.cases.get(c.ticket.id) !== c) return;
+  if (!$('removeDialog').open || !canDiscard(c) || !active(c)) return;
   $('removeDialog').close();
   removalTarget = null;
   // Retire the revision before aborting: even a late non-abortable response
   // cannot render or reinsert this case.
   c.revision++; c.controller?.abort(); c.controller = null; c.busy = false;
+  if (!c.custom) {
+    // A new case object prevents old asynchronous work from applying to the
+    // reset sample, even though its public ticket ID stays the same.
+    const fresh = makeCase(c.ticket);
+    state.cases.set(c.ticket.id, fresh);
+    state.selected = null;
+    choose(fresh);
+    focusPanel('ticketHeading');
+    return;
+  }
   state.cases.delete(c.ticket.id);
   const remaining = [...state.cases.values()];
   const next = remaining.filter(ticket => ticket.custom).at(-1) || remaining[0];
