@@ -259,9 +259,16 @@ async function run(){
  e.kbSearch.value='KB-103';await e.kbSearch.fire('input');
  assert.equal(e.kbArticles.children.length,1);
  assert.ok(e.kbArticles.textContent.includes('Multi-factor authentication'));
+ e.kbArticles.children[0].open=true;
  e.kbSearch.value='  KB-103   phone ';await e.kbSearch.fire('input');assert.equal(e.kbArticles.children.length,1);assert.ok(e.kbArticles.textContent.includes('Multi-factor authentication'));
+ assert.equal(e.kbArticles.children[0].open,true);
  e.kbSearch.value='KB-103 impossibleword';await e.kbSearch.fire('input');assert.ok(e.kbArticles.textContent.includes('No guides match'));
+ e.kbSearch.value='KB-103';await e.kbSearch.fire('input');assert.equal(e.kbArticles.children[0].open,true);
+ await e.closeKb.click();assert.equal(e.kbDialog.open,false);
+ await e.kbButton.click();assert.equal(e.kbSearch.value,'KB-103');assert.equal(e.kbArticles.children[0].open,true);
+ e.kbArticles.children[0].open=false;
  e.kbSearch.value='  ';await e.kbSearch.fire('input');assert.equal(e.kbArticles.children.length,20);
+ assert.equal(e.kbArticles.children.find(n=>n.dataset.guideId==='KB-103').open,false);
  await e.closeKb.click();assert.equal(e.kbDialog.open,false);
  await e.evalButton.click();assert.equal(e.evalDialog.open,true);
  assert.equal(e.evalMetrics.children.length,4);
