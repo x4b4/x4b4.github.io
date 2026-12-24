@@ -159,6 +159,10 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 .usage-sections .btn[aria-pressed=true]{background:#2f5580;border-color:#93c5fd}
 .usage-sections b{font-variant-numeric:tabular-nums;font-size:.85em;margin-left:3px}
 .usage-section-only{margin:-6px 0 14px}
+#usage-copies{margin:0 0 12px}
+#usage-copies>.caption{margin:0 0 5px}
+.copy-counts{display:flex;flex-wrap:wrap;gap:5px 15px;list-style:none;padding:0;margin:0;color:#b6dcff;font-size:.85rem;font-variant-numeric:tabular-nums}
+.copy-counts li{white-space:nowrap}.copy-counts b{color:#edf5ff}.copy-exact{display:block;font-size:.73rem;color:#9aafc7}
 .news-copy{padding:16px}
 .news-copy h3{margin:7px 0}
 .news-copy p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:.84rem}

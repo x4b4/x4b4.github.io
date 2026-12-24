@@ -1738,11 +1738,33 @@ def check_card_usage_format(page, url, mobile=False):
         else:
             assert buttons.count() == 0
             assert page.locator(".usage-section-only").all_inner_texts() == ([keys[0].title() + " Deck"] if keys else [])
+        copy_box = page.locator("#usage-copies")
         if not using:
             assert page.locator("#usage-stat").inner_text() == f"No recorded {fmt} decks use this card."
             assert not page.locator("#partners .ygo-item, #usage-trend .by-month, #out .tile").count()
+            assert not copy_box.is_visible() and not copy_box.locator("li").count()
             return
         n = len(using)
+        # Recompute exact distributions from raw printed IDs and quantities,
+        # including every alias and overlap across Main/Extra/Side.
+        indices = range(3) if section == "all" else [("main", "extra", "side").index(section)]
+        distribution = Counter(sum(qty for i in indices for code, qty in
+                                   zip(d[8+i][::2], d[8+i][1::2])
+                                   if aliases.get(str(code), code) == cid)
+                               for d, _ in using)
+        assert sum(distribution.values()) == n and all(qty > 0 for qty in distribution)
+        assert copy_box.is_visible()
+        assert copy_box.locator("p").inner_text() == "Copies per matching deck"
+        items = copy_box.locator("li").all()
+        assert [(int(row.get_attribute("data-copies")), int(row.get_attribute("data-decks"))) for row in items] == sorted(distribution.items())
+        for row, (qty, deck_count) in zip(items, sorted(distribution.items())):
+            assert row.locator("b").inner_text() == f"{qty}×"
+            assert row.locator(".copy-exact").inner_text() == f"{deck_count:,} deck{'s' if deck_count != 1 else ''}"
+            value = int(1000 * deck_count / n + .5) / 10
+            display = "100%" if deck_count == n else ">99.9%" if value == 100 else "<0.1%" if value == 0 else f"{value:g}%"
+            assert row.locator("span").first.inner_text() == display
+            assert f"{deck_count:,} of {n:,} matching deck" in row.get_attribute("title")
+        fits(page, "recorded card copy distribution")
         share = int(n / len(ds) * 100 + .5)
         suffix = "" if section == "all" else " · " + section.title()
         assert page.locator("#usage-stat").inner_text() == f"{share or '<1'}% of recorded {fmt} decks · {n:,} deck{'s' if n != 1 else ''}{suffix}"
@@ -1815,7 +1837,13 @@ def check_card_usage_format(page, url, mobile=False):
             check_usage("TCG", "extra")
             activate(page.locator('[data-usage-section="side"]'))
             check_usage("TCG", "side")
-    print(f"Verified card-specific format and section counts, related cards, monthly trends, no-use state and Back ({'phone' if mobile else 'desktop'})")
+    # A never-played card has no distribution or unnecessary empty panel.
+    used_ids = set.union(*(parts["all"] for fmt_decks in by_format.values() for _, parts in fmt_decks))
+    unused = next(c[0] for c in CATALOG if c[0] not in used_ids)
+    open_screen(page, url, f"#card/{unused}", "#usage-stat")
+    assert not page.locator("#usage-copies").is_visible()
+    assert not page.locator("#usage-copies li").count()
+    print(f"Verified card-specific format, section and copy counts, related cards, monthly trends, no-use state and Back ({'phone' if mobile else 'desktop'})")
 
 def check_card_tournament_lists(page, url, mobile=False):
     cid = next(c[0] for c in CATALOG if c[1] == "Called by the Grave")

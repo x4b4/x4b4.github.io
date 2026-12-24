@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: recorded card-copy distribution
+
+- Card pages show how many copies appear in matching tournament lists, with exact deck totals and proportions for the chosen format and section.
+
 ## December 24, 2026: all deck-type search matches
 
 - Home search opens all matching deck types when more than four match, keeping the query across every recorded format and date.

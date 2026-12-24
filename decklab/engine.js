@@ -536,6 +536,15 @@
     }
     return counts;
   }
+  /** Distribution of recorded copies among the matching lists, by section or across all three. */
+  function cardCopyCounts(id, decks, section = 'all') {
+    const sections = section === 'all' ? ['main', 'extra', 'side'] : [section], counts = new Map();
+    for (const d of decks) {
+      const copies = sections.reduce((n, key) => n + (d[key]?.get(id) || 0), 0);
+      if (Number.isSafeInteger(copies) && copies > 0) counts.set(copies, (counts.get(copies) || 0) + 1);
+    }
+    return [...counts].sort((a, b) => a[0] - b[0]);
+  }
   /**
    * Cards that turn up beside one card more often than in the format as a whole, so staples
    * found in nearly every deck don't crowd out its real partners. `decks` is one format.
@@ -596,5 +605,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { cardTrends, cardChanges, cardNameMatcher, deckSearchMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, matchesGenesysPoints, cardSectionUsage, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { cardTrends, cardChanges, cardNameMatcher, deckSearchMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, matchesGenesysPoints, cardSectionUsage, cardCopyCounts, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
