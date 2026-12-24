@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: follow a deck type
+
+- **Follow** on a deck type puts its latest result on Home and marks new lists. It's saved in your browser only.
+
 ## December 24, 2026: search Market rankings
 
 - Find ranked cards across price bands by name, set, rarity or known set number. Results keep the original rank and prices.

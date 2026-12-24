@@ -2022,6 +2022,40 @@ def check_my_decks(page, url, mobile=False):
 
 
 
+def check_follow(page, url, mobile=False):
+    page.goto(url)
+    page.locator(".tile").first.wait_for()
+    following = page.get_by_role("heading", name="Following", exact=True)
+    assert following.count() == 0
+    page.locator("a.tile.type").first.click()
+    button = page.locator("#follow")
+    assert button.inner_text() == "☆ Follow"
+    name = page.locator(".sample-top h2").inner_text()
+    button.click()
+    assert button.inner_text() == "★ Following"
+    # Pretend the visitor last looked before any list was added.
+    page.evaluate('''() => localStorage.setItem('decklab-follows', JSON.stringify(JSON.parse(localStorage.getItem('decklab-follows')).map(f => ({...f, seen: 0}))))''')
+    page.goto(url + "#home")
+    page.reload()
+    following.wait_for()
+    tile = page.locator(".tile").first
+    assert name in tile.inner_text() and " new" in tile.locator(".fresh").inner_text()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    tile.focus()
+    page.keyboard.press("Enter")
+    button.wait_for()
+    page.goto(url + "#home")
+    following.wait_for()
+    assert page.locator(".fresh").count() == 0
+    page.locator(".tile").first.click()
+    button.focus()
+    page.keyboard.press("Enter")
+    assert button.inner_text() == "☆ Follow"
+    page.goto(url + "#home")
+    page.locator(".tile").first.wait_for()
+    assert following.count() == 0
+
+
 def check_card_usage_format(page, url, mobile=False):
     cid = next(c[0] for c in CATALOG if c[1] == "Called by the Grave")
     aliases = CARD_DATA["aliases"]
@@ -2345,6 +2379,7 @@ def main():
                 check_share(page, url, mobile)
                 check_paper_list(page, url, mobile)
                 check_my_decks(page, url, mobile)
+                check_follow(page, url, mobile)
                 check_starter_reset(page, url, mobile)
                 check_draft_format(page, url, mobile)
                 check_card_usage_format(page, url, mobile)

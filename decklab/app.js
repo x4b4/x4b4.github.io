@@ -461,10 +461,30 @@
     const group = (title, rows) => rows.length ? `<div class="compare-group"><h4>${title}</h4><ul>${rows.map(r => `<li><a href="#card/${r.id}" data-card="${r.id}" data-img="${r.id}">${esc(nameOf(r.id))}</a><span>${pct(r.before)} → <b>${pct(r.after)}</b></span></li>`).join('')}</ul></div>` : '';
     return `<section class="card-moves"><h3 class="sub">What’s changing</h3><p class="caption">Newest ${moved.lists} lists (${date(ev(ds[moved.lists - 1]).date)} – ${date(ev(ds[0]).date)}), compared with the ${moved.lists} before</p><div class="compare-grid">${group('Played more', moved.more)}${group('Played less', moved.less)}</div></section>`;
   }
+  /* Deck types you follow, kept in this browser. */
+  const FOLLOW_KEY = 'decklab-follows';
+  const follows = () => { try { return L.readFollows(localStorage.getItem(FOLLOW_KEY)); } catch (_) { return []; } };
+  const storeFollows = list => { try { localStorage.setItem(FOLLOW_KEY, JSON.stringify(list)); return true; } catch (_) { return false; } };
+  const decksOf = key => { const i = key.indexOf('/'), fmt = key.slice(0, i), name = key.slice(i + 1); return S.decks.filter(d => ev(d).format === fmt && d.archetype === name).sort((a, b) => ev(b).date.localeCompare(ev(a).date) || b.id - a.id); };
+  function followedTiles() {
+    const rows = follows().map(f => ({ ...f, ds: decksOf(f.key) })).filter(f => f.ds.length);
+    return rows.length ? `<div class="home-head"><h2>Following</h2></div><div class="tiles">${rows.map(({ ds, seen }) => {
+      const [d] = ds, { format, name } = ev(d), fresh = ds.filter(x => x.id > seen).length;
+      return `<a class="tile" href="${typeHref(d.archetype, format)}"${art(ds.find(x => x.tileArt)?.tileArt)}><span>${fresh ? `<i class="fresh">${fresh} new</i>` : ''}<b>${esc(d.archetype)}</b>${format === 'TCG' ? '' : format + ' · '}${d.placement ? esc(d.placement) + ' · ' : ''}${esc(name)}<br>${date(ev(d).date)}</span></a>`;
+    }).join('')}</div>` : '';
+  }
+  function followButton(key, ds) {
+    const button = $('#follow'), seen = L.newestId(ds);
+    const show = () => { const on = follows().some(f => f.key === key); button.textContent = on ? '★ Following' : '☆ Follow'; button.classList.toggle('on', on); };
+    // Opening the page is seeing what's new.
+    if (follows().some(f => f.key === key && f.seen < seen)) storeFollows(follows().map(f => f.key === key ? { key, seen } : f));
+    button.onclick = () => { if (storeFollows(L.toggleFollow(follows(), key, seen))) show(); else button.textContent = "Couldn't save"; };
+    show();
+  }
   const typeState = new Map(); // Keep each deck type's list order and page when returning.
   function type(arg) {
     const i = arg.indexOf('/'), fmt = arg.slice(0, i), name = arg.slice(i + 1);
-    const ds = S.decks.filter(d => ev(d).format === fmt && d.archetype === name).sort((a, b) => ev(b).date.localeCompare(ev(a).date) || b.id - a.id);
+    const ds = decksOf(arg);
     if (!ds.length) return missing('Deck type not found', 'types', 'Deck Types');
     const cap = id => { const c = S.byId.get(id), n = statusValue(c, fmt); if (fmt === 'Genesys') return !c || n == null || /Link|Pendulum|Token/.test(c.type) ? 0 : 3; return n ?? 3; };
     const s = L.sampleDeck(ds, cap, nameOf), title = esc(name) + (fmt === 'TCG' ? '' : ' · ' + fmt), state = typeState.get(arg) || { page: 0, sort: S.ui.types.sort };
@@ -476,7 +496,8 @@
     const use = L.cardShares(ds, s, cap, nameOf), ydk = s ? L.formatYdk([[...s.main].flat(), [...s.extra].flat(), []], S.byId, S.aliases).text : null;
     const sec = (label, m, key) => m.size ? `<div class="sample-section"><div class="sample-label">${label}<span>${L.size(m)} cards</span></div>${key === 'main' ? mixBar(m) : ''}${deckGrid(m, fmt, null, use?.shares[key])}</div>` : '';
     const more = (label, cards) => cards?.length ? `<div class="sample-section"><div class="sample-label">${label}</div>${deckGrid(cards.map(c => [c.id, c.typical]), fmt, null, new Map(cards.map(c => [c.id, c.usage])))}</div>` : '';
-    set(`<a class="btn back" href="#types">← Decks</a>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><div class="sample-bar"><p class="caption">${use ? `% of ${s.lists} lists that play each card` : `Common cards across ${count(s.lists, 'list')}`}</p>${ydk ? '<button class="btn" id="edit-copy">Edit a copy</button>' : ''}</div>${sec('Main Deck', s.main, 'main')}${sec('Extra Deck', s.extra, 'extra')}${more('Also played', use?.others)}${more('Side Deck picks', use?.side)}</section>` : `<h2 class="sub">${title}</h2>`}${cardMoves(ds)}${monthBars(fmt, d => d.archetype === name)}<div class="list-head"><h3 class="sub">Tournament decks</h3>${ds.length > 1 ? sortPick(state.sort, [['', 'Newest'], ['wins', 'Best finish'], ...(cheap.length ? [['price', 'Lowest price']] : [])]) : ''}</div><div id="out"></div>`);
+    set(`<div class="type-top"><a class="btn back" href="#types">← Decks</a><button class="btn" id="follow" aria-live="polite"></button></div>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><div class="sample-bar"><p class="caption">${use ? `% of ${s.lists} lists that play each card` : `Common cards across ${count(s.lists, 'list')}`}</p>${ydk ? '<button class="btn" id="edit-copy">Edit a copy</button>' : ''}</div>${sec('Main Deck', s.main, 'main')}${sec('Extra Deck', s.extra, 'extra')}${more('Also played', use?.others)}${more('Side Deck picks', use?.side)}</section>` : `<h2 class="sub">${title}</h2>`}${cardMoves(ds)}${monthBars(fmt, d => d.archetype === name)}<div class="list-head"><h3 class="sub">Tournament decks</h3>${ds.length > 1 ? sortPick(state.sort, [['', 'Newest'], ['wins', 'Best finish'], ...(cheap.length ? [['price', 'Lowest price']] : [])]) : ''}</div><div id="out"></div>`);
+    followButton(arg, ds);
     if (ydk) $('#edit-copy').onclick = () => editCopy(ydk, fmt);
     const draw = () => {
       const byPrice = cheap.length && state.sort === 'price', list = byPrice ? cheap : state.sort === 'wins' ? best : ds;
@@ -920,7 +941,7 @@
   function news() {
     set(`<section class="home-find"><h1>Find cards &amp; decks</h1><input type="search" id="find" aria-label="Search cards by name or ID, decks, players and tournaments" placeholder="Card, ID, deck, player, event" value="${esc(S.ui.find || '')}" maxlength="128" autocomplete="off"><a class="btn check-link" href="#check">Build or check a deck</a></section><div id="out"></div>`);
     const since = new Date(new Date(S.latest + 'T12:00:00Z') - 30 * 864e5).toISOString().slice(0, 10), tcg = S.decks.filter(d => ev(d).format === 'TCG');
-    const overview = heading('Latest tournaments', 'events', 'All tournaments') + `<div class="tiles">${byEvent(tcg).slice(0, 4).map(([i, ds]) => eventTile(i, ds)).join('')}</div>`
+    const overview = followedTiles() + heading('Latest tournaments', 'events', 'All tournaments') + `<div class="tiles">${byEvent(tcg).slice(0, 4).map(([i, ds]) => eventTile(i, ds)).join('')}</div>`
       + heading('Top decks this month', 'types', 'All deck types') + typeTiles(grouped(tcg.filter(d => ev(d).date >= since)).slice(0, 4))
       + '<div class="home-head"><h2>Card news</h2></div><div id="news"><p class="caption">Loading news…</p></div>';
     const fill = () => { const box = $('#news'); if (box) box.innerHTML = newsTiles(S.home.news); };
