@@ -20,6 +20,10 @@ python decklab/source/stamp.py
 
 Run `stamp.py` after any change here, so browsers don't mix old and new files. The other two scripts need the app's requirements, and `parity.py` also needs Node. It checks `engine.js` against the original Python.
 
+## Tournaments
+
+Find a player or deck type within a tournament without losing placement groups. Back from a deck keeps that event’s search.
+
 ## Tournament deck downloads
 
 Open an individual tournament deck and select **Download .ydk**. The downloaded file preserves the original recorded Main, Extra and Side sections, copies and artwork IDs verified by the public catalog or its alias table. If a recorded ID or quantity cannot be verified, the button explains that the download is unavailable. This is the recorded list, not a legality check for the current format.

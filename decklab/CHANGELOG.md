@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: find tournament results
+
+- On a tournament, search for a player or deck without leaving the event. Back keeps the event’s search.
+
 ## December 24, 2026: more pictures on the big cards
 
 - The ECHO.EXE and Deck Lab cards each show two more pictures where there was empty space. Signal's card counts 50 checks and 20 practice cases, and links to the wiped logs case.
