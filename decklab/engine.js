@@ -29,6 +29,8 @@
     return /Monster/.test(c.type) && (!f.attribute || c.attribute === f.attribute) &&
       (!f.race || c.race === f.race) && (!f.scale || monsterScale(c) === f.scale);
   };
+  /** Match only an explicit TCG/OCG restriction value, never infer Unlimited. */
+  const matchesCardLimit = (value, limit) => Number.isInteger(limit) && limit >= 0 && limit <= 3 && value === limit;
   /** A points cap searches known Genesys values, not a guess for missing data. */
   const matchesGenesysPoints = (c, points, cap) => !/Link|Pendulum|Token/i.test(c.type) &&
     Number.isInteger(points) && points >= 0 && Number.isInteger(cap) && cap >= 0 && points <= cap;
@@ -585,5 +587,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { cardTrends, cardChanges, cardNameMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesGenesysPoints, cardSectionUsage, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { cardTrends, cardChanges, cardNameMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, matchesGenesysPoints, cardSectionUsage, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });

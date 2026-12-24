@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: search by card restriction
+
+- In TCG or OCG Card Search, choose a restriction and combine it with name, effect, type or monster filters. Unknown status never counts as Unlimited.
+
 ## December 24, 2026: find cards within a Genesys points cap
 
 - Choose a maximum points value per copy in Card Search. Unknown points and cards excluded from Genesys do not match.
