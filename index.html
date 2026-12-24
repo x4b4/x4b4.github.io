@@ -710,7 +710,7 @@
     const fs = wrap.children; let k = 0;
     return visibleInterval(wrap, () => { fs[k].style.visibility = 'hidden'; k = (k + 1) % 4; fs[k].style.visibility = ''; }, 240);
   };
-  const shots = [['sentinel-boss', 'Sentinel boss'], ['root-boss', 'ROOT boss'], ['worm-boss', 'THE WORM boss'], ['breach-trace-dodge', 'TRACE DODGE breach']];
+  const shots = [['sentinel-boss', 'Sentinel boss'], ['worm-boss', 'THE WORM boss'], ['root-boss', 'ROOT boss'], ['breach-trace-dodge', 'TRACE DODGE breach']];
   const lb = document.getElementById('lb'); lb.onclick = () => lb.close();
   const enlarge = (src, alt, pixel) => { const im = lb.querySelector('img'); im.src = src; im.alt = alt; im.style.imageRendering = pixel ? '' : 'auto'; lb.setAttribute('aria-label', `Enlarged screenshot: ${alt}`); lb.showModal(); };
   document.addEventListener('click', e => { const z = e.target.closest?.('.zoom'); if (z) { const im = z.querySelector('img'); enlarge(im.src, im.alt); } });
