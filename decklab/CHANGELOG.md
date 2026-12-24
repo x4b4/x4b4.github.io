@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: from a skill to its projects
+
+- On the home page, tap a skill such as **Python** to see the projects that use it. Deck Lab's card mentions following a deck type.
+
 ## December 24, 2026: follow a deck type
 
 - **Follow** on a deck type puts its latest result on Home and marks new lists. It's saved in your browser only.
