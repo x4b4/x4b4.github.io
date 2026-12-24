@@ -333,6 +333,7 @@ async function run(){
  // Say which step fixed it: the banner, handoff note and closing reply follow, and approval is still required.
  const label=t=>descendants(e.result).find(n=>n.attrs['aria-label']===t);
  assert.equal(document.getElementById('handoff').open,false);
+ const originalPlanReply=document.getElementById('draft').value;
  await label('Step 2 fixed it').click();
  assert.equal(document.getElementById('stepProgress').textContent,'1 of 4 done');
  assert.ok(document.getElementById('outcome').textContent.includes('you fixed it'));
@@ -365,6 +366,9 @@ async function run(){
  assert.equal(label('Step 1 fixed it'),undefined,'asking a question cannot be the fix');
  // Undo it, then run out of steps: Relay says to hand it off and the note lists what was tried.
  await label('Step 2 fixed it').click();
+ assert.equal(document.getElementById('draft').value,originalPlanReply);
+ assert.equal(document.getElementById('reviewStatus').textContent,'Outcome changed. Plan reply restored.');
+ assert.equal(find(e.result,'button','Copy reply').disabled,true);
  assert.equal(document.getElementById('nextStep').hidden,false);
  assert.ok(document.getElementById('nextStep').attrs['aria-label'].includes('step 1'),'earliest unfinished step is always next');
  for(let i=1;i<=4;i++){const b=label('Step '+i+' done');b.checked=true;await b.fire('change');}
@@ -375,12 +379,36 @@ async function run(){
  assert.ok(note.includes('Printer paper jam')&&note.includes('- Print a test page')&&!note.includes('Not done yet'));
  await document.getElementById('copyHandoff').click();assert.equal(clipboard(),note);
  const handoffButton=find(e.result,'button',"Tell the person it's being passed on");
+ document.getElementById('draft').value='My own fictional handoff';
+ await document.getElementById('draft').fire('input');
  const priorOutcomeDraft=document.getElementById('draft').value;
  await handoffButton.click();assert.equal(e.replaceReplyDialog.open,true);
  await e.keepReply.click();assert.equal(document.getElementById('draft').value,priorOutcomeDraft);
  await handoffButton.click();await e.confirmReplaceReply.click();
  assert.ok(document.getElementById('draft').value.includes('passing this to someone'));
  assert.equal(find(e.result,'button','Copy reply').disabled,true);
+ // Undoing a completed step cannot leave an unchanged handoff claim in the draft.
+ document.getElementById('reviewCheck').checked=true;
+ await document.getElementById('reviewCheck').fire('change');
+ await find(e.result,'button','Approve it').click();
+ assert.equal(find(e.result,'button','Copy reply').disabled,false);
+ const undone=label('Step 4 done');undone.checked=false;await undone.fire('change');
+ assert.equal(document.getElementById('draft').value,originalPlanReply);
+ assert.equal(document.getElementById('reviewStatus').textContent,'Outcome changed. Plan reply restored.');
+ assert.equal(document.getElementById('reviewCheck').checked,false);
+ assert.equal(find(e.result,'button','Copy reply').disabled,true);
+ assert.equal(find(e.result,'button','Save as JSON').disabled,true);
+ assert.equal(find(e.result,'button','Save report').disabled,true);
+ // A revised reply remains the analyst's work, even when the outcome changes.
+ undone.checked=true;await undone.fire('change');
+ await find(e.result,'button',"Tell the person it's being passed on").click();
+ const editedHandoff=document.getElementById('draft').value+' My fictional reference.';
+ document.getElementById('draft').value=editedHandoff;await document.getElementById('draft').fire('input');
+ undone.checked=false;await undone.fire('change');
+ assert.equal(document.getElementById('draft').value,editedHandoff);
+ assert.equal(document.getElementById('reviewStatus').textContent,'Outcome changed. Check your reply.');
+ assert.equal(find(e.result,'button','Copy reply').disabled,true);
+ undone.checked=true;await undone.fire('change');
  // Explicit replacement clears progress and review, but preserves notes.
  document.getElementById('draft').value='Edited draft';await document.getElementById('draft').fire('input');
  document.getElementById('analystNotes').value='My fictional findings';await document.getElementById('analystNotes').fire('input');

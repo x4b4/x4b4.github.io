@@ -305,6 +305,20 @@ function closingReply(c) {
   return "I'm glad it's working again. What fixed it was " + step.fixed + '. If it happens again, reply to this ticket and I\'ll take another look.';
 }
 const HANDOFF_REPLY = "Thanks for your patience. I've tried what I can from here, so I'm passing this to someone who can take a closer look. I sent them everything we've done so far, so you shouldn't have to start over.";
+function outcomeReply(c) {
+  return c.solvedBy ? closingReply(c) : stuck(c) ? HANDOFF_REPLY : '';
+}
+// If a generated outcome no longer matches the checklist, remove its stale claim.
+// Leave even an appended question or a restored/edited draft to the analyst.
+function reconcileOutcomeReply(c, previous) {
+  if (!previous || previous === outcomeReply(c)) return '';
+  if (c.reply === c.analysis.reply) return '';
+  if (c.editedReply || c.restoredDraft || c.reply !== previous) return 'Outcome changed. Check your reply.';
+  c.reply = c.analysis.reply;
+  $('draft').value = c.reply;
+  updateQuestionAction(c);
+  return 'Outcome changed. Plan reply restored.';
+}
 // Changing an outcome should not silently replace a reply someone edited.
 let replyReplacement = null;
 function questionActionLabel(c) {
@@ -405,12 +419,12 @@ function evidence(source, runbook, pickedBy) {
   return add(details, summary, info);
 }
 
-function invalidateReview(c) {
+function invalidateReview(c, notice = '') {
   c.reviewed = false; c.reviewedAt = null;
   const check=$('reviewCheck'),mark=$('markReview'),copy=$('copyReply'),json=$('exportJson'),md=$('exportMd'),info=$('reviewStatus');
   if (check) check.checked=false;
   for(const button of [mark,copy,json,md]) if(button) button.disabled=true;
-  if (info) info.textContent=c.restoredDraft ? 'Your saved reply is back. Check that it still fits the new plan.' : '';
+  if (info) info.textContent=notice || (c.restoredDraft ? 'Your saved reply is back. Check that it still fits the new plan.' : '');
   $('analysisStatus').textContent='REVIEW NEEDED';
   queue();
 }
@@ -630,18 +644,22 @@ function showResult(c) {
     detailsToggle.addEventListener('click', () => { row.expanded = !row.expanded; syncDetails(row); });
     checkbox.setAttribute('aria-label','Step '+(i+1)+' done');
     checkbox.addEventListener('change',()=>{
+      if (!active(c) || c.analysis !== data) return;
+      const previous = outcomeReply(c);
       if(checkbox.checked)c.checkedSteps.add(step.id);else c.checkedSteps.delete(step.id);
       row.expanded = false;
       if(!checkbox.checked&&c.solvedBy===step.id)c.solvedBy='';
-      sync();invalidateReview(c);
+      sync();invalidateReview(c, reconcileOutcomeReply(c, previous));
     });
     const li=add(el('li'),checkbox,desc); row.li = li;
     if(data.decision==='triage'&&step.fixed){
       const fixed=el('button','btn subtle fixed','This fixed it');fixed.setAttribute('aria-label','Step '+(i+1)+' fixed it');
       fixed.addEventListener('click',()=>{
+        if (!active(c) || c.analysis !== data) return;
+        const previous = outcomeReply(c);
         c.solvedBy=c.solvedBy===step.id?'':step.id;
         if(c.solvedBy){c.checkedSteps.add(step.id);row.expanded=false;}
-        sync();invalidateReview(c);if(c.solvedBy)$('outcome')?.scrollIntoView({block:'nearest'});
+        sync();invalidateReview(c, reconcileOutcomeReply(c, previous));if(c.solvedBy)$('outcome')?.scrollIntoView({block:'nearest'});
       });
       desc.append(fixed);row.fixed=fixed;
     }
