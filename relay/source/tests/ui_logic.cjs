@@ -414,6 +414,7 @@ async function run(){
  await approveReview();
  assert.equal(rd.getElementById('nextReview').hidden,false);
  const firstDraft=rd.getElementById('draft').value;
+ reviews.context.changeFilter('all');
  rv.search.value='Wi-Fi';await rv.search.fire('input');
  await rd.getElementById('nextReview').click();
  assert.equal(rv.ticketId.textContent,'HD-2402');
@@ -435,6 +436,30 @@ async function run(){
  reviews.context.changeFilter('all');await selectReview('HD-2401');
  assert.equal(rd.getElementById('draft').value,firstDraft);
  assert.equal(find(rv.result,'button','Copy reply').disabled,false);
+ // A filtered review queue should never jump to a nonmatching pending plan.
+ const scoped=createHarness();await new Promise(r=>setImmediate(r));const sv=scoped.elements,sd=scoped.document;
+ const chooseScoped=async id=>sv.tickets.children.find(n=>n.dataset.ticketId===id).click();
+ const approveScoped=async()=>{const c=sd.getElementById('reviewCheck');c.checked=true;await c.fire('change');await find(sv.result,'button','Approve it').click();};
+ for(const id of ['HD-2402','HD-2411','HD-2406','HD-2403']){await chooseScoped(id);await sv.analyze.click();}
+ sd.getElementById('draft').value='Reviewed fictional scoped reply';await sd.getElementById('draft').fire('input');
+ scoped.context.changeFilter('pending');sv.search.value='Operations';await sv.search.fire('input');
+ assert.deepEqual(sv.tickets.children.map(n=>n.dataset.ticketId),['HD-2411','HD-2403','HD-2406']);
+ await approveScoped();assert.equal(sd.getElementById('nextReview').hidden,false);
+ sv.search.value='not matching';await sv.search.fire('input');assert.equal(sd.getElementById('nextReview').hidden,true);
+ sv.search.value='Operations';await sv.search.fire('input');await sd.getElementById('nextReview').click();
+ assert.equal(sv.ticketId.textContent,'HD-2411');assert.equal(sv.search.value,'Operations');
+ assert.equal(sd.getElementById('copyReply').disabled,true);assert.equal(sd.getElementById('reviewCheck').checked,false);
+ await approveScoped();await sd.getElementById('nextReview').click();
+ assert.equal(sv.ticketId.textContent,'HD-2406');assert.equal(sd.getElementById('copyReply').disabled,true);
+ await approveScoped();assert.equal(sd.getElementById('nextReview').hidden,true);
+ assert.equal(sv.reviewPendingCount.textContent,'1');
+ sv.search.value='';await sv.search.fire('input');assert.equal(sd.getElementById('nextReview').hidden,false);
+ await sd.getElementById('nextReview').click();assert.equal(sv.ticketId.textContent,'HD-2402');
+ assert.equal(sd.getElementById('copyReply').disabled,true);
+ scoped.context.changeFilter('all');await chooseScoped('HD-2403');
+ assert.equal(sd.getElementById('draft').value,'Reviewed fictional scoped reply');
+ assert.equal(sd.getElementById('copyReply').disabled,false);
+ assert.equal(scoped.files(),0);assert.equal(scoped.clipboard(),'');
  // A normal-input ticket can become urgent once Relay identifies a safety issue.
  const priorities=createHarness();await new Promise(r=>setImmediate(r));const pe=priorities.elements,pd=priorities.document;
  const addCase=async text=>{await pe.newTicket.click();pe.description.value=text;await pe.description.fire('input');await pe.analyze.click();return pe.ticketId.textContent;};

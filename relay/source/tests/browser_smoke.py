@@ -61,6 +61,64 @@ def next_plan_flow(page, touch=False):
     expect(page.locator("#nextPlanTicket")).to_be_hidden()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Horizontal overflow in planning queue"
 
+def scoped_review_flow(page, touch=False):
+    """Complete only the matching review queue, keeping urgent plans first."""
+    page.reload()
+    expect(page.locator("#queueCount")).to_have_text("20")
+    def open_queue():
+        if page.locator("#queueBody").get_attribute("data-collapsed") == "true":
+            page.locator("#queueToggle").click()
+    def activate(node):
+        if touch:
+            node.tap()
+        else:
+            node.focus();page.keyboard.press("Enter")
+    def approve():
+        page.locator("#reviewCheck").check()
+        page.locator("#markReview").click()
+    for ticket in ("HD-2402","HD-2411","HD-2406","HD-2403"):
+        open_queue()
+        activate(page.locator(f'[data-ticket-id="{ticket}"]'))
+        page.locator("#analyze").click()
+        expect(page.locator("#analysisStatus")).to_have_text("REVIEW NEEDED")
+    page.locator("#draft").fill("Reviewed fictional scoped reply")
+    open_queue()
+    activate(page.locator('[data-filter="pending"]'))
+    page.locator("#search").fill("Operations")
+    expect(page.locator("#tickets .ticket")).to_have_count(3)
+    approve()
+    expect(page.locator("#nextReview")).to_be_visible()
+    open_queue()
+    page.locator("#search").fill("not matching")
+    expect(page.locator("#nextReview")).to_be_hidden()
+    page.locator("#search").fill("Operations")
+    activate(page.locator("#nextReview"))
+    expect(page.locator("#ticketId")).to_have_text("HD-2411")
+    expect(page.locator("#search")).to_have_value("Operations")
+    expect(page.locator("#planHeading")).to_be_focused()
+    expect(page.locator("#copyReply")).to_be_disabled()
+    expect(page.locator("#exportJson")).to_be_disabled()
+    approve()
+    activate(page.locator("#nextReview"))
+    expect(page.locator("#ticketId")).to_have_text("HD-2406")
+    expect(page.locator("#copyReply")).to_be_disabled()
+    approve()
+    expect(page.locator("#nextReview")).to_be_hidden()
+    expect(page.locator("#reviewPendingCount")).to_have_text("1")
+    open_queue()
+    page.locator("#search").fill("")
+    expect(page.locator("#nextReview")).to_be_visible()
+    activate(page.locator("#nextReview"))
+    expect(page.locator("#ticketId")).to_have_text("HD-2402")
+    expect(page.locator("#copyReply")).to_be_disabled()
+    open_queue()
+    activate(page.locator('[data-filter="all"]'))
+    activate(page.locator('[data-ticket-id="HD-2403"]'))
+    expect(page.locator("#draft")).to_have_value("Reviewed fictional scoped reply")
+    expect(page.locator("#copyReply")).to_be_enabled()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
 def main():
     server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
@@ -413,6 +471,7 @@ def main():
             preview.locator("#reviewCheck").check()
             preview.locator("#markReview").click()
             expect(preview.locator("#nextReview")).to_be_visible()
+            preview.locator('[data-filter="all"]').click()
             preview.locator("#search").fill("Wi-Fi")
             preview.locator("#nextReview").focus()
             preview.keyboard.press("Enter")
@@ -485,6 +544,8 @@ def main():
             assert preview.evaluate("document.documentElement.scrollWidth <= innerWidth")
             next_plan_flow(page)
             next_plan_flow(preview)
+            scoped_review_flow(page)
+            scoped_review_flow(preview)
             assert not errors,errors
             browser.close()
             print("PASS UI: desktop, mobile, retrieval, citations, filtering, review gate, clipboard, export, model fallback, KB modal, no JS errors")
