@@ -259,12 +259,15 @@
     };
     bind(st, draw);
   }
+  const cardUsage = new Map(); // Keep the chosen format and page when returning to a card.
   async function card(id) {
     const c = S.byId.get(+id); if (!c) return missing('Card not found', 'cards', 'Card Search');
     const lv = /Link/.test(c.type) ? 'Link' : /XYZ/.test(c.type) ? 'Rank' : 'Level', stat = v => v == null || v < 0 ? '?' : v;
     const facts = [c.type, c.attribute, c.race, /Monster/.test(c.type) && c.level != null ? `${lv} ${c.level}` : '', /Monster/.test(c.type) ? `ATK ${stat(c.atk)}${lv === 'Link' ? '' : ` / DEF ${stat(c.def)}`}` : ''].filter(Boolean).join(' · ');
     const plays = d => d.main.has(c.id) || d.extra.has(c.id) || d.side.has(c.id), using = S.decks.filter(plays);
-    const fmt = FORMATS.reduce((best, f) => (popular(f).seen.get(c.id) || 0) > (popular(best).seen.get(c.id) || 0) ? f : best);
+    const preferred = FORMATS.reduce((best, f) => (popular(f).seen.get(c.id) || 0) > (popular(best).seen.get(c.id) || 0) ? f : best);
+    const state = cardUsage.get(c.id) || { fmt: preferred, page: 0 };
+    if (using.length) cardUsage.set(c.id, state);
     const returnHash = history.state?.decklabCardReturn;
     const returnRoute = typeof returnHash === 'string' ? returnHash.slice(1).split('/')[0] : '';
     const backLabels = {home:'Home', cards:'Cards', card:'Previous card', types:'Decks', type:'Deck type', deck:'Deck', events:'Events', event:'Event', market:'Market', banlist:'Lists', check:'Your deck'};
@@ -272,11 +275,31 @@
     set(`<a class="btn back" href="${esc(knownReturn ? returnHash : '#cards')}">← ${knownReturn ? backLabels[returnRoute] : 'Cards'}</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614"><div class="detail-price">${priceLabel('Catalog estimate (USD)', c.price != null ? money(c.price) : 'Unavailable')}</div></div>
       <div><h1>${esc(c.name)}</h1><p class="caption">${esc(facts)}</p><p class="card-text" id="t">Loading card text…</p>
       <div class="card-statuses">${FORMATS.map(f => `<div class="card-status">${f} ${badge(c, f, true) || 'Not available'}</div>`).join('')}</div>${/Token|Skill/i.test(c.type) ? '' : `<div class="links"><button class="btn" id="add-to-deck">Add to ${L.isExtra(c.type) ? 'Extra' : 'Main'} Deck</button><button class="btn" id="add-to-side">Add to Side Deck</button><a class="btn" href="#check" id="open-my-deck">Deck builder →</a></div><p class="caption" id="card-deck-note" role="status"></p>`}</div></div>
-      <section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><div id="partners"></div><h2 class="sub">Played in</h2>${using.length ? `<p class="caption usage-summary">${FORMATS.map(f => { const p = popular(f), n = p.seen.get(c.id); return n ? `${f} ${Math.round(n / p.total * 100) || 'under 1'}% (${count(n, 'deck')})` : ''; }).filter(Boolean).join(' · ')}</p>${monthBars(fmt, plays)}` : ''}<div id="out"></div>`);
+      <section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><section class="card-usage"><h2 class="sub">Tournament usage</h2>${using.length ? `<div class="seg usage-formats" role="group" aria-label="Usage format">${FORMATS.map(f => `<button data-usage-fmt="${f}" aria-pressed="${f === state.fmt}">${f}</button>`).join('')}</div>` : ''}<p id="usage-stat" class="caption" role="status"></p><div id="partners"></div><div id="usage-trend"></div><h3 class="sub" id="usage-decks" hidden>Played in</h3><div id="out"></div></section>`);
     if ($('#add-to-deck')) bindCardDeck(c);
-    const state = { page: 0 }, groups = grouped(using), draw = () => { $('#out').innerHTML = groups.length ? typeTiles(groups.slice(state.page * 12, state.page * 12 + 12)) + pager(state, groups.length, 12) : '<p class="caption">No tournament decks use this card.</p>'; step($('#out'), state, draw); }; draw();
-    const partners = L.playedWith(c.id, S.decks.filter(d => ev(d).format === fmt));
-    if (partners.cards.length) $('#partners').innerHTML = `<h2 class="sub">Often played with</h2><p class="caption usage-summary">In ${count(partners.using, `${fmt} deck`)} with this card</p><div class="ygo-grid">${partners.cards.map(p => item(p.id, fmt, '', `<span class="usage-label">${Math.round(p.share * 100)}%</span>`)).join('')}</div>`;
+    const drawGroups = groups => {
+      const out = $('#out');
+      $('#usage-decks').hidden = !groups.length;
+      out.innerHTML = groups.length ? typeTiles(groups.slice(state.page * 12, state.page * 12 + 12)) + pager(state, groups.length, 12) : '';
+      step(out, state, () => drawGroups(groups));
+    };
+    const drawUsage = () => {
+      const fmt = state.fmt, p = popular(fmt), n = p.seen.get(c.id) || 0;
+      const share = n && Math.round(n / p.total * 100);
+      $('#usage-stat').textContent = !using.length ? 'No recorded tournament decks use this card.' : n ? `${share || '<1'}% of recorded ${fmt} decks · ${count(n, 'deck')}` : p.total ? `No recorded ${fmt} decks use this card.` : `No recorded ${fmt} deck data.`;
+      const partners = L.playedWith(c.id, S.decks.filter(d => ev(d).format === fmt));
+      $('#partners').innerHTML = partners.cards.length ? `<h3 class="sub">Often played with</h3><p class="caption usage-summary">In ${count(partners.using, `${fmt} deck`)} with this card</p><div class="ygo-grid">${partners.cards.map(p => item(p.id, fmt, '', `<span class="usage-label">${Math.round(p.share * 100)}%</span>`)).join('')}</div>` : '';
+      $('#usage-trend').innerHTML = n ? monthBars(fmt, plays) : '';
+      const groups = grouped(using.filter(d => ev(d).format === fmt));
+      state.page = Math.min(state.page, Math.max(0, Math.ceil(groups.length / 12) - 1));
+      drawGroups(groups);
+    };
+    view.querySelectorAll('[data-usage-fmt]').forEach(b => b.onclick = () => {
+      state.fmt = b.dataset.usageFmt; state.page = 0;
+      view.querySelectorAll('[data-usage-fmt]').forEach(x => x.setAttribute('aria-pressed', x === b));
+      drawUsage();
+    });
+    drawUsage();
     if (knownReturn) $('.back').onclick = e => {
       // The return state is attached to the history entry made by an in-app card click.
       e.preventDefault();
