@@ -193,6 +193,56 @@ def exercise(page, url):
     else:
         expect(back_to_queue).to_be_hidden()
     assert not requests, requests
+    # Returning to a ticket preserves the panels it used, without changing
+    # another ticket's defaults or reopening a normal handoff you closed.
+    def use(control):
+        if page.evaluate('navigator.maxTouchPoints > 0'):
+            control.tap()
+        else:
+            control.focus()
+            page.keyboard.press('Enter')
+    def pick(ticket_id):
+        if toggle.is_visible() and toggle.get_attribute('aria-expanded') == 'false':
+            use(toggle)
+        page.locator('[data-filter="all"]').click()
+        search.fill(ticket_id)
+        use(matches.first)
+        expect(page.locator('#ticketId')).to_have_text(ticket_id)
+    expect(notes).to_be_visible()
+    handoff = page.locator('#handoff summary')
+    expect(page.locator('#handoffText')).to_be_hidden()
+    use(handoff)
+    expect(page.locator('#handoffText')).to_be_visible()
+    pick('HD-2402')
+    page.locator('#analyze').click()
+    expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')
+    expect(page.locator('#result')).to_contain_text('Possible security incident')
+    expect(notes).to_be_hidden()
+    expect(page.locator('#handoffText')).to_be_visible()
+    use(handoff)
+    expect(page.locator('#handoffText')).to_be_hidden()
+    requests.clear()  # The explicit analysis above may use the loopback API.
+    pick('HD-2406')
+    expect(notes).to_be_visible()
+    expect(notes).to_have_value('Updated fictional observation')
+    expect(page.locator('#handoffText')).to_be_visible()
+    expect(first_step).to_be_checked()
+    expect(page.locator('#draft')).to_have_value(reply)
+    expect(page.locator('#copyReply')).to_be_disabled()
+    use(summary)
+    use(handoff)
+    expect(notes).to_be_hidden()
+    expect(page.locator('#handoffText')).to_be_hidden()
+    pick('HD-2402')
+    expect(notes).to_be_hidden()
+    expect(page.locator('#handoffText')).to_be_visible()  # escalation defaults
+    pick('HD-2406')
+    expect(notes).to_be_hidden()
+    expect(page.locator('#handoffText')).to_be_hidden()
+    expect(notes).to_have_value('Updated fictional observation')
+    expect(first_step).to_be_checked()
+    expect(page.locator('#copyReply')).to_be_disabled()
+    assert not requests, requests
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors, errors
 

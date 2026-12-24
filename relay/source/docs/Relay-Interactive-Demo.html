@@ -703,8 +703,18 @@ function renderPlan(c) {
     clearResult();
   }
 }
+// Disclosure state belongs to this exact in-memory plan. Snapshot the DOM
+// synchronously before replacing it; a new analysis gets the normal defaults.
+const planPanels = new WeakMap();
+function rememberPlanPanels(c) {
+  const notes = $('analystNotes')?.parentNode, handoff = $('handoff');
+  if (c?.analysis && notes && handoff) {
+    planPanels.set(c.analysis, {notes: notes.open, handoff: handoff.open});
+  }
+}
 function choose(c) {
   if (!c) return;
+  rememberPlanPanels(current());
   state.selected = c.ticket.id;
   const t = c.ticket;
   $('ticketId').textContent = t.id;
@@ -1145,6 +1155,12 @@ function showResult(c) {
   add(root, steps, outcome, notesPanel(c), handoffPanel(c), makeReview(c), el('h3', '', data.sources.length > 1 ? 'Guides that matched' : 'The guide it used'));
   for (const source of data.sources) root.append(evidence(source, state.kb.find(d => d.id === source.id), data.picked_by));
   sync();
+  const panels = planPanels.get(data);
+  if (panels) {
+    $('analystNotes').parentNode.open = panels.notes;
+    // Keep urgent handoffs and exhausted plans visible on return.
+    if (data.decision !== 'escalate' && !stuck(c)) $('handoff').open = panels.handoff;
+  }
 }
 
 // A replacement is committed only once it succeeds. Never restore across an
@@ -1203,6 +1219,7 @@ async function analyze(guide = '') {
   const c = current();
   if (!c || c.busy) return;
   if (!c.description.trim()) { c.error = 'Describe the problem first, then get a plan.'; showError(c.error); return; }
+  rememberPlanPanels(c);
   c.previousPlan = c.analysis ? { analysis: c.analysis, guide: c.guide, reply: c.reply, restoredDraft: c.restoredDraft, reviewed: c.reviewed, reviewedAt: c.reviewedAt, checkedSteps: c.checkedSteps, solvedBy: c.solvedBy } : null;
   c.guide = guide;
   const text = [c.title.trim(), c.description.trim()].filter(Boolean).join('\n');
