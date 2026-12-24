@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: tournament lists on a card
+
+- Open **Tournament lists** to see the individual recorded decks that play a card, in the selected format and section, with copy counts. Back keeps your place.
+
 ## December 24, 2026: find tournaments by card
 
 - Search for a card in an event’s recorded Main, Extra or Side Decks, then open that event with the same search. Event totals and winners stay accurate.

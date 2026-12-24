@@ -2671,6 +2671,94 @@ def check_card_usage_format(page, url, mobile=False):
             check_usage("TCG", "side")
     print(f"Verified card-specific format and section counts, related cards, monthly trends, no-use state and Back ({'phone' if mobile else 'desktop'})")
 
+def check_card_tournament_lists(page, url, mobile=False):
+    cid = next(c[0] for c in CATALOG if c[1] == "Called by the Grave")
+    aliases = CARD_DATA["aliases"]
+    sections = ("main", "extra", "side")
+    records = []
+    for d in DECK_DATA["decks"]:
+        event = DECK_DATA["events"][d[1]]
+        copies = {k: sum(n for code, n in zip(part[::2], part[1::2])
+                         if aliases.get(str(code), code) == cid)
+                  for k, part in zip(sections, d[8:])}
+        if any(copies.values()):
+            records.append((d, event, copies))
+
+    def placing(p):
+        if p.lower() in ("winner", "champion", "1st place"):
+            return 1
+        if p.lower() in ("runner-up", "finalist"):
+            return 2
+        m = re.search(r"\d+", p)
+        return int(m.group()) if m else 9999
+
+    def activate(locator):
+        if mobile:
+            locator.tap()
+        else:
+            locator.focus()
+            page.keyboard.press("Enter")
+
+    def expected(fmt, section):
+        matches = [row for row in records if row[1][2] == fmt
+                   and (section == "all" or row[2][section])]
+        return sorted(sorted(matches, key=lambda row: (placing(row[0][4]), row[0][0])),
+                      key=lambda row: row[1][1], reverse=True)
+
+    def check_page(fmt, section, index):
+        matches = expected(fmt, section)
+        want = matches[index * 8:(index + 1) * 8]
+        rows = page.locator("#usage-lists .tile.row")
+        assert rows.count() == len(want)
+        assert [r.get_attribute("href") for r in rows.all()] == [f"#deck/{d[0]}" for d, _, _ in want]
+        for locator, (d, event, counts) in zip(rows.all(), want):
+            text = locator.inner_text()
+            assert event[0] in text
+            if d[2] and d[3] != "Unknown":
+                assert d[2] in text
+            assert text.splitlines()[-1] == " · ".join(f"{k.title()} {counts[k]}×" for k in sections if counts[k])
+        assert page.locator("#usage-lists .pager .caption").inner_text() == f"Page {index + 1} of {(len(matches) + 7) // 8}"
+        fits(page, "card tournament lists")
+
+    open_screen(page, url, f"#card/{cid}", "#usage-list-panel summary")
+    panel = page.locator("#usage-list-panel")
+    assert panel.get_attribute("open") is None
+    assert page.locator("#usage-lists .tile").count() == 0
+    activate(panel.locator("summary"))
+    page.locator("#usage-lists .tile.row").first.wait_for()
+    check_page("TCG", "all", 0)
+    activate(page.locator('[data-usage-fmt="OCG"]'))
+    check_page("OCG", "all", 0)
+    activate(page.locator('[data-usage-section="side"]'))
+    check_page("OCG", "side", 0)
+    activate(page.locator('#usage-lists [data-step="1"]'))
+    check_page("OCG", "side", 1)
+    assert page.locator("#usage-lists .tile.row").first.evaluate(
+        "e => e.getBoundingClientRect().top >= document.querySelector('.topbar').getBoundingClientRect().bottom - 1")
+    if not mobile:
+        assert page.locator("#usage-lists .tile.row").first.evaluate("e => e === document.activeElement")
+    href = page.locator("#usage-lists .tile.row").first.get_attribute("href")
+    activate(page.locator("#usage-lists .tile.row").first)
+    page.wait_for_url("**" + href)
+    page.locator(".deck-header").wait_for()
+    assert page.locator(".back").inner_text() == "← Card"
+    page.locator(".back").click()
+    page.wait_for_url(f"**#card/{cid}")
+    panel.locator("summary").wait_for()
+    assert panel.get_attribute("open") is not None
+    assert page.locator('[data-usage-fmt="OCG"]').get_attribute("aria-pressed") == "true"
+    assert page.locator('[data-usage-section="side"]').get_attribute("aria-pressed") == "true"
+    check_page("OCG", "side", 1)
+    activate(page.locator('[data-usage-fmt="Genesys"]'))
+    assert panel.is_hidden()
+    assert page.locator("#usage-lists .tile").count() == 0
+    activate(page.locator('[data-usage-fmt="TCG"]'))
+    check_page("TCG", "all", 0)
+    activate(panel.locator("summary"))
+    page.wait_for_function("!document.querySelector('#usage-list-panel').open && !document.querySelector('#usage-lists .tile')")
+    print(f"Verified exact card tournament lists, sections, copy counts, pagination and Back ({'phone' if mobile else 'desktop'})")
+
+
 def check_card_chain_back(page, url, mobile=False):
     # Follow a related card and return to the exact previous card, then search.
     other = page.context.new_page()
@@ -2936,6 +3024,7 @@ def main():
                 check_starter_reset(page, url, mobile)
                 check_draft_format(page, url, mobile)
                 check_card_usage_format(page, url, mobile)
+                check_card_tournament_lists(page, url, mobile)
                 check_card_chain_back(page, url, mobile)
                 context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)

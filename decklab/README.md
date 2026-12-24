@@ -50,7 +50,7 @@ A deck type page shows a typical list and the share of recorded 40–60 card lis
 
 **What’s changing** lists cards whose share moved by 20 points or more between the newest lists and the same number before them (10 to 20 each). Test it with `node decklab/source/test_card_changes.cjs`.
 
-Deck type and card pages show the share of recorded decks for each of the last six months. On a card, choose TCG, OCG or Genesys to see only that format’s usage, related cards and deck types. Section counts distinguish Main, Extra and Side Deck use; select a section to filter related cards, deck types and monthly usage. A deck with the card in two sections counts once in All. A month with fewer than 10 decks shows a dash. Test it with `node decklab/source/test_use_by_month.cjs`.
+Deck type and card pages show the share of recorded decks for each of the last six months. On a card, choose TCG, OCG or Genesys to see only that format’s usage, related cards and deck types. Section counts distinguish Main, Extra and Side Deck use; select a section to filter related cards, deck types and monthly usage. A deck with the card in two sections counts once in All. Open **Tournament lists** for the actual matching decklists, newest first, with recorded copies by section. The selected format, section and page remain when returning from a deck. A month with fewer than 10 decks shows a dash. Test it with `node decklab/source/test_use_by_month.cjs`.
 
 Deck prices add up the catalog price of every card, Side Deck included. A list with an unpriced card has no price. Test it with `node decklab/source/test_deck_price.cjs`.
 
