@@ -935,6 +935,25 @@ async function run(){
  assert.equal(rd.getElementById('copyReply').disabled,true);
  await fix.click();assert.equal(re.queueCount.textContent,'1/20');
  assert.ok(re.tickets.textContent.includes('To review · 2/4'));
+ rc.changeFilter('all');
+ await re.tickets.children.find(n=>n.dataset.ticketId==='HD-2402').click();
+ await re.analyze.click();
+ const safetyStep=descendants(re.result).find(n=>n.attrs['aria-label']==='Step 1 done');
+ safetyStep.checked=true;await safetyStep.fire('change');
+ rc.changeFilter('resume');
+ await re.tickets.children.find(n=>n.dataset.ticketId==='HD-2401').click();
+ assert.equal(rd.getElementById('nextPlanTicket').hidden,true);
+ await descendants(re.result).find(n=>n.attrs['aria-label']==='Step 2 fixed it').click();
+ const next=rd.getElementById('nextPlanTicket');
+ assert.equal(next.textContent,'Next unfinished');assert.equal(next.hidden,false);
+ re.search.value='no-match';await re.search.fire('input');
+ assert.equal(next.hidden,true);await next.click();assert.equal(re.ticketId.textContent,'HD-2401');
+ re.search.value='KB-103';await re.search.fire('input');
+ await next.click();assert.equal(re.ticketId.textContent,'HD-2402');assert.equal(re.search.value,'KB-103');
+ assert.equal(re.planHeading.focused,true);
+ assert.equal(rd.getElementById('stepProgress').textContent,'1 of 4 done');
+ assert.equal(rd.getElementById('copyReply').disabled,true);
+ assert.equal(rd.getElementById('nextPlanTicket').hidden,true);
  }
  // Save exactly the touched subset of the queue, not the hidden selected case.
  {
