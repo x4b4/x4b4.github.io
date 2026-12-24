@@ -217,8 +217,12 @@ async function run(){
  e.search.value='Alex impossibleword';await e.search.fire('input');assert.ok(e.tickets.textContent.includes('No tickets match'));
  e.search.value='   ';await e.search.fire('input');assert.equal(e.tickets.children[0].dataset.ticketId,'HD-2401');
  e.search.value='';await e.search.fire('input');context.changeFilter('all');
+ document.getElementById('analystNotes').parentNode.open=true;
+ document.getElementById('handoff').open=true;
  await e.tickets.children.find(n=>n.textContent.includes('HD-2402')).click();
  await e.tickets.children.find(n=>n.textContent.includes('HD-2401')).click();
+ assert.equal(document.getElementById('analystNotes').parentNode.open,true);
+ assert.equal(document.getElementById('handoff').open,true);
  assert.equal(document.getElementById('draft').value,'Edited');
  assert.equal(document.getElementById('analystNotes').value,'Fictional note');
  assert.equal(document.getElementById('nextStep').hidden,false);
@@ -227,6 +231,21 @@ async function run(){
  const second=e.tickets.children.find(n=>n.textContent.includes('HD-2402'));
  await second.click();await e.analyze.click();
  assert.ok(e.result.textContent.includes('Possible security incident'));
+ assert.equal(document.getElementById('analystNotes').parentNode.open,false);
+ assert.equal(document.getElementById('handoff').open,true);
+ document.getElementById('handoff').open=false;
+ await e.tickets.children.find(n=>n.textContent.includes('HD-2401')).click();
+ assert.equal(document.getElementById('analystNotes').parentNode.open,true);
+ assert.equal(document.getElementById('handoff').open,true);
+ document.getElementById('analystNotes').parentNode.open=false;
+ document.getElementById('handoff').open=false;
+ await second.click();
+ assert.equal(document.getElementById('analystNotes').parentNode.open,false);
+ assert.equal(document.getElementById('handoff').open,true); // escalation remains visible
+ await e.tickets.children.find(n=>n.textContent.includes('HD-2401')).click();
+ assert.equal(document.getElementById('analystNotes').parentNode.open,false);
+ assert.equal(document.getElementById('handoff').open,false);
+ await second.click();
  await e.kbButton.click();assert.equal(e.kbDialog.open,true);
  assert.equal(e.kbArticles.children.length,20);
  e.kbSearch.value='KB-103';await e.kbSearch.fire('input');
