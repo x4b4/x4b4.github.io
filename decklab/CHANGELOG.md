@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: return to deck results
+
+- Back from a tournament deck returns to the list you opened it from, with a deck type’s sort, page and scroll position intact. Direct deck links still return to the tournament.
+
 ## December 24, 2026: shorter project cards on phones
 
 - On a phone, each project card shows one detail and a **More** button. The two contact buttons no longer touch. Deck Lab's card mentions what's changing in a deck.
