@@ -44,7 +44,7 @@ The YDK format follows the [EDOPro deck writer](https://github.com/edo9300/edopr
 
 ## Deck types
 
-A deck type page shows a typical list and the share of recorded 40–60 card lists that play each card, once there are five. Test it with `node decklab/source/test_card_shares.cjs`.
+A deck type page shows a typical list and the share of recorded 40–60 card lists that play each card, once there are five. Search its tournament decks by player, event or included card across Main, Extra and Side Deck. Back keeps the search and sort. Test it with `node decklab/source/test_card_shares.cjs`.
 
 **What’s changing** lists cards whose share moved by 20 points or more between the newest lists and the same number before them (10 to 20 each). Test it with `node decklab/source/test_card_changes.cjs`.
 

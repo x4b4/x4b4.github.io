@@ -1144,6 +1144,88 @@ def check_type_return(page, url, mobile=False):
     print(f"Verified deck-type sort, page and scroll return, direct deck fallback ({'phone' if mobile else 'desktop'})")
 
 
+
+def check_type_result_search(page, url, mobile=False):
+    events, decks = DECK_DATA["events"], DECK_DATA["decks"]
+    aliases = CARD_DATA["aliases"]
+    counts = Counter((events[d[1]][2], d[3]) for d in decks if d[3] not in ("Unknown", ""))
+    (fmt, name), n = counts.most_common(1)[0]
+    all_decks = sorted((d for d in decks if d[3] == name and events[d[1]][2] == fmt),
+                       key=lambda d: (events[d[1]][1], d[0]), reverse=True)
+    def norm(value):
+        value = "".join(c for c in unicodedata.normalize("NFKD", str(value).lower()) if not unicodedata.combining(c))
+        return re.sub(r"[^a-z0-9]+", " ", value).strip()
+    def card_names(d):
+        return [CARD_BY_ID[aliases.get(str(i), i)][1] for part in d[8:] for i in part[::2]
+                if aliases.get(str(i), i) in CARD_BY_ID]
+    # Find a card used in some but not all lists, and a real player/event.
+    card_count = Counter(name for d in all_decks for name in set(card_names(d)))
+    card_name = next(x for x, count in card_count.most_common() if max(12, n // 4) < count < 3 * n // 4)
+    chosen = next(d for d in all_decks if d[2])
+    route = f"#type/{fmt}/{quote(name, safe='')}"
+    open_screen(page, url, route, "#out .tile")
+    search = page.get_by_role("searchbox", name="Find a tournament deck")
+    select = page.get_by_label("Sort by")
+    select.select_option("")
+    if page.locator('#out [data-step="1"]').count():
+        page.locator('#out [data-step="1"]').click()
+    if not mobile:
+        page.locator("#out .tile").first.focus()
+        page.keyboard.press("/")
+        assert search.evaluate("e => e === document.activeElement")
+    def verify(query):
+        search.fill(query)
+        q = norm(query)
+        expected = [d for d in all_decks if q in norm(" ".join(str(x or "") for x in (d[2], d[3], events[d[1]][0])))
+                    or any(q in norm(c) for c in card_names(d))]
+        links = page.locator("#out .tile").evaluate_all("els => els.map(e => e.getAttribute('href'))")
+        assert links == [f"#deck/{d[0]}" for d in expected[:12]]
+        if q:
+            assert page.locator("#type-matches").inner_text() == (f"{len(expected)} of {n} decks" if expected else "No matching decks.")
+        fits(page, "deck type search")
+        return expected
+    verify(chosen[2])
+    verify(events[chosen[1]][0])
+    expected = verify(card_name)
+    assert 12 < len(expected) < n
+    def placing(d):
+        place = str(d[4] or "").lower()
+        if place in ("winner", "champion", "1st place"):
+            return 1
+        if place in ("runner-up", "finalist"):
+            return 2
+        digits = re.search(r"\d+", place)
+        return int(digits.group()) if digits else 9999
+    select.select_option("wins")
+    assert search.input_value() == card_name
+    assert page.locator("#out .tile").evaluate_all("els => els.map(e => e.getAttribute('href'))") == [
+        f"#deck/{d[0]}" for d in sorted(expected, key=placing)[:12]]
+    page.locator('#out [data-step="1"]').click()
+    assert "Page 2 of" in page.locator("#out .pager").inner_text()
+    links = page.locator("#out .tile").evaluate_all("els => els.map(e => e.getAttribute('href'))")
+    last = page.locator("#out .tile").last
+    href = last.get_attribute("href")
+    last.scroll_into_view_if_needed()
+    if mobile:
+        last.tap()
+    else:
+        last.focus()
+        page.keyboard.press("Enter")
+    page.wait_for_url("**" + href)
+    page.locator(".deck-header").wait_for()
+    page.locator(".back").click()
+    page.wait_for_url("**" + route)
+    search.wait_for()
+    assert search.input_value() == card_name
+    assert select.input_value() == "wins"
+    assert "Page 2 of" in page.locator("#out .pager").inner_text()
+    assert page.locator("#out .tile").evaluate_all("els => els.map(e => e.getAttribute('href'))") == links
+    select.select_option("")
+    verify("zzzzz nonexistent card and player")
+    verify("")
+    assert page.locator("#type-matches").inner_text() == ""
+    print(f"Verified deck type player, event, card search, paging and Back ({'phone' if mobile else 'desktop'})")
+
 def check_peer_compare(page, url, mobile=False):
     decks, events = DECK_DATA["decks"], DECK_DATA["events"]
     aliases = CARD_DATA["aliases"]
@@ -2411,6 +2493,7 @@ def main():
                 check_event_result_search(page, url, mobile)
                 check_deck_trends(page, url, mobile)
                 check_type_return(page, url, mobile)
+                check_type_result_search(page, url, mobile)
                 check_peer_compare(page, url, mobile)
                 check_ydk(page, url, mobile)
                 check_missing_card_list(page, url, mobile)
