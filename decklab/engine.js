@@ -212,13 +212,13 @@
       falling: rows.filter(r => r.change < -1e-9).sort((a,b) => a.change - b.change || ties(a,b)).slice(0,5) };
   }
   /** Each card's share of a format's decks over the last 30 days and the 30 before. Null when either has too few. */
-  function cardTrends(decks, eventOf, latest, format) {
+  function cardTrends(decks, eventOf, latest, format, section = 'all') {
     const end = Date.parse(latest + 'T00:00:00Z'), DAY = 86400000, totals = [0, 0], cards = new Map();
     for (const d of decks) {
       const event = eventOf(d), age = (end - Date.parse(event.date + 'T00:00:00Z')) / DAY;
       if (event.format !== format || !(age >= 0 && age < 60)) continue;
       const when = age < 30 ? 1 : 0; totals[when]++;
-      for (const id of new Set([...d.main.keys(), ...d.extra.keys(), ...d.side.keys()])) {
+      for (const id of cardsIn(d, section).keys()) {
         if (!cards.has(id)) cards.set(id, [0, 0]);
         cards.get(id)[when]++;
       }
@@ -523,6 +523,22 @@
     for (let i = pile.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [pile[i], pile[j]] = [pile[j], pile[i]]; }
     return pile;
   }
+  /** Copies of each card in one section of a deck, or in the whole deck. */
+  function cardsIn(d, section = 'all') {
+    if (section !== 'all') return d[section];
+    const copies = new Map(d.main);
+    for (const part of [d.extra, d.side]) for (const [id, n] of part) copies.set(id, (copies.get(id) || 0) + n);
+    return copies;
+  }
+  /** How many decks play each card in that section, most played first. Copies break ties. */
+  function mostPlayed(decks, section = 'all') {
+    const seen = new Map(), copies = new Map();
+    for (const d of decks) for (const [id, n] of cardsIn(d, section)) {
+      seen.set(id, (seen.get(id) || 0) + 1);
+      copies.set(id, (copies.get(id) || 0) + n);
+    }
+    return { total: decks.length, seen, ranked: [...seen].sort((a, b) => b[1] - a[1] || copies.get(b[0]) - copies.get(a[0]) || a[0] - b[0]) };
+  }
   /** A deck can contain the same card in two sections; the total counts it once. */
   function cardSectionUsage(id, decks) {
     const counts = { all: 0, main: 0, extra: 0, side: 0 };
@@ -605,5 +621,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { cardTrends, cardChanges, cardNameMatcher, deckSearchMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, matchesGenesysPoints, cardSectionUsage, cardCopyCounts, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { cardTrends, cardChanges, cardNameMatcher, deckSearchMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
