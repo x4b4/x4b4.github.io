@@ -1,0 +1,12 @@
+const assert = require('node:assert/strict');
+const { matchesGenesysPoints } = require('../engine.js');
+const spell = {type: 'Spell Card'};
+for (const value of [0, 1, 5]) assert(matchesGenesysPoints(spell, value, 5));
+assert(matchesGenesysPoints(spell, 0, 0));
+assert(!matchesGenesysPoints(spell, 1, 0));
+for (const value of [null, undefined, NaN, -1, '0', 1.5, 6]) assert(!matchesGenesysPoints(spell, value, 5));
+for (const type of ['Link Monster', 'Pendulum Effect Monster', 'XYZ Pendulum Effect Monster', 'Token']) assert(!matchesGenesysPoints({type}, 0, 100));
+assert(!matchesGenesysPoints(spell, 0, -1));
+assert(!matchesGenesysPoints(spell, 0, null));
+assert(matchesGenesysPoints({type: 'Fusion Monster'}, 20, 20));
+console.log('Genesys points: zero, exact upper limit, missing fields, excluded types passed');

@@ -382,3 +382,6 @@ button.ygo-item{padding:0;border:0;background:none;font:inherit;text-align:left;
 /* Deck types you follow. */
 .type-top{display:flex;align-items:start;justify-content:space-between;gap:12px}#follow.on{border-color:#e9c46a;color:#f8df8b}
 .tile .fresh{display:table;margin-bottom:6px;padding:2px 9px;border-radius:99px;background:#e9c46a;color:#16202e;font-style:normal;font-weight:700;font-size:.78rem;text-shadow:none}
+
+#genesys-point-field[hidden]{display:none}
+@media(max-width:650px){[data-route="cards"] .refine:has(#genesys-point-field:not([hidden])){flex-wrap:wrap}[data-route="cards"] .refine #genesys-point-field{flex-basis:100%;max-width:230px}}
