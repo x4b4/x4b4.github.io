@@ -53,6 +53,7 @@ node tests/ui_logic.cjs
 - Run `python decklab/source/stamp.py` after any change to its code or data.
 - `decklab/data/` is exported from a private app. Don't edit it by hand, and don't add private source code here.
 - Keep the credits and the "unofficial fan project" notice.
+- Deck Lab is for researching cards and recorded tournament decks. Do not add on-site deck builders, editable drafts, owned-card planning or personal deck construction features.
 
 **Stride**
 

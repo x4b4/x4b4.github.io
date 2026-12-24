@@ -18,7 +18,6 @@ nav .short{display:none}#out{scroll-margin-top:90px}
 main{padding:22px 0 50px;min-height:75vh}
 .caption{color:#9aafc7;font-size:.88rem;line-height:1.6}
 .filters{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;margin-bottom:24px}
-@media(min-width:751px){.owned-filters{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)}}
 .seg{display:flex;height:46px;margin-top:6px;padding:4px;gap:3px;background:#16263b;border:1px solid #334962;border-radius:10px}.seg button{flex:1;padding:0 16px;border:0;border-radius:7px;background:none;color:#b9cce2;font-weight:600;font-size:.95rem;cursor:pointer}.seg button:hover{color:#fff}.seg [aria-pressed=true]{background:#2f5580;color:#fff}
 @media(max-width:750px){.filters{grid-template-columns:minmax(0,1fr)}.seg button{padding:0 8px}}
 .field{display:block;font-size:.88rem;font-weight:600;color:#cfe0f3}
@@ -194,8 +193,8 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 }
 
 /* Optional historical comparison; collapsed by default to keep deck pages compact. */
-#need,.deck-compare,.saved-compare,.test-hand{margin:0 0 18px;padding:0 10px 4px;background:#14243a;border:1px solid #355473;border-radius:10px}
-#need summary,.deck-compare summary,.saved-compare summary,.test-hand summary{font-size:.9rem;padding:9px 2px}
+.deck-compare,.test-hand{margin:0 0 18px;padding:0 10px 4px;background:#14243a;border:1px solid #355473;border-radius:10px}
+.deck-compare summary,.test-hand summary{font-size:.9rem;padding:9px 2px}
 .deck-compare .peer-cohort{margin-bottom:5px}
 .compare-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 8px}
 .compare-group{min-width:0}
@@ -206,8 +205,7 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 .compare-group a:hover{text-decoration:underline}
 .compare-group small{display:block;font-size:.73rem;line-height:1.4;color:#a7b8cc;font-weight:400}
 .compare-group li span{flex:none;text-align:right;font-size:.8rem;color:#b6dcff}
-.saved-compare .field{max-width:420px;margin:4px 0 14px}.saved-diff-part{border-top:1px solid #355473;padding:10px 0}.saved-diff-part h3{font-size:1rem;margin:0 0 5px}
-@media(max-width:650px){.saved-compare summary{min-height:44px;padding:11px 2px}.deck-compare{margin-bottom:13px}.deck-compare summary{min-height:44px;padding:11px 2px}.compare-grid{grid-template-columns:1fr;gap:9px}}
+@media(max-width:650px){.deck-compare{margin-bottom:13px}.deck-compare summary{min-height:44px;padding:11px 2px}.compare-grid{grid-template-columns:1fr;gap:9px}}
 
 /* Optional historical deck trends reuse the compact comparison panel. */
 .trend-periods{display:flex;flex-wrap:wrap;gap:3px 16px;margin:0 0 5px}
@@ -285,24 +283,10 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
   .list-type-jumps .list-jump{min-width:0;padding-inline:3px}
 }
 
-/* Check your own deck */
-.check-title{margin:0 0 10px}
-.home-find .check-link{margin-top:12px}@media(min-width:960px){.home-find .check-link{display:inline-flex;align-items:center;min-height:56px;margin:0 0 0 12px;vertical-align:middle}.home-find input{vertical-align:middle}}.type-links{margin:-6px 0 14px}.type-links .btn{min-height:44px}#owned-note:empty,.filters[hidden]{display:none}
-#deck-text,#owned-text{display:block;width:100%;min-height:96px;padding:12px 14px;background:#16263b;border:1px solid #4a678a;border-radius:12px;color:inherit;font:inherit;resize:vertical}
-#deck-text::placeholder,#owned-text::placeholder{color:#8fa6c1}#deck-text:focus,#owned-text:focus{outline:none;border-color:#69b7ff;box-shadow:0 0 0 3px rgba(67,153,242,.28)}
-.check-links [hidden]{display:none}.check-links{margin:10px 0 18px}.check-links .btn,.check-link{min-height:44px}
-.verdicts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
-.verdicts button{padding:12px 14px;text-align:left;background:#14243a;border:1px solid #355473;border-radius:12px;cursor:pointer}.verdicts button:hover{border-color:#93c5fd}
-.verdicts [aria-pressed=true]{background:#263d5c;border-color:#77b7f3}
-.verdicts b,.verdicts span{display:block;font-family:Outfit,sans-serif}.verdicts span{color:#cfe0f3;font-weight:600}
-.verdicts .good{color:#a0e3bd}.verdicts .bad{color:#f4b0b8}.verdicts .unsure{color:#f1dd8b}
-.check-problems{list-style:none;margin:0 0 12px;padding:0}.check-problems li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 2px;border-bottom:1px solid #355473;overflow-wrap:anywhere}.check-problems .btn{flex:none;min-height:44px}
-.check-unread{margin-bottom:14px;padding:10px 14px;background:#332e18;border:1px solid #6d6330;border-radius:10px;color:#f1dd8b;font-size:.9rem;overflow-wrap:anywhere}
-@media(max-width:650px){.verdicts{gap:7px}.verdicts button{padding:10px}.verdicts span{font-size:.85rem}}
+.filters[hidden]{display:none}
 #partners .ygo-grid{margin-bottom:8px}@media(max-width:650px){#partners .ygo-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px}}
 .hand-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 16px}.hand-bar .btn{min-height:44px}.hand-bar .caption{padding:0}.test-hand .ygo-grid{margin-bottom:12px}
 @media(max-width:650px){.test-hand .ygo-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 6px}.test-hand .ygo-name{font-size:.66rem}}
-#check-facts,#file-note{margin-bottom:12px}
 
 .hand-odds{padding:12px 0 8px;border-top:1px solid #355473}.hand-odds p{margin:0 0 10px;color:#e5f0fc;font-size:.9rem;font-variant-numeric:tabular-nums}
 .odds-heading{display:flex;align-items:center;gap:10px;margin-bottom:10px}.odds-heading p{flex:1;margin:0}.odds-heading button{flex:none;min-height:44px;padding:7px 10px;font-size:.85rem}.odds-heading button[hidden]{display:none}
@@ -326,21 +310,6 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 .card-search select{width:128px;padding:0 8px}
 @media(max-width:360px){.card-search select{width:108px;padding:0 5px}}
 
-/* Editing a deck: copies under each card, and a card search above it. */
-#add .seg button{white-space:nowrap}#deck-text[hidden]{display:none}#add{margin-bottom:18px}#add .refine{margin:0 0 6px;align-items:end}#add .refine>label{flex:1 1 auto;max-width:520px}#add .caption{min-height:1.5em}#add .ygo-grid{margin-bottom:0}
-button.ygo-item{padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer}button.ygo-item:disabled{opacity:.45;cursor:default}
-.copies{display:flex;align-items:center;justify-content:space-between;max-width:132px;margin:7px auto 0;color:#e5f0fc;font-variant-numeric:tabular-nums}
-.copies button{width:40px;height:40px;padding:0;border:1px solid #3b5470;border-radius:9px;background:#16263b;color:#e5f0fc;font-size:1.15rem;line-height:1;cursor:pointer}
-.copies button:hover:not(:disabled){border-color:#93c5fd}.copies button:disabled{opacity:.4;cursor:default}
-.move-copy{display:block;width:100%;max-width:132px;min-height:36px;margin:5px auto 0;padding:4px 2px;border:1px solid #3b5470;border-radius:9px;background:#16263b;color:#d1e4fa;font-size:.8rem;line-height:1.2;cursor:pointer}
-.move-copy:hover{border-color:#93c5fd}
-
-@media(max-width:650px){#add .refine{flex-wrap:wrap}#add .refine>label{flex-basis:100%}#add .refine>div{flex:1 1 100%}#add .ygo-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px}.copies button{width:32px}}
-/* Saved decks, and the name box that saves one. */
-#save-form{display:flex;align-items:end;gap:10px;max-width:520px;margin:0 0 16px}#save-form[hidden]{display:none}#save-form .field{flex:1;min-width:0}#save-form .btn{min-height:46px}
-#my-decks .tiles{padding:6px 2px 8px}.my-deck{position:relative}.my-deck .tile{width:100%;min-height:120px;padding-right:52px;text-align:left;font:inherit;cursor:pointer}
-.my-deck-x,.my-deck-download{position:absolute;top:6px;right:6px;width:44px;height:44px;border:0;border-radius:9px;background:rgba(8,17,31,.7);color:#e5f0fc;font-size:1.3rem;line-height:1;cursor:pointer}.my-deck-download{top:54px;display:grid;place-items:center}.my-deck-x:hover,.my-deck-download:hover{background:#334962}
-.deck-diff{margin-top:14px}.deck-diff .field{max-width:420px;margin:4px 0 14px}.deck-diff select{width:100%;min-width:0}.deck-diff .section-heading{margin-top:14px}
 .deck-mix{margin:0 0 16px}.deck-mix div{display:flex;gap:2px;height:7px;border-radius:4px;overflow:hidden}
 .deck-mix i{flex:0 1 0;min-width:4px;background:var(--kind)}.deck-mix p{display:flex;flex-wrap:wrap;gap:3px 16px;margin-top:8px;color:#c6d6e8;font-size:.82rem}
 .deck-mix span::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:2px;background:var(--kind)}
@@ -353,8 +322,6 @@ button.ygo-item{padding:0;border:0;background:none;font:inherit;text-align:left;
   body.has-paper>#paper{display:block!important;color:#000;font:9.5pt/1.35 Manrope,Arial,sans-serif}
   #paper h1{margin:0;font-size:16pt;color:#000}
   #paper p{margin:2pt 0 10pt}
-  #paper .blanks{display:flex;gap:14pt;margin-top:12pt}
-  #paper .blanks span{flex:1;border-bottom:.75pt solid #000}
   #paper>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10pt 16pt;align-items:start}
   #paper h2{display:flex;justify-content:space-between;margin:0 0 3pt;border-bottom:1.5pt solid #000;font-size:10.5pt;color:#000}
   #paper ul{margin:0;padding:0;list-style:none}

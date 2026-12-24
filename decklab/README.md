@@ -2,10 +2,10 @@
 
 [Open Deck Lab](https://x4b4.github.io/decklab/)
 
-Tournament results, deck types, card search and TCGplayer sales rankings for TCG, OCG and Genesys. This is a static version of Deck Lab, a Python and Streamlit app whose source is private.
+Research recorded tournament results, deck types, card search and TCGplayer sales rankings for TCG, OCG and Genesys. This is a static version of Deck Lab, a Python and Streamlit app whose source is private.
 
 - `app.js` and `style.css` carry over the app's screens and theme.
-- `engine.js` ports the app's sample-deck builder.
+- `engine.js` contains the public research and catalog helpers.
 - Most `data/` files are snapshots exported from the app's database. The separate `market_prices.json` contains a daily TCGplayer price snapshot for exact ranked products.
 
 [CHANGELOG.md](CHANGELOG.md) lists what changed and how to undo it.
@@ -32,17 +32,9 @@ Search Events by player, deck, event or included card (name, card ID or artwork 
 
 Open an individual tournament deck and select **Download .ydk**. Back returns to the list you opened it from, keeping the deck type’s order and page. The downloaded file preserves the original recorded Main, Extra and Side sections, copies and artwork IDs verified by the public catalog or its alias table. If a recorded ID or quantity cannot be verified, the button explains that the download is unavailable. This is the recorded list, not a legality check for the current format.
 
-**Compare with my deck** on a verified tournament list compares copy counts with a saved deck of the same format, separately for Main, Extra and Side. Neither deck is changed. Test it with `node decklab/source/test_saved_comparison.cjs`.
-
 The YDK format follows the [EDOPro deck writer](https://github.com/edo9300/edopro/blob/master/gframe/deck_manager.cpp). Test the formatter against the public snapshots with `node decklab/source/test_ydk.cjs`; the browser regression below also tests the actual download.
 
-## Build or check a deck
-
-`#check` reads a pasted .ydk file, ydke:// link or card list in the browser, or starts from nothing. **Edit cards** adds and removes copies and suggests cards from similar tournament decks, **Remove** and **Move** fix a problem with one card, **See what's different** compares your Main and Extra Deck with the closest tournament decks, and **Edit a copy** on a tournament deck brings it here. **Save** keeps named decks under **My decks**. In your current draft, **Compare with saved deck** shows exact copy differences by Main, Extra and Side Deck against another saved list of the same format, without editing either. It is shown outside editing when the current list is recognized and exportable and another saved list is available. A saved deck’s download arrow exports a recognized .ydk directly, without opening it over your current draft. Everything is saved in `localStorage` only. **Copy link** puts the deck itself after the `#`, which browsers don't send to the server. Download a complete recognized list as a .ydk: numeric imports retain each original ID and copy order, while names use canonical card IDs. Incomplete or invalid data is never downloaded. This is format conversion, not a legality guarantee. Test it with `node decklab/source/test_check_deck.cjs`, `node decklab/source/test_edit_deck.cjs`, `node decklab/source/test_suggest_cards.cjs`, `node decklab/source/test_share_deck.cjs`, `node decklab/source/test_fix_deck.cjs` and `node decklab/source/test_my_decks.cjs`.
-
-## Decks you can build
-
-`#owned` compares the cards you list with recent tournament decks, one per deck type, and sorts them by how many Main and Extra Deck cards you still need, or the lowest estimated cost of those remaining copies. Lists without a complete missing-card price come last in price sort. Choose a budget in USD to show only complete estimated missing-card costs within that limit; the best matching list in each deck type is chosen after applying the budget. Adding a deck keeps the larger count of each card, because it may be the same copies. The list stays in `localStorage`. Open a result to download a plain text list of missing Main and Extra Deck cards; downloads require a verified tournament list. Test it with `node decklab/source/test_owned.cjs`.
+Recorded tournament lists can be copied, printed, compared with other recorded lists, and used to test opening-hand odds. Deck Lab is research-only; it does not read, edit or delete old personal decks or owned-card lists.
 
 ## Deck types
 

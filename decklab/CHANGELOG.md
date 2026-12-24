@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: research-only Deck Lab
+
+- Removed personal deck builders, drafts, saved decks and owned-card planning. Old builder links open Deck Types without accessing or deleting saved browser data. Recorded tournament deck viewing, copying, downloads, printing, comparisons and opening-hand analysis remain.
+
 ## December 24, 2026: browse deck types by period
 
 - Choose the latest 30 days, 90 days or all recorded lists. The deck counts and wins follow that range; price sorting remains recent-only.
