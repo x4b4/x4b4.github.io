@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: missing card lists
+
+- On a tournament deck, download the missing Main and Extra Deck cards as a plain text shopping list. Incomplete recorded lists do not export.
+
 ## December 24, 2026: Stride status updates
 
 - The Stride demo writes a status update from the board. The project cards mention it, Signal's open cloud files case, decks you can build and ECHO.EXE's week of daily runs.

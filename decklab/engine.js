@@ -376,9 +376,20 @@
   }
   /** Main and Extra Deck copies still needed to build a deck. */
   function neededCards(owned, deck) {
-    const need = new Map();
-    for (const key of ['main', 'extra']) for (const [id, n] of deck[key]) if (n > (owned.get(id) || 0)) need.set(id, n - (owned.get(id) || 0));
+    const total = new Map(), need = new Map();
+    for (const key of ['main', 'extra']) for (const [id, n] of deck[key]) total.set(id, (total.get(id) || 0) + n);
+    for (const [id, n] of total) if (n > (owned.get(id) || 0)) need.set(id, n - (owned.get(id) || 0));
     return need;
+  }
+  /** Plain shopping list of known cards, not printing prices or purchase recommendations. */
+  function missingCardText(need, cards) {
+    const rows = [];
+    for (const [id, n] of need) {
+      const name = cards.get(id)?.name;
+      if (!Number.isSafeInteger(n) || n < 1 || typeof name !== 'string' || !name.trim() || /[\r\n]/.test(name)) return null;
+      rows.push([id, n, name]);
+    }
+    return rows.length ? rows.sort((a, b) => a[2].localeCompare(b[2], 'en') || a[0] - b[0]).map(([, n, name]) => `${n} ${name}`).join('\n') + '\n' : null;
   }
   /** The recorded list of each deck type that needs the fewest new cards, closest first. Skips decks you own little of. */
   function buildableDecks(owned, decks, least = .25) {
@@ -457,5 +468,5 @@
     for (const [id, copies] of section) { const t = cards.get(id)?.type; if (t) n[/Spell/.test(t) ? 'spell' : /Trap/.test(t) ? 'trap' : 'monster'] += copies; }
     return Object.entries(n).filter(kind => kind[1]);
   }
-  return { cardNameMatcher, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { cardNameMatcher, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, missingCardText, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
