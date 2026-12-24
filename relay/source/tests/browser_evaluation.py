@@ -18,6 +18,14 @@ def exercise(page, url):
             if request.url.startswith(('http://', 'https://')) and not request.url.startswith(url + '/') else None)
     page.goto(url)
     expect(page.locator('#queueCount')).to_have_text('20')
+    # Preserve an existing reviewed draft while trying a new fictional case.
+    page.locator('#analyze').click()
+    expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')
+    draft = 'Keep this fictional reply.'
+    page.locator('#draft').fill(draft)
+    page.locator('#reviewCheck').check()
+    page.locator('#markReview').click()
+    expect(page.locator('#analysisStatus')).to_have_text('REVIEWED')
     if page.locator('#toolsToggle').is_visible():
         page.locator('#toolsToggle').click()
     page.locator('#evalButton').click()
@@ -65,6 +73,41 @@ def exercise(page, url):
     assert not outgoing, outgoing
     page.locator('#evalRerun').click()
     expect(page.locator('#evalCases')).to_contain_text('No issues')
+    # Reopen all real synthetic rows and try an urgent safety case.
+    page.locator('#evalFailed').uncheck()
+    safety = page.locator('#evalCases .source').filter(has_text='EV-06')
+    safety.locator('summary').click()
+    exact_text = safety.locator('.info p').first.inner_text()
+    button = safety.get_by_role('button', name='Try ticket')
+    if page.evaluate('navigator.maxTouchPoints > 0'):
+        button.tap()
+    else:
+        button.focus()
+        page.keyboard.press('Enter')
+    expect(page.locator('#evalDialog')).to_be_hidden()
+    expect(page.locator('#ticketHeading')).to_be_focused()
+    expect(page.locator('#ticketHeading')).to_be_in_viewport()
+    expect(page.locator('#ticketId')).to_have_text('HD-C01')
+    expect(page.locator('#title')).to_have_value('')
+    expect(page.locator('#description')).to_have_value(exact_text)
+    expect(page.locator('#urgency')).to_have_value('normal')
+    expect(page.locator('#analysisStatus')).to_have_text('READY')
+    expect(page.locator('#queueCount')).to_have_text('21')
+    expect(page.locator('#copyReply')).to_have_count(0)
+    page.locator('#analyze').click()
+    expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')
+    expect(page.locator('#result')).to_contain_text('Hand this off')
+    expect(page.locator('#copyReply')).to_be_disabled()
+    # The former approved draft is still available exactly as it was.
+    if page.locator('#backToQueue').is_visible():
+        page.locator('#backToQueue').click()
+    page.locator('[data-ticket-id="HD-2401"]').click()
+    expect(page.locator('#analysisStatus')).to_have_text('REVIEWED')
+    expect(page.locator('#draft')).to_have_value(draft)
+    expect(page.locator('#copyReply')).to_be_enabled()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    assert not errors, errors
+    assert not outgoing, outgoing
 
 
 def main():
@@ -90,7 +133,7 @@ def main():
                                 exercise(context.new_page(), url)
                 finally:
                     browser.close()
-                print('PASS', engine, 'desktop/mobile, local/public evaluation details and mismatch filtering')
+                print('PASS', engine, 'desktop/mobile, local/public evaluation details, filtering and isolated practice tickets')
     finally:
         server.shutdown()
         server.server_close()

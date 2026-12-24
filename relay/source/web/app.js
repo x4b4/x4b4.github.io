@@ -84,7 +84,7 @@ function queue(resetScroll = false) {
       status += c.solvedBy ? ' · Fixed' : ' · ' + c.checkedSteps.size + '/' + c.analysis.steps.length;
     }
     add(top, el('span', 'ticket-ref', t.id), el('span', '', status));
-    add(copy, top, el('strong', '', c.title.trim() || 'Untitled ticket'), el('small', '', t.team + (isUrgent(c) ? (c.urgency === 'urgent' ? ' · Urgent' : ' · Urgent plan') : '')));
+    add(copy, top, el('strong', '', c.title.trim() || t.practiceLabel || 'Untitled ticket'), el('small', '', t.team + (isUrgent(c) ? (c.urgency === 'urgent' ? ' · Urgent' : ' · Urgent plan') : '')));
     add(button, dot, copy);
     button.addEventListener('click', () => openTicket(c));
     list.append(button);
@@ -199,15 +199,18 @@ function openTicket(c) {
   choose(c);
   if (stackedLayout()) focusPanel(c.analysis || c.busy ? 'planHeading' : 'ticketHeading');
 }
-function newTicket() {
-  if(state.cases.size>=200){showError('That\'s the limit of 200 tickets. Save your work and start fresh.');return;}
+function addCustomTicket(details = {}) {
   const id = 'HD-C' + String(state.nextCustom++).padStart(2, '0');
-  const t = { id, title: '', text: '', requester: 'My ticket', team: 'Mine', age: 'Now', severity: 'normal', custom: true };
+  const t = { id, title: '', text: '', requester: 'My ticket', team: 'Mine', age: 'Now', severity: 'normal', custom: true, ...details };
   const c = makeCase(t);
   state.cases.set(id, c);
   $('search').value = '';
   changeFilter('all');
   choose(c);
+}
+function newTicket() {
+  if(state.cases.size>=200){showError('That\'s the limit of 200 tickets. Save your work and start fresh.');return;}
+  addCustomTicket();
   $('title').focus();
 }
 let removalTarget = null;
@@ -811,6 +814,25 @@ function renderEvaluation() {
     const pass=item.top1&&item.decision_pass&&item.citations_valid;
     const head=add(el('summary'),el('span','source-id',item.id),el('strong','',item.kind),tag(pass?'Right':'Wrong',pass?'':'warn'));
     const info=add(el('div','info'),el('p','',item.text),...evaluationDetails(item).map(line=>el('p','',line)));
+    const run = el('button', 'btn subtle', 'Try ticket');
+    run.type = 'button';
+    const updateLimit = () => {
+      run.disabled = state.cases.size >= 200;
+      run.textContent = run.disabled ? 'Workspace full (200 tickets)' : 'Try ticket';
+    };
+    updateLimit();
+    run.addEventListener('click', () => {
+      if (!$('evalDialog').open || !state.evaluationData?.cases.includes(item)) return;
+      updateLimit();
+      if (run.disabled) return;
+      // Keep the label out of the input so the first plan receives exactly
+      // the benchmark text; no plan, guide override or approval is imported.
+      const practiceLabel = 'Practice ' + item.id;
+      $('evalDialog').close();
+      addCustomTicket({text:item.text, requester:practiceLabel, team:'Test results', practiceLabel});
+      focusPanel('ticketHeading');
+    });
+    info.append(run);
     $('evalCases').append(add(el('details','source'),head,info));
   }
   if(!rows.length)$('evalCases').append(el('p','quiet','No issues. Relay got all of these right.'));
