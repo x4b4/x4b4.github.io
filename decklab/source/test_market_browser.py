@@ -538,6 +538,79 @@ def smoke_screens(page, url, mobile=False):
 
 
 
+def check_event_result_search(page, url, mobile=False):
+    def norm(value):
+        bare = "".join(c for c in unicodedata.normalize("NFKD", value).lower()
+                       if not unicodedata.category(c).startswith("M"))
+        return re.sub(r"[^a-z0-9]+", " ", bare).strip()
+
+    # Choose a populated event from the snapshot and independently compute exact matches.
+    counts = Counter(d[1] for d in DECK_DATA["decks"])
+    event, total = counts.most_common(1)[0]
+    decks = [d for d in DECK_DATA["decks"] if d[1] == event]
+    common = Counter(d[3] for d in decks if norm(d[3]) and d[3] != "Unknown").most_common(1)[0][0]
+    query = common.upper()
+    matches = {f"#deck/{d[0]}" for d in decks if norm(query) in norm(f"{d[2] or ''} {d[3] or ''}")}
+    assert 1 < len(matches) < total
+    open_screen(page, url, f"#event/{event}", "#event-find")
+    box = page.get_by_label("Find a player or deck")
+    rows = page.locator("#event-results a.tile.row")
+    original = rows.evaluate_all("els => els.map(e => e.getAttribute('href'))")
+    assert set(original) == {f"#deck/{d[0]}" for d in decks}
+    expected = [href for href in original if href in matches]
+    expected_groups = page.locator("#event-results").evaluate("""(list, links) => {
+        const groups = []; let title = null;
+        for (const el of list.children) {
+            if (el.tagName === 'H3') title = el.textContent;
+            else if (links.includes(el.getAttribute('href')) && !groups.includes(title)) groups.push(title);
+        }
+        return groups;
+    }""", expected)
+    archetypes = page.locator(".event-heading .spread a").evaluate_all("els => els.map(e => e.getAttribute('href'))")
+
+    if not mobile:
+        page.locator("#view").focus()
+        page.keyboard.press("/")
+        assert page.evaluate("document.activeElement.id") == "event-find"
+    box.fill(query)
+    assert rows.evaluate_all("els => els.map(e => e.getAttribute('href'))") == expected
+    assert page.locator(".tournament-placement-group").all_text_contents() == expected_groups
+    assert page.locator("#event-matches").inner_text() == f"{len(matches)} of {total} decks"
+    assert page.locator(".event-heading .spread a").evaluate_all("els => els.map(e => e.getAttribute('href'))") == archetypes
+    fits(page, "filtered tournament results")
+    last = rows.last
+    last.scroll_into_view_if_needed()
+    offset = page.evaluate("scrollY")
+    last.click()
+    page.wait_for_url("**" + expected[-1])
+    page.locator(".deck-header").wait_for()
+    page.go_back()
+    box.wait_for()
+    assert box.input_value() == query
+    assert rows.evaluate_all("els => els.map(e => e.getAttribute('href'))") == expected
+    # The event content is rendered synchronously; Back restores its scroll.
+    if offset > 0:
+        assert abs(page.evaluate("scrollY") - offset) <= 8
+    box.fill("zzzzzz-not-a-deck-000000")
+    assert rows.count() == 0 and page.locator(".tournament-placement-group").count() == 0
+    assert page.locator("#event-matches").inner_text() == "No matching decks."
+    # A different event begins unfiltered; the previous event keeps only its own query.
+    other = next(i for i, n in counts.most_common() if i != event and n > 1)
+    open_screen(page, url, f"#event/{other}", "#event-find")
+    assert box.input_value() == "" and rows.count() == counts[other]
+    open_screen(page, url, f"#event/{event}", "#event-find")
+    assert box.input_value() == "zzzzzz-not-a-deck-000000"
+    # Player search, then clear to restore the original order and placements.
+    player = next(d[2] for d in decks if d[2] and norm(d[2]))
+    box.fill(player)
+    player_matches = {f"#deck/{d[0]}" for d in decks if norm(player) in norm(f"{d[2] or ''} {d[3] or ''}")}
+    assert rows.evaluate_all("els => els.map(e => e.getAttribute('href'))") == [href for href in original if href in player_matches]
+    box.fill("")
+    assert rows.evaluate_all("els => els.map(e => e.getAttribute('href'))") == original
+    assert page.locator("#event-matches").inner_text() == ""
+    print(f"Verified event-specific player and deck search, placements, Back and clearing ({'phone' if mobile else 'desktop'})")
+
+
 def check_missing_card_list(page, url, mobile=False):
     # Work entirely from a verified recorded list and synthetic owned copies.
     aliases = CARD_DATA["aliases"]
@@ -2125,6 +2198,7 @@ def main():
                 check_banlists(page, url, mobile)
                 check_monster_filters(page, url, mobile)
                 smoke_screens(page, url, mobile)
+                check_event_result_search(page, url, mobile)
                 check_deck_trends(page, url, mobile)
                 check_peer_compare(page, url, mobile)
                 check_ydk(page, url, mobile)

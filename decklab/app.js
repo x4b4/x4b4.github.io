@@ -860,12 +860,26 @@
       out.innerHTML = (q ? `<p class="caption" style="margin-bottom:14px">${count(list.length, 'tournament')}</p>` : '') + (list.length ? `<div class="tiles">${list.slice(st.page * 24, st.page * 24 + 24).map(([i, ds]) => eventTile(i, ds)).join('')}</div>` + pager(st, list.length, 24) : '<p class="caption">No tournaments match your filters.</p>'); step(out, st, draw);
     });
   }
+  const eventQueries = new Map();
   function eventPage(i) {
     const e = S.events[+i]; if (!e) return missing('Tournament not found', 'events', 'Tournaments');
     const ds = S.decks.filter(d => d.event === +i).sort((a, b) => rank(a.placement) - rank(b.placement) || (a.player || '').localeCompare(b.player || '')), groups = new Map();
     for (const d of ds) { const n = [4, 8, 16, 32, 64, 128].find(n => rank(d.placement) <= n), k = n ? `Top ${n}` : 'Other results'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
     const place = p => rank(p) === 1 ? 'Winner' : rank(p) === 2 ? 'Runner-Up' : /^(\d+(st|nd|rd|th) place)$/i.test(p) ? p : '';
-    set(`<a class="btn back" href="#events">← Events</a><div class="event-heading"><h2>${esc(e.name)}</h2><div>${date(e.date)} · ${e.format}</div>${ds.length > 1 ? `<p class="spread" aria-label="Deck types here">${grouped(ds).map(g => `<a href="${typeHref(g[0].archetype, e.format)}">${esc(g[0].archetype)}${g.length > 1 ? ` <b>${g.length}</b>` : ''}</a>`).join('')}</p>` : ''}</div>${[...groups].map(([k, g]) => `<h3 class="tournament-placement-group">${k}</h3>${g.map(d => `<a class="tile row" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${place(d.placement) ? place(d.placement) + ' · ' : ''}${esc(d.player || 'Unknown player')}</b>${esc(d.archetype)}</span></a>`).join('')}`).join('')}`);
+    const row = d => `<a class="tile row" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${place(d.placement) ? place(d.placement) + ' · ' : ''}${esc(d.player || 'Unknown player')}</b>${esc(d.archetype)}</span></a>`;
+    set(`<a class="btn back" href="#events">← Events</a><div class="event-heading"><h2>${esc(e.name)}</h2><div>${date(e.date)} · ${e.format}</div>${ds.length > 1 ? `<p class="spread" aria-label="Deck types here">${grouped(ds).map(g => `<a href="${typeHref(g[0].archetype, e.format)}">${esc(g[0].archetype)}${g.length > 1 ? ` <b>${g.length}</b>` : ''}</a>`).join('')}</p>` : ''}</div>${ds.length > 1 ? `<label class="field event-find"><input type="search" id="event-find" aria-label="Find a player or deck" placeholder="Find a player or deck" value="${esc(eventQueries.get(+i) || '')}" maxlength="128" autocomplete="off"></label><p class="caption" id="event-matches" role="status"></p>` : ''}<div id="event-results"></div>`);
+    const box = $('#event-find');
+    const draw = () => {
+      const q = L.normalize(box?.value || ''); let matched = 0;
+      $('#event-results').innerHTML = [...groups].map(([k, g]) => {
+        const results = g.filter(d => !q || L.normalize([d.player, d.archetype].join(' ')).includes(q));
+        matched += results.length;
+        return results.length ? `<h3 class="tournament-placement-group">${k}</h3>${results.map(row).join('')}` : '';
+      }).join('');
+      if (box) $('#event-matches').textContent = q ? matched ? `${matched} of ${ds.length} decks` : 'No matching decks.' : '';
+    };
+    if (box) box.oninput = () => { if (box.value) eventQueries.set(+i, box.value); else eventQueries.delete(+i); draw(); };
+    draw();
   }
 
   /* ---- home and market ---- */
