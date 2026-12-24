@@ -431,11 +431,14 @@ function makeReview(c) {
     download(reportMarkdown(reportFor(c)), 'text/markdown', c.ticket.id+'-relay-review.md');
     info.textContent='Report saved to your downloads.';
   });
-  const notes=el('textarea','notes');notes.id='analystNotes';notes.value=c.notes;notes.placeholder='Write down what you found, like error messages or what changed.';notes.setAttribute('aria-label','Your notes');
-  notes.addEventListener('input',()=>{c.notes=notes.value;invalidateReview(c);renderProgress(c);});
-  const notesDetails=add(el('details','notes-details'),el('summary','','Your notes'),notes);
   const actions = add(el('div', 'review-actions'), mark, copy, exportBtn, markdown, next);
-  return add(review, el('h3', '', 'Reply to the person'), el('p', '', 'Change anything you want, then approve it to copy or save it. Relay never sends it for you.'), draft, label, actions, info, notesDetails);
+  return add(review, el('h3', '', 'Reply to the person'), el('p', '', 'Change anything you want, then approve it to copy or save it. Relay never sends it for you.'), draft, label, actions, info);
+}
+function notesPanel(c) {
+  const notes = el('textarea', 'notes'); notes.id = 'analystNotes'; notes.value = c.notes;
+  notes.placeholder = 'What did you find?'; notes.setAttribute('aria-label', 'Your notes');
+  notes.addEventListener('input', () => { c.notes = notes.value; invalidateReview(c); renderProgress(c); });
+  return add(el('details', 'notes-details'), el('summary', '', 'Your notes'), notes);
 }
 function download(content, type, name) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -588,7 +591,7 @@ function showResult(c) {
     rows.push(row);steps.append(li);
   });
   const outcome = el('div', 'outcome'); outcome.id = 'outcome'; outcome.setAttribute('role', 'status');
-  add(root, steps, outcome, handoffPanel(c), makeReview(c), el('h3', '', data.sources.length > 1 ? 'Guides that matched' : 'The guide it used'));
+  add(root, steps, outcome, notesPanel(c), handoffPanel(c), makeReview(c), el('h3', '', data.sources.length > 1 ? 'Guides that matched' : 'The guide it used'));
   for (const source of data.sources) root.append(evidence(source, state.kb.find(d => d.id === source.id), data.picked_by));
   sync();
 }

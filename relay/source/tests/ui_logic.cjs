@@ -104,6 +104,12 @@ async function run(){
  assert.ok(e.result.textContent.includes('Good question to ask'));
  assert.equal(e.analysisStatus.textContent,'REVIEW NEEDED');
  assert.equal(find(e.result,'button','Copy reply').disabled,true);
+ // Notes are available before handoff and review, not buried inside review.
+ const resultBlocks=e.result.children;
+ const notesBlock=document.getElementById('analystNotes').parentNode;
+ assert.ok(resultBlocks.indexOf(notesBlock)>resultBlocks.findIndex(n=>n.className==='steps'));
+ assert.ok(resultBlocks.indexOf(notesBlock)<resultBlocks.indexOf(document.getElementById('handoff')));
+ assert.ok(resultBlocks.indexOf(notesBlock)<resultBlocks.findIndex(n=>n.className==='review'));
  const cite=descendants(e.result).find(n=>n.attrs['aria-label']==='Guide for this question KB-101');
  const back=document.getElementById('return-KB-101');
  assert.ok(cite);assert.equal(back.hidden,true);

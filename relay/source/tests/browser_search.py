@@ -121,9 +121,23 @@ def exercise(page, url):
     requests = []
     page.on('request', lambda request: requests.append(request.url))
     expect(search).to_have_accessible_name('Search tickets and notes')
-    page.locator('.notes-details summary').click()
+    # Notes follow the checklist and precede the handoff and reply.
+    assert page.evaluate("""() => {
+        const notes = document.querySelector('.notes-details');
+        return [document.querySelector('.steps'), notes, document.querySelector('#handoff'), document.querySelector('.review')]
+            .every((node, index, nodes) => index === 0 || Boolean(nodes[index - 1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING));
+    }""")
+    summary = page.locator('.notes-details summary')
+    expect(page.locator('#analystNotes')).to_be_hidden()
+    if page.evaluate('navigator.maxTouchPoints > 0'):
+        summary.tap()
+    else:
+        summary.focus()
+        page.keyboard.press('Enter')
     notes = page.locator('#analystNotes')
+    expect(notes).to_be_visible()
     notes.fill('Fictional observation: spooler-failure-123')
+    assert 'Fictional observation: spooler-failure-123' in page.locator('#handoffText').input_value()
     page.locator('#reviewCheck').check()
     page.locator('#markReview').click()
     expect(page.locator('#copyReply')).to_be_enabled()
@@ -134,8 +148,11 @@ def exercise(page, url):
     page.locator('[data-filter="reviewed"]').click()
     expect(matches).to_have_count(1)
     notes.fill('Updated fictional observation')
+    assert 'Updated fictional observation' in page.locator('#handoffText').input_value()
     expect(matches).to_have_count(0)
     expect(page.locator('#copyReply')).to_be_disabled()
+    expect(page.locator('#exportJson')).to_be_disabled()
+    expect(page.locator('#exportMd')).to_be_disabled()
     page.locator('[data-filter="pending"]').click()
     search.fill('operations updated fictional observation')
     expect(matches).to_have_count(1)
