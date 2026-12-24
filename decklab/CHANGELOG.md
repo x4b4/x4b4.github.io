@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: shorter project cards
+
+- The portfolio cards say the same in fewer words, and mention Deck Lab prices, comparing ECHO.EXE runs and Docker logs in Signal. Pictures on the wide cards line up with the text.
+
 ## December 24, 2026: cheapest decks
 
 - **Deck Types** shows the price of each deck's cheapest list this month. Sort by **Lowest price** there or on a deck type.
