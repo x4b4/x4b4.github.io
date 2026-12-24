@@ -607,6 +607,94 @@ def exercise_skills(browser, options, base):
     ctx.close()
 
 
+def exercise_contact_copy(browser, options, base):
+    """Copy the existing address in Contact and its sheet, or reveal it on denial."""
+    ctx = browser.new_context(**options, reduced_motion="reduce")
+    # Distinguish the page's requested value from a browser-level permissions
+    # denial; the native Chromium clipboard path is exercised below separately.
+    ctx.add_init_script("""
+      window.copiedEmails = []; window.denyClipboard = false;
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+        writeText: text => {
+          if (window.denyClipboard) return Promise.reject(new Error('Denied'));
+          window.copiedEmails.push(text); return Promise.resolve();
+        }
+      } });
+    """)
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    mobile = options.get("has_touch", False)
+
+    def activate(button):
+        if mobile:
+            button.tap()
+        else:
+            button.focus()
+            settled(page)
+            page.keyboard.press("Enter")
+
+    def check_contact(root):
+        email = root.locator('a[href^="mailto:"]').get_attribute("href").removeprefix("mailto:")
+        assert email == "joshua.tsche@gmail.com"
+        button = root.get_by_role("button", name="Copy email")
+        status = root.locator(".copy-feedback")
+        assert status.text_content() == ""
+        page.wait_for_function("el => el.getBoundingClientRect().height >= 44", arg=button.element_handle())
+        assert button.bounding_box()["height"] >= 44
+        before = page.evaluate("copiedEmails.length")
+        activate(button)
+        page.wait_for_function("el => el.textContent === 'Email copied.'", arg=status.element_handle())
+        assert button.inner_text() == "Copied"
+        assert status.text_content() == "Email copied."
+        assert page.evaluate("copiedEmails.length") == before + 1
+        assert page.evaluate("copiedEmails.at(-1)") == email
+        page.evaluate("window.denyClipboard = true")
+        activate(button)
+        status_text = "Copy manually: " + email
+        page.wait_for_function("el => el.classList.contains('manual') && el.getBoundingClientRect().width > 50", arg=status.element_handle())
+        assert status.text_content() == status_text
+        assert status.evaluate("el => el.classList.contains('manual') && el.getBoundingClientRect().width > 50")
+        assert page.evaluate("copiedEmails.length") == before + 1
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert button.inner_text() == "Copy email"
+        page.evaluate("window.denyClipboard = false")
+        activate(button)
+        page.wait_for_function("el => el.textContent === 'Email copied.'", arg=status.element_handle())
+        assert status.text_content() == "Email copied."
+        assert status.evaluate("el => !el.classList.contains('manual')")
+        assert page.evaluate("copiedEmails.at(-1)") == email
+
+    page.goto(base + "/#contact", wait_until="domcontentloaded")
+    check_contact(page.locator("#contact"))
+    page.goto(base + "/?debug", wait_until="domcontentloaded")
+    page.wait_for_function("window.__bubbles && window.__bubbles.B.length >= 8")
+    bubble = page.locator('[data-open="card-contact"]')
+    bubble.focus()
+    page.keyboard.press("Enter")
+    sheet = page.get_by_role("dialog", name="Let's talk.")
+    sheet.wait_for()
+    check_contact(sheet)
+    sheet.get_by_role("button", name="Close").click()
+    page.locator("#sheet").wait_for(state="hidden")
+    assert not errors, errors
+    ctx.close()
+
+
+def exercise_native_email_clipboard(browser, base):
+    """The Chromium test computer's clipboard receives the exact existing address."""
+    if browser.browser_type.name != "chromium":
+        return
+    ctx = browser.new_context(permissions=["clipboard-read", "clipboard-write"], reduced_motion="reduce")
+    page = ctx.new_page()
+    page.goto(base + "/#contact", wait_until="domcontentloaded")
+    button = page.locator("#contact").get_by_role("button", name="Copy email")
+    button.click()
+    page.wait_for_function("document.querySelector('#contact .copy-feedback').textContent === 'Email copied.'")
+    assert page.evaluate("navigator.clipboard.readText()") == "joshua.tsche@gmail.com"
+    ctx.close()
+
+
 def exercise_iphone_sizes(browser, iphone, base):
     """Short portrait viewport, larger safe areas, and landscape must not clip the title."""
     ctx = browser.new_context(**iphone, reduced_motion="reduce")
@@ -652,6 +740,9 @@ def main(engine):
             exercise_gallery(browser, {**p.devices["iPhone 13"], "reduced_motion": "reduce"}, base)
             exercise_skills(browser, {"viewport": {"width": 1440, "height": 900}}, base)
             exercise_skills(browser, {**p.devices["iPhone 13"]}, base)
+            exercise_contact_copy(browser, {"viewport": {"width": 1440, "height": 900}}, base)
+            exercise_contact_copy(browser, {**p.devices["iPhone 13"]}, base)
+            exercise_native_email_clipboard(browser, base)
             clear_introduction(browser, base)
             project_collision_at_walls(browser, base)
             exercise_iphone_sizes(browser, p.devices["iPhone 13"], base)

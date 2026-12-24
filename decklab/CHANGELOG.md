@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: copy contact email
+
+- Copy the existing public email address from Contact or the Say hi bubble, even without an email app. If clipboard access is unavailable, show the address for manual copying.
+
 ## December 24, 2026: tournament lists on a card
 
 - Open **Tournament lists** to see the individual recorded decks that play a card, in the selected format and section, with copy counts. Back keeps your place.
