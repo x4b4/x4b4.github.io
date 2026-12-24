@@ -828,14 +828,20 @@ function closingReply(c) {
 const HANDOFF_REPLY = "Thanks for your patience. I've tried what I can from here, so I'm passing this to someone who can take a closer look. I sent them everything we've done so far, so you shouldn't have to start over.";
 // Changing an outcome should not silently replace a reply someone edited.
 let replyReplacement = null;
+function questionActionLabel(c) {
+  return c.analysis?.question && c.reply.includes(c.analysis.question.text) ? 'View reply' : 'Add to reply';
+}
+function updateQuestionAction(c) {
+  const button = $('addQuestion');
+  if (button) button.textContent = questionActionLabel(c);
+}
 function applyOutcomeReply(c, text) {
   const draft = $('draft');
   if (c.reply !== text) {
     c.reply = text;
     if (draft) draft.value = text;
     invalidateReview(c);
-    const addQ = $('addQuestion');
-    if (addQ) addQ.disabled = c.reply.includes(c.analysis.question?.text || '');
+    updateQuestionAction(c);
   }
   draft?.scrollIntoView({block:'center'});
   draft?.focus();
@@ -970,7 +976,7 @@ function makeReview(c) {
   else if(c.restoredDraft) info.textContent='Your saved reply is back. Check that it still fits the new plan.';
   function resetApproval() { invalidateReview(c); }
   check.addEventListener('change', () => { if (!check.checked) resetApproval(); else { mark.disabled = !c.reply.trim(); if(!c.reply.trim()) info.textContent='Add a reply before reviewing.'; } });
-  draft.addEventListener('input', () => { c.reply = draft.value; resetApproval(); const addQ=$('addQuestion');if(addQ)addQ.disabled=c.reply.includes(data.question?.text||''); });
+  draft.addEventListener('input', () => { c.reply = draft.value; resetApproval(); updateQuestionAction(c); });
   mark.addEventListener('click', () => {
     if (!check.checked || !c.reply.trim() || !active(c) || c.analysis !== data) return;
     c.reviewed = true; c.reviewedAt = new Date().toISOString(); mark.disabled = true; copy.disabled = false; exportBtn.disabled = false; markdown.disabled=false;
@@ -993,7 +999,9 @@ function makeReview(c) {
     info.textContent='Report saved to your downloads.';
   });
   const actions = add(el('div', 'review-actions'), mark, copy, exportBtn, markdown, next);
-  return add(review, el('h3', '', 'Reply to the person'), el('p', '', 'Change anything you want, then approve it to copy or save it. Relay never sends it for you.'), draft, label, actions, info);
+  const heading = el('h3', '', 'Reply to the person');
+  heading.id = 'replyHeading'; heading.setAttribute('tabindex', '-1');
+  return add(review, heading, el('p', '', 'Change anything you want, then approve it to copy or save it. Relay never sends it for you.'), draft, label, actions, info);
 }
 function notesPanel(c) {
   const notes = el('textarea', 'notes'); notes.id = 'analystNotes'; notes.value = c.notes;
@@ -1071,12 +1079,16 @@ function showResult(c) {
     cite.type = 'button';
     cite.addEventListener('click', () => followCitation(data.question.source, cite, 'Back to question'));
     question.append(cite);
-    const button=el('button','btn subtle','Add to reply');button.id='addQuestion';button.disabled=c.reply.includes(data.question.text);
+    const button=el('button','btn subtle',questionActionLabel(c));button.id='addQuestion';button.type='button';
     button.addEventListener('click',()=>{
-      if(!active(c)||c.analysis!==data||c.reply.includes(data.question.text))return;
+      if(!active(c)||c.analysis!==data)return;
+      if(c.reply.includes(data.question.text)) {
+        focusPanel('replyHeading');
+        return;
+      }
       c.reply=(c.reply.trim()?c.reply.trim()+'\n\n':'')+data.question.text;
       const draft=$('draft');if(draft)draft.value=c.reply;
-      button.disabled=true;invalidateReview(c);
+      updateQuestionAction(c);invalidateReview(c);
     });
     add(block,title,question,button);root.append(block);
   }
