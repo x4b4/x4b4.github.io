@@ -744,18 +744,36 @@ function renderKnowledge() {
   }
   if(!body.children.length)body.append(el('p','quiet','No guides match that. Try a simpler word.'));
 }
-function openWorkspace(){
+function updateWorkspaceActions(){
   const count=[...state.cases.values()].filter(WorkspaceCodec.touched).length;
-  $('workspaceCount').textContent=count+(count===1?' ticket':' tickets')+' ready to save.';$('saveWorkspace').disabled=count===0;
+  $('workspaceCount').textContent=count+(count===1?' ticket':' tickets')+' ready to save.';
+  $('saveWorkspace').disabled=count===0;
+  const c=current(), single=$('saveTicketWorkspace');
+  single.hidden=count<2 || !c || !WorkspaceCodec.touched(c);
+  single.setAttribute('aria-label', c ? 'Download this ticket ('+c.ticket.id+')' : 'Download this ticket');
+}
+function openWorkspace(){
+  updateWorkspaceActions();
   $('workspaceStatus').textContent='';
   $('workspaceDialog').showModal();
 }
-function saveWorkspace(){
+function downloadWorkspace(cases, filename, label){
   try{
-    const text=WorkspaceCodec.encode(state.cases.values());
-    download(text,'application/json','relay-workspace.json');
-    $('workspaceStatus').textContent='Your work was downloaded. Open that file here next time.';
+    const text=WorkspaceCodec.encode(cases);
+    download(text,'application/json',filename);
+    $('workspaceStatus').textContent=label+' was downloaded. Open that file here next time.';
   }catch(err){$('workspaceStatus').textContent=err.message;}
+}
+function saveWorkspace(){
+  downloadWorkspace(state.cases.values(),'relay-workspace.json','Your work');
+}
+function saveTicketWorkspace(){
+  // Only include the selected case, regardless of search/queue filter or
+  // another case exceeding the size limit. Reuse the same portable codec.
+  const c=current();
+  updateWorkspaceActions();
+  if (!$('workspaceDialog').open || $('saveTicketWorkspace').hidden || !c) return;
+  downloadWorkspace([c],'relay-'+c.ticket.id+'.json',c.ticket.id);
 }
 async function importWorkspace(){
   const input=$('workspaceFile');
@@ -775,7 +793,7 @@ async function importWorkspace(){
     }
     $('search').value='';changeFilter('custom');choose(first);
     $('workspaceStatus').textContent=entries.length+(entries.length===1?' ticket':' tickets')+' added. Get a new plan for each one.';
-    $('workspaceCount').textContent=[...state.cases.values()].filter(WorkspaceCodec.touched).length+' tickets ready to save.';$('saveWorkspace').disabled=false;
+    updateWorkspaceActions();
   }catch(err){$('workspaceStatus').textContent=err.message;}
   finally{input.value='';}
 }
@@ -901,6 +919,7 @@ $('backToTicket').addEventListener('click',()=>focusPanel('ticketHeading'));
 $('workspaceButton').addEventListener('click',openWorkspace);
 $('closeWorkspace').addEventListener('click',()=>$('workspaceDialog').close());
 $('saveWorkspace').addEventListener('click',saveWorkspace);
+$('saveTicketWorkspace').addEventListener('click',saveTicketWorkspace);
 $('importWorkspaceButton').addEventListener('click',()=>$('workspaceFile').click());
 $('workspaceFile').addEventListener('change',importWorkspace);
 $('kbButton').addEventListener('click', knowledge);

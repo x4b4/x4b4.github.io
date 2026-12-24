@@ -382,10 +382,18 @@ async function run(){
  document.getElementById('analystNotes').value='My fictional findings';await document.getElementById('analystNotes').fire('input');
  await e.workspaceButton.click();await e.saveWorkspace.click();assert.equal(files(),filesBefore+1);
  assert.ok(e.workspaceStatus.textContent.includes('downloaded'));
+ assert.equal(e.saveTicketWorkspace.hidden,false);
+ assert.equal(e.saveTicketWorkspace.attrs['aria-label'],'Download this ticket (HD-C01)');
+ await e.saveTicketWorkspace.click();assert.equal(files(),filesBefore+2);
+ assert.ok(e.workspaceStatus.textContent.includes('HD-C01 was downloaded'));
  const snapshot={format:'relay-workspace',version:1,cases:[{original_id:'HD-C22',title:'Imported VPN ticket',description:'VPN connects but internal apps unavailable',urgency:'normal',notes:'Fictional note',draft:'Imported draft',reviewed:true,analysis:{fake:true}}]};
  e.workspaceFile.files=[{size:JSON.stringify(snapshot).length,text:async()=>JSON.stringify(snapshot)}];
  await e.workspaceFile.fire('change');assert.ok(e.workspaceStatus.textContent.includes('1 ticket added'));
  assert.equal(e.ticketId.textContent,'HD-C02');assert.equal(e.analysisStatus.textContent,'READY');
+ assert.equal(e.saveTicketWorkspace.attrs['aria-label'],'Download this ticket (HD-C02)');
+ await e.saveTicketWorkspace.click();assert.equal(files(),filesBefore+3);
+ assert.ok(e.workspaceStatus.textContent.includes('HD-C02 was downloaded'));
+ assert.equal(e.analysisStatus.textContent,'READY');
  await e.closeWorkspace.click();
  context.changeFilter('unplanned');
  // Imported notes are searchable even while a fresh plan is still required.
