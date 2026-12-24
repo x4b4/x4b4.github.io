@@ -1787,6 +1787,74 @@ def check_my_decks(page, url, mobile=False):
 
 
 
+def check_card_usage_format(page, url, mobile=False):
+    cid = next(c[0] for c in CATALOG if c[1] == "Called by the Grave")
+    aliases = CARD_DATA["aliases"]
+    by_format = {fmt: [] for fmt in ("TCG", "OCG", "Genesys")}
+    for d in DECK_DATA["decks"]:
+        ids = {aliases.get(str(code), code) for part in d[8:] for code in part[::2]}
+        by_format[DECK_DATA["events"][d[1]][2]].append((d, ids))
+    open_screen(page, url, f"#card/{cid}", ".usage-formats")
+    assert page.locator('[data-usage-fmt="TCG"]').get_attribute("aria-pressed") == "true"
+    def check_format(fmt):
+        button = page.locator(f'[data-usage-fmt="{fmt}"]')
+        if mobile:
+            button.tap()
+        else:
+            button.focus()
+            page.keyboard.press("Enter")
+        assert button.get_attribute("aria-pressed") == "true"
+        assert page.locator(".usage-formats [aria-pressed=true]").count() == 1
+        ds = by_format[fmt]
+        using = [(d, ids) for d, ids in ds if cid in ids]
+        if not using:
+            assert page.locator("#usage-stat").inner_text() == f"No recorded {fmt} decks use this card."
+            assert not page.locator("#partners .ygo-item, #usage-trend .by-month, #out .tile").count()
+            return
+        n = len(using)
+        share = int(n / len(ds) * 100 + .5)
+        assert page.locator("#usage-stat").inner_text() == f"{share or '<1'}% of recorded {fmt} decks · {n:,} decks"
+        group_names = {d[3] for d, _ in using if d[3] != "Unknown"}
+        links = page.locator("#out .tile")
+        assert links.count() == min(12, len(group_names))
+        assert all(link.get_attribute("href").startswith(f"#type/{fmt}/") for link in links.all())
+        assert all(link.locator("b").inner_text() in group_names for link in links.all())
+        all_counts = Counter(i for _, ids in ds for i in ids)
+        beside = Counter(i for _, ids in using for i in ids if i != cid)
+        candidates = [(i, count, count / n, count / n - all_counts[i] / len(ds))
+                      for i, count in beside.items() if count / n >= .25 and count / n - all_counts[i] / len(ds) >= .1]
+        expected = sorted(sorted(candidates, key=lambda x: (-x[3], -x[1], x[0]))[:8],
+                          key=lambda x: (-x[2], -x[3], x[0])) if n >= 5 else []
+        related = page.locator("#partners .ygo-item")
+        assert [int(item.get_attribute("data-card")) for item in related.all()] == [x[0] for x in expected]
+        if expected:
+            assert f"{n:,} {fmt} decks" in page.locator("#partners .usage-summary").inner_text()
+        trend = page.locator("#usage-trend .by-month")
+        if trend.count():
+            assert f"recorded {fmt} decks" in trend.locator("figcaption").inner_text()
+        fits(page, "card usage format")
+    check_format("OCG")
+    # A related card opens by keyboard/touch, then Back retains the format.
+    related = page.locator("#partners .ygo-item").first
+    assert related.count()
+    related_href = related.get_attribute("href")
+    related_id = int(related_href.split("/")[-1])
+    if mobile:
+        related.tap()
+    else:
+        related.focus()
+        page.keyboard.press("Enter")
+    page.wait_for_url("**" + related_href)
+    page.get_by_role("heading", name=CARD_BY_ID[related_id][1], exact=True).wait_for()
+    page.locator(".back").click()
+    page.wait_for_url(f"**#card/{cid}")
+    page.get_by_role("heading", name=CARD_BY_ID[cid][1], exact=True).wait_for()
+    assert page.locator('[data-usage-fmt="OCG"]').get_attribute("aria-pressed") == "true"
+    check_format("Genesys")
+    check_format("TCG")
+    print(f"Verified card-specific format counts, related cards, no-use state and Back ({'phone' if mobile else 'desktop'})")
+
+
 def check_card_chain_back(page, url, mobile=False):
     # Follow a related card and return to the exact previous card, then search.
     other = page.context.new_page()
@@ -2040,6 +2108,7 @@ def main():
                 check_my_decks(page, url, mobile)
                 check_starter_reset(page, url, mobile)
                 check_draft_format(page, url, mobile)
+                check_card_usage_format(page, url, mobile)
                 check_card_chain_back(page, url, mobile)
                 context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)

@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: card usage by format
+
+- Switch TCG, OCG or Genesys on a card to see matching deck types, related cards and monthly usage. The selection stays in place when returning to that card.
+
 ## December 24, 2026: winning decks
 
 - **Deck Types** shows how many events each deck won this month. Sort by **Most wins** there, or by **Best finish** on a deck type.
