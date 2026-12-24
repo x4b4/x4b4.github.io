@@ -677,6 +677,8 @@ def check_card_id_search(page, url, mobile=False):
     page.goto(url + "#home")
     page.locator("#find").fill("")
     page.goto(url + "#cards")
+    # Same-document hash navigation can complete before the target route renders.
+    page.locator(".ygo-rank").last.wait_for()
     assert page.locator(".ygo-rank").count() == 32
     print(f"Verified passcode search, aliases, filters, Home handoff, Back, list and deck edits ({'phone' if mobile else 'desktop'})")
 
@@ -1329,7 +1331,8 @@ def check_deck_undo(page, url, mobile=False):
     original = f"#created by player\n#main\n{alias}\n#extra\n!side\n{alias}\n"
     box.fill(original)
     undo = page.get_by_role("button", name="Undo", exact=True)
-    assert not undo.is_visible()
+    redo = page.get_by_role("button", name="Redo", exact=True)
+    assert not undo.is_visible() and not redo.is_visible()
     page.get_by_role("button", name="Edit cards").click()
     page.get_by_label("Add a card").fill(ash[1])
     page.get_by_role("button", name=f"Add {ash[1]}", exact=True).click()
@@ -1344,7 +1347,26 @@ def check_deck_undo(page, url, mobile=False):
         page.keyboard.press("Enter")
     assert box.input_value() == added
     undo.click()
-    assert box.input_value() == original and not undo.is_visible()
+    assert box.input_value() == original and not undo.is_visible() and redo.is_visible()
+    assert redo.evaluate("(el) => el === document.activeElement")
+    # Undo twice and redo twice restores the exact edited list and the clear.
+    if mobile:
+        redo.tap()
+    else:
+        redo.focus()
+        page.keyboard.press("Enter")
+    assert box.input_value() == added
+    redo.click()
+    assert box.input_value() == "" and not redo.is_visible()
+    assert undo.evaluate("(el) => el === document.activeElement")
+    undo.click()
+    undo.click()
+    assert box.input_value() == original and redo.is_visible()
+    # A different card edit replaces the abandoned future, not the older undo step.
+    page.get_by_role("button", name=f"Add {ash[1]}", exact=True).click()
+    assert box.input_value() == added and not redo.is_visible()
+    undo.click()
+    assert box.input_value() == original
     page.get_by_role("button", name="Done editing").click()
     assert box.is_visible()
     # Rejected files do not discard the saved deck, even if bytes fit but text does not.
@@ -1361,16 +1383,30 @@ def check_deck_undo(page, url, mobile=False):
     page.wait_for_function("(value) => document.getElementById('deck-text').value === value", arg=replacement)
     assert not page.locator("#file-note").is_visible()
     box.fill("x" * 20001)
-    assert box.input_value() == replacement and undo.is_visible()
+    assert box.input_value() == replacement and undo.is_visible() and not redo.is_visible()
     assert "unchanged" in page.locator("#file-note").inner_text()
     undo.click()
     assert box.input_value() == original
     assert page.evaluate("localStorage.getItem('decklab-deck')") == original
-    # Temporary card edits may be undone, but typing takes precedence over old snapshots.
-    page.get_by_role("button", name="Clear").click()
-    assert undo.is_visible()
+    redo.click()
+    assert box.input_value() == replacement
+    assert page.evaluate("localStorage.getItem('decklab-deck')") == replacement
+    # A recognized card plus an unknown line is retained exactly; redo doesn't invent an export.
+    malformed = replacement + "\nnot a card in the catalog"
+    page.locator("#file").set_input_files({
+        "name": "broken.ydk", "mimeType": "text/plain", "buffer": malformed.encode()})
+    page.wait_for_function("(value) => document.getElementById('deck-text').value === value", arg=malformed)
+    assert not page.locator("#own-ydk").is_visible()
+    undo.click()
+    assert box.input_value() == replacement
+    redo.click()
+    assert box.input_value() == malformed and not page.locator("#own-ydk").is_visible()
+    undo.click()
+    assert box.input_value() == replacement and redo.is_visible()
+    assert page.evaluate("localStorage.getItem('decklab-deck')") == replacement
+    # Typing takes precedence over both old undo and redo snapshots.
     box.fill(ash[1])
-    assert not undo.is_visible()
+    assert not undo.is_visible() and not redo.is_visible()
     page.get_by_role("button", name="Clear").click()
     page.get_by_role("button", name="Try an example").click()
     example = box.input_value()
@@ -1381,7 +1417,7 @@ def check_deck_undo(page, url, mobile=False):
     undo.click()
     assert box.input_value() == example and box.is_visible()
     fits(page, "undo deck changes")
-    print(f"Verified undo, safe imports and exact original artwork ({'phone' if mobile else 'desktop'})")
+    print(f"Verified undo, redo, safe imports and exact original artwork ({'phone' if mobile else 'desktop'})")
 
 
 def check_card_to_deck(page, url, mobile=False):
@@ -1692,10 +1728,14 @@ def check_starter_reset(page, url, mobile=False):
     page.evaluate("(decks) => localStorage.setItem('decklab-decks', JSON.stringify(decks))",
                   [{"name": "First", "q": first, "fmt": "TCG"}, {"name": "Second", "q": second, "fmt": "TCG"}])
     box.fill(first)
+    # The preceding regression cases may leave a different draft format.
+    # Select the saved deck's format before opening the identical list by name.
+    page.locator(".verdicts [data-fmt='TCG']").click()
     mine = page.locator("#my-decks")
     if not mine.evaluate("(d) => d.open"):
         mine.locator("summary").click()
     mine.get_by_role("button", name=re.compile("^First")).click()
+    assert page.evaluate("JSON.parse(localStorage.getItem('decklab-draft-meta')).name") == "First"
     def panel():
         p = page.locator(".test-hand")
         if not p.evaluate("(d) => d.open"):
@@ -1716,6 +1756,26 @@ def check_starter_reset(page, url, mobile=False):
     page.get_by_role("button", name="Undo", exact=True).click()
     assert box.input_value() == first
     assert panel().locator(f"[data-starter='{ash[0]}']").get_attribute("aria-pressed") == "true"
+    redo = page.get_by_role("button", name="Redo", exact=True)
+    assert redo.is_visible()
+    assert page.evaluate("JSON.parse(localStorage.getItem('decklab-draft-meta')).name") == "First"
+    redo.click()
+    assert box.input_value() == second
+    assert panel().locator(f"[data-starter='{ash[0]}']").get_attribute("aria-pressed") == "false"
+    assert page.evaluate("JSON.parse(localStorage.getItem('decklab-draft-meta')).name") == "Second"
+    page.get_by_role("button", name="Undo", exact=True).click()
+    assert box.input_value() == first and redo.is_visible()
+    assert panel().locator(f"[data-starter='{ash[0]}']").get_attribute("aria-pressed") == "true"
+    # Diverging after undo must not restore stale format or starter picks.
+    page.locator(".verdicts [data-fmt='OCG']").click()
+    assert not redo.is_visible()
+    page.locator(".verdicts [data-fmt='TCG']").click()
+    page.get_by_role("button", name="Clear", exact=True).click()
+    page.get_by_role("button", name="Undo", exact=True).click()
+    assert redo.is_visible()
+    panel().locator(f"[data-starter='{ash[0]}']").click()
+    assert not redo.is_visible()
+    panel().locator(f"[data-starter='{ash[0]}']").click()
     page.get_by_role("button", name="Clear", exact=True).click()
     assert not page.locator(".test-hand").count()
     page.get_by_role("button", name="Undo", exact=True).click()
@@ -1725,7 +1785,7 @@ def check_starter_reset(page, url, mobile=False):
     assert not mine.is_visible()
     page.evaluate("location.hash = 'home'")
     page.get_by_role("link", name="Build or check a deck").wait_for()
-    print(f"Verified independent starter picks and undo ({'phone' if mobile else 'desktop'})")
+    print(f"Verified independent starter picks, undo and redo ({'phone' if mobile else 'desktop'})")
 
 
 def check_draft_format(page, url, mobile=False):
