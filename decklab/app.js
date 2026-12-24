@@ -455,14 +455,17 @@
     const group = (title, rows) => rows.length ? `<div class="compare-group"><h4>${title}</h4><ul>${rows.map(r => `<li><a href="#card/${r.id}" data-card="${r.id}" data-img="${r.id}">${esc(nameOf(r.id))}</a><span>${pct(r.before)} → <b>${pct(r.after)}</b></span></li>`).join('')}</ul></div>` : '';
     return `<section class="card-moves"><h3 class="sub">What’s changing</h3><p class="caption">Newest ${moved.lists} lists (${date(ev(ds[moved.lists - 1]).date)} – ${date(ev(ds[0]).date)}), compared with the ${moved.lists} before</p><div class="compare-grid">${group('Played more', moved.more)}${group('Played less', moved.less)}</div></section>`;
   }
+  const typeState = new Map(); // Keep each deck type's list order and page when returning.
   function type(arg) {
     const i = arg.indexOf('/'), fmt = arg.slice(0, i), name = arg.slice(i + 1);
     const ds = S.decks.filter(d => ev(d).format === fmt && d.archetype === name).sort((a, b) => ev(b).date.localeCompare(ev(a).date) || b.id - a.id);
     if (!ds.length) return missing('Deck type not found', 'types', 'Deck Types');
     const cap = id => { const c = S.byId.get(id), n = statusValue(c, fmt); if (fmt === 'Genesys') return !c || n == null || /Link|Pendulum|Token/.test(c.type) ? 0 : 3; return n ?? 3; };
-    const s = L.sampleDeck(ds, cap, nameOf), title = esc(name) + (fmt === 'TCG' ? '' : ' · ' + fmt), state = { page: 0, sort: S.ui.types.sort };
+    const s = L.sampleDeck(ds, cap, nameOf), title = esc(name) + (fmt === 'TCG' ? '' : ' · ' + fmt), state = typeState.get(arg) || { page: 0, sort: S.ui.types.sort };
+    typeState.set(arg, state);
     // Older lists can hold cards that are banned now, so only this month's are ranked by price.
     const since = monthStart(), cheap = ds.filter(d => ev(d).date >= since && deckPrice(d) != null).sort((a, b) => deckPrice(a) - deckPrice(b));
+    if (!cheap.length && state.sort === 'price') state.sort = '';
     const best = [...ds].sort((a, b) => rank(a.placement) - rank(b.placement));
     const use = L.cardShares(ds, s, cap, nameOf), ydk = s ? L.formatYdk([[...s.main].flat(), [...s.extra].flat(), []], S.byId, S.aliases).text : null;
     const sec = (label, m, key) => m.size ? `<div class="sample-section"><div class="sample-label">${label}<span>${L.size(m)} cards</span></div>${key === 'main' ? mixBar(m) : ''}${deckGrid(m, fmt, null, use?.shares[key])}</div>` : '';
@@ -471,6 +474,7 @@
     if (ydk) $('#edit-copy').onclick = () => editCopy(ydk, fmt);
     const draw = () => {
       const byPrice = cheap.length && state.sort === 'price', list = byPrice ? cheap : state.sort === 'wins' ? best : ds;
+      state.page = Math.min(state.page, Math.max(0, Math.ceil(list.length / 12) - 1));
       $('#out').innerHTML = (byPrice ? `<p class="caption">${date(since)} – ${date(S.latest)} · Estimated, Side Deck included</p>` : '') + `<div class="tiles">${list.slice(state.page * 12, state.page * 12 + 12).map(d => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${byPrice ? `${dollars(deckPrice(d))} · ` : ''}${esc(d.player || 'Unknown player')}</b>${esc(d.placement || '')}${d.placement ? ' · ' : ''}${esc(ev(d).name)}<br>${date(ev(d).date)}</span></a>`).join('')}</div>` + pager(state, list.length, 12);
       step($('#out'), state, draw);
     };
@@ -491,9 +495,14 @@
     for (const [i, n] of all) { const c = S.byId.get(i); copies += n; if (c?.price != null) { total += c.price * n; priced += n; } const p = statusValue(c, 'Genesys'); if (p != null) points += p * n; else partial = true; }
     const ydk = L.formatYdk(d.rawParts, S.byId, S.aliases);
     const pill = (k, v) => v ? `<span><b>${k}:</b> ${esc(v)}</span>` : '', sec = (label, m) => m.size ? `<section class="deck-section"><h3 class="section-heading">${label} · ${L.size(m)} cards</h3>${m === d.main ? mixBar(m) : ''}${deckGrid(m, e.format, d.images)}</section>` : '';
-    set(`<a class="btn back" href="#event/${d.event}">← Tournament</a><div class="deck-header"${art(d.headArt)}><h2>${esc(d.player || 'Unknown player')} — ${esc(d.archetype)} · ${e.format}</h2>
+    const returnHash = history.state?.decklabDeckReturn;
+    const returnRoute = typeof returnHash === 'string' ? returnHash.slice(1).split('/')[0] : '';
+    const backLabels = { home: 'Home', types: 'Decks', type: 'Deck type', events: 'Events', event: 'Tournament', owned: 'Decks I can build', deck: 'Previous deck', card: 'Card' };
+    const knownReturn = typeof returnHash === 'string' && returnHash.startsWith('#') && Object.hasOwn(backLabels, returnRoute);
+    set(`<a class="btn back" href="${esc(knownReturn ? returnHash : '#event/' + d.event)}">← ${knownReturn ? backLabels[returnRoute] : 'Tournament'}</a><div class="deck-header"${art(d.headArt)}><h2>${esc(d.player || 'Unknown player')} — ${esc(d.archetype)} · ${e.format}</h2>
       <div class="deck-meta">${pill('Event', e.name)}${pill('Date', date(e.date))}${pill('Placement', d.placement)}${e.format === 'Genesys' ? pill('Genesys points', points + (partial ? ' (partial)' : '')) : ''}${pill('Catalog estimate (USD)', priced ? money(total) + (priced < copies ? ' (partial)' : '') : 'Unavailable')}</div>
       <div class="links"><a class="btn" href="${typeHref(d.archetype, e.format)}">Similar decks</a>${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">YGOPRODeck ↗</a>` : ''}${ydk.text ? '<button class="btn" id="edit-copy">Edit a copy</button>' : ''}<button class="btn" id="copy">Copy decklist</button><button class="btn" id="ydk"${ydk.text ? '' : ' disabled aria-describedby="ydk-note"'}>Download .ydk</button><button class="btn" id="print">Print list</button></div>${ydk.text ? '' : '<p class="caption" id="ydk-note">Download unavailable: ' + esc(ydk.reason) + '.</p>'}</div>${sec('Main Deck', d.main)}${sec('Extra Deck', d.extra)}${sec('Side Deck', d.side)}`);
+    if (knownReturn) $('.back').onclick = event => { event.preventDefault(); history.back(); };
     paper = { deck: d, title: d.archetype === 'Unknown' ? d.player || 'Deck list' : d.archetype, details: [d.player, d.placement, e.name, date(e.date), e.format].filter(Boolean).join(' · ') };
     $('#print').onclick = () => print();
     const compare = document.createElement('details');
@@ -975,8 +984,9 @@
     // The touch browser may scroll again while following a link. Remember the
     // point where it was activated, not a later scroll event from the navigation.
     if (clicked && current !== null && current !== location.hash) scrolls.set(current, clickedScroll);
-    if (name === 'card' && clicked && current !== null && current !== location.hash) {
-      history.replaceState({ ...history.state, decklabCardReturn: current || '#home' }, '');
+    if ((name === 'card' || name === 'deck') && clicked && current !== null && current !== location.hash) {
+      const key = name === 'card' ? 'decklabCardReturn' : 'decklabDeckReturn';
+      history.replaceState({ ...history.state, [key]: current || '#home' }, '');
     }
     current = paper = null; view.dataset.route = name; const rendered = routes[name](arg);
     const heading = (name === 'check' && arg ? '' : titles[name]) || (name !== 'home' && $('h1,h2')?.textContent); document.title = (heading ? heading + ' · ' : '') + 'Yu-Gi-Oh! Deck Lab';

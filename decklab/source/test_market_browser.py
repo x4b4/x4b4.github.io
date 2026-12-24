@@ -580,16 +580,23 @@ def check_event_result_search(page, url, mobile=False):
     fits(page, "filtered tournament results")
     last = rows.last
     last.scroll_into_view_if_needed()
-    offset = page.evaluate("scrollY")
+    # WebKit can scroll further during a tap; the route saves the actual
+    # position at activation, so take the reference at the same point.
+    last.evaluate("el => el.addEventListener('click', () => { window.__eventBackY = scrollY; }, {once:true})")
     last.click()
     page.wait_for_url("**" + expected[-1])
     page.locator(".deck-header").wait_for()
-    page.go_back()
+    offset = page.evaluate("window.__eventBackY")
+    back = page.locator(".back")
+    assert back.get_attribute("href") == f"#event/{event}"
+    back.click()
+    page.wait_for_url(f"**#event/{event}")
     box.wait_for()
     assert box.input_value() == query
     assert rows.evaluate_all("els => els.map(e => e.getAttribute('href'))") == expected
     # The event content is rendered synchronously; Back restores its scroll.
     if offset > 0:
+        page.wait_for_function("y => Math.abs(scrollY - y) <= 8", arg=offset)
         assert abs(page.evaluate("scrollY") - offset) <= 8
     box.fill("zzzzzz-not-a-deck-000000")
     assert rows.count() == 0 and page.locator(".tournament-placement-group").count() == 0
@@ -685,7 +692,11 @@ def check_missing_card_list(page, url, mobile=False):
     rows.first.click()
     page.wait_for_url("**" + first)
     page.locator(".deck-header").wait_for()
-    page.go_back()
+    back = page.locator(".back")
+    assert back.get_attribute("href") == "#owned"
+    assert "Decks I can build" in back.inner_text()
+    back.click()
+    page.wait_for_url("**#owned")
     select.wait_for()
     assert select.input_value() == "price"
     assert page.locator('[data-fmt="TCG"]').get_attribute("aria-pressed") == "true"
@@ -1012,6 +1023,61 @@ def check_deck_trends(page, url, mobile=False):
         page.locator(".sample-deck, .tile").first.wait_for()
         fits(page, "Trend archetype link")
     print(f"Verified historical deck trends, format and search controls ({'phone' if mobile else 'desktop'})")
+
+
+def check_type_return(page, url, mobile=False):
+    # A long deck type's sort, page and position should survive opening a result.
+    events, decks = DECK_DATA["events"], DECK_DATA["decks"]
+    counts = Counter((events[d[1]][2], d[3]) for d in decks if d[3] not in ("Unknown", ""))
+    (fmt, name), n = counts.most_common(1)[0]
+    assert n > 24
+    route = f"#type/{fmt}/{quote(name, safe='')}"
+    open_screen(page, url, route, "#out .tile")
+    select = page.get_by_label("Sort by")
+    select.select_option("wins")
+    page.locator('#out [data-step="1"]').click()
+    rows = page.locator("#out .tile")
+    assert "Page 2 of" in page.locator("#out .pager").inner_text()
+    expected = rows.evaluate_all("els => els.map(e => e.getAttribute('href'))")
+    last = rows.last
+    last.scroll_into_view_if_needed()
+    last.evaluate("el => el.addEventListener('click', () => { window.__deckBackY = scrollY; }, {once:true})")
+    href = last.get_attribute("href")
+    if mobile:
+        last.tap()
+    else:
+        last.focus()
+        page.keyboard.press("Enter")
+    page.wait_for_url("**" + href)
+    page.locator(".deck-header").wait_for()
+    offset = page.evaluate("window.__deckBackY")
+    assert offset > 0
+    back = page.locator(".back")
+    assert back.get_attribute("href") == route
+    assert "Deck type" in back.inner_text()
+    back.focus()
+    page.keyboard.press("Enter")
+    page.wait_for_url("**" + route)
+    select.wait_for()
+    assert select.input_value() == "wins"
+    assert "Page 2 of" in page.locator("#out .pager").inner_text()
+    assert rows.evaluate_all("els => els.map(e => e.getAttribute('href'))") == expected
+    assert abs(page.evaluate("scrollY") - offset) <= 8
+    fits(page, "deck type return")
+
+    # Opening the same list in a new tab has no navigation origin.
+    direct = page.context.new_page()
+    try:
+        deck_id = int(href.rsplit("/", 1)[-1])
+        record = next(d for d in decks if d[0] == deck_id)
+        direct.goto(url + href)
+        direct.locator(".deck-header").wait_for()
+        assert direct.locator(".back").get_attribute("href") == f"#event/{record[1]}"
+        direct.locator(".back").click()
+        direct.locator(".event-heading").wait_for()
+    finally:
+        direct.close()
+    print(f"Verified deck-type sort, page and scroll return, direct deck fallback ({'phone' if mobile else 'desktop'})")
 
 
 def check_peer_compare(page, url, mobile=False):
@@ -2200,6 +2266,7 @@ def main():
                 smoke_screens(page, url, mobile)
                 check_event_result_search(page, url, mobile)
                 check_deck_trends(page, url, mobile)
+                check_type_return(page, url, mobile)
                 check_peer_compare(page, url, mobile)
                 check_ydk(page, url, mobile)
                 check_missing_card_list(page, url, mobile)
