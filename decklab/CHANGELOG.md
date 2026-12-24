@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: drag to assign in Stride
+
+- The Stride demo can add a person or label by dropping a card on it, and its card shows that.
+
 ## December 24, 2026: find tournament results
 
 - On a tournament, search for a player or deck without leaving the event. Back keeps the event’s search.
