@@ -336,7 +336,7 @@ dialog::backdrop { background: #000b; }
   <dialog id="replaceReplyDialog" aria-labelledby="replaceReplyHeading" aria-describedby="replaceReplyWarning"><div class="dialog-head"><h2 id="replaceReplyHeading">Replace your reply?</h2></div><p id="replaceReplyWarning">Your current draft will be replaced. You'll need to approve the new one.</p><div class="workspace-actions"><button id="keepReply" class="btn" autofocus>Keep reply</button><button id="confirmReplaceReply" class="btn subtle">Replace reply</button></div></dialog>
   <dialog id="kbDialog"><div class="dialog-head"><div><h2>Guides</h2><p class="quiet">Every guide Relay can pick from</p></div><button class="btn icon" id="closeKb" aria-label="Close knowledge base">×</button></div><p class="quiet">You can read these any time, even without a ticket.</p><label class="sr" for="kbSearch">Search guides</label><input type="search" id="kbSearch" placeholder="Search, like printer or password"><div id="kbArticles"></div></dialog>
   <dialog id="evalDialog"><div class="dialog-head"><div><h2>Test results</h2><p class="quiet">How I check that Relay picks the right guide</p></div><button class="btn icon" id="closeEval" aria-label="Close evaluation">×</button></div><p id="evalScope" class="quiet">Running the practice tickets…</p><div id="evalMetrics" class="eval-metrics"></div><div class="eval-toolbar"><span id="evalCount" class="quiet"></span><label class="switch-label"><input id="evalFailed" type="checkbox"> Show issues only</label><button id="evalRerun" class="btn subtle">Run again</button></div><div id="evalCases" class="eval-cases"></div></dialog>
-  <dialog id="workspaceDialog"><div class="dialog-head"><div><h2>Save or open your work</h2><p class="quiet">Keep your tickets for next time</p></div><button class="btn icon" id="closeWorkspace" aria-label="Close workspace">×</button></div><p class="quiet">Relay doesn't save anything by itself, so closing the page clears your work. Download a file to keep your tickets, notes and replies. When you open it again, get a new plan for each ticket.</p><div class="workspace-actions"><button id="saveWorkspace" class="btn primary">Download my work</button><button id="importWorkspaceButton" class="btn">Open a saved file</button><input id="workspaceFile" type="file" accept=".json,application/json" hidden aria-label="Import workspace JSON"><span id="workspaceCount" class="quiet"></span></div><p id="workspaceStatus" role="status" class="quiet"></p></dialog>
+  <dialog id="workspaceDialog"><div class="dialog-head"><div><h2>Save or open your work</h2><p class="quiet">Keep your tickets for next time</p></div><button class="btn icon" id="closeWorkspace" aria-label="Close workspace">×</button></div><p class="quiet">Relay doesn't save anything by itself, so closing the page clears your work. Download a file to keep your tickets, notes and replies. When you open it again, get a new plan for each ticket.</p><div class="workspace-actions"><button id="saveWorkspace" class="btn primary">Download my work</button><button id="saveTicketWorkspace" class="btn" hidden>Download this ticket</button><button id="importWorkspaceButton" class="btn">Open a saved file</button><input id="workspaceFile" type="file" accept=".json,application/json" hidden aria-label="Import workspace JSON"><span id="workspaceCount" class="quiet"></span></div><p id="workspaceStatus" role="status" class="quiet"></p></dialog>
 <script>/* Pure browser-side deterministic planner. Config comes from Python's runbooks
    and safety patterns; tests enforce parity across both runtimes. No network,
    persistent storage, tool execution or third-party model calls. */
@@ -1295,18 +1295,36 @@ function renderKnowledge() {
   }
   if(!body.children.length)body.append(el('p','quiet','No guides match that. Try a simpler word.'));
 }
-function openWorkspace(){
+function updateWorkspaceActions(){
   const count=[...state.cases.values()].filter(WorkspaceCodec.touched).length;
-  $('workspaceCount').textContent=count+(count===1?' ticket':' tickets')+' ready to save.';$('saveWorkspace').disabled=count===0;
+  $('workspaceCount').textContent=count+(count===1?' ticket':' tickets')+' ready to save.';
+  $('saveWorkspace').disabled=count===0;
+  const c=current(), single=$('saveTicketWorkspace');
+  single.hidden=count<2 || !c || !WorkspaceCodec.touched(c);
+  single.setAttribute('aria-label', c ? 'Download this ticket ('+c.ticket.id+')' : 'Download this ticket');
+}
+function openWorkspace(){
+  updateWorkspaceActions();
   $('workspaceStatus').textContent='';
   $('workspaceDialog').showModal();
 }
-function saveWorkspace(){
+function downloadWorkspace(cases, filename, label){
   try{
-    const text=WorkspaceCodec.encode(state.cases.values());
-    download(text,'application/json','relay-workspace.json');
-    $('workspaceStatus').textContent='Your work was downloaded. Open that file here next time.';
+    const text=WorkspaceCodec.encode(cases);
+    download(text,'application/json',filename);
+    $('workspaceStatus').textContent=label+' was downloaded. Open that file here next time.';
   }catch(err){$('workspaceStatus').textContent=err.message;}
+}
+function saveWorkspace(){
+  downloadWorkspace(state.cases.values(),'relay-workspace.json','Your work');
+}
+function saveTicketWorkspace(){
+  // Only include the selected case, regardless of search/queue filter or
+  // another case exceeding the size limit. Reuse the same portable codec.
+  const c=current();
+  updateWorkspaceActions();
+  if (!$('workspaceDialog').open || $('saveTicketWorkspace').hidden || !c) return;
+  downloadWorkspace([c],'relay-'+c.ticket.id+'.json',c.ticket.id);
 }
 async function importWorkspace(){
   const input=$('workspaceFile');
@@ -1326,7 +1344,7 @@ async function importWorkspace(){
     }
     $('search').value='';changeFilter('custom');choose(first);
     $('workspaceStatus').textContent=entries.length+(entries.length===1?' ticket':' tickets')+' added. Get a new plan for each one.';
-    $('workspaceCount').textContent=[...state.cases.values()].filter(WorkspaceCodec.touched).length+' tickets ready to save.';$('saveWorkspace').disabled=false;
+    updateWorkspaceActions();
   }catch(err){$('workspaceStatus').textContent=err.message;}
   finally{input.value='';}
 }
@@ -1452,6 +1470,7 @@ $('backToTicket').addEventListener('click',()=>focusPanel('ticketHeading'));
 $('workspaceButton').addEventListener('click',openWorkspace);
 $('closeWorkspace').addEventListener('click',()=>$('workspaceDialog').close());
 $('saveWorkspace').addEventListener('click',saveWorkspace);
+$('saveTicketWorkspace').addEventListener('click',saveTicketWorkspace);
 $('importWorkspaceButton').addEventListener('click',()=>$('workspaceFile').click());
 $('workspaceFile').addEventListener('change',importWorkspace);
 $('kbButton').addEventListener('click', knowledge);

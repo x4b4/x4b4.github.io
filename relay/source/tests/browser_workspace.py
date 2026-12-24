@@ -13,9 +13,11 @@ from server import Handler
 
 
 def exercise(page, url):
-    errors, downloads = [], []
+    errors, downloads, outgoing = [], [], []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('download', lambda download: downloads.append(download))
+    page.on('request', lambda request: outgoing.append(request.url)
+            if request.url.startswith(('http://', 'https://')) and not request.url.startswith(url + '/') else None)
     page.goto(url)
     expect(page.locator('#ticketId')).to_have_text('HD-2401')
     page.locator('#analyze').click()
@@ -51,6 +53,8 @@ def exercise(page, url):
     page.locator('#reviewCheck').check()
     page.locator('#markReview').click()
     open_workspace()
+    # The single-ticket option is redundant until more than one case is touched.
+    expect(page.locator('#saveTicketWorkspace')).to_be_hidden()
     with page.expect_download() as downloaded:
         page.locator('#saveWorkspace').focus()
         page.keyboard.press('Enter')
@@ -60,14 +64,80 @@ def exercise(page, url):
     assert 'reviewed' not in entry and 'analysis' not in entry
     page.locator('#workspaceFile').set_input_files({'name': 'workspace.json', 'mimeType': 'application/json', 'buffer': payload})
     expect(page.locator('#workspaceStatus')).to_contain_text('1 ticket added')
+    # While the dialog stays open, the selected case is the newly imported one.
+    expect(page.get_by_role('button', name='Download this ticket (HD-C01)')).to_be_visible()
     page.locator('#closeWorkspace').click()
     expect(page.locator('#analysisStatus')).to_have_text('READY')
     page.locator('#analyze').click()
     expect(page.locator('#draft')).to_have_value('Fictional edited reply')
     expect(page.locator('#analystNotes')).to_have_value('Fictional findings')
     expect(page.locator('#copyReply')).to_be_disabled()
+
+    def select_ticket(ticket, mine=False):
+        if page.locator('#queueToggle').is_visible() and page.locator('#queueBody').get_attribute('data-collapsed') == 'true':
+            page.locator('#queueToggle').click()
+        page.locator('[data-filter="custom"]' if mine else '[data-filter="all"]').click()
+        page.locator(f'[data-ticket-id="{ticket}"]').click()
+
+    # Another touched case can exceed the whole-workspace limit. Keep that
+    # unrelated draft out of the selected-only file, without losing either case.
+    select_ticket('HD-2401')
+    if not page.locator('.notes-details').evaluate('e => e.open'):
+        page.locator('.notes-details summary').click()
+    page.locator('#analystNotes').fill('UNRELATED-CASE-' + 'x' * 8001)
+    page.locator('#draft').fill('UNRELATED-DRAFT')
+    select_ticket('HD-C01', mine=True)
+    expect(page.locator('#draft')).to_have_value('Fictional edited reply')
+    page.locator('#reviewCheck').check()
+    page.locator('#markReview').click()
+    expect(page.locator('#copyReply')).to_be_enabled()
+    open_workspace()
+    before = len(downloads)
+    page.locator('#saveWorkspace').click()
+    expect(page.locator('#workspaceStatus')).to_contain_text('HD-2401: notes')
+    assert len(downloads) == before
+    single = page.get_by_role('button', name='Download this ticket (HD-C01)')
+    with page.expect_download() as downloaded:
+        if page.evaluate('innerWidth < 500'):
+            single.tap()
+        else:
+            single.focus()
+            page.keyboard.press('Enter')
+    assert downloaded.value.suggested_filename == 'relay-HD-C01.json'
+    single_payload = Path(downloaded.value.path()).read_bytes()
+    selected = json.loads(single_payload)['cases']
+    assert selected == [{**entry, 'original_id': 'HD-C01'}], selected
+    assert b'UNRELATED' not in single_payload
+    expect(page.locator('#workspaceStatus')).to_have_text('HD-C01 was downloaded. Open that file here next time.')
+    page.locator('#closeWorkspace').click()
+    expect(page.locator('#copyReply')).to_be_enabled()
+    expect(page.locator('#draft')).to_have_value('Fictional edited reply')
+    select_ticket('HD-2401')
+    expect(page.locator('#analystNotes')).to_have_value('UNRELATED-CASE-' + 'x' * 8001)
+    expect(page.locator('#draft')).to_have_value('UNRELATED-DRAFT')
+    open_workspace()
+    before = len(downloads)
+    page.get_by_role('button', name='Download this ticket (HD-2401)').click()
+    expect(page.locator('#workspaceStatus')).to_contain_text('HD-2401: notes')
+    assert len(downloads) == before
+    page.locator('#closeWorkspace').click()
+    select_ticket('HD-2402')
+    open_workspace()
+    expect(page.locator('#saveTicketWorkspace')).to_be_hidden()
+    # The single-ticket file follows exactly the ordinary import path.
+    page.locator('#workspaceFile').set_input_files({'name': 'relay-HD-C01.json', 'mimeType': 'application/json', 'buffer': single_payload})
+    expect(page.locator('#workspaceStatus')).to_contain_text('1 ticket added')
+    expect(page.locator('#ticketId')).to_have_text('HD-C02')
+    page.locator('#closeWorkspace').click()
+    expect(page.locator('#analysisStatus')).to_have_text('READY')
+    page.locator('#analyze').click()
+    expect(page.locator('#analystNotes')).to_have_value('Fictional findings')
+    expect(page.locator('#draft')).to_have_value('Fictional edited reply')
+    expect(page.locator('#copyReply')).to_be_disabled()
+    expect(page.locator('#exportJson')).to_be_disabled()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors, errors
+    assert not outgoing, outgoing
 
 
 def main():
@@ -88,11 +158,11 @@ def main():
                 try:
                     for url in urls:
                         for width, height in ((1440, 1060), (390, 844)):
-                            with browser.new_context(viewport={'width': width, 'height': height}, reduced_motion='reduce', accept_downloads=True) as context:
+                            with browser.new_context(viewport={'width': width, 'height': height}, reduced_motion='reduce', accept_downloads=True, has_touch=width < 500, is_mobile=width < 500) as context:
                                 exercise(context.new_page(), url)
                 finally:
                     browser.close()
-                print('PASS', engine, 'desktop/mobile, local/public, invalid export blocked, valid round-trip, fresh review')
+                print('PASS', engine, 'desktop/mobile, local/public, invalid export blocked, selected-only exact round-trip, fresh review')
     finally:
         server.shutdown()
         server.server_close()
