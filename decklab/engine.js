@@ -197,6 +197,25 @@
       rising: rows.filter(r => r.change > 1e-9).sort((a,b) => b.change - a.change || ties(a,b)).slice(0,5),
       falling: rows.filter(r => r.change < -1e-9).sort((a,b) => a.change - b.change || ties(a,b)).slice(0,5) };
   }
+  /** Each card's share of a format's decks over the last 30 days and the 30 before. Null when either has too few. */
+  function cardTrends(decks, eventOf, latest, format) {
+    const end = Date.parse(latest + 'T00:00:00Z'), DAY = 86400000, totals = [0, 0], cards = new Map();
+    for (const d of decks) {
+      const event = eventOf(d), age = (end - Date.parse(event.date + 'T00:00:00Z')) / DAY;
+      if (event.format !== format || !(age >= 0 && age < 60)) continue;
+      const when = age < 30 ? 1 : 0; totals[when]++;
+      for (const id of new Set([...d.main.keys(), ...d.extra.keys(), ...d.side.keys()])) {
+        if (!cards.has(id)) cards.set(id, [0, 0]);
+        cards.get(id)[when]++;
+      }
+    }
+    if (Math.min(...totals) < 10) return null;
+    // Under a point is noise, and so is a card in one or two decks.
+    return new Map([...cards].filter(([, n]) => n[0] + n[1] >= 3).map(([id, n]) => {
+      const before = n[0] / totals[0], after = n[1] / totals[1];
+      return [id, { before, after, change: after - before }];
+    }).filter(([, t]) => Math.abs(t.change) >= .01));
+  }
   /** Share of a format's recorded decks that match, for each of the last months. Too few decks to say: null. */
   function useByMonth(decks, eventOf, latest, format, matches, months = 6) {
     const [year, month] = String(latest).split('-').map(Number), rows = new Map();
@@ -532,5 +551,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { cardChanges, cardNameMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { cardTrends, cardChanges, cardNameMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
