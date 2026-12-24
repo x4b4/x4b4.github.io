@@ -1355,11 +1355,20 @@ async function analyze(guide = '', retainedDraft = '') {
   }
 }
 
+// Preserve reading position by guide ID, rather than keeping stale ticket actions.
+const openGuides = new Set();
 function renderKnowledge() {
-  const body = $('kbArticles'); body.replaceChildren();
+  const body = $('kbArticles');
+  for (const article of body.children) {
+    const id = article.dataset.guideId;
+    if (id) article.open ? openGuides.add(id) : openGuides.delete(id);
+  }
+  body.replaceChildren();
   const query=searchWords($('kbSearch').value);
   for (const d of state.kb.filter(d=>matchesWords(query, [d.id,d.title,d.area,d.summary,...(d.tags||[]),...d.steps.map(s=>s[1]),...Object.values(d.guide?.steps||{}).flatMap(g=>[g.title,g.how])]))) {
     const item = el('details', 'source dialog-article');
+    item.dataset.guideId = d.id;
+    item.open = openGuides.has(d.id);
     const head=add(el('summary'),el('span','source-id',d.id),el('strong','',d.title));
     const list=el('ol');for(const step of d.steps)list.append(guideStep(d,step));
     const info=add(el('div','info'),el('p','',d.guide?.summary||d.summary),list,el('p','','When to hand it off: '+d.escalate));
@@ -1451,7 +1460,7 @@ async function importWorkspace(){
   finally{input.value='';}
 }
 function knowledge() {
-  $('kbSearch').value='';renderKnowledge();$('kbDialog').showModal();$('kbSearch').focus();
+  renderKnowledge();$('kbDialog').showModal();$('kbSearch').focus();
 }
 async function refreshModels() {
   const target=current();
