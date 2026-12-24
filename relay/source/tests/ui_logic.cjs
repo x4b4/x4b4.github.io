@@ -604,6 +604,14 @@ async function run(){
  canceled.context.changeFilter('unplanned');
  co.search.value='Alex internet';await co.search.fire('input');
  assert.equal(co.tickets.children[0].dataset.ticketId,'HD-2401');
+ // Notes can be captured without a plan or prior approval, and are saved in
+ // the same workspace without leaking into planner input.
+ const readyNotes=canceled.document.getElementById('analystNotes');
+ readyNotes.parentNode.open=true;
+ readyNotes.value='Fictional note before planning';await readyNotes.fire('input');
+ assert.equal(co.analysisStatus.textContent,'READY');
+ assert.equal(canceled.document.getElementById('copyReply'),null);
+ assert.equal(vm.runInContext('WorkspaceCodec.decode(WorkspaceCodec.encode(state.cases.values()))[0].notes',canceled.context),readyNotes.value);
  const late=co.analyze.click();assert.equal(co.cancelAnalysis.hidden,false);
  assert.equal(co.unplannedCount.textContent,'19');
  assert.equal(co.queueCount.textContent,'0/20');
@@ -614,17 +622,26 @@ async function run(){
  await resolveStop();await late;
  assert.equal(co.analysisStatus.textContent,'READY');
  assert.ok(co.error.textContent.includes('Stopped waiting'));
+ assert.equal(canceled.document.getElementById('analystNotes').value,readyNotes.value);
+ assert.equal(canceled.document.getElementById('analystNotes').parentNode.open,true);
  canceled.context.fetch=(url,opts)=>url==='/api/analyze'?Promise.reject(Error('Fictional service error')):cb(url,opts);
  await co.analyze.click();
  assert.equal(co.unplannedCount.textContent,'20');
  assert.equal(co.tickets.children[0].dataset.ticketId,'HD-2401');
+ assert.equal(canceled.document.getElementById('analystNotes').value,readyNotes.value);
+ assert.equal(canceled.document.getElementById('analystNotes').parentNode.open,true);
  canceled.context.fetch=cb;await co.analyze.click();
  assert.equal(co.unplannedCount.textContent,'19');
  assert.equal(co.queueCount.textContent,'0/20');
  assert.equal(canceled.document.getElementById('copyReply').disabled,true);
+ assert.equal(canceled.document.getElementById('analystNotes').value,readyNotes.value);
+ assert.equal(canceled.document.getElementById('analystNotes').parentNode.open,true);
+ assert.ok(canceled.document.getElementById('handoffText').value.includes(readyNotes.value));
  co.description.value='Printer queue stuck';await co.description.fire('input');
  assert.equal(co.unplannedCount.textContent,'20');
  assert.equal(co.tickets.children[0].dataset.ticketId,'HD-2401');
+ assert.equal(canceled.document.getElementById('analystNotes').value,readyNotes.value);
+ assert.equal(canceled.document.getElementById('analystNotes').parentNode.open,true);
  // A failed or canceled replacement leaves the prior plan, progress and approval intact.
  const retry=createHarness();await new Promise(r=>setImmediate(r));
  const re=retry.elements,rdoc=retry.document,rf=retry.context.fetch;

@@ -12,7 +12,7 @@ const tag = (text, cls = '') => el('span', 'tag ' + cls, text);
 const state = { tickets: [], cases: new Map(), kb: [], selected: null, filter: 'all', nextCustom: 1, models: [], modelStatus: 'Not checked', evaluationData:null, evaluating:false };
 
 function makeCase(ticket) {
-  return { ticket, title: ticket.title, description: ticket.text, urgency: ticket.severity, mode: 'offline', model: '', revision: 0, guide: '', busy: false, controller:null, previousPlan: null, analysis: null, reply: '', pendingReply: '', restoredDraft: false, editedReply: false, reviewed: false, reviewedAt: null, checkedSteps: new Set(), solvedBy: '', notes: '', error: '', custom: ticket.custom || false };
+  return { ticket, title: ticket.title, description: ticket.text, urgency: ticket.severity, mode: 'offline', model: '', revision: 0, guide: '', busy: false, controller:null, previousPlan: null, analysis: null, reply: '', pendingReply: '', restoredDraft: false, editedReply: false, reviewed: false, reviewedAt: null, checkedSteps: new Set(), solvedBy: '', notes: '', readyNotesOpen: false, error: '', custom: ticket.custom || false };
 }
 const current = () => state.cases.get(state.selected);
 const active = c => c && state.selected === c.ticket.id;
@@ -113,9 +113,11 @@ function changeFilter(filter) {
 }
 function clearResult(c) {
   $('analysisStatus').textContent = 'READY';
-  const box = el('div', 'empty');
+  const box = el('div', 'empty ready-empty');
   add(box, el('span', 'empty-logo'), el('h3', '', 'Ready when you are'), el('p', '', c.pendingReply ? 'Get a new plan to review your kept draft.' : 'Press Get a plan and the steps will show up here.'));
-  $('result').replaceChildren(box);
+  const notes = notesPanel(c);
+  notes.open = c.readyNotesOpen;
+  $('result').replaceChildren(box, notes);
 }
 function showError(text) { $('error').textContent = text; $('error').hidden = !text; }
 function updateEngine(c) {
@@ -152,13 +154,15 @@ function renderPlan(c) {
     clearResult(c);
   }
 }
-// Disclosure state belongs to this exact in-memory plan. Snapshot the DOM
-// synchronously before replacing it; a new analysis gets the normal defaults.
+// Snapshot disclosures synchronously before replacing the DOM. Plan panels
+// belong to the exact plan; notes entered while ready can follow the first plan.
 const planPanels = new WeakMap();
 function rememberPlanPanels(c) {
   const notes = $('analystNotes')?.parentNode, handoff = $('handoff');
   if (c?.analysis && notes && handoff) {
     planPanels.set(c.analysis, {notes: notes.open, handoff: handoff.open});
+  } else if (c && !c.busy && notes) {
+    c.readyNotesOpen = notes.open;
   }
 }
 function choose(c) {
@@ -239,6 +243,8 @@ function removeTicket() {
   focusPanel('ticketHeading');
 }
 function invalidate(c) {
+  if (active(c)) rememberPlanPanels(c);
+  if (c.analysis) c.readyNotesOpen = planPanels.get(c.analysis)?.notes || false;
   c.controller?.abort();c.controller=null;c.revision++;
   c.analysis = null; c.previousPlan = null;
   // Keep intentionally edited text as an unapproved draft, never the old
@@ -461,7 +467,12 @@ function makeReview(c) {
 function notesPanel(c) {
   const notes = el('textarea', 'notes'); notes.id = 'analystNotes'; notes.value = c.notes;
   notes.placeholder = 'What did you find?'; notes.setAttribute('aria-label', 'Your notes');
-  notes.addEventListener('input', () => { c.notes = notes.value; invalidateReview(c); renderProgress(c); });
+  notes.addEventListener('input', () => {
+    if (!active(c) || $('analystNotes') !== notes) return;
+    c.notes = notes.value;
+    if (c.analysis) { invalidateReview(c); renderProgress(c); }
+    else queue(); // Notes alone do not start a plan or permit review.
+  });
   return add(el('details', 'notes-details'), el('summary', '', 'Your notes'), notes);
 }
 function download(content, type, name) {
@@ -626,7 +637,7 @@ function showResult(c) {
   if (panels) {
     $('analystNotes').parentNode.open = panels.notes;
     // Keep urgent handoffs and exhausted plans visible on return.
-    if (data.decision !== 'escalate' && !stuck(c)) $('handoff').open = panels.handoff;
+    if (typeof panels.handoff === 'boolean' && data.decision !== 'escalate' && !stuck(c)) $('handoff').open = panels.handoff;
   }
 }
 
@@ -700,6 +711,8 @@ async function analyze(guide = '') {
     const data = await response.json();
     if (revision !== c.revision) return;
     if (!response.ok) throw Error(data.error || 'Analysis failed.');
+    if (!c.previousPlan && c.readyNotesOpen) planPanels.set(data, {notes: true});
+    c.readyNotesOpen = false;
     c.previousPlan = null;
     c.analysis = data; c.restoredDraft=Boolean(c.pendingReply); c.editedReply=c.restoredDraft; c.reply = c.pendingReply || data.reply; c.pendingReply='';
   } catch (err) {
