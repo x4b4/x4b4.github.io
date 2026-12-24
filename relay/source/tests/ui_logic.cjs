@@ -936,6 +936,27 @@ async function run(){
  await fix.click();assert.equal(re.queueCount.textContent,'1/20');
  assert.ok(re.tickets.textContent.includes('To review · 2/4'));
  }
+ // Save exactly the touched subset of the queue, not the hidden selected case.
+ {
+ const filtered=createHarness();await new Promise(r=>setImmediate(r));
+ const fe=filtered.elements,fc=filtered.context,fd=filtered.document;
+ await fe.analyze.click();
+ await fe.tickets.children.find(n=>n.dataset.ticketId==='HD-2402').click();
+ await fe.analyze.click();
+ await fe.tickets.children.find(n=>n.dataset.ticketId==='HD-2406').click();
+ fd.getElementById('analystNotes').value='Unrelated fictional note';await fd.getElementById('analystNotes').fire('input');
+ fc.changeFilter('pending');await fe.workspaceButton.click();
+ assert.equal(fe.saveMatchingWorkspace.hidden,false);
+ assert.equal(fe.saveMatchingWorkspace.textContent,'Download matches (2)');
+ const before=filtered.files();await fe.saveMatchingWorkspace.click();assert.equal(filtered.files(),before+1);
+ // A change to the filtered queue while the dialog is open updates the count.
+ fe.search.value='KB-101';await fe.search.fire('input');
+ assert.equal(fe.saveMatchingWorkspace.textContent,'Download matches (1)');
+ await fe.saveMatchingWorkspace.click();assert.equal(filtered.files(),before+2);
+ fe.search.value='impossibleword';await fe.search.fire('input');
+ assert.equal(fe.saveMatchingWorkspace.hidden,true);
+ await fe.saveMatchingWorkspace.click();assert.equal(filtered.files(),before+2);
+ }
  console.log('PASS in-memory UI workflow: sample load, analysis, citations, review lock, copy/export, edit invalidation, incident routing, KB and evaluation lab.');
 }
 const deadline=setTimeout(()=>{console.error('UI harness timed out before completing assertions');process.exit(1);},10000);
