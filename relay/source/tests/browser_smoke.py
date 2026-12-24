@@ -7,6 +7,60 @@ sys.path.insert(0,str(ROOT))
 from server import Handler
 from playwright.sync_api import sync_playwright,expect
 
+def next_plan_flow(page, touch=False):
+    # A new synthetic session. Move through the urgent-first planning queue
+    # without losing reviewed work or starting another analysis automatically.
+    page.reload()
+    expect(page.locator("#queueCount")).to_have_text("20")
+    def open_queue():
+        if page.locator("#queueBody").get_attribute("data-collapsed") == "true":
+            page.locator("#queueToggle").click()
+    def activate(node):
+        if touch:
+            node.tap()
+        else:
+            node.focus();page.keyboard.press("Enter")
+    open_queue()
+    activate(page.locator('[data-filter="unplanned"]'))
+    expect(page.locator("#tickets .ticket")).to_have_count(20)
+    assert page.locator("#tickets .ticket").evaluate_all("rows => rows.slice(0,3).map(row => row.dataset.ticketId)") == ["HD-2402","HD-2404","HD-2411"]
+    activate(page.locator('[data-ticket-id="HD-2401"]'))
+    page.locator("#analyze").click()
+    expect(page.locator("#nextPlanTicket")).to_be_visible()
+    page.locator("#draft").fill("Reviewed fictional reply")
+    page.locator("#reviewCheck").check();page.locator("#markReview").click()
+    expect(page.locator("#copyReply")).to_be_enabled()
+    open_queue()
+    page.locator("#search").fill("zz-no-match")
+    expect(page.locator("#nextPlanTicket")).to_be_hidden()
+    page.locator("#search").fill("Finance")
+    expect(page.locator("#tickets .ticket")).to_have_count(2)
+    expect(page.locator("#tickets .ticket").first).to_have_attribute("data-ticket-id","HD-2404")
+    activate(page.locator("#nextPlanTicket"))
+    expect(page.locator("#ticketId")).to_have_text("HD-2404")
+    expect(page.locator("#search")).to_have_value("Finance")
+    expect(page.locator("#ticketHeading")).to_be_focused()
+    expect(page.locator("#analysisStatus")).to_have_text("READY")
+    expect(page.locator("#draft")).to_have_count(0)
+    expect(page.locator("#reviewCount")).to_have_text("1")
+    page.locator("#analyze").click()
+    expect(page.locator("#copyReply")).to_be_disabled()
+    activate(page.locator("#nextPlanTicket"))
+    expect(page.locator("#ticketId")).to_have_text("HD-2418")
+    expect(page.locator("#analysisStatus")).to_have_text("READY")
+    page.locator("#analyze").click()
+    expect(page.locator("#copyReply")).to_be_disabled()
+    expect(page.locator("#nextPlanTicket")).to_be_hidden()
+    open_queue()
+    page.locator("#search").fill("")
+    activate(page.locator('[data-filter="all"]'))
+    activate(page.locator('[data-ticket-id="HD-2401"]'))
+    expect(page.locator("#draft")).to_have_value("Reviewed fictional reply")
+    expect(page.locator("#copyReply")).to_be_enabled()
+    expect(page.locator("#reviewCount")).to_have_text("1")
+    expect(page.locator("#nextPlanTicket")).to_be_hidden()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Horizontal overflow in planning queue"
+
 def main():
     server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
@@ -32,7 +86,7 @@ def main():
             page.get_by_role("link",name="Relay workspace").focus()
             expect(page.get_by_role("link",name="Relay workspace")).to_be_focused()
             page.keyboard.press("Enter")
-            assert page.url.endswith("#workspace")
+            expect(page).to_have_url(re.compile(r"#workspace$"))
 
             expect(page.locator("#queueCount")).to_have_text("20")
             unplanned=page.locator('[data-filter="unplanned"]')
@@ -429,6 +483,8 @@ def main():
             preview.locator('[data-filter="pending"]').click()
             expect(preview.locator(f'[data-ticket-id="{ordinary}"]')).to_have_count(1)
             assert preview.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            next_plan_flow(page)
+            next_plan_flow(preview)
             assert not errors,errors
             browser.close()
             print("PASS UI: desktop, mobile, retrieval, citations, filtering, review gate, clipboard, export, model fallback, KB modal, no JS errors")

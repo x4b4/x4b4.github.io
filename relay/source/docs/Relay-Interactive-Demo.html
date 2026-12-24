@@ -583,14 +583,17 @@ function matchesWords(words, fields) {
   const text = fields.join(' ').toLowerCase();
   return words.every(word => text.includes(word));
 }
+function matchingQueueCases(q, all = orderedCases()) {
+  const data = all.filter(c => matchesWords(q, [c.ticket.id, c.title, c.description, c.ticket.team, c.ticket.requester])
+    && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && isUrgent(c)) || (state.filter === 'unplanned' && needsPlan(c)) || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'reviewed' && c.reviewed)));
+  // Both work queues show urgent tickets first, keeping the usual order within each priority.
+  if (state.filter === 'pending' || state.filter === 'unplanned') data.sort((a,b) => Number(isUrgent(b)) - Number(isUrgent(a)));
+  return data;
+}
 function queue(resetScroll = false) {
   const q = searchWords($('search').value);
   const all = orderedCases();
-  const data = all.filter(c => matchesWords(q, [c.ticket.id, c.title, c.description, c.ticket.team, c.ticket.requester])
-    && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && isUrgent(c)) || (state.filter === 'unplanned' && needsPlan(c)) || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'reviewed' && c.reviewed)));
-  // Keep the review queue in the same urgent-first order as Next review.
-  // Stable sorting preserves the usual ticket order within each priority.
-  if (state.filter === 'pending') data.sort((a,b) => Number(isUrgent(b)) - Number(isUrgent(a)));
+  const data = matchingQueueCases(q, all);
   const filtered = state.filter !== 'all' || q.length > 0;
   $('queueCount').textContent = filtered ? data.length + '/' + all.length : all.length;
   const countStatus = $('queueCountStatus'), countText = filtered ? data.length + ' of ' + all.length + ' tickets shown' : all.length + ' tickets';
@@ -604,6 +607,11 @@ function queue(resetScroll = false) {
   $('reviewPendingCount').textContent = all.filter(needsReview).length;
   const nextReview = $('nextReview');
   if (nextReview) nextReview.hidden = !current()?.reviewed || !nextPendingReview(all);
+  const nextTicket = $('nextPlanTicket');
+  if (nextTicket) {
+    nextTicket.hidden = state.filter !== 'unplanned' || !current()?.analysis || current()?.busy || !data.length;
+    if (nextTicket.hidden && document.activeElement === nextTicket) $('search').focus({preventScroll:true});
+  }
   const list = $('tickets'), focusedId = document.activeElement?.dataset.ticketId, scrollTop = resetScroll ? 0 : list.scrollTop;
   let replacement;
   list.replaceChildren();
@@ -1013,6 +1021,16 @@ function showResult(c) {
   const top = add(el('div', 'result-top'), tag({ triage: 'Try these steps', escalate: 'Hand this off', clarify: 'Need more info' }[data.decision], data.decision === 'escalate' ? 'danger' : data.decision === 'clarify' ? 'warn' : ''),
     tag(data.priority, data.priority === 'urgent' ? 'danger' : 'neutral'));
   if (data.mode === 'ollama') top.append(tag('Local AI', 'neutral'));
+  const nextTicket = el('button', 'btn subtle', 'Next ticket');
+  nextTicket.id = 'nextPlanTicket'; nextTicket.type = 'button'; nextTicket.hidden = true;
+  nextTicket.setAttribute('aria-label', 'Next ticket that needs a plan');
+  nextTicket.addEventListener('click', () => {
+    if (!active(c) || c.analysis !== data || c.busy || state.filter !== 'unplanned') return;
+    const next = matchingQueueCases(searchWords($('search').value))[0];
+    if (!next || !needsPlan(next)) return;
+    choose(next); focusPanel('ticketHeading');
+  });
+  top.append(nextTicket);
   add(root, top, el('h3', 'plan-title', data.sources[0].title), el('p', 'summary', data.headline), el('p', 'tiny', 'Team: ' + data.route));
   for (const flag of data.flags) root.append(el('div', 'warning', flag));
   if (data.warning) root.append(el('div', 'warning', data.warning));
