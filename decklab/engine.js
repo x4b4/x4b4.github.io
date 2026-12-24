@@ -472,7 +472,7 @@
     return Number.isFinite(total) ? Math.round(total * 100) / 100 : null;
   }
   /** One recent list per deck type. Skip decks you own less than a quarter of. */
-  function buildableDecks(owned, decks, least = .25, cards = new Map(), sort = '') {
+  function buildableDecks(owned, decks, least = .25, cards = new Map(), sort = '', budget = null) {
     const best = new Map();
     const compare = (a, b) => {
       if (sort === 'price') {
@@ -486,6 +486,8 @@
       const total = size(d.main) + size(d.extra); if (size(d.main) < 40) continue;
       const need = neededCards(owned, d), left = size(need); if (1 - left / total < least) continue;
       const candidate = { deck: d, need, left, price: missingCardPrice(need, cards) };
+      // Exclude unknown prices and over-budget lists before picking one per type.
+      if (budget != null && (candidate.price == null || candidate.price > budget)) continue;
       const key = d.archetype === 'Unknown' ? d.id : d.archetype, old = best.get(key);
       if (!old || compare(candidate, old) < 0) best.set(key, candidate);
     }

@@ -18,6 +18,7 @@ nav .short{display:none}#out{scroll-margin-top:90px}
 main{padding:22px 0 50px;min-height:75vh}
 .caption{color:#9aafc7;font-size:.88rem;line-height:1.6}
 .filters{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;margin-bottom:24px}
+@media(min-width:751px){.owned-filters{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)}}
 .seg{display:flex;height:46px;margin-top:6px;padding:4px;gap:3px;background:#16263b;border:1px solid #334962;border-radius:10px}.seg button{flex:1;padding:0 16px;border:0;border-radius:7px;background:none;color:#b9cce2;font-weight:600;font-size:.95rem;cursor:pointer}.seg button:hover{color:#fff}.seg [aria-pressed=true]{background:#2f5580;color:#fff}
 @media(max-width:750px){.filters{grid-template-columns:minmax(0,1fr)}.seg button{padding:0 8px}}
 .field{display:block;font-size:.88rem;font-weight:600;color:#cfe0f3}

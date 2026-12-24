@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: find affordable decks
+
+- Set a missing-card budget in Decks I can build. Unpriced lists are excluded, and a cheaper list of the same deck type can still appear.
+
 ## December 24, 2026: compare a tournament deck with yours
 
 - On a recorded deck, compare a saved deck card by card, including the Side Deck. Neither deck changes.
