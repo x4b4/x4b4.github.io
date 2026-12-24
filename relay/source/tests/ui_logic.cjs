@@ -652,6 +652,34 @@ async function run(){
  retry.context.fetch=(url,opts)=>url==='/api/analyze'?new Promise(resolve=>{resumeRetry=async()=>resolve(await rf(url,opts));}):rf(url,opts);
  const editing=re.analyze.click();re.description.value='Printer is jammed';await re.description.fire('input');await resumeRetry();await editing;
  assert.equal(re.analysisStatus.textContent,'READY');assert.equal(rdoc.getElementById('copyReply'),null);
+ // Try a fictional evaluation ticket without changing another ticket or preselecting a guide.
+ const bench=createHarness();await new Promise(r=>setImmediate(r));
+ const be=bench.elements, bd=bench.document;
+ await be.analyze.click();
+ bd.getElementById('draft').value='Keep this fictional reply';await bd.getElementById('draft').fire('input');
+ bd.getElementById('reviewCheck').checked=true;await bd.getElementById('reviewCheck').fire('change');
+ await bd.getElementById('markReview').click();
+ assert.equal(be.analysisStatus.textContent,'REVIEWED');
+ await be.evalButton.click();
+ const security=be.evalCases.children.find(n=>n.textContent.includes('EV-06'));
+ const tryTicket=find(security,'button','Try ticket');
+ const benchmarkText=vm.runInContext("state.evaluationData.cases.find(row=>row.id==='EV-06').text",bench.context);
+ await tryTicket.click();
+ assert.equal(be.evalDialog.open,false);
+ assert.equal(be.ticketId.textContent,'HD-C01');
+ assert.equal(be.title.value,'');assert.equal(be.description.value,benchmarkText);assert.equal(be.urgency.value,'normal');
+ assert.equal(be.analysisStatus.textContent,'READY');assert.equal(be.ticketHeading.focused,true);
+ assert.equal(be.queueCount.textContent,'21');assert.ok(be.tickets.children[0].textContent.includes('Practice EV-06'));
+ assert.equal(bd.getElementById('copyReply'),null);
+ await tryTicket.click();assert.equal(be.queueCount.textContent,'21','stale action cannot create another ticket');
+ const bf=bench.context.fetch;
+ let planText;
+ bench.context.fetch=(url,opts)=>{if(url==='/api/analyze')planText=JSON.parse(opts.body);return bf(url,opts);};
+ await be.analyze.click();assert.equal(planText.text,benchmarkText);assert.equal(planText.guide,undefined);
+ assert.ok(be.result.textContent.includes('Hand this off'));assert.equal(bd.getElementById('copyReply').disabled,true);
+ await be.tickets.children.find(n=>n.dataset.ticketId==='HD-2401').click();
+ assert.equal(be.analysisStatus.textContent,'REVIEWED');assert.equal(bd.getElementById('draft').value,'Keep this fictional reply');
+ assert.equal(bd.getElementById('copyReply').disabled,false);
  // Deleting an analyzing ticket ignores a late response and frees a queue slot.
  const removed=createHarness();await new Promise(r=>setImmediate(r));
  const rb=removed.context.fetch, ro=removed.elements;let resolveRemoved;
@@ -669,6 +697,11 @@ async function run(){
  for(let i=0;i<179;i++)await ro.newTicket.click();
  assert.equal(ro.queueCount.textContent,'200');
  await ro.newTicket.click();assert.equal(ro.queueCount.textContent,'200');
+ await ro.evalButton.click();
+ const disabledTry=find(ro.evalCases.children[0],'button','Workspace full (200 tickets)');
+ assert.equal(disabledTry.disabled,true);await disabledTry.click();
+ assert.equal(ro.evalDialog.open,true);assert.equal(ro.queueCount.textContent,'200');
+ await ro.closeEval.click();
  await ro.removeTicket.click();await ro.confirmRemove.click();
  assert.equal(ro.queueCount.textContent,'199');
  await ro.newTicket.click();assert.equal(ro.queueCount.textContent,'200');assert.equal(ro.ticketId.textContent,'HD-C182');
