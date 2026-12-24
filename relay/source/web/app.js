@@ -677,9 +677,9 @@ function stopWaiting(){
 
 // Replacing an existing plan is intentional, never a surprise data loss.
 let planReplacement = null;
-async function runRequestedPlan(c, guide, fromLibrary) {
+async function runRequestedPlan(c, guide, fromLibrary, retainedDraft = '') {
   const revision = c.revision;
-  await analyze(guide);
+  await analyze(guide, retainedDraft);
   if (fromLibrary && active(c) && c.revision === revision + 1 && c.analysis && !c.error && !stackedLayout()) focusPanel('planHeading');
 }
 function requestPlan(guide = '', fromLibrary = false) {
@@ -689,6 +689,8 @@ function requestPlan(guide = '', fromLibrary = false) {
     planReplacement = { c, analysis: c.analysis, revision: c.revision, guide, fromLibrary,
       focus: fromLibrary ? $('analyze') : document.activeElement || $('analyze') };
     $('replacePlanHeading').textContent = guide ? 'Use a different guide?' : 'Get a new plan?';
+    $('keepEditedPlanReplyRow').hidden = !c.editedReply || !c.reply.trim();
+    $('keepEditedPlanReply').checked = false;
     $('replacePlanDialog').showModal();
     $('keepPlan').focus();
     return;
@@ -708,10 +710,12 @@ function replacePlan() {
   $('replacePlanDialog').close();
   const {c, analysis, revision, guide, fromLibrary} = pending;
   if (!active(c) || c.busy || c.analysis !== analysis || c.revision !== revision) return;
-  return runRequestedPlan(c, guide, fromLibrary);
+  // The draft is retained only by an explicit choice for this replacement.
+  const retainedDraft = !$('keepEditedPlanReplyRow').hidden && $('keepEditedPlanReply').checked && c.editedReply && c.reply.trim() ? c.reply : '';
+  return runRequestedPlan(c, guide, fromLibrary, retainedDraft);
 }
 
-async function analyze(guide = '') {
+async function analyze(guide = '', retainedDraft = '') {
   const c = current();
   if (!c || c.busy) return;
   if (!c.description.trim()) { c.error = 'Describe the problem first, then get a plan.'; showError(c.error); return; }
@@ -732,7 +736,8 @@ async function analyze(guide = '') {
     if (!c.previousPlan && c.readyNotesOpen) planPanels.set(data, {notes: true});
     c.readyNotesOpen = false;
     c.previousPlan = null;
-    c.analysis = data; c.restoredDraft=Boolean(c.pendingReply); c.editedReply=c.restoredDraft; c.reply = c.pendingReply || data.reply; c.pendingReply='';
+    const draft = c.pendingReply || retainedDraft;
+    c.analysis = data; c.restoredDraft=Boolean(draft); c.editedReply=c.restoredDraft; c.reply = draft || data.reply; c.pendingReply='';
   } catch (err) {
     if (revision !== c.revision) return;
     c.error = (err.message || 'The local server is unavailable.') + (restorePreviousPlan(c) ? ' Previous plan kept.' : '');

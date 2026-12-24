@@ -11,8 +11,10 @@ sys.path.insert(0, str(ROOT))
 from server import Handler
 
 
-def exercise(page, url):
-    errors = []
+def exercise(page, url, touch=False):
+    errors, outgoing = [], []
+    page.on('request', lambda req: outgoing.append(req.url)
+            if req.url.startswith(('http://', 'https://')) and not req.url.startswith(url + '/') else None)
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(url)
     expect(page.locator('#ticketId')).to_have_text('HD-2401')
@@ -44,11 +46,21 @@ def exercise(page, url):
         };
     }''')
 
-    def replace():
+    def replace(keep=False, edited=True):
         page.locator('#analyze').focus()
         page.keyboard.press('Enter')
         expect(page.locator('#replacePlanDialog')).to_be_visible()
         expect(page.locator('#keepPlan')).to_be_focused()
+        option = page.locator('#keepEditedPlanReply')
+        expect(page.locator('#keepEditedPlanReplyRow')).to_be_visible() if edited else expect(page.locator('#keepEditedPlanReplyRow')).to_be_hidden()
+        expect(option).not_to_be_checked()
+        if keep:
+            if touch:
+                page.locator('#keepEditedPlanReplyRow').tap()
+            else:
+                option.focus()
+                page.keyboard.press('Space')
+            expect(option).to_be_checked()
         page.locator('#confirmReplacePlan').click()
 
     def previous_plan():
@@ -61,10 +73,10 @@ def exercise(page, url):
         expect(page.locator('#stepProgress')).to_have_text('1 of 4 done')
         expect(page.locator('#copyReply')).to_be_enabled()
 
-    replace()
+    replace(keep=True)
     previous_plan()
     page.evaluate("window.retryMode = 'delay'")
-    replace()
+    replace(keep=True)
     expect(page.locator('#analysisStatus')).to_have_text('ANALYZING')
     expect(page.locator('#copyReply')).to_have_count(0)
     page.locator('#cancelAnalysis').click()
@@ -72,17 +84,29 @@ def exercise(page, url):
     previous_plan()
 
     page.evaluate("window.retryMode = 'success'")
-    replace()
+    replace(keep=True)
     expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')
     expect(page.locator('#copyReply')).to_be_disabled()
     expect(page.locator('#stepProgress')).to_have_text('0 of 4 done')
     expect(page.locator('#analystNotes')).to_have_value('Fictional note')
     expect(page.locator('#error')).to_be_hidden()
+    expect(page.locator('#draft')).to_have_value('Fictional edited draft')
+    expect(page.locator('#reviewStatus')).to_contain_text('still fits the new plan')
+    expect(page.locator('#reviewCheck')).not_to_be_checked()
+    expect(page.locator('#exportJson')).to_be_disabled()
+    expect(page.locator('#exportMd')).to_be_disabled()
+
+    # A second replacement defaults to discarding, even after a prior opt-in.
+    replace()
+    expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')
+    expect(page.locator('#draft')).not_to_have_value('Fictional edited draft')
+    expect(page.locator('#copyReply')).to_be_disabled()
+    expect(page.locator('#reviewCheck')).not_to_be_checked()
 
     # Changing the input aborts the retry and invalidates even the old plan.
     page.evaluate("window.retryMode = 'delay'")
     page.get_by_role('checkbox', name='Step 1 done').check()
-    replace()
+    replace(edited=False)
     expect(page.locator('#analysisStatus')).to_have_text('ANALYZING')
     page.locator('#description').fill('Printer has a paper jam')
     page.evaluate('window.releaseRetry()')
@@ -90,6 +114,7 @@ def exercise(page, url):
     expect(page.locator('#copyReply')).to_have_count(0)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors, errors
+    assert not outgoing, outgoing
 
 
 def main():
@@ -110,9 +135,9 @@ def main():
                 try:
                     for url in urls:
                         for width, height in ((1440, 1060), (390, 844)):
-                            context = browser.new_context(viewport={'width': width, 'height': height}, reduced_motion='reduce')
+                            context = browser.new_context(viewport={'width': width, 'height': height}, reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500)
                             try:
-                                exercise(context.new_page(), url)
+                                exercise(context.new_page(), url, width < 500)
                             finally:
                                 context.close()
                 finally:
