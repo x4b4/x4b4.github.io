@@ -10,6 +10,10 @@ Tournament results, deck types, card search and TCGplayer sales rankings for TCG
 
 [CHANGELOG.md](CHANGELOG.md) lists what changed and how to undo it.
 
+## Card Search
+
+**Rising** and **Falling** sort cards by how much their share of decks moved between the last 30 days and the 30 before. Test it with `node decklab/source/test_card_trends.cjs`.
+
 ## Refresh the data
 
 ```sh

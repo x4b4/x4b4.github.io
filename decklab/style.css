@@ -206,6 +206,8 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 .trend-periods{display:flex;flex-wrap:wrap;gap:3px 16px;margin:0 0 5px}
 .trend-periods span{display:block}
 .trend-periods b{font-weight:650;color:#b6d1eb}
+.usage-label .up{color:#a0e3bd}
+.usage-label .down{color:#f4b0b8}
 .compare-group li .trend-up{color:#a0e3bd}
 .compare-group li .trend-down{color:#f4b0b8}
 

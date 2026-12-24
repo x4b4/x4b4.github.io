@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: rising and falling cards
+
+- Sort **Card Search** by **Rising** or **Falling** to see which cards decks are picking up or dropping, in TCG, OCG or Genesys.
+
 ## December 24, 2026: return to deck results
 
 - Back from a tournament deck returns to the list you opened it from, with a deck type’s sort, page and scroll position intact. Direct deck links still return to the tournament.
