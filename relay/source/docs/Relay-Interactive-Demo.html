@@ -217,9 +217,9 @@ dialog::backdrop { background: #000b; }
 
 /* Keep the common path obvious; stack ticket and plan with quick return on smaller screens. */
 .new-ticket { white-space: nowrap; padding: 8px 11px; color: var(--accent); background: var(--accent-dark); border-color: #4a6b58; }
-.mobile-control { display: none; }
-@media(max-width:1200px){.mobile-control{display:inline-flex;margin-left:auto}.copilot .panel-head{flex-wrap:wrap}.copilot .chip{margin-left:0}}
-@media(max-width:760px){.mobile-control{font-size:12px;padding:7px 8px}.new-ticket{min-height:40px}}
+.plan-nav { display: none; }
+@media(max-width:1200px){.plan-nav{display:flex;gap:6px;margin-left:auto}.copilot .panel-head{flex-wrap:wrap}.copilot .chip{margin-left:0}}
+@media(max-width:760px){.plan-nav .btn{font-size:12px;padding:7px 8px}.new-ticket{min-height:40px}}
 
 .workspace-actions { display:grid; gap:10px; margin:14px 0; }
 .workspace-actions > label.btn { cursor:pointer; }
@@ -301,7 +301,7 @@ dialog::backdrop { background: #000b; }
     </div>
     <div class="layout">
       <section class="panel queue" aria-label="Ticket queue">
-        <div class="panel-head"><div><h2>Tickets <span id="queueCount" class="num" aria-hidden="true">—</span><span id="queueCountStatus" class="sr" role="status"></span></h2><p class="queue-status"><span id="urgentCount">—</span> urgent · <span id="reviewCount">0</span> reviewed</p></div><button id="newTicket" class="btn new-ticket" aria-label="New custom ticket" title="New custom ticket">＋ New</button></div>
+        <div class="panel-head"><div><h2 id="queueHeading" tabindex="-1">Tickets <span id="queueCount" class="num" aria-hidden="true">—</span><span id="queueCountStatus" class="sr" role="status"></span></h2><p class="queue-status"><span id="urgentCount">—</span> urgent · <span id="reviewCount">0</span> reviewed</p></div><button id="newTicket" class="btn new-ticket" aria-label="New custom ticket" title="New custom ticket">＋ New</button></div>
         <button id="queueToggle" class="btn queue-toggle" aria-expanded="false" aria-controls="queueBody">Browse tickets</button>
         <div id="queueBody" class="queue-body">
           <div class="queue-filter"><label class="sr" for="search">Search tickets and notes</label><input type="search" id="search" placeholder="Search tickets &amp; notes…"><div class="pills" id="filters"><button class="pill active" data-filter="all" aria-pressed="true">All</button><button class="pill" data-filter="custom" aria-pressed="false">Mine</button><button class="pill" data-filter="urgent" aria-pressed="false">Urgent</button><button class="pill" data-filter="unplanned" aria-pressed="false">Needs plan <span id="unplannedCount">0</span></button><button class="pill" data-filter="pending" aria-pressed="false">To review <span id="reviewPendingCount">0</span></button><button class="pill" data-filter="reviewed" aria-pressed="false">Reviewed</button></div></div>
@@ -327,7 +327,7 @@ dialog::backdrop { background: #000b; }
           </div>
         </section>
         <section class="panel copilot" aria-label="Plan">
-          <div class="panel-head"><h2 id="planHeading" tabindex="-1">Your plan</h2><button id="backToTicket" class="btn subtle mobile-control" title="Return to ticket">Ticket</button><span class="chip" id="analysisStatus" role="status" aria-live="polite">READY</span></div>
+          <div class="panel-head"><h2 id="planHeading" tabindex="-1">Your plan</h2><div class="plan-nav"><button id="backToQueue" class="btn subtle" type="button" aria-label="Back to ticket list">Tickets</button><button id="backToTicket" class="btn subtle" aria-label="Ticket details">Details</button></div><span class="chip" id="analysisStatus" role="status" aria-live="polite">READY</span></div>
           <div id="result" class="result" aria-busy="false"><div class="empty"><span class="empty-logo" aria-hidden="true"></span><h3>Ready when you are</h3><p>Press Get a plan and the steps will show up here.</p></div></div>
         </section>
       </div>
@@ -730,6 +730,14 @@ function focusPanel(id) {
   const heading = $(id);
   heading.focus({preventScroll:true});
   heading.scrollIntoView({block:'start'});
+}
+// Return to the same filtered queue, without changing the current plan.
+function returnToQueue() {
+  queueExpanded(true);
+  const selected = [...$('tickets').children].find(row => row.dataset.ticketId === state.selected);
+  const target = selected || $('queueHeading');
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'center'});
 }
 function openTicket(c) {
   choose(c);
@@ -1375,6 +1383,7 @@ $('keepReply').addEventListener('click', keepReply);
 $('confirmReplaceReply').addEventListener('click', replaceReply);
 $('replaceReplyDialog').addEventListener('cancel', e => { e.preventDefault(); keepReply(); });
 $('cancelAnalysis').addEventListener('click',stopWaiting);
+$('backToQueue').addEventListener('click', returnToQueue);
 $('backToTicket').addEventListener('click',()=>focusPanel('ticketHeading'));
 $('workspaceButton').addEventListener('click',openWorkspace);
 $('closeWorkspace').addEventListener('click',()=>$('workspaceDialog').close());

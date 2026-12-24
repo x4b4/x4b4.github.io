@@ -144,6 +144,37 @@ def exercise(page, url):
     expect(page.locator('#ticketId')).to_have_text('HD-2406')
     expect(page.locator('#analystNotes')).to_have_value('Updated fictional observation')
     expect(page.locator('#copyReply')).to_be_disabled()
+    # The plan-to-queue shortcut preserves the filter, search, notes and steps.
+    back_to_queue = page.get_by_role('button', name='Back to ticket list')
+    if page.viewport_size['width'] <= 1200:
+        expect(back_to_queue).to_be_visible()
+        if page.evaluate('navigator.maxTouchPoints > 0'):
+            back_to_queue.tap()
+        else:
+            back_to_queue.focus()
+            page.keyboard.press('Enter')
+        expect(page.locator('#queueToggle')).to_have_attribute('aria-expanded', 'true')
+        expect(matches.first).to_be_focused()
+        expect(matches.first).to_be_in_viewport()
+        expect(search).to_have_value('operations updated fictional observation')
+        expect(page.locator('[data-filter="pending"]')).to_have_attribute('aria-pressed', 'true')
+        expect(page.locator('#stepProgress')).to_have_text(progress)
+        expect(first_step).to_be_checked()
+        expect(page.locator('#draft')).to_have_value(reply)
+        expect(page.locator('#copyReply')).to_be_disabled()
+        # If the open ticket is outside the filter, land at the queue heading.
+        search.fill('impossibleword')
+        back_to_queue.focus()
+        page.keyboard.press('Enter')
+        expect(page.locator('#queueHeading')).to_be_focused()
+        expect(page.locator('#queueHeading')).to_be_in_viewport()
+        expect(matches).to_have_count(0)
+        expect(page.locator('#ticketId')).to_have_text('HD-2406')
+        expect(page.locator('#analystNotes')).to_have_value('Updated fictional observation')
+        expect(page.locator('#stepProgress')).to_have_text(progress)
+        expect(page.locator('#copyReply')).to_be_disabled()
+    else:
+        expect(back_to_queue).to_be_hidden()
     assert not requests, requests
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors, errors

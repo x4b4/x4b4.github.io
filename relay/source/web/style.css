@@ -209,9 +209,9 @@ dialog::backdrop { background: #000b; }
 
 /* Keep the common path obvious; stack ticket and plan with quick return on smaller screens. */
 .new-ticket { white-space: nowrap; padding: 8px 11px; color: var(--accent); background: var(--accent-dark); border-color: #4a6b58; }
-.mobile-control { display: none; }
-@media(max-width:1200px){.mobile-control{display:inline-flex;margin-left:auto}.copilot .panel-head{flex-wrap:wrap}.copilot .chip{margin-left:0}}
-@media(max-width:760px){.mobile-control{font-size:12px;padding:7px 8px}.new-ticket{min-height:40px}}
+.plan-nav { display: none; }
+@media(max-width:1200px){.plan-nav{display:flex;gap:6px;margin-left:auto}.copilot .panel-head{flex-wrap:wrap}.copilot .chip{margin-left:0}}
+@media(max-width:760px){.plan-nav .btn{font-size:12px;padding:7px 8px}.new-ticket{min-height:40px}}
 
 .workspace-actions { display:grid; gap:10px; margin:14px 0; }
 .workspace-actions > label.btn { cursor:pointer; }

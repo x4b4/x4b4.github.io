@@ -343,7 +343,7 @@ def main():
             expect(page.locator("#planHeading")).to_be_in_viewport()
             expect(page.locator("#result")).to_contain_text("KB-101")
             expect(page.locator("#queueToggle")).to_have_attribute("aria-expanded","false")
-            page.get_by_role("button",name="Ticket",exact=True).click()
+            page.get_by_role("button",name="Ticket details",exact=True).click()
             expect(page.locator("#ticketHeading")).to_be_focused()
             expect(page.locator("#ticketHeading")).to_be_in_viewport()
             page.locator("#queueToggle").click()

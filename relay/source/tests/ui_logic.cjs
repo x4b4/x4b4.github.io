@@ -88,6 +88,18 @@ async function run(){
  assert.equal(e.clearQueueFilters.hidden,true);
  assert.equal(e.tickets.children.length,1);
  assert.ok(e.tickets.textContent.includes('HD-2401') && e.tickets.textContent.includes('To review'));
+ // The return shortcut expands the current list, without rerunning analysis.
+ await e.backToQueue.click();
+ assert.equal(e.queueToggle.attrs['aria-expanded'],'true');
+ assert.equal(e.tickets.children[0].focused,true);
+ assert.equal(e.ticketId.textContent,'HD-2401');
+ e.search.value='impossibleword';await e.search.fire('input');
+ await e.backToQueue.click();
+ assert.equal(e.queueHeading.focused,true);
+ assert.equal(e.search.value,'impossibleword');
+ assert.equal(e.filters.children.find(n=>n.dataset.filter==='pending').attrs['aria-pressed'],'true');
+ assert.equal(e.analysisStatus.textContent,'REVIEW NEEDED');
+ e.search.value='';await e.search.fire('input');
  assert.ok(e.result.textContent.includes('KB-101'));
  assert.ok(e.result.textContent.includes('Good question to ask'));
  assert.equal(e.analysisStatus.textContent,'REVIEW NEEDED');
