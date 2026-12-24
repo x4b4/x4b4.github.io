@@ -315,7 +315,24 @@
     target.splice(at < 0 ? target.length : at + 1, 0, raw);
     return deckText(parts);
   }
-  /** Checks supported by the saved deck/card data. status(id): copies allowed, or Genesys points; null = unknown. */
+  /** Deck text with one problem put right, or null when there's no single way to. Extra copies leave the Side Deck first. */
+  function fixProblem(rawParts, aliases, { id, max, to }) {
+    if (max == null && !to) return null;
+    const parts = expandParts(rawParts), same = raw => sameCard(raw, id, aliases);
+    if (to) {
+      const from = parts[to === 'main' ? 1 : 0], moved = from.filter(same);
+      parts[to === 'main' ? 1 : 0] = from.filter(raw => !same(raw));
+      parts[to === 'main' ? 0 : 1].push(...moved);
+    } else for (let extra = parts.flat().filter(same).length - max; extra > 0; extra--) {
+      const codes = [parts[2], parts[1], parts[0]].find(codes => codes.some(same));
+      codes.splice(codes.findLastIndex(same), 1);
+    }
+    return deckText(parts);
+  }
+  /**
+   * Checks supported by the saved deck/card data. status(id): copies allowed, or Genesys points; null = unknown.
+   * A problem with one card also says how to fix it: the most copies to keep, or the section it belongs in.
+   */
   function deckProblems(deck, cards, status, format) {
     const out = [], unsure = [], total = new Map(), main = size(deck.main);
     if (main < 40 || main > 60) out.push({ text: `Main Deck has ${main} cards. It needs 40 to 60.` });
@@ -325,18 +342,18 @@
       const t = cards.get(id).type;
       // The recorded type doesn't always say Fusion (some Toon monsters), so other monsters pass in the Extra Deck.
       if (key === 'extra' ? !/Monster/.test(t) : /Monster/.test(t) && EXTRA_TYPE.test(t))
-        out.push({ id, text: `belongs in the ${key === 'extra' ? 'Main' : 'Extra'} Deck` });
+        out.push({ id, text: `belongs in the ${key === 'extra' ? 'Main' : 'Extra'} Deck`, to: key === 'extra' ? 'main' : 'extra' });
     }
     for (const part of [deck.main, deck.extra, deck.side]) for (const [id, n] of part) total.set(id, (total.get(id) || 0) + n);
     let points = 0;
     for (const [id, n] of total) {
       const s = status(id), t = cards.get(id).type;
-      if (/Token|Skill/.test(t) || format === 'Genesys' && /Link|Pendulum/.test(t)) { out.push({ id, text: `not allowed in ${format}` }); continue; }
+      if (/Token|Skill/.test(t) || format === 'Genesys' && /Link|Pendulum/.test(t)) { out.push({ id, text: `not allowed in ${format}`, max: 0 }); continue; }
       // New cards can reach tournaments before the saved card data lists them.
-      if (s == null) { unsure.push(id); if (n > 3) out.push({ id, text: `${n} copies, limit 3` }); continue; }
+      if (s == null) { unsure.push(id); if (n > 3) out.push({ id, text: `${n} copies, limit 3`, max: 3 }); continue; }
       if (format === 'Genesys') points += s * n;
       const cap = format === 'Genesys' ? 3 : s;
-      if (n > cap) out.push({ id, text: cap ? `${n} copies, limit ${cap}` : 'Forbidden' });
+      if (n > cap) out.push({ id, text: cap ? `${n} copies, limit ${cap}` : 'Forbidden', max: cap });
     }
     if (points > 100) out.unshift({ text: `${points} points. The usual limit is 100.` });
     return { problems: out, unsure, points };
@@ -497,5 +514,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { cardNameMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { cardNameMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });

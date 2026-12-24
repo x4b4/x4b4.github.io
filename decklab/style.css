@@ -277,7 +277,7 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 
 /* Check your own deck */
 .check-title{margin:0 0 10px}
-.home-find .check-link{margin-top:12px}.type-links{margin:-6px 0 14px}.type-links .btn{min-height:44px}#owned-note:empty,.filters[hidden]{display:none}
+.home-find .check-link{margin-top:12px}@media(min-width:960px){.home-find .check-link{display:inline-flex;align-items:center;min-height:56px;margin:0 0 0 12px;vertical-align:middle}.home-find input{vertical-align:middle}}.type-links{margin:-6px 0 14px}.type-links .btn{min-height:44px}#owned-note:empty,.filters[hidden]{display:none}
 #deck-text,#owned-text{display:block;width:100%;min-height:96px;padding:12px 14px;background:#16263b;border:1px solid #4a678a;border-radius:12px;color:inherit;font:inherit;resize:vertical}
 #deck-text::placeholder,#owned-text::placeholder{color:#8fa6c1}#deck-text:focus,#owned-text:focus{outline:none;border-color:#69b7ff;box-shadow:0 0 0 3px rgba(67,153,242,.28)}
 .check-links [hidden]{display:none}.check-links{margin:10px 0 18px}.check-links .btn,.check-link{min-height:44px}
@@ -286,13 +286,13 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 .verdicts [aria-pressed=true]{background:#263d5c;border-color:#77b7f3}
 .verdicts b,.verdicts span{display:block;font-family:Outfit,sans-serif}.verdicts span{color:#cfe0f3;font-weight:600}
 .verdicts .good{color:#a0e3bd}.verdicts .bad{color:#f4b0b8}.verdicts .unsure{color:#f1dd8b}
-.check-problems{list-style:none;margin:0 0 12px;padding:0}.check-problems li{padding:8px 2px;border-bottom:1px solid #355473;overflow-wrap:anywhere}
+.check-problems{list-style:none;margin:0 0 12px;padding:0}.check-problems li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 2px;border-bottom:1px solid #355473;overflow-wrap:anywhere}.check-problems .btn{flex:none;min-height:44px}
 .check-unread{margin-bottom:14px;padding:10px 14px;background:#332e18;border:1px solid #6d6330;border-radius:10px;color:#f1dd8b;font-size:.9rem;overflow-wrap:anywhere}
 @media(max-width:650px){.verdicts{gap:7px}.verdicts button{padding:10px}.verdicts span{font-size:.85rem}}
 #partners .ygo-grid{margin-bottom:8px}@media(max-width:650px){#partners .ygo-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px}}
 .hand-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 16px}.hand-bar .btn{min-height:44px}.hand-bar .caption{padding:0}.test-hand .ygo-grid{margin-bottom:12px}
 @media(max-width:650px){.test-hand .ygo-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 6px}.test-hand .ygo-name{font-size:.66rem}}
-#check-facts{margin-bottom:12px}
+#check-facts,#file-note{margin-bottom:12px}
 
 .hand-odds{padding:12px 0 8px;border-top:1px solid #355473}.hand-odds p{margin:0 0 10px;color:#e5f0fc;font-size:.9rem;font-variant-numeric:tabular-nums}
 .odds-heading{display:flex;align-items:center;gap:10px;margin-bottom:10px}.odds-heading p{flex:1;margin:0}.odds-heading button{flex:none;min-height:44px;padding:7px 10px;font-size:.85rem}.odds-heading button[hidden]{display:none}
