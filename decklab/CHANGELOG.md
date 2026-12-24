@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: most played Side Deck cards
+
+- Card Search has **Played in**: rank cards by Main Deck or Side Deck use, with every other filter and sort.
+
 ## December 24, 2026: card usage date range
 
 - Card pages can show usage across all recorded decks or the latest 30 or 90 days. Copy counts, related cards, deck types and tournament lists follow the same period.
