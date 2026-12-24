@@ -1820,8 +1820,14 @@ def check_card_usage_format(page, url, mobile=False):
             button.focus()
             page.keyboard.press("Enter")
 
-    def check_usage(fmt, section="all"):
-        ds = by_format[fmt]
+    def check_usage(fmt, section="all", period="all"):
+        fmt_decks = by_format[fmt]
+        latest = max(e[1] for e in DECK_DATA["events"])
+        first = min(DECK_DATA["events"][d[1]][1] for d in DECK_DATA["decks"])
+        since = first if period == "all" else (datetime.fromisoformat(latest) - timedelta(days=int(period))).date().isoformat()
+        ds = [(d, parts) for d, parts in fmt_decks if DECK_DATA["events"][d[1]][1] >= since]
+        display_day = lambda day: datetime.fromisoformat(day).strftime("%b %d, %Y").replace(" 0", " ")
+        assert page.locator("#usage-window").inner_text() == f"{display_day(since)} – {display_day(latest)}"
         using = [(d, parts) for d, parts in ds if cid in parts[section]]
         counts = {k: sum(cid in parts[k] for _, parts in ds) for k in ("all", "main", "extra", "side")}
         keys = [k for k in ("main", "extra", "side") if counts[k]]
@@ -1837,7 +1843,7 @@ def check_card_usage_format(page, url, mobile=False):
             assert page.locator(".usage-section-only").all_inner_texts() == ([keys[0].title() + " Deck"] if keys else [])
         copy_box = page.locator("#usage-copies")
         if not using:
-            assert page.locator("#usage-stat").inner_text() == f"No recorded {fmt} decks use this card."
+            assert page.locator("#usage-stat").inner_text() == (f"No recorded {fmt} decks use this card." if ds else f"No recorded {fmt} deck data.")
             assert not page.locator("#partners .ygo-item, #usage-trend .by-month, #out .tile").count()
             assert not copy_box.is_visible() and not copy_box.locator("li").count()
             return
@@ -1886,6 +1892,9 @@ def check_card_usage_format(page, url, mobile=False):
             latest = max(e[1] for e in DECK_DATA["events"])
             year, month = map(int, latest.split("-")[:2])
             months = [f"{(year * 12 + month - 1 - i) // 12:04d}-{(year * 12 + month - 1 - i) % 12 + 1:02d}" for i in range(5, -1, -1)]
+            if period != "all":
+                months = [month for month in months if month >= since[:7]]
+            assert trend.locator("li").count() == len(months)
             for row, month in zip(trend.locator("li").all(), months):
                 monthly = [(d, parts) for d, parts in ds if DECK_DATA["events"][d[1]][1].startswith(month)]
                 used = sum(cid in parts[section] for _, parts in monthly)
@@ -1923,6 +1932,39 @@ def check_card_usage_format(page, url, mobile=False):
     check_usage("OCG")
     check_format("Genesys")
     check_format("TCG")
+    # Date selection updates the whole cohort, including section counts, copies,
+    # candidates, trends and archetype groups. It stays selected on Back.
+    cid = next(c[0] for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
+    open_screen(page, url, f"#card/{cid}", "#usage-period")
+    check_format("TCG")
+    period = page.locator("#usage-period")
+    assert period.input_value() == "all"
+    assert period.locator("option").all_inner_texts() == ["All recorded", "30 days", "90 days"]
+    for days in ("30", "90"):
+        period.select_option(days)
+        check_usage("TCG", period=days)
+        activate(page.locator('[data-usage-section="side"]'))
+        check_usage("TCG", "side", days)
+        activate(page.locator('[data-usage-section="all"]'))
+    panel = page.locator("#usage-list-panel")
+    activate(panel.locator("summary"))
+    recorded = panel.locator(".tile.row").first
+    recorded.wait_for()
+    href = recorded.get_attribute("href")
+    activate(recorded)
+    page.wait_for_url("**" + href)
+    page.locator(".deck-header").wait_for()
+    page.locator(".back").click()
+    page.wait_for_url(f"**#card/{cid}")
+    period.wait_for()
+    assert panel.get_attribute("open") is not None
+    assert period.input_value() == "90"
+    check_usage("TCG", period="90")
+    activate(page.locator('[data-usage-fmt="OCG"]'))
+    assert period.input_value() == "90"
+    check_usage("OCG", period="90")
+    period.select_option("all")
+    check_usage("OCG")
     # Extra Deck cards can be sided, too. A card used in only one section
     # does not get redundant filter buttons.
     for name in ("S:P Little Knight", "I:P Masquerena"):
@@ -1940,6 +1982,21 @@ def check_card_usage_format(page, url, mobile=False):
     open_screen(page, url, f"#card/{unused}", "#usage-stat")
     assert not page.locator("#usage-copies").is_visible()
     assert not page.locator("#usage-copies li").count()
+    assert not page.locator("#usage-period").count()
+    # Card played in the archive but absent from the selected recent window.
+    latest = max(e[1] for e in DECK_DATA["events"])
+    since = (datetime.fromisoformat(latest) - timedelta(days=30)).date().isoformat()
+    recent_ids = set.union(*(parts["all"] for fmt_decks in by_format.values() for d, parts in fmt_decks
+                              if DECK_DATA["events"][d[1]][1] >= since))
+    cid = next(c[0] for c in CATALOG if c[0] in used_ids and c[0] not in recent_ids)
+    open_screen(page, url, f"#card/{cid}", "#usage-period")
+    page.locator("#usage-period").select_option("30")
+    fmt = page.locator('.usage-formats [aria-pressed=true]').get_attribute("data-usage-fmt")
+    check_usage(fmt, period="30")
+    assert page.locator("#usage-period").is_visible()
+    assert not page.locator("#usage-list-panel").is_visible()
+    page.locator("#usage-period").select_option("all")
+    check_usage(fmt)
     print(f"Verified card-specific format, section and copy counts, related cards, monthly trends, no-use state and Back ({'phone' if mobile else 'desktop'})")
 
 def check_card_tournament_lists(page, url, mobile=False):
@@ -1970,14 +2027,16 @@ def check_card_tournament_lists(page, url, mobile=False):
             locator.focus()
             page.keyboard.press("Enter")
 
-    def expected(fmt, section):
-        matches = [row for row in records if row[1][2] == fmt
+    def expected(fmt, section, period="all"):
+        latest = max(e[1] for e in DECK_DATA["events"])
+        since = "" if period == "all" else (datetime.fromisoformat(latest) - timedelta(days=int(period))).date().isoformat()
+        matches = [row for row in records if row[1][2] == fmt and row[1][1] >= since
                    and (section == "all" or row[2][section])]
         return sorted(sorted(matches, key=lambda row: (placing(row[0][4]), row[0][0])),
                       key=lambda row: row[1][1], reverse=True)
 
-    def check_page(fmt, section, index):
-        matches = expected(fmt, section)
+    def check_page(fmt, section, index, period="all"):
+        matches = expected(fmt, section, period)
         want = matches[index * 8:(index + 1) * 8]
         rows = page.locator("#usage-lists .tile.row")
         assert rows.count() == len(want)
@@ -1997,6 +2056,18 @@ def check_card_tournament_lists(page, url, mobile=False):
     assert page.locator("#usage-lists .tile").count() == 0
     activate(panel.locator("summary"))
     page.locator("#usage-lists .tile.row").first.wait_for()
+    check_page("TCG", "all", 0)
+    activate(page.locator('#usage-lists [data-step="1"]'))
+    check_page("TCG", "all", 1)
+    page.locator("#usage-period").select_option("30")
+    if expected("TCG", "all", "30"):
+        check_page("TCG", "all", 0, "30")
+    else:
+        assert not panel.is_visible()
+        assert not page.locator("#usage-lists .tile.row").count()
+    page.locator("#usage-period").select_option("90")
+    check_page("TCG", "all", 0, "90")
+    page.locator("#usage-period").select_option("all")
     check_page("TCG", "all", 0)
     activate(page.locator('[data-usage-fmt="OCG"]'))
     check_page("OCG", "all", 0)

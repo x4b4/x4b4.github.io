@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: card usage date range
+
+- Card pages can show usage across all recorded decks or the latest 30 or 90 days. Copy counts, related cards, deck types and tournament lists follow the same period.
+
 ## December 24, 2026: portfolio screenshot viewer
 
 - Enlarged project screenshots fit short and landscape screens, with a visible Close button that returns focus to the image.
