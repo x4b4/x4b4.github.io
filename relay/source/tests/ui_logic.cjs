@@ -652,6 +652,48 @@ async function run(){
  retry.context.fetch=(url,opts)=>url==='/api/analyze'?new Promise(resolve=>{resumeRetry=async()=>resolve(await rf(url,opts));}):rf(url,opts);
  const editing=re.analyze.click();re.description.value='Printer is jammed';await re.description.fire('input');await resumeRetry();await editing;
  assert.equal(re.analysisStatus.textContent,'READY');assert.equal(rdoc.getElementById('copyReply'),null);
+ {
+ // A deliberate reply edit survives a ticket correction, never its old plan or approval.
+ const corrected=createHarness();await new Promise(r=>setImmediate(r));
+ const ce=corrected.elements,cd=corrected.document;
+ await ce.analyze.click();
+ cd.getElementById('draft').value='My fictional follow-up.';await cd.getElementById('draft').fire('input');
+ cd.getElementById('reviewCheck').checked=true;await cd.getElementById('reviewCheck').fire('change');
+ await cd.getElementById('markReview').click();assert.equal(ce.analysisStatus.textContent,'REVIEWED');
+ ce.title.value='Unexpected sign-in approval';await ce.title.fire('input');
+ ce.description.value='I received an MFA approval request I never initiated';await ce.description.fire('input');
+ assert.equal(ce.analysisStatus.textContent,'READY');assert.equal(cd.getElementById('copyReply'),null);
+ assert.ok(ce.result.textContent.includes('review your kept draft'));
+ await ce.tickets.children.find(n=>n.dataset.ticketId==='HD-2402').click();
+ await ce.tickets.children.find(n=>n.dataset.ticketId==='HD-2401').click();
+ assert.ok(ce.result.textContent.includes('review your kept draft'));
+ const saved=vm.runInContext('WorkspaceCodec.decode(WorkspaceCodec.encode(state.cases.values()))',corrected.context);
+ assert.equal(saved[0].draft,'My fictional follow-up.');
+ await ce.analyze.click();
+ assert.ok(ce.result.textContent.includes('Hand this off'),'fresh security routing still wins');
+ assert.equal(cd.getElementById('draft').value,'My fictional follow-up.');
+ assert.ok(cd.getElementById('reviewStatus').textContent.includes('still fits the new plan'));
+ assert.equal(cd.getElementById('copyReply').disabled,true);assert.equal(cd.getElementById('exportJson').disabled,true);
+ assert.equal(cd.getElementById('reviewCheck').checked,false);
+ assert.equal(cd.getElementById('stepProgress').textContent.split(' of ')[0],'0');
+ // A generated unedited reply should not survive a correction.
+ const untouched=createHarness();await new Promise(r=>setImmediate(r));
+ const ue=untouched.elements,ud=untouched.document;
+ await ue.analyze.click();const oldGenerated=ud.getElementById('draft').value;
+ ue.title.value='Printer';await ue.title.fire('input');
+ ue.description.value='Printer queue stuck';await ue.description.fire('input');
+ assert.ok(!ue.result.textContent.includes('kept draft'));
+ await ue.analyze.click();assert.notEqual(ud.getElementById('draft').value,oldGenerated);
+ assert.equal(ud.getElementById('copyReply').disabled,true);
+ // Imported draft survives corrections before it has ever had a plan.
+ const importedCorrection=createHarness();await new Promise(r=>setImmediate(r));
+ const ie=importedCorrection.elements,idoc=importedCorrection.document;
+ ie.workspaceFile.files=[{size:10,text:async()=>JSON.stringify({format:'relay-workspace',version:1,cases:[{original_id:'HD-C01',title:'Imported question',description:'Printer queue stuck',urgency:'normal',notes:'',draft:'Imported fictional draft'}]})}];
+ await ie.workspaceFile.fire('change');
+ ie.title.value='Updated imported question';await ie.title.fire('input');
+ await ie.analyze.click();assert.equal(idoc.getElementById('draft').value,'Imported fictional draft');
+ assert.equal(idoc.getElementById('copyReply').disabled,true);
+ }
  // Try a fictional evaluation ticket without changing another ticket or preselecting a guide.
  const bench=createHarness();await new Promise(r=>setImmediate(r));
  const be=bench.elements, bd=bench.document;
