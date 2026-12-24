@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: compare a tournament deck with yours
+
+- On a recorded deck, compare a saved deck card by card, including the Side Deck. Neither deck changes.
+
 ## December 24, 2026: search a deck type’s tournament lists
 
 - Find lists by player, event or included card, without losing your sort or position when you return.

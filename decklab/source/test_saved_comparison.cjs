@@ -1,0 +1,13 @@
+const assert = require('node:assert/strict'), L = require('../engine.js');
+const cards = new Map([[10, {type:'Effect Monster'}], [20, {type:'Spell Card'}], [30, {type:'Fusion Monster'}]]);
+const aliases = {11:10};
+const read = (main, extra, side) => L.parseDeck(['#main', ...main, '#extra', ...extra, '!side', ...side].join('\n'), cards, aliases);
+const mine = read([10, 11, 20], [30], [10, 20]), other = read([11, 20, 20], [], [30, 11]);
+const copy = JSON.stringify([mine.rawParts, other.rawParts]);
+const simple = rows => rows.map(({section, mine, theirs}) => [section, [...mine], [...theirs]]);
+assert.deepEqual(simple(L.sectionDiff(mine, other)), [['main', [[10, 1]], [[20, 1]]], ['extra', [[30, 1]], []], ['side', [[20, 1]], [[30, 1]]]]);
+assert.deepEqual(simple(L.sectionDiff(mine, mine)), [['main', [], []], ['extra', [], []], ['side', [], []]]);
+assert.equal(JSON.stringify([mine.rawParts, other.rawParts]), copy);
+assert.deepEqual([...mine.main], [[10, 2],[20, 1]]);
+assert.deepEqual([...other.side], [[30, 1],[10, 1]]);
+console.log('Saved comparison fixtures passed.');

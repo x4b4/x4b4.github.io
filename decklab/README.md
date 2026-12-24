@@ -32,6 +32,8 @@ Find a player or deck type within a tournament without losing placement groups. 
 
 Open an individual tournament deck and select **Download .ydk**. Back returns to the list you opened it from, keeping the deck type’s order and page. The downloaded file preserves the original recorded Main, Extra and Side sections, copies and artwork IDs verified by the public catalog or its alias table. If a recorded ID or quantity cannot be verified, the button explains that the download is unavailable. This is the recorded list, not a legality check for the current format.
 
+**Compare with my deck** on a verified tournament list compares copy counts with a saved deck of the same format, separately for Main, Extra and Side. Neither deck is changed. Test it with `node decklab/source/test_saved_comparison.cjs`.
+
 The YDK format follows the [EDOPro deck writer](https://github.com/edo9300/edopro/blob/master/gframe/deck_manager.cpp). Test the formatter against the public snapshots with `node decklab/source/test_ydk.cjs`; the browser regression below also tests the actual download.
 
 ## Build or check a deck

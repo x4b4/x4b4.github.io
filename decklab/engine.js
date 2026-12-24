@@ -427,6 +427,11 @@
     };
     return { mine: only(a, b), theirs: only(b, a) };
   }
+  /** Compare card copies separately for each section; a side move is two differences. */
+  function sectionDiff(mine, other) {
+    const only = (a, b) => new Map([...a].map(([id, n]) => [id, n - (b.get(id) || 0)]).filter(([, n]) => n > 0));
+    return deckSections.map(section => ({ section, mine: only(mine[section], other[section]), theirs: only(other[section], mine[section]) }));
+  }
   /** Every copy in a parsed list, whatever section it was in. */
   function copiesOwned(list) {
     const out = new Map();
@@ -575,5 +580,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { cardTrends, cardChanges, cardNameMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, cardSectionUsage, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { cardTrends, cardChanges, cardNameMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, cardSectionUsage, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
