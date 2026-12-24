@@ -372,6 +372,8 @@ button.ygo-item{padding:0;border:0;background:none;font:inherit;text-align:left;
 .list-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.list-head .caption,.list-head .sub{margin:0}
 .sort-pick{display:flex;align-items:center;gap:8px;flex:none;font-size:.88rem;font-weight:600;color:#cfe0f3}.sort-pick select{height:44px;padding:0 12px;background:#16263b;border:1px solid #334962;border-radius:9px;font-size:1rem;font-weight:500}.sort-pick select:focus{outline:none;border-color:#69b7ff;box-shadow:0 0 0 2px rgba(67,153,242,.24)}
 .list-head+#out>.caption{margin-bottom:14px}
+.type-range-head{flex-wrap:wrap}.type-range-controls{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;min-width:0}.type-range-controls .sort-pick select{max-width:100%}
+@media(max-width:650px){.type-range-head>.caption{width:100%}.type-range-controls{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.type-range-controls .sort-pick{min-width:0}.type-range-controls .sort-pick select{width:100%;min-width:0;padding-inline:8px;font-size:.9rem}}
 @media(max-width:650px){.list-head{align-items:flex-end}.sort-pick{flex-direction:column;align-items:flex-start;gap:4px}}
 .nowrap{white-space:nowrap}
 .card-moves{margin:24px 0}

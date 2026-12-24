@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: browse deck types by period
+
+- Choose the latest 30 days, 90 days or all recorded lists. The deck counts and wins follow that range; price sorting remains recent-only.
+
 ## December 24, 2026: compare deck revisions
 
 - Open **Compare with saved deck** on your current draft to see exact Main, Extra and Side Deck differences from another saved list of the same format. Neither list is changed.
