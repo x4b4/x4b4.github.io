@@ -58,6 +58,8 @@ Wins count recorded first places in the dates shown. Test them with `node deckla
 
 The bar above each Main Deck counts its monsters, spells and traps. Test it with `node decklab/source/test_type_mix.cjs`.
 
+**Follow** keeps a deck type on Home, in `localStorage` only, with a count of lists added since you last opened it. Test it with `node decklab/source/test_follows.cjs`.
+
 ## Refresh Market prices
 
 Run the operator script at most once per 24 hours, with its cache outside the public repository:

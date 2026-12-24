@@ -330,6 +330,17 @@
     const taken = new Set(decks.map(d => d.name)), base = name.trim().slice(0, 36) || 'My deck';
     for (let n = 1; ; n++) { const next = n > 1 ? `${base} ${n}` : base; if (!taken.has(next)) return next; }
   }
+  const FOLLOWS = 24;
+  /** Deck types the visitor follows, newest first: `key` is "TCG/Branded", `seen` the newest deck id they've had on screen. */
+  function readFollows(raw) {
+    let rows; try { rows = JSON.parse(raw); } catch (_) {}
+    const keys = new Set();
+    return (Array.isArray(rows) ? rows : []).filter(f => f && typeof f.key === 'string' && f.key.length <= 128 && /^(TCG|OCG|Genesys)\/./.test(f.key)
+      && Number.isSafeInteger(f.seen) && f.seen >= 0 && !keys.has(f.key) && keys.add(f.key)).slice(0, FOLLOWS).map(({ key, seen }) => ({ key, seen }));
+  }
+  /** Follow a deck type, or stop. */
+  const toggleFollow = (follows, key, seen) => follows.some(f => f.key === key) ? follows.filter(f => f.key !== key) : [{ key, seen }, ...follows].slice(0, FOLLOWS);
+  const newestId = decks => decks.reduce((most, d) => Math.max(most, d.id), 0);
   const deckSections = ['main', 'extra', 'side'];
   const expandParts = rawParts => rawParts.map(raw => { const codes = []; for (let i = 0; i < raw.length; i += 2) for (let n = 0; n < raw[i + 1]; n++) codes.push(raw[i]); return codes; });
   const deckText = parts => parts.flat().length ? ['#created by Deck Lab', ...['#main', '#extra', '!side'].flatMap((label, i) => [label, ...parts[i]])].join('\n') + '\n' : '';
@@ -551,5 +562,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { cardTrends, cardChanges, cardNameMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { cardTrends, cardChanges, cardNameMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
