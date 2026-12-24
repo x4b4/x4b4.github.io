@@ -1121,6 +1121,98 @@ def check_genesys_points(page, url, mobile=False):
     print(f"Verified Genesys points cap, known zero, format and Back ({'phone' if mobile else 'desktop'})")
 
 
+def check_card_limit(page, url, mobile=False):
+    page.goto(url + "#cards")
+    limit = page.locator("#card-limit")
+    point = page.locator("#genesys-points")
+    page.locator('[data-fmt="TCG"]').click()
+    assert limit.is_visible() and limit.input_value() == "" and point.is_hidden()
+    assert limit.bounding_box()["height"] >= 44
+    q = page.locator("#q")
+    q.fill("Dragon")
+    page.locator("#sort").select_option("Name A–Z")
+
+    def ids():
+        return set(page.locator("#out .ygo-item").evaluate_all("els => els.map(e => Number(e.dataset.card))"))
+
+    def expected(fmt, value, word="dragon", kind=None):
+        i = 9 if fmt == "TCG" else 10
+        return {c[0] for c in CATALOG if word in c[1].lower()
+                and FORMAT_VALUES[fmt].get(c[0], c[i]) == value
+                and (kind is None or kind in c[2])}
+
+    if mobile:
+        limit.select_option("0")
+    else:
+        limit.focus()
+        page.keyboard.press("Home")
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Enter")
+    assert limit.input_value() == "0" and ids() == expected("TCG", 0) and ids()
+    fits(page, "TCG restriction")
+    limit.select_option("1")
+    assert ids() == expected("TCG", 1) and ids()
+    page.locator("#out .ygo-item").first.click()
+    page.locator(".card-page").wait_for()
+    page.locator(".back").click()
+    limit.wait_for()
+    assert limit.input_value() == "1" and q.input_value() == "Dragon" and ids() == expected("TCG", 1)
+    page.locator('[data-fmt="OCG"]').click()
+    assert ids() == expected("OCG", 1) and ids()
+    limit.select_option("0")
+    assert ids() == expected("OCG", 0) and ids()
+    page.locator('[data-fmt="Genesys"]').click()
+    assert limit.is_hidden() and point.is_visible()
+    page.locator('[data-fmt="TCG"]').click()
+    assert limit.is_visible() and limit.input_value() == "0" and point.is_hidden()
+    assert ids() == expected("TCG", 0)
+
+    # Known Unlimited values and unknowns must not be conflated.
+    q.fill("Blue-Eyes")
+    limit.select_option("3")
+    assert ids() == expected("TCG", 3, "blue-eyes") and ids()
+    page.locator("#kind").select_option("Spells")
+    assert ids() == expected("TCG", 3, "blue-eyes", "Spell")
+    page.locator("#kind").select_option("All cards")
+    q.fill("")
+    limit.select_option("2")
+    assert ids() == expected("TCG", 2, "") and ids()
+    page.locator("#kind").select_option("Spells")
+    assert ids() == expected("TCG", 2, "", "Spell") and ids()
+    page.locator("#search-in").select_option("Card text")
+    q.fill("draw 1 card")
+    page.locator("#out .ygo-item").first.wait_for()
+    def normalized(value):
+        return re.sub(r"[^a-z0-9]+", " ", "".join(x for x in unicodedata.normalize("NFKD", value.lower()) if not unicodedata.combining(x))).strip()
+    expected_effect = {i for i in expected("TCG", 2, "", "Spell")
+                       if "draw 1 card" in normalized(CARD_TEXT.get(str(i), ""))}
+    assert ids() == expected_effect and ids()
+    page.locator("#search-in").select_option("Name")
+    page.locator("#kind").select_option("All cards")
+    # The Home "All matches" handoff clears a prior restriction.
+    page.goto(url + "#home")
+    find = page.locator("#find")
+    find.fill("Blue-Eyes")
+    page.locator('#out a[data-find][href="#cards"]').click()
+    limit.wait_for()
+    assert limit.input_value() == "" and q.input_value() == "Blue-Eyes"
+    assert ids() == {c[0] for c in CATALOG if "blue-eyes" in c[1].lower()
+                     and FORMAT_VALUES["TCG"].get(c[0], c[9]) is not None}
+    page.locator("#sort").select_option("Name A–Z")
+    limit.select_option("1")
+    # Empty results, then clear returns to the default most played grid.
+    q.fill("zzzzzz no card")
+    assert not ids()
+    limit.select_option("")
+    q.fill("")
+    page.locator("#sort").select_option("Most played")
+    assert page.locator(".ygo-rank").count() == 32
+    page.goto(url + "#home")
+    page.locator("#find").fill("")
+    page.locator(".news-tile").first.wait_for()
+    print(f"Verified exact card restrictions, combined search, format and Back ({'phone' if mobile else 'desktop'})")
+
+
 def check_deck_trends(page, url, mobile=False):
     events, decks = DECK_DATA["events"], DECK_DATA["decks"]
     latest = datetime.fromisoformat(max(e[1] for e in events))
@@ -2734,6 +2826,7 @@ def main():
                 check_banlists(page, url, mobile)
                 check_monster_filters(page, url, mobile)
                 check_genesys_points(page, url, mobile)
+                check_card_limit(page, url, mobile)
                 smoke_screens(page, url, mobile)
                 check_event_result_search(page, url, mobile)
                 check_deck_trends(page, url, mobile)

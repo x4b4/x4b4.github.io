@@ -9,7 +9,7 @@
   const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const FORMATS = ['TCG', 'OCG', 'Genesys'], IMG = 'https://images.ygoprodeck.com/images/';
   const S = { cards: [], byId: new Map(), aliases: {}, decks: [], events: [], latest: '',
-    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false, pointsCap: '' }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0, sort: '' }, events: { fmt: 'TCG', q: '', page: 0 }, check: { fmt: 'TCG', q: '', editing: false, name: '' }, owned: { fmt: 'TCG', page: 0, sort: '', budget: '' }, band: 0, marketQuery: '' } };
+    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false, pointsCap: '', limit: '' }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0, sort: '' }, events: { fmt: 'TCG', q: '', page: 0 }, check: { fmt: 'TCG', q: '', editing: false, name: '' }, owned: { fmt: 'TCG', page: 0, sort: '', budget: '' }, band: 0, marketQuery: '' } };
   const version = new URL(document.currentScript.src).search; // set by source/stamp.py
   const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
   let textJob; const texts = () => textJob ||= json('data/text.json').then(base => { if (!base || typeof base !== 'object' || Array.isArray(base)) throw Error('Invalid card text'); return {...base, ...(S.catalogDelta?.texts || {})}; }).catch(e => { textJob = null; throw e; });
@@ -211,7 +211,9 @@
     const monsterPick = (key, label, values) => `<label class="field">${label}<select id="monster-${key}"><option value="">Any</option>${values.map(v => `<option value="${esc(v)}"${v === st[key] ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`;
     const pointsCaps = [0, 5, 10, 15, 20, 25, 30, 50, 100];
     if (!pointsCaps.map(String).includes(st.pointsCap)) st.pointsCap = '';
-    $('.refine').insertAdjacentHTML('beforeend', `<label class="field" id="genesys-point-field" hidden>Max points per copy<select id="genesys-points"><option value="">Any</option>${pointsCaps.map(n => `<option value="${n}"${st.pointsCap === String(n) ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`);
+    const limits = ['Forbidden', 'Limited', 'Semi-Limited', 'Unlimited'];
+    if (!['', '0', '1', '2', '3'].includes(st.limit)) st.limit = '';
+    $('.refine').insertAdjacentHTML('beforeend', `<label class="field format-search-filter" id="card-limit-field" hidden>Restriction<select id="card-limit"><option value="">Any</option>${limits.map((label, n) => `<option value="${n}"${st.limit === String(n) ? ' selected' : ''}>${label}</option>`).join('')}</select></label><label class="field format-search-filter" id="genesys-point-field" hidden>Max points per copy<select id="genesys-points"><option value="">Any</option>${pointsCaps.map(n => `<option value="${n}"${st.pointsCap === String(n) ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`);
     $('.refine').insertAdjacentHTML('afterend', `<details class="data-details monster-filters"${st.monsterFiltersOpen ? ' open' : ''}><summary>Monster filters<span id="monster-filter-count"></span></summary><div class="refine monster-filter-fields">${monsterPick('attribute', 'Attribute', unique(monsters.map(c => c.attribute)))}${monsterPick('race', 'Monster type', unique(monsters.map(c => c.race)))}${monsterPick('scale', 'Level / Rank / Link', unique(monsters.map(L.monsterScale)))}<button class="btn" id="monster-clear" type="button">Clear filters</button></div></details>`);
     const monsterPanel = $('.monster-filters');
     const updateMonsterControls = () => {
@@ -234,7 +236,9 @@
       if (!results.isConnected) return;
       const active = updateMonsterControls(), genesys = st.fmt === 'Genesys';
       $('#genesys-point-field').hidden = !genesys;
+      $('#card-limit-field').hidden = genesys;
       const cap = genesys && st.pointsCap !== '' ? Number(st.pointsCap) : null;
+      const limit = !genesys && st.limit !== '' ? Number(st.limit) : null;
 
       const q = L.normalize(st.q), pop = popular(st.fmt), out = $('#out'), kind = KINDS[st.kind], sort = SORTS[st.sort], way = TREND[st.sort], shown = 80 * ((st.page || 0) + 1);
       const byText = st.searchIn === 'Card text', matchName = L.cardNameMatcher(st.q, S.byId, S.aliases);
@@ -252,16 +256,17 @@
         return;
       }
       const mark = id => { const n = pop.seen.get(id); return n ? `<span class="usage-label">${count(n, 'deck')} · ${Math.max(1, Math.round(n / pop.total * 100))}%</span>` : ''; };
-      if (!q && !kind && !sort && !way && !active && cap == null) { out.innerHTML = `<h2 class="sub" style="margin-top:0">Most played · ${st.fmt}</h2><div class="ygo-grid">${pop.ranked.slice(0, 32).map(([id], i) => item(id, st.fmt, `<span class="ygo-rank" role="img" aria-label="Popularity rank ${i + 1}">#${i + 1}</span>`, mark(id))).join('')}</div>`; return; }
+      if (!q && !kind && !sort && !way && !active && cap == null && limit == null) { out.innerHTML = `<h2 class="sub" style="margin-top:0">Most played · ${st.fmt}</h2><div class="ygo-grid">${pop.ranked.slice(0, 32).map(([id], i) => item(id, st.fmt, `<span class="ygo-rank" role="img" aria-label="Popularity rank ${i + 1}">#${i + 1}</span>`, mark(id))).join('')}</div>`; return; }
       const played = (a, b) => (pop.seen.get(b.id) || 0) - (pop.seen.get(a.id) || 0) || a.name.localeCompare(b.name);
       const trends = way && cardTrends(st.fmt), moved = c => way * (trends.get(c.id)?.change || 0);
       if (way && !trends) { out.innerHTML = `<p class="caption" role="status">Not enough recent ${st.fmt} decks.</p>`; return; }
-      const f = S.cards.filter(c => (!way || moved(c) > 0) && (!q || (byText ? effectIndex.get(c.id)?.includes(q) : matchName(c))) && inPool(c, st.fmt) && (cap == null || L.matchesGenesysPoints(c, statusValue(c, st.fmt), cap)) && (!kind || kind(c)) && L.matchesMonsterFilters(c, st)).sort((a, b) => way ? moved(b) - moved(a) || played(a, b) : sort ? sort(a, b) || played(a, b) : q && !byText ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
+      const f = S.cards.filter(c => (!way || moved(c) > 0) && (!q || (byText ? effectIndex.get(c.id)?.includes(q) : matchName(c))) && inPool(c, st.fmt) && (cap == null || L.matchesGenesysPoints(c, statusValue(c, st.fmt), cap)) && (limit == null || L.matchesCardLimit(statusValue(c, st.fmt), limit)) && (!kind || kind(c)) && L.matchesMonsterFilters(c, st)).sort((a, b) => way ? moved(b) - moved(a) || played(a, b) : sort ? sort(a, b) || played(a, b) : q && !byText ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
       const part = share => share ? `${Math.max(1, Math.round(share * 100))}%` : '0%';
       const price = c => way ? `<span class="usage-label">${part(trends.get(c.id).before)} → <b class="${way > 0 ? 'up' : 'down'}">${part(trends.get(c.id).after)}</b></span>` : /^Price/.test(st.sort) ? `<span class="usage-label">${c.price != null ? money(c.price) : 'No price'}</span>` : mark(c.id);
       out.innerHTML = `<p class="caption" role="status" style="margin-bottom:14px">${f.length > shown ? `Showing ${shown} of ${f.length.toLocaleString('en-US')} cards` : f.length ? count(f.length, 'card') : `No ${st.fmt} matches. Try another search or filter.`}${/^Price/.test(st.sort) ? ' · Catalog estimates in USD' : way && f.length ? ' · Share of decks, 30 days before → latest 30 days' : ''}</p><div class="ygo-grid">${f.slice(0, shown).map(c => item(c.id, st.fmt, '', price(c))).join('')}</div>${f.length > shown ? '<div class="pager"><button class="btn" id="more">More cards</button></div>' : ''}`;
       if ($('#more')) $('#more').onclick = () => { st.page = (st.page || 0) + 1; draw(); view.querySelectorAll('#out .ygo-item')[shown]?.focus({ preventScroll: true }); };
     };
+    $('#card-limit').onchange = e => { st.limit = e.target.value; st.page = 0; draw(); };
     $('#genesys-points').onchange = e => { st.pointsCap = e.target.value; st.page = 0; draw(); };
     $('#search-in').onchange = e => { st.searchIn = e.target.value; st.page = 0; failed = false; syncSearch(); draw(); };
     for (const k of ['kind', 'sort']) $('#' + k).onchange = e => { st[k] = e.target.value; st.page = 0; draw(); };
@@ -1020,7 +1025,7 @@
     };
     $('#find').oninput = e => { S.ui.find = e.target.value; draw(); };
     // "See all" carries the search over to the full page.
-    $('#out').onclick = e => { const a = e.target.closest('[data-find]'); if (!a) return; const st = S.ui[a.hash.slice(1)]; st.q = a.dataset.find; st.page = 0; if (a.hash === '#cards') { st.searchIn = 'Name'; st.attribute = st.race = st.scale = ''; st.monsterFiltersOpen = false; st.pointsCap = ''; } delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
+    $('#out').onclick = e => { const a = e.target.closest('[data-find]'); if (!a) return; const st = S.ui[a.hash.slice(1)]; st.q = a.dataset.find; st.page = 0; if (a.hash === '#cards') { st.searchIn = 'Name'; st.attribute = st.race = st.scale = ''; st.monsterFiltersOpen = false; st.pointsCap = st.limit = ''; } delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
     draw();
   }
   // Preserve parenthesized names when they are real catalog names; otherwise resolve the printing suffix.
