@@ -32,7 +32,7 @@ The YDK format follows the [EDOPro deck writer](https://github.com/edo9300/edopr
 
 ## Decks you can build
 
-`#owned` compares the cards you list with recent tournament decks, one per deck type, and sorts them by how many Main and Extra Deck cards you still need. Adding a deck keeps the larger count of each card, because it may be the same copies. The list stays in `localStorage`. Test it with `node decklab/source/test_owned.cjs`.
+`#owned` compares the cards you list with recent tournament decks, one per deck type, and sorts them by how many Main and Extra Deck cards you still need. Adding a deck keeps the larger count of each card, because it may be the same copies. The list stays in `localStorage`. Open a result to download a plain text list of missing Main and Extra Deck cards; downloads require a verified tournament list. Test it with `node decklab/source/test_owned.cjs`.
 
 ## Deck types
 

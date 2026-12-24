@@ -21,6 +21,13 @@ assert.deepEqual(a, map({ 1: 1, 2: 3 }), 'the list it started from is unchanged'
 const own = map({ 1: 38, 9: 1 });
 assert.deepEqual(L.neededCards(own, deck(1, { 1: 38, 2: 2 }, { 3: 1 }, 'A', { 4: 3 })), map({ 2: 2, 3: 1 }));
 assert.equal(L.neededCards(own, deck(1, { 1: 38 })).size, 0);
+assert.deepEqual(L.neededCards(map({1: 1}), deck(2, {1: 2}, {1: 2})), map({1: 3}), 'counts are combined across main and extra before subtracting owned copies');
+assert.equal(L.missingCardText(map({3: 2, 1: 1, 2: 3}), cards), '3 7 Two\n1 One\n2 Three\n');
+assert.equal(L.missingCardText(new Map(), cards), null);
+assert.equal(L.missingCardText(map({1: 2, 99: 1}), cards), null);
+assert.equal(L.missingCardText(map({1: -1}), cards), null);
+assert.equal(L.missingCardText(map({1: 1.5}), cards), null);
+assert.equal(L.missingCardText(map({1: 1}), new Map([[1, {name: 'Bad\nname'}]])), null);
 
 const found = L.buildableDecks(own, [
   deck(1, { 1: 38, 2: 2 }), deck(2, { 1: 38, 2: 1, 9: 1 }), deck(3, { 1: 38, 5: 1, 9: 1 }), // same type: fewest needed, then newest

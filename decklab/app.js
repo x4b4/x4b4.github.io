@@ -429,10 +429,10 @@
     if (ydk) $('#edit-copy').onclick = () => editCopy(ydk, fmt);
     const draw = () => { $('#out').innerHTML = `<div class="tiles">${ds.slice(state.page * 12, state.page * 12 + 12).map(d => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.player || 'Unknown player')}</b>${esc(d.placement || '')}${d.placement ? ' · ' : ''}${esc(ev(d).name)}<br>${date(ev(d).date)}</span></a>`).join('')}</div>` + pager(state, ds.length, 12); step($('#out'), state, draw); }; draw();
   }
-  function downloadYdk(text, filename) {
+  function downloadText(text, filename, type = 'application/octet-stream') {
     // Safari can append .txt to text/plain downloads despite the .ydk filename.
     // Generic binary MIME preserves the requested extension; bytes remain YDK text.
-    const a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' }));
+    const a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], { type }));
     a.href = url; a.download = filename;
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -453,7 +453,7 @@
     compare.innerHTML = '<summary>Compare similar decks</summary><div id="peer-compare"></div>';
     $('.deck-header').after(compare);
     if (ydk.text) $('.deck-header').after(handPanel(d.main, e.format, d.images));
-    $('.deck-header').after(needPanel(d, e.format));
+    $('.deck-header').after(needPanel(d, e.format, !!ydk.text));
     compare.addEventListener('toggle', () => {
       if (!compare.open || compare.dataset.ready) return;
       compare.dataset.ready = 'true';
@@ -469,7 +469,7 @@
     if (ydk.text) $('#edit-copy').onclick = () => editCopy(ydk.text, e.format);
     $('#ydk').onclick = () => {
       if (!ydk.text) return;
-      downloadYdk(ydk.text, L.ydkFilename(d.archetype, d.player, d.id));
+      downloadText(ydk.text, L.ydkFilename(d.archetype, d.player, d.id));
     };
   }
 
@@ -628,7 +628,7 @@
       if (ydk.text) {
         share.hidden = download.hidden = printList.hidden = false;
         paper = { deck, own: true, get title() { return !shared && st.name || 'Deck list'; } }; // the name can change on Save
-        download.onclick = () => downloadYdk(ydk.text, !shared && st.name ? L.ydkFilename(st.name, '') : 'deck-my-list.ydk');
+        download.onclick = () => downloadText(ydk.text, !shared && st.name ? L.ydkFilename(st.name, '') : 'deck-my-list.ydk');
       }
       const unread = deck.unknown.length ? `<p class="check-unread" role="status"><b>Not recognized:</b> ${esc(deck.unknown.slice(0, 8).join(', '))}${deck.unknown.length > 8 ? ` and ${deck.unknown.length - 8} more` : ''}</p>` : '';
       if (!parts.length) { out.innerHTML = unread; return; }
@@ -731,17 +731,22 @@
 
   /* ---- decks you can build from the cards you own: kept in this browser, never sent anywhere ---- */
   const OWNED_KEY = 'decklab-owned', OWNED_LIMIT = 200000;
-  let ownedText = null, ownedCards = null; // read when first needed
+  let ownedText = null, ownedCards = null, ownedUnknown = 0; // read when first needed
   const ownedList = () => { if (ownedText === null) try { ownedText = localStorage.getItem(OWNED_KEY) || ''; } catch (_) { ownedText = ''; } return ownedText; };
   const readOwned = text => L.parseDeck(text, S.byId, S.aliases, deckCardNames(), OWNED_LIMIT);
-  const owned = () => ownedCards ||= L.copiesOwned(readOwned(ownedList()));
+  const owned = () => {
+    if (!ownedCards) { const list = readOwned(ownedList()); ownedCards = L.copiesOwned(list); ownedUnknown = list.unknown.length; }
+    return ownedCards;
+  };
   const cost = cards => { let sum = 0, partial = false; for (const [id, n] of cards) { const p = S.byId.get(id)?.price; if (p != null) sum += p * n; else partial = true; } return sum ? ` · about ${money(sum)}${partial ? ' (partial)' : ''}` : ''; };
   /** On a tournament deck: the cards you'd still need. Nothing until you've listed cards that are in it. */
-  function needPanel(d, fmt) {
+  function needPanel(d, fmt, verified) {
     const panel = document.createElement('details'), need = L.neededCards(owned(), d), left = L.size(need);
     if (left === L.size(d.main) + L.size(d.extra)) { panel.hidden = true; return panel; }
     panel.className = 'data-details'; panel.id = 'need';
-    panel.innerHTML = left ? `<summary>You need ${count(left, 'more card')}${cost(need)}</summary>${deckGrid(need, fmt, d.images)}<p class="caption">Main and Extra Deck only.</p>` : '<summary>You own this Main and Extra Deck</summary><a class="btn" href="#owned">My cards</a>';
+    const text = verified ? L.missingCardText(need, S.byId) : null;
+    panel.innerHTML = left ? `<summary>You need ${count(left, 'more card')}${cost(need)}</summary>${text ? '<div class="links"><button class="btn" id="missing-text">Download missing cards</button></div>' : ''}${deckGrid(need, fmt, d.images)}<p class="caption">Main and Extra Deck only.${ownedUnknown ? ' Unrecognized owned cards not counted.' : ''}${verified ? '' : ' Incomplete tournament list.'}</p>` : verified ? '<summary>You own this Main and Extra Deck</summary><a class="btn" href="#owned">My cards</a>' : '<summary>You own the recorded cards</summary><p class="caption">Incomplete tournament list.</p>';
+    if (text) panel.querySelector('#missing-text').onclick = () => downloadText(text, L.ydkFilename(d.archetype, d.player, d.id).replace(/^deck-/, 'missing-').replace(/\.ydk$/, '.txt'), 'text/plain;charset=utf-8');
     return panel;
   }
   function ownedDecks() {
@@ -763,7 +768,7 @@
     const read = text => {
       if (text.length > OWNED_LIMIT) { note.textContent = 'That list is too long. Your cards are unchanged.'; box.value = ownedList(); return; }
       const list = readOwned(text), n = L.size(L.copiesOwned(list));
-      ownedText = text; ownedCards = L.copiesOwned(list); st.page = 0;
+      ownedText = text; ownedCards = L.copiesOwned(list); ownedUnknown = list.unknown.length; st.page = 0;
       let kept = true; try { localStorage.setItem(OWNED_KEY, text); } catch (_) { kept = false; }
       note.textContent = !text.trim() ? '' : count(n, 'card') + (kept ? ' saved in this browser' : ". This browser couldn't save them.");
       unread.hidden = !list.unknown.length;

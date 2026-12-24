@@ -5,6 +5,7 @@ Real local JSON is used; external artwork and fonts are stubbed.
 """
 import functools
 from math import comb
+from collections import Counter
 import base64
 import struct
 from datetime import datetime, timedelta
@@ -535,6 +536,82 @@ def smoke_screens(page, url, mobile=False):
     assert page.locator(".ygo-qty").count() > 0
     assert page.locator(".ygo-rank").count() == 0
 
+
+
+def check_missing_card_list(page, url, mobile=False):
+    # Work entirely from a verified recorded list and synthetic owned copies.
+    aliases = CARD_DATA["aliases"]
+    canonical = lambda code: aliases.get(str(code), code)
+    deck = next(d for d in reversed(DECK_DATA["decks"])
+                if DECK_DATA["events"][d[1]][2] == "TCG" and d[9] and d[10]
+                and sum(d[8][1::2]) >= 40
+                and all(canonical(code) in CARD_BY_ID for part in d[8:] for code in part[::2]))
+    required = Counter()
+    for part in deck[8:10]:
+        for code, qty in zip(part[::2], part[1::2]):
+            required[canonical(code)] += qty
+    owned_codes = [code for code, qty in zip(deck[8][::2], deck[8][1::2]) for _ in range(qty)][:20]
+    have = Counter(canonical(code) for code in owned_codes)
+    missing = required - have
+    assert missing and have
+    text = "#main\n" + "\n".join(map(str, owned_codes)) + "\n4294967295\n"
+    open_screen(page, url, "#owned", "#owned-text")
+    page.reload()  # discard any intercepted deck snapshot from an earlier test
+    page.locator("#owned-text").wait_for()
+    page.locator("#owned-text").fill(text)
+    page.get_by_text("20 cards saved in this browser", exact=True).wait_for()
+    page.locator("#owned-unread").get_by_text("Card #4294967295", exact=False).wait_for()
+    page.locator("#out .tiles a").first.wait_for()
+    fits(page, "owned deck matches")
+    # The deck-detail action remains tucked into its existing collapsed panel.
+    open_screen(page, url, f"#deck/{deck[0]}", ".deck-header")
+    panel = page.locator("#need")
+    button = panel.get_by_role("button", name="Download missing cards")
+    panel.locator("summary").wait_for()
+    assert f"{sum(missing.values())} more card" in panel.locator("summary").inner_text()
+    assert not button.is_visible()
+    if mobile:
+        panel.locator("summary").tap()
+    else:
+        panel.locator("summary").focus()
+        page.keyboard.press("Enter")
+    button.wait_for()
+    assert "Unrecognized owned cards not counted." in panel.locator(".caption").inner_text()
+    expected = {CARD_BY_ID[code][1]: qty for code, qty in missing.items()}
+    with page.expect_download() as received:
+        if mobile:
+            button.tap()
+        else:
+            button.focus(); page.keyboard.press("Enter")
+    download = received.value
+    assert re.fullmatch(r"missing-[a-z0-9-]+\.txt", download.suggested_filename)
+    lines = download.path().read_text(encoding="utf-8").splitlines()
+    actual = {name: int(n) for n, name in (line.split(" ", 1) for line in lines)}
+    assert len(lines) == len(actual) and actual == expected
+    fits(page, "missing cards")
+    # An incomplete recorded deck must not offer a partial shopping list as complete.
+    bad = json.loads(json.dumps(DECK_DATA))
+    affected = next(d for d in bad["decks"] if d[0] == deck[0])
+    affected[8][-2] = 0xffffffff
+    pattern = "**/data/decks.json*"
+    page.route(pattern, lambda route: route.fulfill(json=bad))
+    page.reload()
+    panel.locator("summary").wait_for()
+    panel.locator("summary").click()
+    panel.locator(".caption").get_by_text("Incomplete tournament list.", exact=False).wait_for()
+    assert button.count() == 0
+    page.unroute(pattern)
+    # With all necessary cards saved, no unnecessary export appears; reload preserves them.
+    every = "#main\n" + "\n".join(str(code) for code, n in required.items() for _ in range(n))
+    page.evaluate("text => localStorage.setItem('decklab-owned', text)", every)
+    page.reload()
+    panel.locator("summary").get_by_text("You own this Main and Extra Deck", exact=True).wait_for()
+    assert button.count() == 0
+    page.evaluate("localStorage.removeItem('decklab-owned')")
+    page.reload()
+    page.locator(".deck-header").wait_for()
+    assert not panel.is_visible()
+    print(f"Verified missing-card text, saved ownership and fail-closed export ({'phone' if mobile else 'desktop'})")
 
 
 def check_text_search(page, url, mobile=False):
@@ -1894,6 +1971,7 @@ def main():
                 check_deck_trends(page, url, mobile)
                 check_peer_compare(page, url, mobile)
                 check_ydk(page, url, mobile)
+                check_missing_card_list(page, url, mobile)
                 check_own_deck(page, url, mobile)
                 check_edit_deck(page, url, mobile)
                 check_side_moves(page, url, mobile)
