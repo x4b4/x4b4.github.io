@@ -271,7 +271,7 @@
     set(`<a class="btn back" href="${esc(knownReturn ? returnHash : '#cards')}">← ${knownReturn ? backLabels[returnRoute] : 'Cards'}</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614"><div class="detail-price">${priceLabel('Catalog estimate (USD)', c.price != null ? money(c.price) : 'Unavailable')}</div></div>
       <div><h1>${esc(c.name)}</h1><p class="caption">${esc(facts)}</p><p class="card-text" id="t">Loading card text…</p>
       <div class="card-statuses">${FORMATS.map(f => `<div class="card-status">${f} ${badge(c, f, true) || 'Not available'}</div>`).join('')}</div></div></div>
-      <section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><section class="card-usage"><h2 class="sub">Tournament usage</h2>${using.length ? `<div class="seg usage-formats" role="group" aria-label="Usage format">${FORMATS.map(f => `<button data-usage-fmt="${f}" aria-pressed="${f === state.fmt}">${f}</button>`).join('')}</div>` : ''}<p id="usage-stat" class="caption" role="status"></p><div id="usage-sections"></div><details class="data-details card-tournament-lists" id="usage-list-panel" hidden${state.lists.open ? ' open' : ''}><summary>Tournament lists</summary><div id="usage-lists" class="list-target"></div></details><div id="partners"></div><div id="usage-trend"></div><h3 class="sub" id="usage-decks" hidden>Played in</h3><div id="out"></div></section>`);
+      <section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><section class="card-usage"><h2 class="sub">Tournament usage</h2>${using.length ? `<div class="seg usage-formats" role="group" aria-label="Usage format">${FORMATS.map(f => `<button data-usage-fmt="${f}" aria-pressed="${f === state.fmt}">${f}</button>`).join('')}</div>` : ''}<p id="usage-stat" class="caption" role="status"></p><div id="usage-sections"></div><div id="usage-copies" hidden></div><details class="data-details card-tournament-lists" id="usage-list-panel" hidden${state.lists.open ? ' open' : ''}><summary>Tournament lists</summary><div id="usage-lists" class="list-target"></div></details><div id="partners"></div><div id="usage-trend"></div><h3 class="sub" id="usage-decks" hidden>Played in</h3><div id="out"></div></section>`);
     const drawGroups = groups => {
       const out = $('#out');
       $('#usage-decks').hidden = !groups.length;
@@ -315,6 +315,16 @@
         drawUsage();
         sectionBox.querySelector(`[data-usage-section="${state.section}"]`)?.focus({ preventScroll: true });
       });
+      // Research only: proportions among lists that actually contain the card in this view.
+      const copies = L.cardCopyCounts(c.id, ds, section), total = copies.reduce((sum, [, decks]) => sum + decks, 0);
+      const copyBox = $('#usage-copies');
+      copyBox.hidden = !total;
+      copyBox.innerHTML = total ? `<p class="caption">Copies per matching deck</p><ul class="copy-counts">${copies.map(([qty, decks]) => {
+        const rounded = +(100 * decks / total).toFixed(1);
+        const percent = decks === total ? '100%' : rounded === 100 ? '>99.9%' : rounded === 0 ? '<0.1%' : rounded + '%';
+        const detail = `${qty} ${qty === 1 ? 'copy' : 'copies'} in ${decks.toLocaleString('en-US')} of ${count(total, 'matching deck')}: ${percent}`;
+        return `<li data-copies="${qty}" data-decks="${decks}" title="${esc(detail)}"><b>${qty}×</b> <span>${esc(percent)}</span><span class="copy-exact">${decks.toLocaleString('en-US')} deck${decks === 1 ? '' : 's'}</span></li>`;
+      }).join('')}</ul>` : '';
       const partners = L.playedWith(c.id, ds, 8, section);
       $('#partners').innerHTML = partners.cards.length ? `<h3 class="sub">Often played with</h3><p class="caption usage-summary">In ${count(partners.using, `${fmt} deck`)} with this card</p><div class="ygo-grid">${partners.cards.map(p => item(p.id, fmt, '', `<span class="usage-label">${Math.round(p.share * 100)}%</span>`)).join('')}</div>` : '';
       $('#usage-trend').innerHTML = n ? monthBars(fmt, matches) : '';
