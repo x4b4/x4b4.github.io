@@ -826,9 +826,17 @@ async function run(){
  const bf=bench.context.fetch;
  let planText;
  bench.context.fetch=(url,opts)=>{if(url==='/api/analyze')planText=JSON.parse(opts.body);return bf(url,opts);};
- await be.analyze.click();assert.equal(planText.text,benchmarkText);assert.equal(planText.guide,undefined);
+ await be.analyze.click();assert.deepEqual(planText,{text:benchmarkText,urgency:'normal',mode:'offline'});
  assert.ok(be.result.textContent.includes('Hand this off'));assert.equal(bd.getElementById('copyReply').disabled,true);
+ assert.equal(bd.getElementById('practiceComparison').textContent,'Practice check: guide and next move match.');
+ // Changed inputs are no longer the authored evaluation ticket.
+ be.title.value='Extra fictional detail';await be.title.fire('input');await be.analyze.click();
+ assert.equal(bd.getElementById('practiceComparison'),null);
+ assert.equal(bd.getElementById('copyReply').disabled,true);
+ be.title.value='';await be.title.fire('input');await be.analyze.click();
+ assert.equal(bd.getElementById('practiceComparison').textContent,'Practice check: guide and next move match.');
  await be.tickets.children.find(n=>n.dataset.ticketId==='HD-2401').click();
+ assert.equal(bd.getElementById('practiceComparison'),null);
  assert.equal(be.analysisStatus.textContent,'REVIEWED');assert.equal(bd.getElementById('draft').value,'Keep this fictional reply');
  assert.equal(bd.getElementById('copyReply').disabled,false);
  {
