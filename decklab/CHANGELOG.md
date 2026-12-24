@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: portfolio update
+
+- The Stride demo and its card show **Catch up**, and Signal's card shows GitHub logs and a stolen GitHub token case.
+
 ## December 24, 2026: most played Side Deck cards
 
 - Card Search has **Played in**: rank cards by Main Deck or Side Deck use, with every other filter and sort.
