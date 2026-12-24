@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: more pictures on the big cards
+
+- The ECHO.EXE and Deck Lab cards each show two more pictures where there was empty space. Signal's card counts 50 checks and 20 practice cases, and links to the wiped logs case.
+
 ## December 24, 2026: fix a deck in one tap
 
 - In **Build or check a deck**, each problem with a card has a button that removes the extra copies or moves the card to the right deck. **Undo** takes it back.
