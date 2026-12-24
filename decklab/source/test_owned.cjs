@@ -37,4 +37,24 @@ const found = L.buildableDecks(own, [
 ]);
 assert.deepEqual(found.map(f => [f.deck.id, f.left]), [[9, 1], [3, 1], [8, 2], [4, 10], [6, 30]]);
 assert.deepEqual(L.buildableDecks(new Map(), [deck(1, { 1: 40 })]), []);
+const prices = new Map([[1, {price: 2}], [2, {price: 10}], [3, {price: 1.25}], [4, {price: 3}], [5, {price: 0}], [6, {price: -1}], [7, {price: '3'}]]);
+assert.equal(L.missingCardPrice(map({2: 2, 3: 3}), prices), 23.75);
+assert.equal(L.missingCardPrice(new Map(), prices), 0);
+for (const id of [5, 6, 7, 8]) assert.equal(L.missingCardPrice(map({2: 2, [id]: 1}), prices), null);
+assert.equal(L.missingCardPrice(map({2: 1.5}), prices), null);
+const candidates = [
+  deck(10, {1: 39, 2: 1}, {}, 'A'), // one expensive missing copy
+  deck(11, {1: 38, 3: 2}, {}, 'A', {2: 3}), // two cheap copies, no side costs
+  deck(12, {1: 39, 4: 1}, {}, 'B'),
+  deck(13, {1: 39, 5: 1}, {}, 'C'), // unknown cost
+  deck(14, {1: 40}, {}, 'D'), // already owned, zero cost
+  deck(15, {1: 39, 3: 1}, {3: 1}, 'E'), // count copies across sections
+  deck(16, {1: 38, 3: 2}, {}, 'A'), // tie: newer recorded list wins
+  deck(17, {1: 39, 4: 1}, {}, 'F'), // tie: newer recorded list wins
+  deck(18, {1: 8, 3: 32}, {}, 'G'), // less than 25% owned
+];
+const collection = map({1: 40});
+assert.deepEqual(L.buildableDecks(collection, candidates, .25, prices).map(x => x.deck.id), [14,17,13,12,10,15], 'default remains fewest missing cards');
+assert.deepEqual(L.buildableDecks(collection, candidates, .25, prices, 'price').map(x => [x.deck.id, x.left, x.price]), [[14,0,0],[16,2,2.5],[15,2,2.5],[17,1,3],[12,1,3],[13,1,null]], 'choose cheapest list within archetype and put unknown estimates last');
+assert.deepEqual(collection, map({1: 40}));
 console.log('owned cards: ok');

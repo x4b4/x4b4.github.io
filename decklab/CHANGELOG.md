@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: sort by missing card prices
+
+- **Decks I can build** can rank by the estimated cost of missing Main and Extra Deck cards, with unknown prices last.
+
 ## December 24, 2026: daily market snapshot
 
 - The December 23 TCGCSV build has market prices for all 40 ranked products, including the two previously unavailable Ultimate Tournament Pack 2 cards. Historical sale averages are unchanged.
