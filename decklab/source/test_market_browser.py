@@ -614,10 +614,15 @@ def check_event_result_search(page, url, mobile=False):
     decks = [d for d in DECK_DATA["decks"] if d[1] == event]
     common = Counter(d[3] for d in decks if norm(d[3]) and d[3] != "Unknown").most_common(1)[0][0]
     query = common.upper()
-    matches = {f"#deck/{d[0]}" for d in decks if norm(query) in norm(f"{d[2] or ''} {d[3] or ''}")}
+    aliases = CARD_DATA["aliases"]
+    def matches_text(d, q):
+        names = [CARD_BY_ID[cid][1] for part in d[8:11] for code in part[::2]
+                 if (cid := aliases.get(str(code), code)) in CARD_BY_ID]
+        return norm(q) in norm(f"{d[2] or ''} {d[3] or ''} {DECK_DATA['events'][d[1]][0]}") or any(norm(q) in norm(name) for name in names)
+    matches = {f"#deck/{d[0]}" for d in decks if matches_text(d, query)}
     assert 1 < len(matches) < total
     open_screen(page, url, f"#event/{event}", "#event-find")
-    box = page.get_by_label("Find a player or deck")
+    box = page.get_by_label("Find a player, deck or card")
     rows = page.locator("#event-results a.tile.row")
     original = rows.evaluate_all("els => els.map(e => e.getAttribute('href'))")
     assert set(original) == {f"#deck/{d[0]}" for d in decks}
@@ -674,12 +679,91 @@ def check_event_result_search(page, url, mobile=False):
     # Player search, then clear to restore the original order and placements.
     player = next(d[2] for d in decks if d[2] and norm(d[2]))
     box.fill(player)
-    player_matches = {f"#deck/{d[0]}" for d in decks if norm(player) in norm(f"{d[2] or ''} {d[3] or ''}")}
+    player_matches = {f"#deck/{d[0]}" for d in decks if matches_text(d, player)}
     assert rows.evaluate_all("els => els.map(e => e.getAttribute('href'))") == [href for href in original if href in player_matches]
     box.fill("")
     assert rows.evaluate_all("els => els.map(e => e.getAttribute('href'))") == original
     assert page.locator("#event-matches").inner_text() == ""
     print(f"Verified event-specific player and deck search, placements, Back and clearing ({'phone' if mobile else 'desktop'})")
+
+
+def check_event_card_search(page, url, mobile=False):
+    aliases = CARD_DATA["aliases"]
+    event_lists = {}
+    for d in DECK_DATA["decks"]:
+        event_lists.setdefault(d[1], []).append(d)
+    def ids(d):
+        return {aliases.get(str(code), code) for part in d[8:11] for code in part[::2]}
+    # Find a Side Deck card used in a recent tournament but absent from its winner.
+    match_by_event = None
+    for i in sorted(event_lists, key=lambda e: DECK_DATA["events"][e][1], reverse=True):
+        ds = event_lists[i]
+        if DECK_DATA["events"][i][2] != "TCG" or len(ds) < 3:
+            continue
+        winner = next((d for d in ds if (d[4] or "").lower() in ("winner", "champion", "1st place")), None)
+        if winner is None:
+            continue
+        for card in (aliases.get(str(code), code) for d in ds for code in d[10][::2]):
+            if card in CARD_BY_ID and card not in ids(winner):
+                by = {e: [d for d in rows if card in ids(d)] for e, rows in event_lists.items()
+                      if DECK_DATA["events"][e][2] == "TCG"}
+                ranked = sorted((e for e in by if by[e]), key=lambda e: (-int(DECK_DATA['events'][e][1].replace('-','')), -len(by[e]), DECK_DATA['events'][e][0]))
+                if i in ranked[:24] and 0 < len(by[i]) < len(ds):
+                    match_by_event = by
+                    break
+        if match_by_event is not None:
+            break
+    assert match_by_event is not None
+    query = str(card)
+    open_screen(page, url, "#events", "#q")
+    page.locator('.seg [data-fmt="TCG"]').click()
+    box = page.get_by_label("Search events")
+    box.fill(query)
+    tiles = page.locator('#out .tile')
+    assert tiles.evaluate_all("els => els.map(e => Number(e.hash.slice(7)))") == ranked[:24]
+    tile = page.locator(f'#out .tile[href="#event/{i}"]')
+    assert f"{len(match_by_event[i])} of {len(ds)} decks" in tile.inner_text()
+    assert tile.locator(".won").inner_text() == "Won by " + (winner[3] if winner[3] != "Unknown" else winner[2] or "unknown player")
+    fits(page, "card-matching tournament listing")
+    if mobile: tile.tap()
+    else: tile.focus(); page.keyboard.press("Enter")
+    page.wait_for_url(f"**#event/{i}")
+    local = page.get_by_label("Find a player, deck or card")
+    assert local.input_value() == query
+    rows = page.locator("#event-results a.tile.row")
+    assert set(rows.evaluate_all("els => els.map(e => Number(e.hash.slice(6)))")) == {d[0] for d in match_by_event[i]}
+    assert page.locator("#event-matches").inner_text() == f"{len(match_by_event[i])} of {len(ds)} decks"
+    local.fill(CARD_BY_ID[card][1])
+    assert {d[0] for d in match_by_event[i]} <= set(rows.evaluate_all("els => els.map(e => Number(e.hash.slice(6)))"))
+    local.fill(query)
+    rows.first.click()
+    page.locator(".deck-header").wait_for()
+    page.locator(".back").click()
+    local.wait_for()
+    assert local.input_value() == query
+    assert set(rows.evaluate_all("els => els.map(e => Number(e.hash.slice(6)))")) == {d[0] for d in match_by_event[i]}
+    local.fill("")
+    assert rows.count() == len(ds)
+    page.locator(".back").click()
+    box.wait_for()
+    assert box.input_value() == query
+    box.fill("")
+    open_screen(page, url, "#home", "#find")
+    home = page.get_by_label("Search cards by name or ID, decks, players and tournaments")
+    home.fill(query)
+    event_link = page.locator('#out a[data-find][href="#events"]')
+    event_link.wait_for()
+    assert event_link.inner_text().startswith("See ")
+    event_link.click()
+    box.wait_for()
+    assert box.input_value() == query
+    assert page.locator('[data-fmt="All"]').get_attribute("aria-pressed") == "true"
+    assert page.locator('#out .tile').count() > 0
+    box.fill("")
+    page.goto(url + "#home")
+    home.wait_for()
+    home.fill("")
+    print(f"Verified card search through tournaments, true totals/winner, exact ID, name, Home and Back ({'phone' if mobile else 'desktop'})")
 
 
 def check_missing_card_list(page, url, mobile=False):
@@ -2829,6 +2913,7 @@ def main():
                 check_card_limit(page, url, mobile)
                 smoke_screens(page, url, mobile)
                 check_event_result_search(page, url, mobile)
+                check_event_card_search(page, url, mobile)
                 check_deck_trends(page, url, mobile)
                 check_type_return(page, url, mobile)
                 check_type_result_search(page, url, mobile)
