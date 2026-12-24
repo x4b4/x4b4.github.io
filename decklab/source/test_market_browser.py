@@ -1277,6 +1277,90 @@ def check_peer_compare(page, url, mobile=False):
     print(f"Verified historical peer comparison ({'phone' if mobile else 'desktop'})")
 
 
+def check_saved_comparison(page, url, mobile=False):
+    aliases = CARD_DATA["aliases"]
+    def canonical(code):
+        return code if code in CARD_BY_ID else aliases.get(str(code), code)
+    deck = next(d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == "TCG"
+                and all(part and all(canonical(code) in CARD_BY_ID for code in part[::2]) for part in d[8:]))
+    codes = [[code for code, qty in zip(part[::2], part[1::2]) for _ in range(qty)] for part in deck[8:]]
+    def ydk(parts):
+        return "#created by Deck Lab\n" + "".join(mark + "\n" + "\n".join(map(str, part)) + "\n"
+                                                    for mark, part in zip(("#main", "#extra", "!side"), parts))
+    original = [part[:] for part in codes]
+    edited = [part[:] for part in codes]
+    moved_main = edited[0].pop()
+    edited[2].append(moved_main)
+    moved_extra = edited[1].pop()
+    edited[2].append(moved_extra)
+    changed = [{"name": "<b>My copy</b>", "fmt": "TCG", "q": ydk(edited)},
+               {"name": "Exact list", "fmt": "TCG", "q": ydk(original)},
+               {"name": "Bad list", "fmt": "TCG", "q": "not a recognized card"},
+               {"name": "OCG list", "fmt": "OCG", "q": ydk(original)}]
+    open_screen(page, url, f"#deck/{deck[0]}", ".deck-header")
+    old = page.evaluate("localStorage.getItem('decklab-decks')")
+    draft = page.evaluate("localStorage.getItem('decklab-deck')")
+    page.evaluate("(rows) => localStorage.setItem('decklab-decks', JSON.stringify(rows))", changed)
+    page.reload()
+    panel = page.locator(".saved-compare")
+    panel.wait_for()
+    assert not panel.evaluate("e => e.open")
+    summary = panel.locator("summary")
+    if mobile:
+        summary.tap()
+    else:
+        summary.focus()
+        page.keyboard.press("Enter")
+    select = panel.get_by_label("Saved deck")
+    assert select.locator("option").all_inner_texts() == ["<b>My copy</b>", "Exact list", "Bad list"]
+    assert panel.locator("option b").count() == 0
+    result = panel.locator("#saved-diff")
+    def verify_differences():
+        expected = []
+        for section, mine, theirs in zip(("main", "extra", "side"), edited, original):
+            mine = Counter(map(canonical, mine))
+            theirs = Counter(map(canonical, theirs))
+            if mine - theirs or theirs - mine:
+                expected.append((section, mine - theirs, theirs - mine))
+        assert result.locator(".saved-diff-part").count() == len(expected)
+        for part, (section, mine, theirs) in zip(result.locator(".saved-diff-part").all(), expected):
+            assert part.get_attribute("data-section") == section
+            groups = part.locator(".compare-group")
+            for group, want in zip(groups.all(), (mine, theirs)):
+                got = {int(row.get_attribute("data-diff-card")): int(row.locator("span").inner_text().rstrip("×"))
+                       for row in group.locator("li").all()}
+                assert got == want
+        fits(page, "saved deck comparison")
+    result.locator(".saved-diff-part").first.wait_for()
+    verify_differences()
+    select.select_option("1")
+    assert "Same cards and copy counts" in result.inner_text()
+    select.select_option("2")
+    assert "Fix the saved list" in result.inner_text()
+    assert result.locator("li").count() == 0
+    select.select_option("0")
+    verify_differences()
+    link = result.locator("a").first
+    if mobile:
+        link.tap()
+    else:
+        link.focus()
+        page.keyboard.press("Enter")
+    page.locator(".card-page").wait_for()
+    page.locator(".back").click()
+    panel.wait_for()
+    assert panel.evaluate("e => e.open") and select.input_value() == "0"
+    verify_differences()
+    assert page.evaluate("JSON.parse(localStorage.getItem('decklab-decks'))") == changed
+    assert page.evaluate("localStorage.getItem('decklab-deck')") == draft
+    page.evaluate("(rows) => localStorage.setItem('decklab-decks', JSON.stringify(rows))", [changed[3]])
+    page.reload()
+    page.locator(".deck-header").wait_for()
+    assert panel.count() == 0
+    page.evaluate("(old) => old === null ? localStorage.removeItem('decklab-decks') : localStorage.setItem('decklab-decks', old)", old)
+    print(f"Verified saved deck comparison, exact section differences, invalid list and Back ({'phone' if mobile else 'desktop'})")
+
+
 def check_hand_panel(page, mobile=False):
     panel = page.locator(".test-hand")
     assert panel.count() == 1 and panel.get_attribute("open") is None
@@ -2495,6 +2579,7 @@ def main():
                 check_type_return(page, url, mobile)
                 check_type_result_search(page, url, mobile)
                 check_peer_compare(page, url, mobile)
+                check_saved_comparison(page, url, mobile)
                 check_ydk(page, url, mobile)
                 check_missing_card_list(page, url, mobile)
                 check_own_deck(page, url, mobile)

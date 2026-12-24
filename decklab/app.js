@@ -532,6 +532,37 @@
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  // Compare a recorded list with a saved local list, without changing either.
+  const savedComparisons = new Map();
+  function savedComparison(d, fmt) {
+    const choices = myDecks().filter(x => x.fmt === fmt);
+    if (!choices.length) return null;
+    const state = savedComparisons.get(d.id) || { open: false, name: '' };
+    const panel = document.createElement('details');
+    panel.className = 'data-details saved-compare';
+    panel.innerHTML = `<summary>Compare with my deck</summary><label class="field">Saved deck<select>${choices.map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('')}</select></label><div id="saved-diff" role="status"></div>`;
+    const select = panel.querySelector('select'), result = panel.querySelector('#saved-diff');
+    select.value = String(Math.max(0, choices.findIndex(x => x.name === state.name)));
+    const render = () => {
+      hidePeek();
+      const choice = choices[+select.value];
+      state.name = choice.name;
+      const mine = L.parseDeck(choice.q, S.byId, S.aliases, deckCardNames());
+      if (!L.formatParsedDeck(mine, S.byId, S.aliases).text) {
+        result.innerHTML = '<p class="caption">Fix the saved list before comparing.</p>'; return;
+      }
+      const parts = L.sectionDiff(mine, d).filter(p => p.mine.size || p.theirs.size);
+      const rows = (title, cards) => `<div class="compare-group"><h4>${title} · ${L.size(cards)}</h4>${cards.size ? '<ul>' + [...cards].map(([id, n]) => `<li data-diff-card="${id}"><a href="#card/${id}" data-card="${id}" data-img="${id}">${esc(nameOf(id))}</a><span>${n}×</span></li>`).join('') + '</ul>' : ''}</div>`;
+      result.innerHTML = parts.length ? parts.map(({ section, mine, theirs }) => `<section class="saved-diff-part" data-section="${section}"><h3>${sectionName(section)} Deck</h3><div class="compare-grid">${rows('More in yours', mine)}${rows('More in this deck', theirs)}</div></section>`).join('') : '<p class="caption">Same cards and copy counts in every section.</p>';
+    };
+    select.onchange = render;
+    panel.addEventListener('toggle', () => {
+      state.open = panel.open; savedComparisons.set(d.id, state);
+      if (panel.open) render();
+    });
+    if (state.open) { panel.open = true; render(); }
+    return panel;
+  }
   function deck(id) {
     const d = S.decks.find(x => x.id === +id); if (!d) return missing('Deck not found', 'types', 'Deck Types');
     const e = ev(d), all = [d.main, d.extra, d.side].flatMap(m => [...m]); let total = 0, priced = 0, copies = 0, points = 0, partial = false;
@@ -553,6 +584,10 @@
     compare.innerHTML = '<summary>Compare similar decks</summary><div id="peer-compare"></div>';
     $('.deck-header').after(compare);
     if (ydk.text) $('.deck-header').after(handPanel(d.main, e.format, d.images));
+    if (ydk.text) {
+      const comparison = savedComparison(d, e.format);
+      if (comparison) $('.deck-header').after(comparison);
+    }
     $('.deck-header').after(needPanel(d, e.format, !!ydk.text));
     compare.addEventListener('toggle', () => {
       if (!compare.open || compare.dataset.ready) return;
