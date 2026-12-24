@@ -448,6 +448,13 @@
   }
   /** Monsters, spells and traps in a Main Deck, as a bar. */
   const mixBar = main => { const mix = L.typeMix(main, S.byId); return mix.length ? `<div class="deck-mix"><div aria-hidden="true">${mix.map(([k, n]) => `<i class="${k}" style="flex-grow:${n}"></i>`).join('')}</div><p>${mix.map(([k, n]) => `<span class="${k}">${count(n, k)}</span>`).join(' ')}</p></div>` : ''; };
+  /** What a deck type's newest lists play more and less of. Nothing when they haven't moved. */
+  function cardMoves(ds) {
+    const moved = L.cardChanges(ds, nameOf); if (!moved || !moved.more.length && !moved.less.length) return '';
+    const pct = n => Math.round(n * 100) + '%';
+    const group = (title, rows) => rows.length ? `<div class="compare-group"><h4>${title}</h4><ul>${rows.map(r => `<li><a href="#card/${r.id}" data-card="${r.id}" data-img="${r.id}">${esc(nameOf(r.id))}</a><span>${pct(r.before)} → <b>${pct(r.after)}</b></span></li>`).join('')}</ul></div>` : '';
+    return `<section class="card-moves"><h3 class="sub">What’s changing</h3><p class="caption">Newest ${moved.lists} lists (${date(ev(ds[moved.lists - 1]).date)} – ${date(ev(ds[0]).date)}), compared with the ${moved.lists} before</p><div class="compare-grid">${group('Played more', moved.more)}${group('Played less', moved.less)}</div></section>`;
+  }
   function type(arg) {
     const i = arg.indexOf('/'), fmt = arg.slice(0, i), name = arg.slice(i + 1);
     const ds = S.decks.filter(d => ev(d).format === fmt && d.archetype === name).sort((a, b) => ev(b).date.localeCompare(ev(a).date) || b.id - a.id);
@@ -460,7 +467,7 @@
     const use = L.cardShares(ds, s, cap, nameOf), ydk = s ? L.formatYdk([[...s.main].flat(), [...s.extra].flat(), []], S.byId, S.aliases).text : null;
     const sec = (label, m, key) => m.size ? `<div class="sample-section"><div class="sample-label">${label}<span>${L.size(m)} cards</span></div>${key === 'main' ? mixBar(m) : ''}${deckGrid(m, fmt, null, use?.shares[key])}</div>` : '';
     const more = (label, cards) => cards?.length ? `<div class="sample-section"><div class="sample-label">${label}</div>${deckGrid(cards.map(c => [c.id, c.typical]), fmt, null, new Map(cards.map(c => [c.id, c.usage])))}</div>` : '';
-    set(`<a class="btn back" href="#types">← Decks</a>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><div class="sample-bar"><p class="caption">${use ? `% of ${s.lists} lists that play each card` : `Common cards across ${count(s.lists, 'list')}`}</p>${ydk ? '<button class="btn" id="edit-copy">Edit a copy</button>' : ''}</div>${sec('Main Deck', s.main, 'main')}${sec('Extra Deck', s.extra, 'extra')}${more('Also played', use?.others)}${more('Side Deck picks', use?.side)}</section>` : `<h2 class="sub">${title}</h2>`}${monthBars(fmt, d => d.archetype === name)}<div class="list-head"><h3 class="sub">Tournament decks</h3>${ds.length > 1 ? sortPick(state.sort, [['', 'Newest'], ['wins', 'Best finish'], ...(cheap.length ? [['price', 'Lowest price']] : [])]) : ''}</div><div id="out"></div>`);
+    set(`<a class="btn back" href="#types">← Decks</a>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><div class="sample-bar"><p class="caption">${use ? `% of ${s.lists} lists that play each card` : `Common cards across ${count(s.lists, 'list')}`}</p>${ydk ? '<button class="btn" id="edit-copy">Edit a copy</button>' : ''}</div>${sec('Main Deck', s.main, 'main')}${sec('Extra Deck', s.extra, 'extra')}${more('Also played', use?.others)}${more('Side Deck picks', use?.side)}</section>` : `<h2 class="sub">${title}</h2>`}${cardMoves(ds)}${monthBars(fmt, d => d.archetype === name)}<div class="list-head"><h3 class="sub">Tournament decks</h3>${ds.length > 1 ? sortPick(state.sort, [['', 'Newest'], ['wins', 'Best finish'], ...(cheap.length ? [['price', 'Lowest price']] : [])]) : ''}</div><div id="out"></div>`);
     if (ydk) $('#edit-copy').onclick = () => editCopy(ydk, fmt);
     const draw = () => {
       const byPrice = cheap.length && state.sort === 'price', list = byPrice ? cheap : state.sort === 'wins' ? best : ds;

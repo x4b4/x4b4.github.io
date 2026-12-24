@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: what's changing in a deck
+
+- A deck type page lists the cards its newest tournament lists play more and less.
+
 ## December 24, 2026: drag to assign in Stride
 
 - The Stride demo can add a person or label by dropping a card on it, and its card shows that.

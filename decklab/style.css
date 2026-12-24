@@ -193,7 +193,7 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 .deck-compare .peer-cohort{margin-bottom:5px}
 .compare-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 8px}
 .compare-group{min-width:0}
-.compare-group h3{font:700 .93rem/1.4 Outfit,sans-serif;margin:5px 0}
+.compare-group h3,.compare-group h4{font:700 .93rem/1.4 Outfit,sans-serif;margin:5px 0}
 .compare-group ul{list-style:none;margin:0;padding:0}
 .compare-group li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid #355473;line-height:1.4}
 .compare-group a{color:#c8e0fa;text-decoration:none;font-size:.86rem;font-weight:700;min-width:0;overflow-wrap:anywhere}
@@ -365,3 +365,6 @@ button.ygo-item{padding:0;border:0;background:none;font:inherit;text-align:left;
 .list-head+#out>.caption{margin-bottom:14px}
 @media(max-width:650px){.list-head{align-items:flex-end}.sort-pick{flex-direction:column;align-items:flex-start;gap:4px}}
 .nowrap{white-space:nowrap}
+.card-moves{margin:24px 0}
+.card-moves .sub{margin-bottom:2px}
+.card-moves .compare-grid{column-gap:32px;margin-top:10px}
