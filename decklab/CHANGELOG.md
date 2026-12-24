@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: search a deck type’s tournament lists
+
+- Find lists by player, event or included card, without losing your sort or position when you return.
+
 ## December 24, 2026: card usage by deck section
 
 - On a card, see which recorded lists play it in Main, Extra or Side Deck. Tap a section to narrow related cards, deck types and trends.
