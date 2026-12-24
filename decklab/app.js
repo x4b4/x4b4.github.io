@@ -9,7 +9,7 @@
   const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const FORMATS = ['TCG', 'OCG', 'Genesys'], IMG = 'https://images.ygoprodeck.com/images/';
   const S = { cards: [], byId: new Map(), aliases: {}, decks: [], events: [], latest: '',
-    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false, pointsCap: '', limit: '' }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0, sort: '', period: '30' }, events: { fmt: 'TCG', q: '', page: 0, period: 'all' }, band: 0, marketQuery: '' } };
+    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', section: 'all', attribute: '', race: '', scale: '', monsterFiltersOpen: false, pointsCap: '', limit: '' }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0, sort: '', period: '30' }, events: { fmt: 'TCG', q: '', page: 0, period: 'all' }, band: 0, marketQuery: '' } };
   const version = new URL(document.currentScript.src).search; // set by source/stamp.py
   const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
   let textJob; const texts = () => textJob ||= json('data/text.json').then(base => { if (!base || typeof base !== 'object' || Array.isArray(base)) throw Error('Invalid card text'); return {...base, ...(S.catalogDelta?.texts || {})}; }).catch(e => { textJob = null; throw e; });
@@ -151,13 +151,10 @@
   const step = (box, state, draw) => box.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { state.page += +b.dataset.step; draw(); box.scrollIntoView({ block: 'start' }); });
 
   const popularity = new Map();
-  function popular(fmt) {
-    if (!popularity.has(fmt)) {
-      const seen = new Map(), copies = new Map(), ds = S.decks.filter(d => ev(d).format === fmt);
-      for (const d of ds) { const mine = new Set(); for (const s of [d.main, d.extra, d.side]) for (const [id, n] of s) { mine.add(id); copies.set(id, (copies.get(id) || 0) + n); } for (const id of mine) seen.set(id, (seen.get(id) || 0) + 1); }
-      popularity.set(fmt, { total: ds.length, seen, ranked: [...seen].sort((a, b) => b[1] - a[1] || copies.get(b[0]) - copies.get(a[0]) || a[0] - b[0]) });
-    }
-    return popularity.get(fmt);
+  function popular(fmt, section = 'all') {
+    const key = fmt + ' ' + section;
+    if (!popularity.has(key)) popularity.set(key, L.mostPlayed(S.decks.filter(d => ev(d).format === fmt), section));
+    return popularity.get(key);
   }
   /** Bars for how often recorded decks matched each month. Nothing when there's too little to compare. */
   function monthBars(fmt, matches, decks = S.decks, since = '') {
@@ -170,7 +167,8 @@
   const inPool = (c, fmt) => statusValue(c, fmt) != null;
   const EXTRA = /Fusion|Synchro|XYZ|Link/i, KINDS = { Monsters: c => /Monster/.test(c.type) && !EXTRA.test(c.type), 'Extra Deck': c => /Monster/.test(c.type) && EXTRA.test(c.type), Spells: c => /Spell/.test(c.type), Traps: c => /Trap/.test(c.type) };
   const trendsFor = new Map();
-  const cardTrends = fmt => { if (!trendsFor.has(fmt)) trendsFor.set(fmt, L.cardTrends(S.decks, ev, S.latest, fmt)); return trendsFor.get(fmt); };
+  const cardTrends = (fmt, section) => { const key = fmt + ' ' + section; if (!trendsFor.has(key)) trendsFor.set(key, L.cardTrends(S.decks, ev, S.latest, fmt, section)); return trendsFor.get(key); };
+  const SECTIONS = { all: 'Any', main: 'Main Deck', side: 'Side Deck' };
   const TREND = { Rising: 1, Falling: -1 };
   const SORTS = { 'Most played': null, Rising: null, Falling: null, 'Name A–Z': (a, b) => a.name.localeCompare(b.name), 'Price: high to low': (a, b) => (b.price ?? -1) - (a.price ?? -1), 'Price: low to high': (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9) };
   function cards() {
@@ -182,7 +180,7 @@
     searchWrap.insertAdjacentHTML('beforeend', pick('search-in', 'Search in', ['Name', 'Card text'], st.searchIn));
     const syncSearch = () => { $('#q').placeholder = st.searchIn === 'Card text' ? 'e.g. draw 2 cards' : 'Card name or ID'; };
     syncSearch();
-    $('.filters').insertAdjacentHTML('afterend', `<div class="refine">${pick('kind', 'Card type', ['All cards', ...Object.keys(KINDS)], st.kind)}${pick('sort', 'Sort by', Object.keys(SORTS), st.sort)}</div>`);
+    $('.filters').insertAdjacentHTML('afterend', `<div class="refine">${pick('kind', 'Card type', ['All cards', ...Object.keys(KINDS)], st.kind)}${pick('sort', 'Sort by', Object.keys(SORTS), st.sort)}<label class="field">Played in<select id="section">${Object.entries(SECTIONS).map(([key, label]) => `<option value="${key}"${key === st.section ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div>`);
     const monsterKeys = ['attribute', 'race', 'scale'];
     const monsters = S.cards.filter(c => /Monster/.test(c.type));
     const unique = values => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
@@ -218,7 +216,7 @@
       const cap = genesys && st.pointsCap !== '' ? Number(st.pointsCap) : null;
       const limit = !genesys && st.limit !== '' ? Number(st.limit) : null;
 
-      const q = L.normalize(st.q), pop = popular(st.fmt), out = $('#out'), kind = KINDS[st.kind], sort = SORTS[st.sort], way = TREND[st.sort], shown = 80 * ((st.page || 0) + 1);
+      const q = L.normalize(st.q), pop = popular(st.fmt, st.section), out = $('#out'), where = st.section === 'all' ? '' : ` ${SECTIONS[st.section]}s`, kind = KINDS[st.kind], sort = SORTS[st.sort], way = TREND[st.sort], shown = 80 * ((st.page || 0) + 1);
       const byText = st.searchIn === 'Card text', matchName = L.cardNameMatcher(st.q, S.byId, S.aliases);
       if (byText && q && !effectIndex) {
         if (failed) {
@@ -234,20 +232,20 @@
         return;
       }
       const mark = id => { const n = pop.seen.get(id); return n ? `<span class="usage-label">${count(n, 'deck')} · ${Math.max(1, Math.round(n / pop.total * 100))}%</span>` : ''; };
-      if (!q && !kind && !sort && !way && !active && cap == null && limit == null) { out.innerHTML = `<h2 class="sub" style="margin-top:0">Most played · ${st.fmt}</h2><div class="ygo-grid">${pop.ranked.slice(0, 32).map(([id], i) => item(id, st.fmt, `<span class="ygo-rank" role="img" aria-label="Popularity rank ${i + 1}">#${i + 1}</span>`, mark(id))).join('')}</div>`; return; }
+      if (!q && !kind && !sort && !way && !active && cap == null && limit == null) { out.innerHTML = `<h2 class="sub" style="margin-top:0">Most played · ${st.fmt}${where}</h2><div class="ygo-grid">${pop.ranked.slice(0, 32).map(([id], i) => item(id, st.fmt, `<span class="ygo-rank" role="img" aria-label="Popularity rank ${i + 1}">#${i + 1}</span>`, mark(id))).join('')}</div>`; return; }
       const played = (a, b) => (pop.seen.get(b.id) || 0) - (pop.seen.get(a.id) || 0) || a.name.localeCompare(b.name);
-      const trends = way && cardTrends(st.fmt), moved = c => way * (trends.get(c.id)?.change || 0);
+      const trends = way && cardTrends(st.fmt, st.section), moved = c => way * (trends.get(c.id)?.change || 0);
       if (way && !trends) { out.innerHTML = `<p class="caption" role="status">Not enough recent ${st.fmt} decks.</p>`; return; }
-      const f = S.cards.filter(c => (!way || moved(c) > 0) && (!q || (byText ? effectIndex.get(c.id)?.includes(q) : matchName(c))) && inPool(c, st.fmt) && (cap == null || L.matchesGenesysPoints(c, statusValue(c, st.fmt), cap)) && (limit == null || L.matchesCardLimit(statusValue(c, st.fmt), limit)) && (!kind || kind(c)) && L.matchesMonsterFilters(c, st)).sort((a, b) => way ? moved(b) - moved(a) || played(a, b) : sort ? sort(a, b) || played(a, b) : q && !byText ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
+      const f = S.cards.filter(c => (!where || pop.seen.has(c.id)) && (!way || moved(c) > 0) && (!q || (byText ? effectIndex.get(c.id)?.includes(q) : matchName(c))) && inPool(c, st.fmt) && (cap == null || L.matchesGenesysPoints(c, statusValue(c, st.fmt), cap)) && (limit == null || L.matchesCardLimit(statusValue(c, st.fmt), limit)) && (!kind || kind(c)) && L.matchesMonsterFilters(c, st)).sort((a, b) => way ? moved(b) - moved(a) || played(a, b) : sort ? sort(a, b) || played(a, b) : q && !byText ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
       const part = share => share ? `${Math.max(1, Math.round(share * 100))}%` : '0%';
       const price = c => way ? `<span class="usage-label">${part(trends.get(c.id).before)} → <b class="${way > 0 ? 'up' : 'down'}">${part(trends.get(c.id).after)}</b></span>` : /^Price/.test(st.sort) ? `<span class="usage-label">${c.price != null ? money(c.price) : 'No price'}</span>` : mark(c.id);
-      out.innerHTML = `<p class="caption" role="status" style="margin-bottom:14px">${f.length > shown ? `Showing ${shown} of ${f.length.toLocaleString('en-US')} cards` : f.length ? count(f.length, 'card') : `No ${st.fmt} matches. Try another search or filter.`}${/^Price/.test(st.sort) ? ' · Catalog estimates in USD' : way && f.length ? ' · Share of decks, 30 days before → latest 30 days' : ''}</p><div class="ygo-grid">${f.slice(0, shown).map(c => item(c.id, st.fmt, '', price(c))).join('')}</div>${f.length > shown ? '<div class="pager"><button class="btn" id="more">More cards</button></div>' : ''}`;
+      out.innerHTML = `<p class="caption" role="status" style="margin-bottom:14px">${f.length > shown ? `Showing ${shown} of ${f.length.toLocaleString('en-US')} cards` : f.length ? count(f.length, 'card') : `No ${st.fmt} matches. Try another search or filter.`}${/^Price/.test(st.sort) ? ' · Catalog estimates in USD' : way && f.length ? ` · Share of${where || ' decks'}, 30 days before → latest 30 days` : ''}</p><div class="ygo-grid">${f.slice(0, shown).map(c => item(c.id, st.fmt, '', price(c))).join('')}</div>${f.length > shown ? '<div class="pager"><button class="btn" id="more">More cards</button></div>' : ''}`;
       if ($('#more')) $('#more').onclick = () => { st.page = (st.page || 0) + 1; draw(); view.querySelectorAll('#out .ygo-item')[shown]?.focus({ preventScroll: true }); };
     };
     $('#card-limit').onchange = e => { st.limit = e.target.value; st.page = 0; draw(); };
     $('#genesys-points').onchange = e => { st.pointsCap = e.target.value; st.page = 0; draw(); };
     $('#search-in').onchange = e => { st.searchIn = e.target.value; st.page = 0; failed = false; syncSearch(); draw(); };
-    for (const k of ['kind', 'sort']) $('#' + k).onchange = e => { st[k] = e.target.value; st.page = 0; draw(); };
+    for (const k of ['kind', 'sort', 'section']) $('#' + k).onchange = e => { st[k] = e.target.value; st.page = 0; draw(); };
     for (const k of monsterKeys) $('#monster-' + k).onchange = e => { st[k] = e.target.value; st.page = 0; draw(); };
     $('#monster-clear').onclick = () => {
       for (const k of monsterKeys) { st[k] = ''; $('#monster-' + k).value = ''; }

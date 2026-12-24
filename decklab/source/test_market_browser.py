@@ -2329,6 +2329,63 @@ def check_removed_builder(page, url, mobile=False):
     print(f"Verified research-only routes, legacy redirects and untouched prior storage ({'phone' if mobile else 'desktop'})")
 
 
+def check_card_section(page, url, mobile=False):
+    page.goto(url + "#cards")
+    page.reload()  # drop filters left by earlier checks
+    section = page.get_by_label("Played in")
+    section.wait_for()
+    page.locator('[data-fmt="TCG"]').click()
+
+    def expected(fmt, part):
+        decks = [d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == fmt]
+        seen, copies = Counter(), Counter()
+        for d in decks:
+            rows = d[{"main": 8, "side": 10}[part]]
+            pairs = Counter()
+            for card, n in zip(rows[::2], rows[1::2]):
+                pairs[CARD_DATA["aliases"].get(str(card), card)] += n
+            seen.update(pairs.keys())
+            copies.update(pairs)
+        return sorted(seen, key=lambda i: (-seen[i], -copies[i], i)), seen, len(decks)
+
+    def ids():
+        return page.locator("#out .ygo-item").evaluate_all("els => els.map(e => Number(e.dataset.card))")
+
+    for fmt in ("TCG", "Genesys"):
+        page.locator(f'[data-fmt="{fmt}"]').click()
+        for part, label in (("main", "Main Deck"), ("side", "Side Deck")):
+            section.select_option(part)
+            ranked, seen, total = expected(fmt, part)
+            assert ids() == ranked[:32], (fmt, part)
+            assert page.locator("#out h2").inner_text() == f"Most played · {fmt} {label}s"
+            first = page.locator("#out .usage-label").first.inner_text()
+            assert first == f"{seen[ranked[0]]:,} decks · {int(seen[ranked[0]] / total * 100 + .5)}%", first
+    # Other filters and sorts keep to the section, and Back restores it.
+    page.locator('[data-fmt="TCG"]').click()
+    _, seen, _ = expected("TCG", "side")
+    page.locator("#kind").select_option("Traps")
+    page.locator("#sort").select_option("Name A–Z")
+    assert ids() and all(i in seen and "Trap" in CARD_BY_ID[i][2] for i in ids())
+    page.locator("#sort").select_option("Rising")
+    assert "Share of Side Decks" in page.locator("#out .caption").first.inner_text()
+    page.locator("#sort").select_option("Most played")
+    page.locator("#kind").select_option("All cards")
+    before = ids()
+    page.locator("#out .ygo-item").first.click()
+    page.locator(".card-page").wait_for()
+    page.locator(".back").click()
+    page.wait_for_url("**#cards")
+    section.wait_for()
+    assert section.input_value() == "side" and ids() == before
+    if mobile:
+        boxes = [page.locator(s).bounding_box() for s in ("#kind", "#sort", "#section", "#card-limit")]
+        assert boxes[0]["y"] == boxes[1]["y"] and boxes[2]["y"] == boxes[3]["y"], "two filters to a row"
+        assert all(b["height"] >= 44 for b in boxes)
+    fits(page, "played in")
+    section.select_option("all")
+    assert page.locator("#out h2").inner_text() == "Most played · TCG"
+
+
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -2362,6 +2419,7 @@ def main():
                 check_card_badges(page, url)
                 check_banlists(page, url, mobile)
                 check_monster_filters(page, url, mobile)
+                check_card_section(page, url, mobile)
                 check_genesys_points(page, url, mobile)
                 check_card_limit(page, url, mobile)
                 smoke_screens(page, url, mobile)

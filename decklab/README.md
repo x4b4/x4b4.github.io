@@ -12,6 +12,8 @@ Research recorded tournament results, deck types, card search and TCGplayer sale
 
 ## Card Search
 
+**Played in** ranks cards by how many recorded decks play them in the Main Deck or the Side Deck, and leaves out the rest. Test it with `node decklab/source/test_most_played.cjs`.
+
 **Rising** and **Falling** sort cards by how much their share of decks moved between the last 30 days and the 30 before. Test it with `node decklab/source/test_card_trends.cjs`. Choose a TCG/OCG restriction or a Genesys maximum points value to narrow card searches. Missing values never qualify; excluded card types do not match a Genesys cap.
 
 ## Refresh the data
