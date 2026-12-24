@@ -715,7 +715,9 @@
       mine.hidden = !decks.length || st.editing; mine.querySelector('summary').textContent = `My decks · ${decks.length}`;
       mine.querySelector('.tiles').innerHTML = decks.map((d, i) => {
         const own = L.parseDeck(d.q, S.byId, S.aliases, byName), face = [...own.main].filter(([id]) => /Monster/.test(S.byId.get(id).type)).sort((a, b) => b[1] - a[1])[0] || [...own.main, ...own.extra][0];
-        return `<div class="my-deck"><button class="tile" data-mine="${i}"${art(face?.[0])}><span><b>${esc(d.name)}</b>${d.fmt} · ${verdictOf(own, d.fmt)}</span></button><button class="my-deck-x" data-drop="${i}" aria-label="Delete ${esc(d.name)}">×</button></div>`;
+        const exportable = L.formatParsedDeck(own, S.byId, S.aliases).text;
+        const get = exportable ? `<button class="my-deck-download" data-download="${i}" aria-label="Download ${esc(d.name)} .ydk" title="Download .ydk"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button>` : '';
+        return `<div class="my-deck"><button class="tile" data-mine="${i}"${art(face?.[0])}><span><b>${esc(d.name)}</b>${d.fmt} · ${verdictOf(own, d.fmt)}</span></button><button class="my-deck-x" data-drop="${i}" aria-label="Delete ${esc(d.name)}">×</button>${get}</div>`;
       }).join('');
       const kept = decks.some(d => d.name === st.name && d.q === st.q && d.fmt === st.fmt);
       save.hidden = !!shared || !!st.inputError || !st.q.trim() || !L.size(deck.main) && !L.size(deck.extra) && !L.size(deck.side);
@@ -737,9 +739,15 @@
       drawMine(); if (ok) edit.focus({ preventScroll: true });
     };
     mine.onclick = e => {
-      const open = e.target.closest('[data-mine]'), drop = e.target.closest('[data-drop]'); if (!open && !drop) return;
-      const decks = myDecks(), shownName = (open || drop).closest('.my-deck').querySelector('b').textContent, d = decks.find(d => d.name === shownName);
+      const open = e.target.closest('[data-mine]'), drop = e.target.closest('[data-drop]'), get = e.target.closest('[data-download]'); if (!open && !drop && !get) return;
+      const decks = myDecks(), shownName = (open || drop || get).closest('.my-deck').querySelector('b').textContent, d = decks.find(d => d.name === shownName);
       if (!d) return drawMine();
+      if (get) {
+        // Re-read and validate the saved list: another tab may have changed it.
+        const ydk = L.formatParsedDeck(L.parseDeck(d.q, S.byId, S.aliases, byName), S.byId, S.aliases);
+        if (!ydk.text) { drawMine(); return; }
+        return downloadText(ydk.text, L.ydkFilename(d.name, ''));
+      }
       if (drop) {
         if (!confirm(`Delete ${d.name}?`)) return;
         storeDecks(decks.filter(x => x !== d)); drawMine();

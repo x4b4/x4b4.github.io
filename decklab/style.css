@@ -339,7 +339,7 @@ button.ygo-item{padding:0;border:0;background:none;font:inherit;text-align:left;
 /* Saved decks, and the name box that saves one. */
 #save-form{display:flex;align-items:end;gap:10px;max-width:520px;margin:0 0 16px}#save-form[hidden]{display:none}#save-form .field{flex:1;min-width:0}#save-form .btn{min-height:46px}
 #my-decks .tiles{padding:6px 2px 8px}.my-deck{position:relative}.my-deck .tile{width:100%;min-height:120px;padding-right:52px;text-align:left;font:inherit;cursor:pointer}
-.my-deck-x{position:absolute;top:6px;right:6px;width:44px;height:44px;border:0;border-radius:9px;background:rgba(8,17,31,.7);color:#e5f0fc;font-size:1.3rem;line-height:1;cursor:pointer}.my-deck-x:hover{background:#334962}
+.my-deck-x,.my-deck-download{position:absolute;top:6px;right:6px;width:44px;height:44px;border:0;border-radius:9px;background:rgba(8,17,31,.7);color:#e5f0fc;font-size:1.3rem;line-height:1;cursor:pointer}.my-deck-download{top:54px;display:grid;place-items:center}.my-deck-x:hover,.my-deck-download:hover{background:#334962}
 .deck-diff{margin-top:14px}.deck-diff .field{max-width:420px;margin:4px 0 14px}.deck-diff select{width:100%;min-width:0}.deck-diff .section-heading{margin-top:14px}
 .deck-mix{margin:0 0 16px}.deck-mix div{display:flex;gap:2px;height:7px;border-radius:4px;overflow:hidden}
 .deck-mix i{flex:0 1 0;min-width:4px;background:var(--kind)}.deck-mix p{display:flex;flex-wrap:wrap;gap:3px 16px;margin-top:8px;color:#c6d6e8;font-size:.82rem}
