@@ -258,6 +258,15 @@ async function run(){
  await e.evalButton.click();assert.equal(e.evalDialog.open,true);
  assert.equal(e.evalMetrics.children.length,4);
  assert.equal(e.evalCases.children.length,52);
+ assert.ok(e.evalCases.children[0].textContent.includes('Guide: '));
+ assert.ok(e.evalCases.children[0].textContent.includes('Next move: '));
+ assert.ok(e.evalCases.children[0].textContent.includes('Step sources: All found among retrieved guides'));
+ const mismatch={expected:'KB-101',retrieved:['KB-102','KB-101'],top1:false,top3:true,decision_expected:'escalate',decision_actual:'triage',decision_pass:false,citations_valid:false};
+ assert.deepEqual(Array.from(context.evaluationDetails(mismatch)),[
+  'Guide: expected KB-101, picked KB-102 (expected in the top three)',
+  'Next move: expected Hand it off, got Try these steps',
+  'Step sources: Missing from retrieved guides'
+ ]);
  e.evalFailed.checked=true;await e.evalFailed.fire('change');
  assert.ok(e.evalCases.textContent.includes('No issues'));
  await e.evalRerun.click();

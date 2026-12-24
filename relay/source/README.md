@@ -21,7 +21,7 @@ Relay only gives advice. It doesn't change anything on a computer or send anythi
 - **It hides private details** it recognizes, like email addresses and passwords, in the notes it writes. It can miss some, so use made-up tickets here.
 - **Review queue.** Search ticket details, requester, team or your notes using words in any order. See how many tickets match; clear filters in one click if none do. Use **Needs plan** to find tickets without a plan, urgent first, including reopened work. After getting a plan, **Next ticket** opens the next matching ticket without starting its analysis. Choose **To review** to find plans that still need approval, urgent first. The **Urgent** filter includes both tickets marked urgent and plans Relay escalates as urgent. After approval, choose **Next review** to open the next pending plan (urgent first); it stays within your search while you're in **To review**. Editing an approved draft puts it back in the queue. On phones, reopening a ticket takes you to its plan. **Tickets** returns you to the same list without losing your place or progress. You can remove your own or imported tickets after confirming; sample tickets always remain.
 - **You can save your work** to a file and open it later. If a ticket exceeds the file limits, Relay tells you before downloading anything. Nothing is saved automatically.
-- **You can check my testing.** The **Test results** button runs Relay on 52 practice tickets and shows if it picked the right guide.
+- **You can check my testing.** The **Test results** button runs Relay on 52 practice tickets and shows if it picked the right guide. Open a result to see the guide, next move and whether every step cites a retrieved guide.
 
 ## Run it on your computer
 

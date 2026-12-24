@@ -1331,6 +1331,16 @@ async function refreshModels() {
   } catch { state.models = []; state.modelStatus = 'Local model list unavailable.'; }
   finally { if (current()) updateEngine(current()); $('refreshModels').disabled = false; }
 }
+const evaluationMoves = {triage: 'Try these steps', escalate: 'Hand it off', clarify: 'Ask for more info'};
+function evaluationDetails(item) {
+  const picked = item.retrieved[0] || 'None', expected = evaluationMoves[item.decision_expected] || item.decision_expected;
+  const actual = evaluationMoves[item.decision_actual] || item.decision_actual;
+  return [
+    item.top1 ? 'Guide: ' + picked + ' · matched' : 'Guide: expected ' + item.expected + ', picked ' + picked + (item.top3 ? ' (expected in the top three)' : ''),
+    item.decision_pass ? 'Next move: ' + actual + ' · matched' : 'Next move: expected ' + expected + ', got ' + actual,
+    'Step sources: ' + (item.citations_valid ? 'All found among retrieved guides' : 'Missing from retrieved guides')
+  ];
+}
 function renderEvaluation() {
   const data=state.evaluationData; $('evalCases').replaceChildren();
   if(!data)return;
@@ -1339,7 +1349,7 @@ function renderEvaluation() {
   for(const item of rows){
     const pass=item.top1&&item.decision_pass&&item.citations_valid;
     const head=add(el('summary'),el('span','source-id',item.id),el('strong','',item.kind),tag(pass?'Right':'Wrong',pass?'':'warn'));
-    const info=add(el('div','info'),el('p','',item.text),el('p','','Should pick '+item.expected),el('p','','Relay picked '+item.retrieved[0]));
+    const info=add(el('div','info'),el('p','',item.text),...evaluationDetails(item).map(line=>el('p','',line)));
     $('evalCases').append(add(el('details','source'),head,info));
   }
   if(!rows.length)$('evalCases').append(el('p','quiet','No issues. Relay got all of these right.'));
