@@ -487,6 +487,9 @@
     for (const [id, copies] of section) { const t = cards.get(id)?.type; if (t) n[/Spell/.test(t) ? 'spell' : /Trap/.test(t) ? 'trap' : 'monster'] += copies; }
     return Object.entries(n).filter(kind => kind[1]);
   }
+  /** Where a recorded deck finished: 1 for a winner, the largest place it could be for "Top 8", 9999 when unknown. */
+  const placing = p => /^(winner|champion|1st place)$/i.test(p) ? 1 : /^(runner-up|finalist)$/i.test(p) ? 2 : +(String(p).match(/\d+/)?.[0] ?? 9999);
+  const wins = ds => ds.filter(d => placing(d.placement) === 1).length;
   /** What a recorded list costs, Side Deck included. Null when a card has no price or the Main Deck is incomplete. */
   function deckPrice(d, cards) {
     if (size(d.main) < 40) return null;
@@ -494,5 +497,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { cardNameMatcher, deckPrice, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { cardNameMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
