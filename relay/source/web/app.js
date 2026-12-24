@@ -21,7 +21,12 @@ const needsReview = c => Boolean(c.analysis) && !c.busy && !c.reviewed;
 // The plan may escalate a ticket whose original urgency was Normal.
 const isUrgent = c => c.urgency === 'urgent' || c.analysis?.priority === 'urgent';
 const orderedCases = () => [...state.cases.values()].sort((a,b)=>Number(b.custom)-Number(a.custom) || (a.custom&&b.custom ? b.ticket.id.localeCompare(a.ticket.id,undefined,{numeric:true}) : 0));
-const nextPendingReview = (all = orderedCases()) => all.find(c => needsReview(c) && isUrgent(c)) || all.find(needsReview);
+// Stay within the active review queue, including its search. From other
+// views, the shortcut still opens the full urgent-first review queue.
+function nextPendingReview(all = orderedCases()) {
+  if (state.filter === 'pending') return matchingQueueCases(searchWords($('search').value), all)[0];
+  return all.find(c => needsReview(c) && isUrgent(c)) || all.find(needsReview);
+}
 
 // Every typed word must match, regardless of field, case or word order.
 const searchWords = value => value.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -52,7 +57,10 @@ function queue(resetScroll = false) {
   $('unplannedCount').textContent = all.filter(needsPlan).length;
   $('reviewPendingCount').textContent = all.filter(needsReview).length;
   const nextReview = $('nextReview');
-  if (nextReview) nextReview.hidden = !current()?.reviewed || !nextPendingReview(all);
+  if (nextReview) {
+    nextReview.hidden = !current()?.reviewed || !nextPendingReview(all);
+    if (nextReview.hidden && document.activeElement === nextReview) $('search').focus({preventScroll:true});
+  }
   const nextTicket = $('nextPlanTicket');
   if (nextTicket) {
     nextTicket.hidden = state.filter !== 'unplanned' || !current()?.analysis || current()?.busy || !data.length;
@@ -385,7 +393,7 @@ function makeReview(c) {
     if (!active(c) || c.analysis !== data || !c.reviewed) return;
     const pending = nextPendingReview();
     if (!pending) return;
-    $('search').value = ''; changeFilter('pending');
+    if (state.filter !== 'pending') { $('search').value = ''; changeFilter('pending'); }
     choose(pending); focusPanel('planHeading');
   });
   const info = el('div', 'review-status'); info.id='reviewStatus'; info.setAttribute('role', 'status');
