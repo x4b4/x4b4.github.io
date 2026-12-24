@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: tick steps in Stride
+
+- The Stride demo can tick a checklist on its card, and the home page shows it. Signal's card counts 51 checks and 21 practice cases.
+
 ## December 24, 2026: rising and falling cards
 
 - Sort **Card Search** by **Rising** or **Falling** to see which cards decks are picking up or dropping, in TCG, OCG or Genesys.
