@@ -1,0 +1,16 @@
+// What a recorded deck costs: exact totals, and no price at all when something is missing.
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
+const L = require('../engine.js');
+const cards = new Map([[1, 0.5], [2, 10], [3, null], [4, 2.25]].map(([id, price]) => [id, { id, price }]));
+const deck = (main, extra = [], side = []) => ({ main: new Map(main), extra: new Map(extra), side: new Map(side) });
+assert.equal(L.deckPrice(deck([[1, 40]]), cards), 20);
+assert.equal(L.deckPrice(deck([[1, 40]], [[2, 1]], [[4, 2]]), cards), 34.5); // Extra and Side count
+assert.equal(L.deckPrice(deck([[1, 39]]), cards), null); // an incomplete list isn't a cheap one
+assert.equal(L.deckPrice(deck([[1, 40]], [[3, 1]]), cards), null); // no price
+assert.equal(L.deckPrice(deck([[1, 40]], [], [[99, 1]]), cards), null); // unknown card
+const read = name => JSON.parse(fs.readFileSync(path.join(__dirname, '../data', name), 'utf8')), c = read('cards.json');
+const known = new Map(c.cards.map(r => [r[0], { price: r[8] || null }]));
+const part = a => { const m = new Map(); for (let i = 0; i < a.length; i += 2) { const id = c.aliases[a[i]] ?? a[i]; m.set(id, (m.get(id) || 0) + a[i + 1]); } return m; };
+const prices = read('decks.json').decks.map(d => L.deckPrice(deck(part(d[8]), part(d[9]), part(d[10])), known)).filter(p => p != null);
+assert.ok(prices.length > 1000 && prices.every(p => p > 0));
+console.log(`deck price: ok (${prices.length} recorded lists priced)`);
