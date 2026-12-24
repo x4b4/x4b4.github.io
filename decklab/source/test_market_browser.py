@@ -1626,6 +1626,148 @@ def check_saved_comparison(page, url, mobile=False):
     print(f"Verified saved deck comparison, exact section differences, invalid list and Back ({'phone' if mobile else 'desktop'})")
 
 
+def check_draft_saved_comparison(page, url, mobile=False):
+    """Compare a current list with another saved version, never changing either."""
+    aliases = CARD_DATA["aliases"]
+    def canonical(code):
+        return code if code in CARD_BY_ID else aliases.get(str(code), code)
+
+    recorded = next(d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == "TCG"
+                    and all(part and all(canonical(code) in CARD_BY_ID for code in part[::2]) for part in d[8:]))
+    baseline = [[code for code, qty in zip(part[::2], part[1::2]) for _ in range(qty)] for part in recorded[8:]]
+    draft = [part[:] for part in baseline]
+    draft[2].append(draft[0].pop())
+    draft[2].append(draft[1].pop())
+
+    def ydk(parts):
+        return "#created by Deck Lab\n" + "".join(mark + "\n" + "\n".join(map(str, part)) + "\n"
+                                                 for mark, part in zip(("#main", "#extra", "!side"), parts))
+
+    current_text = ydk(draft)
+    saved = [{"name": "Current", "fmt": "TCG", "q": current_text},
+             {"name": "<b>Baseline</b>", "fmt": "TCG", "q": ydk(baseline)},
+             {"name": "Same list", "fmt": "TCG", "q": current_text},
+             {"name": "Bad list", "fmt": "TCG", "q": "not a recognized card"},
+             {"name": "OCG version", "fmt": "OCG", "q": ydk(baseline)}]
+    keys = ["decklab-deck", "decklab-draft-meta", "decklab-decks"]
+    page.goto(url + "#check")
+    page.locator("#deck-text").wait_for()
+    old = page.evaluate("ks => Object.fromEntries(ks.map(k => [k, localStorage.getItem(k)]))", keys)
+    page.evaluate("""({q, rows}) => {
+      localStorage.setItem('decklab-deck', q);
+      localStorage.setItem('decklab-draft-meta',JSON.stringify({q,fmt:'TCG',name:'Current'}));
+      localStorage.setItem('decklab-decks',JSON.stringify(rows));
+    }""", {"q": current_text, "rows": saved})
+    page.reload()
+    panel = page.locator(".draft-compare")
+    panel.wait_for()
+    assert not panel.evaluate("e => e.open")
+    assert panel.locator("summary").inner_text() == "Compare with saved deck"
+
+    def activate(button):
+        if mobile:
+            button.tap()
+        else:
+            button.focus()
+            page.keyboard.press("Enter")
+
+    activate(panel.locator("summary"))
+    select = panel.get_by_label("Saved deck")
+    result = panel.locator("#saved-diff")
+    assert select.locator("option").all_inner_texts() == ["<b>Baseline</b>", "Same list", "Bad list"]
+    assert panel.locator("option b").count() == 0
+
+    def verify_differences():
+        expected = []
+        for section, before, after in zip(("main", "extra", "side"), baseline, draft):
+            before, after = Counter(map(canonical, before)), Counter(map(canonical, after))
+            if before - after or after - before:
+                expected.append((section, before - after, after - before))
+        rows = result.locator(".saved-diff-part")
+        assert rows.count() == len(expected)
+        for row, (section, before, after) in zip(rows.all(), expected):
+            assert row.get_attribute("data-section") == section
+            for group, label, copies in zip(row.locator(".compare-group").all(), ("More in saved", "More in current"), (before, after)):
+                assert group.locator("h4").inner_text() == f"{label} · {sum(copies.values())}"
+                got = {int(item.get_attribute("data-diff-card")): int(item.locator("span").inner_text().rstrip("×"))
+                       for item in group.locator("li").all()}
+                assert got == copies
+        fits(page, "draft saved comparison")
+
+    result.locator(".saved-diff-part").first.wait_for()
+    verify_differences()
+    select.select_option(label="Same list")
+    assert "Same cards and copy counts" in result.inner_text()
+    select.select_option(label="Bad list")
+    assert "Fix the saved list" in result.inner_text()
+    assert result.locator("li").count() == 0
+    select.select_option(label="<b>Baseline</b>")
+    verify_differences()
+    href = result.locator("a").first.get_attribute("href")
+    activate(result.locator("a").first)
+    page.wait_for_url("**" + href)
+    page.locator(".card-page").wait_for()
+    assert page.locator(".back").inner_text() == "← Your deck"
+    page.locator(".back").click()
+    page.wait_for_url("**#check")
+    panel.wait_for()
+    assert panel.evaluate("e => e.open")
+    assert select.locator("option:checked").inner_text() == "<b>Baseline</b>"
+    verify_differences()
+    assert page.evaluate("localStorage.getItem('decklab-deck')") == current_text
+    assert page.evaluate("JSON.parse(localStorage.getItem('decklab-decks'))") == saved
+    assert page.evaluate("JSON.parse(localStorage.getItem('decklab-draft-meta')).name") == "Current"
+
+    # Format and editing mode don't bring unrelated, invalid or stale lists into the panel.
+    activate(page.locator('.verdicts [data-fmt="Genesys"]'))
+    assert panel.count() == 0
+    activate(page.locator('.verdicts [data-fmt="OCG"]'))
+    panel.wait_for()
+    activate(panel.locator("summary"))
+    assert select.locator("option").all_inner_texts() == ["OCG version"]
+    verify_differences()
+    activate(page.locator('.verdicts [data-fmt="TCG"]'))
+    assert select.locator("option:checked").inner_text() == "<b>Baseline</b>"
+    activate(page.locator("#edit"))
+    assert panel.count() == 0
+    activate(page.locator("#edit"))
+    panel.wait_for()
+    assert panel.evaluate("e => e.open")
+    verify_differences()
+
+    # Deleting the selected version refreshes the comparison without replacing the draft.
+    decks = page.locator("#my-decks")
+    if not decks.evaluate("e => e.open"):
+        activate(decks.locator("summary"))
+    page.once("dialog", lambda d: d.accept())
+    activate(decks.get_by_role("button", name="Delete <b>Baseline</b>", exact=True))
+    assert select.locator("option").all_inner_texts() == ["Same list", "Bad list"]
+    assert "Same cards and copy counts" in result.inner_text()
+    assert page.evaluate("localStorage.getItem('decklab-deck')") == current_text
+
+    # Saving a renamed current list must still exclude that exact saved item.
+    page.once("dialog", lambda d: d.accept())
+    activate(decks.get_by_role("button", name="Delete Current", exact=True))
+    activate(page.locator("#save"))
+    page.locator("#save-name").fill("Latest")
+    activate(page.locator("#save-form button"))
+    assert select.locator("option").all_inner_texts() == ["Same list", "Bad list"]
+    assert page.evaluate("JSON.parse(localStorage.getItem('decklab-decks')).find(x=>x.name==='Latest').q") == current_text
+
+    # Shared links must not expose saved local lists, even for the same format.
+    chars = lambda part: base64.urlsafe_b64encode(b"".join(struct.pack("<I", code) for code in part)).decode().rstrip("=")
+    page.goto(url + "#check/TCG/" + ".".join(chars(part) for part in draft))
+    page.get_by_role("heading", name="Shared deck").wait_for()
+    assert panel.count() == 0
+    page.goto(url + "#check")
+    page.get_by_label("Your deck").fill("not a recognized card")
+    assert panel.count() == 0
+
+    page.evaluate("old => Object.entries(old).forEach(([k,v]) => v===null ? localStorage.removeItem(k) : localStorage.setItem(k,v))", old)
+    page.reload()
+    print(f"Verified private draft comparison, exact section differences, edits, format, save/delete, shared links and Back ({'phone' if mobile else 'desktop'})")
+
+
 def check_hand_panel(page, mobile=False):
     panel = page.locator(".test-hand")
     assert panel.count() == 1 and panel.get_attribute("open") is None
@@ -3027,6 +3169,21 @@ def main():
                 check_card_tournament_lists(page, url, mobile)
                 check_card_chain_back(page, url, mobile)
                 context.close()
+                # This test intentionally exercises a saved draft across reloads and
+                # must not leave its sessionStorage draft in unrelated older tests.
+                draft_context = browser.new_context(
+                    viewport={"width": 390 if mobile else 1440, "height": 844 if mobile else 900},
+                    is_mobile=mobile, has_touch=mobile,
+                    reduced_motion="reduce" if mobile else "no-preference",
+                    color_scheme="light" if mobile else "dark",
+                )
+                draft_context.route("**/*", offline_assets)
+                draft_page = draft_context.new_page()
+                draft_page.clock.set_fixed_time(datetime.fromisoformat(SNAPSHOT["updated_at"]) + timedelta(hours=6))
+                draft_page.on("pageerror", lambda e: errors.append(str(e)))
+                draft_page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+                check_draft_saved_comparison(draft_page, url, mobile)
+                draft_context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
             stale.route("**/*", offline_assets)
             page = stale.new_page()

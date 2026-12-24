@@ -569,15 +569,17 @@
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  // Compare a recorded list with a saved local list, without changing either.
+  // Compare a recorded or current list with a saved local list without changing either.
   const savedComparisons = new Map();
-  function savedComparison(d, fmt) {
-    const choices = myDecks().filter(x => x.fmt === fmt);
+  function savedComparison(d, fmt, draft = null) {
+    const choices = myDecks().filter(x => x.fmt === fmt && (!draft || x.name !== draft.name || x.q !== draft.q));
     if (!choices.length) return null;
-    const state = savedComparisons.get(d.id) || { open: false, name: '' };
+    const key = draft ? 'draft:' + fmt : d.id;
+    const state = savedComparisons.get(key) || { open: false, name: '' };
+    savedComparisons.set(key, state);
     const panel = document.createElement('details');
-    panel.className = 'data-details saved-compare';
-    panel.innerHTML = `<summary>Compare with my deck</summary><label class="field">Saved deck<select>${choices.map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('')}</select></label><div id="saved-diff" role="status"></div>`;
+    panel.className = 'data-details saved-compare' + (draft ? ' draft-compare' : '');
+    panel.innerHTML = `<summary>${draft ? 'Compare with saved deck' : 'Compare with my deck'}</summary><label class="field">Saved deck<select>${choices.map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('')}</select></label><div id="saved-diff" role="status"></div>`;
     const select = panel.querySelector('select'), result = panel.querySelector('#saved-diff');
     select.value = String(Math.max(0, choices.findIndex(x => x.name === state.name)));
     const render = () => {
@@ -590,11 +592,12 @@
       }
       const parts = L.sectionDiff(mine, d).filter(p => p.mine.size || p.theirs.size);
       const rows = (title, cards) => `<div class="compare-group"><h4>${title} · ${L.size(cards)}</h4>${cards.size ? '<ul>' + [...cards].map(([id, n]) => `<li data-diff-card="${id}"><a href="#card/${id}" data-card="${id}" data-img="${id}">${esc(nameOf(id))}</a><span>${n}×</span></li>`).join('') + '</ul>' : ''}</div>`;
-      result.innerHTML = parts.length ? parts.map(({ section, mine, theirs }) => `<section class="saved-diff-part" data-section="${section}"><h3>${sectionName(section)} Deck</h3><div class="compare-grid">${rows('More in yours', mine)}${rows('More in this deck', theirs)}</div></section>`).join('') : '<p class="caption">Same cards and copy counts in every section.</p>';
+      result.innerHTML = parts.length ? parts.map(({ section, mine, theirs }) => `<section class="saved-diff-part" data-section="${section}"><h3>${sectionName(section)} Deck</h3><div class="compare-grid">${rows(draft ? 'More in saved' : 'More in yours', mine)}${rows(draft ? 'More in current' : 'More in this deck', theirs)}</div></section>`).join('') : '<p class="caption">Same cards and copy counts in every section.</p>';
     };
     select.onchange = render;
     panel.addEventListener('toggle', () => {
-      state.open = panel.open; savedComparisons.set(d.id, state);
+      if (!panel.isConnected) return;
+      state.open = panel.open;
       if (panel.open) render();
     });
     if (state.open) { panel.open = true; render(); }
@@ -761,6 +764,13 @@
       save.disabled = kept; save.textContent = kept ? 'Saved' : 'Save';
       if (kept || save.hidden) saveForm.hidden = true;
     };
+    const refreshDraftComparison = () => {
+      out.querySelector('.draft-compare')?.remove();
+      const facts = out.querySelector('#check-facts');
+      if (!facts || shared || st.editing || st.inputError || !L.formatParsedDeck(deck, S.byId, S.aliases).text) return;
+      const panel = savedComparison(deck, st.fmt, { name: st.name, q: st.q });
+      if (panel) facts.after(panel);
+    };
     const nameSave = () => { saveForm.lastElementChild.textContent = myDecks().some(d => d.name === saveName.value.trim()) ? 'Replace' : 'Save deck'; };
     save.onclick = () => {
       saveForm.hidden = !saveForm.hidden; if (saveForm.hidden) return;
@@ -773,7 +783,7 @@
       const ok = storeDecks(L.saveDeck(myDecks(), { name, q: st.q, fmt: st.fmt }));
       if (ok) { if (st.name !== name) discardRedo(); st.name = name; keepDeck(); saveForm.hidden = true; }
       fileNote.textContent = ok ? `Saved ${name} in this browser.` : "This browser couldn't save the deck."; fileNote.hidden = false;
-      drawMine(); if (ok) edit.focus({ preventScroll: true });
+      drawMine(); refreshDraftComparison(); if (ok) edit.focus({ preventScroll: true });
     };
     mine.onclick = e => {
       const open = e.target.closest('[data-mine]'), drop = e.target.closest('[data-drop]'), get = e.target.closest('[data-download]'); if (!open && !drop && !get) return;
@@ -787,7 +797,7 @@
       }
       if (drop) {
         if (!confirm(`Delete ${d.name}?`)) return;
-        storeDecks(decks.filter(x => x !== d)); drawMine();
+        storeDecks(decks.filter(x => x !== d)); drawMine(); refreshDraftComparison();
         return (mine.querySelector('[data-drop]') || (box.hidden ? edit : box)).focus({ preventScroll: true });
       }
       if (!mayReplace(d.q, d.fmt)) return;
@@ -827,6 +837,7 @@
         ${parts.map(([label, m, key]) => `<section class="deck-section"><h3 class="section-heading">${label} · ${count(L.size(m), 'card')}</h3>${key === 'main' ? mixBar(m) : ''}${editing ? editGrid(m, st.fmt, deck.images, key, copiesOf) : deckGrid(m, st.fmt, deck.images)}</section>`).join('')}`;
       if (near.length) $('#near').after(diffPanel(deck, near, st.fmt));
       if (!deck.unknown.length && !editing) $('#check-facts').after(handPanel(deck.main, st.fmt, deck.images, shared ? undefined : myStarters, shared ? undefined : discardRedo));
+      refreshDraftComparison();
       out.querySelectorAll('[data-fix]').forEach((b, at) => b.onclick = () => {
         const p = problems[+b.dataset.fix], done = fixWords(p).replace('Move', 'Moved').replace('Remove', 'Removed'); hidePeek();
         if (!changeText(L.fixProblem(deck.rawParts, S.aliases, p))) return;

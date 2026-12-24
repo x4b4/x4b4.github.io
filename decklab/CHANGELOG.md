@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: compare deck revisions
+
+- Open **Compare with saved deck** on your current draft to see exact Main, Extra and Side Deck differences from another saved list of the same format. Neither list is changed.
+
 ## December 24, 2026: copy contact email
 
 - Copy the existing public email address from Contact or the Say hi bubble, even without an email app. If clipboard access is unavailable, show the address for manual copying.
