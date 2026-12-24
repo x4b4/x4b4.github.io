@@ -695,10 +695,32 @@ async function run(){
  assert.equal(rdoc.getElementById('stepProgress').textContent,'1 of 4 done');
  assert.ok(re.error.textContent.includes('Previous plan kept'));
  // A successful retry still resets progress and approvals, but retains notes.
- retry.context.fetch=rf;await re.analyze.click();await re.confirmReplacePlan.click();
+ retry.context.fetch=rf;await re.analyze.click();
+ assert.equal(re.keepEditedPlanReplyRow.hidden,false);
+ assert.equal(re.keepEditedPlanReply.checked,false);
+ re.keepEditedPlanReply.checked=true;await re.confirmReplacePlan.click();
  assert.equal(re.analysisStatus.textContent,'REVIEW NEEDED');assert.equal(rdoc.getElementById('copyReply').disabled,true);
- assert.equal(rdoc.getElementById('stepProgress').textContent,'0 of 4 done');assert.notEqual(rdoc.getElementById('draft').value,priorDraft);
+ assert.equal(rdoc.getElementById('stepProgress').textContent,'0 of 4 done');assert.equal(rdoc.getElementById('draft').value,priorDraft);
+ assert.equal(rdoc.getElementById('reviewCheck').checked,false);
+ assert.equal(rdoc.getElementById('exportJson').disabled,true);
+ assert.ok(rdoc.getElementById('reviewStatus').textContent.includes('still fits the new plan'));
+ // The checkbox never carries over to a new confirmation.
+ await re.analyze.click();assert.equal(re.keepEditedPlanReply.checked,false);await re.confirmReplacePlan.click();
+ assert.notEqual(rdoc.getElementById('draft').value,priorDraft);
  assert.equal(rdoc.getElementById('analystNotes').value,priorNotes);
+ // Keep a newly edited draft when explicitly choosing another guide.
+ rdoc.getElementById('draft').value=priorDraft;await rdoc.getElementById('draft').fire('input');
+ rdoc.getElementById('guideChoice').value='KB-106';await rdoc.getElementById('guideChoice').fire('change');await rdoc.getElementById('useGuide').click();
+ assert.equal(re.keepEditedPlanReplyRow.hidden,false);assert.equal(re.keepEditedPlanReply.checked,false);
+ re.keepEditedPlanReply.checked=true;await re.confirmReplacePlan.click();
+ assert.ok(re.result.textContent.includes('KB-106'));assert.equal(rdoc.getElementById('draft').value,priorDraft);
+ assert.equal(rdoc.getElementById('copyReply').disabled,true);assert.equal(rdoc.getElementById('reviewCheck').checked,false);
+ // Restore a generated reply, then check that the option is absent for an untouched draft.
+ await re.analyze.click();await re.confirmReplacePlan.click();
+ const generatedCheck=descendants(re.result).find(n=>n.attrs['aria-label']==='Step 1 done');
+ generatedCheck.checked=true;await generatedCheck.fire('change');await re.analyze.click();
+ assert.equal(re.keepEditedPlanReplyRow.hidden,true);assert.equal(re.keepEditedPlanReply.checked,false);await re.keepPlan.click();
+ await re.analyze.click();await re.confirmReplacePlan.click();
  // Editing the ticket during a retry invalidates both old and late plans.
  retry.context.fetch=(url,opts)=>url==='/api/analyze'?new Promise(resolve=>{resumeRetry=async()=>resolve(await rf(url,opts));}):rf(url,opts);
  const editing=re.analyze.click();re.description.value='Printer is jammed';await re.description.fire('input');await resumeRetry();await editing;

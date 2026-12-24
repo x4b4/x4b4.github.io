@@ -268,3 +268,5 @@ dialog::backdrop { background: #000b; }
 
 /* Leave room for notes while a ticket is waiting for a plan. */
 .ready-empty { min-height: 180px; }
+
+#keepEditedPlanReplyRow { min-height: 44px; }
