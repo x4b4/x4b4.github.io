@@ -356,6 +356,10 @@
   .contact p { max-width: 600px; }
   .cta-alt { background: rgba(255,255,255,.12); color: #fff; border: 1px solid var(--line); }
   .contact-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+  .copy-email { display: none; cursor: pointer; font-size: .86rem; padding: 8px 14px; min-height: 44px; min-width: 112px; justify-content: center; align-self: center; box-shadow: none; }
+  .js .copy-email { display: inline-flex; }
+  .copy-feedback { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+  .copy-feedback.manual { position: static; width: 100%; height: auto; clip-path: none; overflow: visible; white-space: normal; font-size: .86rem; color: var(--soft); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
   .box .featured { display: block; }
   .box .featured .body { padding: 16px; }
   .box .featured .media { aspect-ratio: 16 / 10; }
@@ -680,7 +684,7 @@
     <div class="wrap" id="card-contact">
       <h2 class="rv">Let's talk.</h2>
       <p class="rv">I'm currently looking for internships or entry-level opportunities in AI product development, software development, IT support, networking or cybersecurity. I'm based in Duluth, MN and open to remote opportunities as well.</p>
-      <div class="contact-links rv"><a class="cta" href="mailto:joshua.tsche@gmail.com">Email me <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="cta cta-alt" href="https://github.com/x4b4">GitHub profile <span aria-hidden="true">↗</span></a></div>
+      <div class="contact-links rv"><a class="cta" href="mailto:joshua.tsche@gmail.com">Email me <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><button class="cta cta-alt copy-email" type="button" aria-label="Copy email">Copy email</button><a class="cta cta-alt" href="https://github.com/x4b4">GitHub profile <span aria-hidden="true">↗</span></a><span class="copy-feedback" role="status"></span></div>
     </div>
   </section>
 </main>
@@ -700,6 +704,23 @@
   const doc = document.documentElement; doc.classList.add('js');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.getElementById('yr').textContent = new Date().getFullYear();
+
+  // Delegate so both the Contact section and its freshly opened bubble work.
+  document.addEventListener('click', async event => {
+    const button = event.target.closest?.('.copy-email');
+    if (!button) return;
+    const links = button.closest('.contact-links');
+    const address = links.querySelector('a[href^="mailto:"]').getAttribute('href').slice(7);
+    const feedback = links.querySelector('.copy-feedback');
+    button.textContent = 'Copy email'; feedback.textContent = ''; feedback.classList.remove('manual');
+    try {
+      await navigator.clipboard.writeText(address);
+      button.textContent = 'Copied'; feedback.textContent = 'Email copied.';
+    } catch (_) {
+      feedback.classList.add('manual');
+      feedback.textContent = 'Copy manually: ' + address;
+    }
+  });
   const templates = {};
   document.querySelectorAll('[id^="card-"]').forEach(el => templates[el.id] = { html: el.innerHTML, cls: el.className.replace(/\brv\b|\bglass\b/g, '') });
 
