@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: search Market rankings
+
+- Find ranked cards across price bands by name, set, rarity or known set number. Results keep the original rank and prices.
+
 ## December 24, 2026: tick steps in Stride
 
 - The Stride demo can tick a checklist on its card, and the home page shows it. Signal's card counts 51 checks and 21 practice cases.

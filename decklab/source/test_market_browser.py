@@ -274,6 +274,70 @@ def check_card_badges(page, url):
     fits(page, "Card restriction details")
 
 
+def check_market_search(page, url, mobile=False):
+    page.goto(url + "#market")
+    page.locator(".sales .sale").first.wait_for()
+    bands = page.locator("[data-band]")
+    bands.last.click()
+    search = page.get_by_role("searchbox", name="Search rankings")
+    # Use the owner's example if present, including its distinct rarities across bands.
+    first = next((full for band in REPORT["bands"] for _, full, _, _ in band["cards"] if full == "Funny Dark Rabbit"), REPORT["bands"][0]["cards"][0][1])
+    def norm(value):
+        value = "".join(c for c in unicodedata.normalize("NFKD", value.lower()) if not unicodedata.combining(c))
+        return re.sub(r"[^a-z0-9]+", " ", value).strip()
+    def verify(query):
+        words = norm(query).split()
+        expected = []
+        for band in REPORT["bands"]:
+            rows = []
+            for rank, full, set_name, amount in band["cards"]:
+                quoted = exact_rows(full, set_name)
+                text = norm(" ".join([full, set_name] + [str(r.get(k) or "") for r in quoted for k in ("number", "rarity", "edition")]))
+                if all(word in text for word in words):
+                    rows.append((rank, full, set_name, amount))
+            if rows:
+                expected.append((band["label"], rows))
+        search.fill(query)
+        assert page.locator(".bands").is_hidden()
+        assert page.locator(".market-band-heading").all_inner_texts() == ["Report avg. " + label for label, _ in expected]
+        assert page.locator(".sales").count() == len(expected)
+        for group, (_, rows) in zip(page.locator(".sales").all(), expected):
+            assert group.locator(".sale").count() == len(rows)
+            for row, (rank, full, set_name, amount) in zip(group.locator(".sale").all(), rows):
+                assert row.locator(".sale-rank").inner_text() == str(rank)
+                assert row.get_attribute("data-sale-product") == full or row.locator(".sale-copy b").inner_text() in full
+                assert set_name in row.inner_text()
+                assert row.locator(".historical-price").inner_text() == "Report avg. " + usd(amount)
+                quoted = exact_rows(full, set_name)
+                if quoted:
+                    assert [read_price(r) for r in row.locator(".market-value").all()] == [maybe_usd(r["market_price"]) for r in quoted]
+        if not expected:
+            assert page.get_by_text("No matching ranked products.").is_visible()
+        fits(page, "Market search")
+    if not mobile:
+        page.keyboard.press("/")
+        assert search.evaluate("e => e === document.activeElement")
+    verify(first)
+    assert page.locator(".sale").count() > 0
+    card = page.locator(".sales a.sale").first
+    card.click()
+    page.locator(".card-page").wait_for()
+    page.locator(".back").click()
+    search.wait_for()
+    assert search.input_value() == first
+    assert page.locator(".sales a.sale").count() > 0
+    quote = next((r for r in SNAPSHOT["rows"] if r.get("number") and any(r in exact_rows(full, set_name) for band in REPORT["bands"] for _, full, set_name, _ in band["cards"])), None)
+    if quote:
+        verify(quote["number"])
+        assert page.locator(".sale").count() > 0
+    verify("zzzzzz nonexistent card 123456789")
+    search.fill("")
+    assert not page.locator(".bands").is_hidden()
+    assert bands.last.get_attribute("aria-pressed") == "true"
+    assert page.locator(".sale").count() == len(REPORT["bands"][-1]["cards"])
+    print(f"Verified cross-band Market search, prices, Back and clear ({'phone' if mobile else 'desktop'})")
+
+
 def check_catalog_overlay(page, url):
     # Use a fixture response, never edit the actual published snapshot.
     probe = list(next(row for row in CATALOG if row[1] == "Ash Blossom & Joyous Spring"))
@@ -2259,6 +2323,7 @@ def main():
                 check_text_search(page, url, mobile)
                 check_card_id_search(page, url, mobile)
                 check_market(page, url, mobile)
+                check_market_search(page, url, mobile)
                 check_catalog_overlay(page, url)
                 check_card_badges(page, url)
                 check_banlists(page, url, mobile)
