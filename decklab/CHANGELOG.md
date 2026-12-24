@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: shorter project cards on phones
+
+- On a phone, each project card shows one detail and a **More** button. The two contact buttons no longer touch. Deck Lab's card mentions what's changing in a deck.
+
 ## December 24, 2026: daily card news
 
 - Two new YGOrganization stories replace older previews. The card catalog version and tournament snapshot are unchanged.
