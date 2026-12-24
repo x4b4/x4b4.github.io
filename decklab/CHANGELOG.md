@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: tournament date range
+
+- Browse all recorded tournaments or the latest 30 or 90 days. Search, format and Back keep the selected range; Home search opens every matching date.
+
 ## December 24, 2026: recorded card-copy distribution
 
 - Card pages show how many copies appear in matching tournament lists, with exact deck totals and proportions for the chosen format and section.
