@@ -46,6 +46,8 @@ The YDK format follows the [EDOPro deck writer](https://github.com/edo9300/edopr
 
 ## Deck types
 
+Choose **Period** on Deck Types to rank archetypes by the last 30 days, last 90 days, or all recorded tournament lists. Counts and wins match the displayed date range. Price estimates and price sort are only offered for the recent 30-day window because older decks may no longer be legal. The period, query and page stay when returning.
+
 A deck type page shows a typical list and the share of recorded 40–60 card lists that play each card, once there are five. Search its tournament decks by player, event or included card across Main, Extra and Side Deck. Back keeps the search and sort. Test it with `node decklab/source/test_card_shares.cjs`.
 
 **What’s changing** lists cards whose share moved by 20 points or more between the newest lists and the same number before them (10 to 20 each). Test it with `node decklab/source/test_card_changes.cjs`.

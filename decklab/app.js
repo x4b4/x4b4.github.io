@@ -9,7 +9,7 @@
   const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const FORMATS = ['TCG', 'OCG', 'Genesys'], IMG = 'https://images.ygoprodeck.com/images/';
   const S = { cards: [], byId: new Map(), aliases: {}, decks: [], events: [], latest: '',
-    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false, pointsCap: '', limit: '' }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0, sort: '' }, events: { fmt: 'TCG', q: '', page: 0 }, check: { fmt: 'TCG', q: '', editing: false, name: '' }, owned: { fmt: 'TCG', page: 0, sort: '', budget: '' }, band: 0, marketQuery: '' } };
+    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false, pointsCap: '', limit: '' }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0, sort: '', period: '30' }, events: { fmt: 'TCG', q: '', page: 0 }, check: { fmt: 'TCG', q: '', editing: false, name: '' }, owned: { fmt: 'TCG', page: 0, sort: '', budget: '' }, band: 0, marketQuery: '' } };
   const version = new URL(document.currentScript.src).search; // set by source/stamp.py
   const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
   let textJob; const texts = () => textJob ||= json('data/text.json').then(base => { if (!base || typeof base !== 'object' || Array.isArray(base)) throw Error('Invalid card text'); return {...base, ...(S.catalogDelta?.texts || {})}; }).catch(e => { textJob = null; throw e; });
@@ -466,18 +466,21 @@
   const deckPrice = d => d.price === undefined ? d.price = L.deckPrice(d, S.byId) : d.price;
   const lowest = ds => ds.reduce((least, d) => Math.min(least, deckPrice(d) ?? Infinity), Infinity);
   const dollars = n => '$' + Math.round(n).toLocaleString('en-US');
-  const monthStart = () => new Date(new Date(S.latest + 'T12:00:00Z') - 30 * 864e5).toISOString().slice(0, 10);
+  const daysBeforeLatest = days => new Date(new Date(S.latest + 'T12:00:00Z') - days * 864e5).toISOString().slice(0, 10);
+  const monthStart = () => daysBeforeLatest(30);
   const sortPick = (sort, choices) => `<label class="sort-pick">Sort by<select id="sort">${choices.map(([value, label]) => `<option value="${value}"${sort === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
-  const typeTiles = (gs, stats) => `<div class="tiles">${gs.map(ds => { const f = ev(ds[0]).format, won = stats ? L.wins(ds) : 0, pic = ds.find(d => d.tileArt); return `<a class="tile type" href="${typeHref(ds[0].archetype, f)}"${art(pic?.tileArt)}><span><b>${esc(ds[0].archetype)}</b>${f === 'TCG' ? '' : f + ' · '}${count(ds.length, 'deck')}${stats && lowest(ds) < Infinity ? ` · <span class="nowrap">from ${dollars(lowest(ds))}</span>` : ''}${won ? `<i class="won">${count(won, 'win')}</i>` : ''}</span></a>`; }).join('')}</div>`;
+  const typeTiles = (gs, stats, prices = stats) => `<div class="tiles">${gs.map(ds => { const f = ev(ds[0]).format, won = stats ? L.wins(ds) : 0, pic = ds.find(d => d.tileArt); return `<a class="tile type" href="${typeHref(ds[0].archetype, f)}"${art(pic?.tileArt)}><span><b>${esc(ds[0].archetype)}</b>${f === 'TCG' ? '' : f + ' · '}${count(ds.length, 'deck')}${prices && lowest(ds) < Infinity ? ` · <span class="nowrap">from ${dollars(lowest(ds))}</span>` : ''}${won ? `<i class="won">${count(won, 'win')}</i>` : ''}</span></a>`; }).join('')}</div>`;
   function types() {
-    const st = S.ui.types, since = monthStart();
+    const st = S.ui.types, periods = [['30', '30 days'], ['90', '90 days'], ['all', 'All recorded']];
+    if (!periods.some(([key]) => key === st.period)) st.period = '30';
+    const first = S.decks.reduce((m, d) => ev(d).date < m ? ev(d).date : m, S.latest);
     set(filters(st, 'Archetype', 'Search decks', true));
     const trends = document.createElement('details');
     trends.className = 'data-details deck-compare deck-trends';
     trends.innerHTML = '<summary>Deck trends</summary><div id="deck-trends"></div>';
     $('.filters').after(trends);
     trends.insertAdjacentHTML('beforebegin', '<div class="links type-links"><a class="btn" href="#check">Build or check a deck</a><a class="btn" href="#owned">Decks I can build</a></div>');
-    $('#out').insertAdjacentHTML('beforebegin', `<div class="list-head"><p class="caption">${date(since)} – ${date(S.latest)} · Estimated prices</p>${sortPick(st.sort, [['', 'Most played'], ['wins', 'Most wins'], ['price', 'Lowest price']])}</div>`);
+    $('#out').insertAdjacentHTML('beforebegin', `<div class="list-head type-range-head"><p class="caption" id="type-window"></p><div class="type-range-controls"><label class="sort-pick">Period<select id="type-period">${periods.map(([key, label]) => `<option value="${key}"${key === st.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${sortPick(st.sort, [['', 'Most played'], ['wins', 'Most wins'], ['price', 'Lowest price']])}</div></div>`);
     let shownFormat = null;
     const renderTrends = () => {
       if (!trends.open || shownFormat === st.fmt) return;
@@ -493,12 +496,21 @@
     trends.addEventListener('toggle', renderTrends);
     bind(st, function draw() {
       renderTrends();
-      const q = L.normalize(st.q), out = $('#out');
+      const q = L.normalize(st.q), out = $('#out'), recent = st.period === '30';
+      const since = st.period === 'all' ? first : daysBeforeLatest(+st.period);
+      $('#type-window').textContent = `${date(since)} – ${date(S.latest)}${recent ? ' · Estimated prices' : ''}`;
+      // Only the recent window advertises prices; older lists may no longer be legal.
+      const sort = $('#sort'), option = sort.querySelector('[value="price"]');
+      option.hidden = option.disabled = !recent;
+      if (!recent && st.sort === 'price') st.sort = '';
+      sort.value = st.sort;
       const gs = grouped(S.decks.filter(d => ev(d).date >= since && (st.fmt === 'All' || ev(d).format === st.fmt) && L.normalize(d.archetype).includes(q)));
       if (st.sort === 'wins') gs.sort((a, b) => L.wins(b) - L.wins(a)); // ties stay in most played order
       if (st.sort === 'price') gs.sort((a, b) => (lowest(a) === lowest(b) ? 0 : lowest(a) - lowest(b)));
-      $('#sort').onchange = e => { st.sort = e.target.value; st.page = 0; draw(); };
-      out.innerHTML = (gs.length ? typeTiles(gs.slice(st.page * 24, st.page * 24 + 24), true) + pager(st, gs.length, 24) : '<p class="caption">No deck types match your filters.</p>'); step(out, st, draw);
+      sort.onchange = e => { st.sort = e.target.value; st.page = 0; draw(); };
+      $('#type-period').onchange = e => { st.period = e.target.value; st.page = 0; draw(); };
+      st.page = Math.min(st.page, Math.max(0, Math.ceil(gs.length / 24) - 1));
+      out.innerHTML = (gs.length ? typeTiles(gs.slice(st.page * 24, st.page * 24 + 24), true, recent) + pager(st, gs.length, 24) : '<p class="caption">No deck types match your filters.</p>'); step(out, st, draw);
     });
   }
   /** Monsters, spells and traps in a Main Deck, as a bar. */

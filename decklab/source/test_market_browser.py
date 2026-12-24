@@ -1354,6 +1354,129 @@ def check_deck_trends(page, url, mobile=False):
     print(f"Verified historical deck trends, format and search controls ({'phone' if mobile else 'desktop'})")
 
 
+def check_deck_type_period(page, url, mobile=False):
+    """Deck type rankings use the selected historical window, not stale price claims."""
+    from urllib.parse import unquote
+    events, decks = DECK_DATA["events"], DECK_DATA["decks"]
+    latest = datetime.fromisoformat(max(e[1] for e in events))
+    oldest = min(datetime.fromisoformat(events[d[1]][1]) for d in decks)
+
+    def placing(p):
+        if p.lower() in ("winner", "champion", "1st place"):
+            return 1
+        if p.lower() in ("runner-up", "finalist"):
+            return 2
+        hit = re.search(r"\d+", p)
+        return int(hit.group()) if hit else 9999
+
+    def groups(fmt, days):
+        counts, wins = Counter(), Counter()
+        for d in decks:
+            event = events[d[1]]
+            if d[3] == "Unknown" or (fmt != "All" and event[2] != fmt):
+                continue
+            if days is not None and (latest - datetime.fromisoformat(event[1])).days > days:
+                continue
+            key = (event[2], d[3])
+            counts[key] += 1
+            if placing(d[4]) == 1:
+                wins[key] += 1
+        return counts, wins
+
+    def date_label(d):
+        return f"{d:%b} {d.day}, {d.year}"
+
+    def activate(button):
+        if mobile:
+            button.tap()
+        else:
+            button.focus()
+            page.keyboard.press("Enter")
+
+    open_screen(page, url, "#types", "#type-period")
+    period = page.get_by_label("Period")
+    sort = page.get_by_label("Sort by")
+    window = page.locator("#type-window")
+    tiles = page.locator("#out .tile.type")
+    assert period.input_value() == "30"
+    assert period.locator("option").all_inner_texts() == ["30 days", "90 days", "All recorded"]
+
+    def check_window(fmt, days, by_wins=False):
+        counts, wins = groups(fmt, days)
+        start = oldest if days is None else latest - timedelta(days=days)
+        assert window.inner_text() == f"{date_label(start)} – {date_label(latest)}" + (" · Estimated prices" if days == 30 else "")
+        assert tiles.count() == min(24, len(counts))
+        scores = []
+        for tile in tiles.all():
+            path = tile.get_attribute("href").split("/", 2)
+            key = path[1], unquote(path[2])
+            assert key in counts
+            shown = tile.inner_text()
+            assert re.search(rf"\b{counts[key]:,} deck(?:s)?\b", shown), shown
+            assert tile.locator(".won").all_inner_texts() == ([f"{wins[key]} win{'s' if wins[key] != 1 else ''}"] if wins[key] else [])
+            if days != 30:
+                assert tile.locator(".nowrap").count() == 0
+            scores.append(wins[key] if by_wins else counts[key])
+        assert scores == sorted(scores, reverse=True)
+        fits(page, f"deck type period {fmt}, {days}")
+
+    check_window("TCG", 30)
+    sort.select_option("price")
+    assert sort.input_value() == "price"
+    period.select_option("90")
+    assert sort.input_value() == ""
+    assert sort.locator('option[value="price"]').evaluate('e => e.disabled && e.hidden')
+    check_window("TCG", 90)
+    sort.select_option("wins")
+    check_window("TCG", 90, by_wins=True)
+    period.select_option("all")
+    assert sort.input_value() == "wins"
+    check_window("TCG", None, by_wins=True)
+    activate(page.locator('[data-fmt="All"]'))
+    check_window("All", None, by_wins=True)
+    activate(page.locator('[data-fmt="TCG"]'))
+    check_window("TCG", None, by_wins=True)
+
+    # Archetypes absent from the latest month become discoverable in longer windows.
+    last30, _ = groups("TCG", 30)
+    last90, _ = groups("TCG", 90)
+    all_time, _ = groups("TCG", None)
+    ninety_only = next((key for key in last90 if key not in last30 and re.fullmatch(r"[a-zA-Z0-9 ]+", key[1])))
+    older = next((key for key in all_time if key not in last90 and re.fullmatch(r"[a-zA-Z0-9 ]+", key[1])))
+    query = page.locator("#q")
+    def tile_for(key):
+        return page.locator(f'#out .tile.type[href="#type/{key[0]}/{quote(key[1], safe="")}"]')
+    query.fill(ninety_only[1])
+    period.select_option("30")
+    assert tile_for(ninety_only).count() == 0
+    assert sort.locator('option[value="price"]').evaluate('e => !e.disabled && !e.hidden')
+    period.select_option("90")
+    tile_for(ninety_only).wait_for()
+    assert f"{last90[ninety_only]:,} deck" in tile_for(ninety_only).inner_text()
+    query.fill(older[1])
+    assert tile_for(older).count() == 0
+    period.select_option("all")
+    tile = tile_for(older)
+    tile.wait_for()
+    assert f"{all_time[older]:,} deck" in tile.inner_text()
+    route = tile.get_attribute("href")
+    activate(tile)
+    page.wait_for_url("**" + route)
+    page.locator(".sample-deck, #out .tile").first.wait_for()
+    activate(page.locator(".back"))
+    page.wait_for_url("**#types")
+    period.wait_for()
+    assert period.input_value() == "all"
+    assert sort.input_value() == "wins"
+    assert query.input_value() == older[1]
+    assert tile_for(older).count() == 1
+    query.fill("")
+    period.select_option("30")
+    sort.select_option("")
+    check_window("TCG", 30)
+    print(f"Verified deck type date periods, exact counts/wins, older archetypes, recent-only prices and Back ({'phone' if mobile else 'desktop'})")
+
+
 def check_type_return(page, url, mobile=False):
     # A long deck type's sort, page and position should survive opening a result.
     events, decks = DECK_DATA["events"], DECK_DATA["decks"]
@@ -3183,6 +3306,7 @@ def main():
                 draft_page.on("pageerror", lambda e: errors.append(str(e)))
                 draft_page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
                 check_draft_saved_comparison(draft_page, url, mobile)
+                check_deck_type_period(draft_page, url, mobile)
                 draft_context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
             stale.route("**/*", offline_assets)
