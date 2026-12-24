@@ -564,6 +564,49 @@ def exercise_mobile_taps(browser, iphone, base):
     ctx.close()
 
 
+def settled(page):
+    page.evaluate("""async () => {
+      for (let last = -1, same = 0; same < 6;) {
+        await new Promise(requestAnimationFrame);
+        same = scrollY === last ? same + 1 : 0; last = scrollY;
+      }
+    }""")
+
+
+def exercise_skills(browser, options, base):
+    """A skill opens only the projects that list it, and Show all brings the rest back."""
+    ctx = browser.new_context(**options, reduced_motion="reduce")
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.goto(base + "/", wait_until="domcontentloaded")
+    cards = page.locator(".projects .card")
+    shown = lambda: [c.get_attribute("id") for c in cards.all() if c.is_visible()]
+    everything = shown()
+    for skill, expected in (("Python", {"card-gh", "card-decklab", "card-mirage", "card-relay"}),
+                            ("SQL", {"card-decklab", "card-stride"}), ("GSC", {"card-xz"})):
+        chip = page.locator(f'.chips button[aria-label^="{skill}: "]')
+        assert chip.get_attribute("aria-label") == f"{skill}: show {len(expected)} project{'s' if len(expected) > 1 else ''}"
+        chip.focus()
+        # The page scrolls smoothly to a focused skill; WebKit is still moving here.
+        settled(page)
+        page.keyboard.press("Enter")
+        settled(page)
+        assert set(shown()) == expected, (skill, shown())
+        picked = page.locator("#picked")
+        assert picked.locator("[role=status]").inner_text() == f"Projects with {skill}"
+        box = picked.bounding_box()
+        assert 0 < box["y"] < page.evaluate("innerHeight"), box
+        page.keyboard.press("Enter")
+        assert shown() == everything and not picked.is_visible()
+        assert page.evaluate("document.activeElement.textContent") == "My projects"
+    # A skill no project card lists stays plain text.
+    assert page.locator(".chips button", has_text="Cisco IOS").count() == 0
+    assert page.locator(".chips span", has_text="Cisco IOS").count() == 1
+    assert not errors, errors
+    ctx.close()
+
+
 def exercise_iphone_sizes(browser, iphone, base):
     """Short portrait viewport, larger safe areas, and landscape must not clip the title."""
     ctx = browser.new_context(**iphone, reduced_motion="reduce")
@@ -607,6 +650,8 @@ def main(engine):
             exercise(browser, p.devices["iPhone 13"], base)
             exercise_gallery(browser, {"viewport": {"width": 1440, "height": 900}}, base)
             exercise_gallery(browser, {**p.devices["iPhone 13"], "reduced_motion": "reduce"}, base)
+            exercise_skills(browser, {"viewport": {"width": 1440, "height": 900}}, base)
+            exercise_skills(browser, {**p.devices["iPhone 13"]}, base)
             clear_introduction(browser, base)
             project_collision_at_walls(browser, base)
             exercise_iphone_sizes(browser, p.devices["iPhone 13"], base)

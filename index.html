@@ -249,6 +249,15 @@
   .cases a:hover { background: #c9ef89; color: #102015; }
   .cases a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
   .chips span { font-size: .8rem; font-weight: 500; padding: 6px 11px; border-radius: 99px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px var(--line); }
+  /* A skill that opens its projects. */
+  .chips button { display: inline-flex; align-items: center; gap: 7px; font: 600 .8rem/1.5 var(--sans); padding: 6px 11px; border: 0; border-radius: 99px; color: #fff; cursor: pointer; background: rgba(142,234,255,.16); box-shadow: inset 0 0 0 1px rgba(142,234,255,.5); transition: background .2s, color .2s; }
+  .chips button i { font: 500 .7rem var(--mono); color: var(--cyan); }
+  .chips button:hover { background: #fff; color: #102015; }
+  .chips button:hover i { color: inherit; }
+  .chips button:focus-visible, .picked button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  .picked { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 0 0 22px; font-weight: 600; }
+  .picked[hidden], .projects [hidden] { display: none; }
+  .picked button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 99px; font: inherit; font-size: .86rem; color: #fff; cursor: pointer; background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px var(--line); }
   .about h4 { font-size: .74rem; font-family: var(--mono); font-weight: 500; color: var(--cyan); letter-spacing: .05em; margin: 22px 0 10px; text-transform: uppercase; }
   .about h4:first-child { margin-top: 0; }
 
@@ -474,6 +483,7 @@
       <p class="k rv">WORK</p>
       <h2 class="rv">My projects</h2>
       <p class="section-intro rv">I started out writing custom game logic and running a multiplayer server. These days I also build tools like Relay and Signal to explore where AI can help with IT support and security.</p>
+      <div class="picked" id="picked" hidden><span role="status"></span><button type="button">Show all</button></div>
       <div class="projects">
         <article class="card glass gh featured rv" id="card-gh">
           <div class="media" data-gallery><img src="assets/ghost/sentinel-boss.png" alt="ECHO.EXE: the Sentinel boss hunting the player through a maze" width="1280" height="720" style="width:100%;height:100%;object-fit:cover"></div>
@@ -505,7 +515,7 @@
             <p class="project-lead">Deck Lab is a browser-based Yu-Gi-Oh! tool I built to follow the competitive scene.</p>
             <div class="nums"><div><b>4,688</b><span>tournament decks</span></div><div><b>845</b><span>events</span></div><div><b>14,900+</b><span>cards</span></div></div>
             <ul class="proof">
-              <li><b>Tournaments:</b> Compare and download recorded decks, find the cheapest, or see what's changing in a deck.</li>
+              <li><b>Tournaments:</b> Compare and download recorded decks, find the cheapest, see what's changing, or follow a deck type.</li>
               <li><b>Your deck:</b> Build, fix, share and print decks, test opening-hand odds, or see which decks your cards can build.</li>
               <li><b>Cards:</b> Search names or text, see which cards are rising or falling, and check TCG, OCG and Genesys lists.</li>
             </ul>
@@ -702,6 +712,27 @@
     more.type = 'button'; more.className = 'proof-more'; more.onclick = () => label(list.classList.contains('folded'));
     list.after(more); label(false);
   });
+
+  // A skill that a project card also lists shows how many, and opens just those.
+  const sameSkill = { SQL: ['SQLite', 'PostgreSQL'] };
+  const cards = [...document.querySelectorAll('.projects .card')], picked = document.getElementById('picked');
+  const showProjects = (list, skill) => {
+    cards.forEach(card => { card.hidden = !list.includes(card); });
+    document.querySelectorAll('.stack').forEach(stack => { stack.hidden = [...stack.children].every(card => card.hidden); });
+    picked.hidden = !skill; picked.firstElementChild.textContent = skill ? `Projects with ${skill}` : '';
+    document.getElementById('work').scrollIntoView({ block: 'start', behavior: 'instant' });
+  };
+  document.querySelectorAll('.chips span').forEach(chip => {
+    const skill = chip.textContent, names = [skill, ...sameSkill[skill] || []];
+    const list = cards.filter(card => [...card.querySelectorAll('.tech-tags span')].some(tag => names.includes(tag.textContent)));
+    if (!list.length) return;
+    const button = document.createElement('button');
+    button.type = 'button'; button.innerHTML = `${skill}<i aria-hidden="true">${list.length}</i>`;
+    button.setAttribute('aria-label', `${skill}: show ${list.length} project${list.length > 1 ? 's' : ''}`);
+    button.onclick = () => { showProjects(list, skill); picked.lastElementChild.focus({ preventScroll: true }); };
+    chip.replaceWith(button);
+  });
+  picked.lastElementChild.onclick = () => { showProjects(cards); const title = document.querySelector('#work h2'); title.tabIndex = -1; title.focus({ preventScroll: true }); };
 
   /* ---------- Widgets ---------- */
   // Run decorative widget timers only while the widget is on screen.
