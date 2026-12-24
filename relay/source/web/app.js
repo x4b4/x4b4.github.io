@@ -51,6 +51,14 @@ function matchingQueueCases(q, all = orderedCases()) {
   if (state.filter === 'pending' || state.filter === 'unplanned' || state.filter === 'resume') data.sort((a,b) => Number(isUrgent(b)) - Number(isUrgent(a)));
   return data;
 }
+// The two work queues use one contextual shortcut. Finishing troubleshooting
+// is independent of approving a reply; keep the active search and order.
+function nextWorkTicket(c, matches) {
+  if (!c?.analysis || c.busy || !matches.length) return null;
+  if (state.filter === 'unplanned' && needsPlan(matches[0])) return matches[0];
+  if (state.filter === 'resume' && (c.solvedBy || (c.checkedSteps.size > 0 && stuck(c))) && needsResume(matches[0])) return matches[0];
+  return null;
+}
 function queue(resetScroll = false) {
   const selected = current(), discard = $('removeTicket');
   discard.hidden = !canDiscard(selected);
@@ -76,8 +84,11 @@ function queue(resetScroll = false) {
   }
   const nextTicket = $('nextPlanTicket');
   if (nextTicket) {
-    nextTicket.hidden = state.filter !== 'unplanned' || !current()?.analysis || current()?.busy || !data.length;
-    if (nextTicket.hidden && document.activeElement === nextTicket) $('search').focus({preventScroll:true});
+    nextTicket.hidden = !nextWorkTicket(selected, data);
+    const resume = state.filter === 'resume';
+    nextTicket.textContent = resume ? 'Next unfinished' : 'Next ticket';
+    nextTicket.setAttribute('aria-label', resume ? 'Next unfinished plan' : 'Next ticket that needs a plan');
+    if (nextTicket.hidden && document.activeElement === nextTicket) $('planHeading').focus({preventScroll:true});
   }
   const list = $('tickets'), focusedId = document.activeElement?.dataset.ticketId, scrollTop = resetScroll ? 0 : list.scrollTop;
   let replacement;
@@ -567,10 +578,11 @@ function showResult(c) {
   nextTicket.id = 'nextPlanTicket'; nextTicket.type = 'button'; nextTicket.hidden = true;
   nextTicket.setAttribute('aria-label', 'Next ticket that needs a plan');
   nextTicket.addEventListener('click', () => {
-    if (!active(c) || c.analysis !== data || c.busy || state.filter !== 'unplanned') return;
-    const next = matchingQueueCases(searchWords($('search').value))[0];
-    if (!next || !needsPlan(next)) return;
-    choose(next); focusPanel('ticketHeading');
+    if (!active(c) || c.analysis !== data) return;
+    const next = nextWorkTicket(c, matchingQueueCases(searchWords($('search').value)));
+    if (!next) return;
+    const heading = state.filter === 'resume' ? 'planHeading' : 'ticketHeading';
+    choose(next); focusPanel(heading);
   });
   top.append(nextTicket);
   add(root, top, el('h3', 'plan-title', data.sources[0].title), el('p', 'summary', data.headline), el('p', 'tiny', 'Team: ' + data.route));
