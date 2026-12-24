@@ -31,7 +31,7 @@ function createHarness(){
  const elements={};const body=new Element('body');
  for(const match of html.matchAll(/<([a-z0-9]+)[^>]*\sid="([^"]+)"/g)){const [,tag,id]=match;let x=new Element(tag);x.id=id;elements[id]=x;body.append(x);}
  elements.urgency.value='normal';elements.mode.value='offline';
- elements.filters.append(...['all','custom','urgent','unplanned','pending','reviewed'].map(filter=>{const b=new Element('button');b.dataset.filter=filter;return b;}));
+ elements.filters.append(...['all','custom','urgent','unplanned','pending','resume','reviewed'].map(filter=>{const b=new Element('button');b.dataset.filter=filter;return b;}));
  const document={body,createElement:tag=>new Element(tag),getElementById:id=>elements[id]??descendants(body).find(n=>n.id===id)??null};
  let clipboard='',files=0;
  const context={document,TextEncoder,navigator:{clipboard:{writeText:async t=>{clipboard=t;}}},setTimeout:()=>0,Blob:class{},URL:{createObjectURL:()=>{files++;return 'blob:demo';},revokeObjectURL:()=>{}},console};
@@ -918,6 +918,24 @@ async function run(){
  await ro.removeTicket.click();await ro.confirmRemove.click();
  assert.equal(ro.queueCount.textContent,'199');
  await ro.newTicket.click();assert.equal(ro.queueCount.textContent,'200');assert.equal(ro.ticketId.textContent,'HD-C182');
+ // A reviewed reply does not mean troubleshooting is finished.
+ {
+ const resume=createHarness();await new Promise(r=>setImmediate(r));
+ const re=resume.elements,rd=resume.document,rc=resume.context;
+ rc.changeFilter('resume');assert.equal(re.queueCount.textContent,'0/20');
+ await re.analyze.click();assert.equal(re.queueCount.textContent,'0/20');
+ const step=descendants(re.result).find(n=>n.attrs['aria-label']==='Step 1 done');
+ step.checked=true;await step.fire('change');
+ assert.equal(re.queueCount.textContent,'1/20');assert.ok(re.tickets.textContent.includes('To review · 1/4'));
+ rd.getElementById('reviewCheck').checked=true;await rd.getElementById('reviewCheck').fire('change');
+ await rd.getElementById('markReview').click();
+ assert.equal(re.queueCount.textContent,'1/20');assert.ok(re.tickets.textContent.includes('Reviewed · 1/4'));
+ const fix=descendants(re.result).find(n=>n.attrs['aria-label']==='Step 2 fixed it');
+ await fix.click();assert.equal(re.queueCount.textContent,'0/20');
+ assert.equal(rd.getElementById('copyReply').disabled,true);
+ await fix.click();assert.equal(re.queueCount.textContent,'1/20');
+ assert.ok(re.tickets.textContent.includes('To review · 2/4'));
+ }
  console.log('PASS in-memory UI workflow: sample load, analysis, citations, review lock, copy/export, edit invalidation, incident routing, KB and evaluation lab.');
 }
 const deadline=setTimeout(()=>{console.error('UI harness timed out before completing assertions');process.exit(1);},10000);
