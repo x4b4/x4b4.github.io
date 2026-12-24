@@ -374,6 +374,32 @@ async function run(){
  assert.equal(find(ss.result,'button','Copy reply').disabled,true);
  await ss.kbButton.click();ss.kbSearch.value='KB-106';await ss.kbSearch.fire('input');
  assert.ok(!descendants(ss.kbArticles).some(n=>n.tagName==='button'));
+ // Next ticket follows the filtered Needs plan queue without changing any plan or approval.
+ const planning=createHarness();await new Promise(r=>setImmediate(r));const pl=planning.elements, pd0=planning.document;
+ planning.context.changeFilter('unplanned');
+ assert.deepEqual(pl.tickets.children.slice(0,3).map(n=>n.dataset.ticketId),['HD-2402','HD-2404','HD-2411']);
+ await pl.tickets.children.find(n=>n.dataset.ticketId==='HD-2401').click();
+ await pl.analyze.click();
+ const initialPlan=pd0.getElementById('nextPlanTicket');
+ assert.equal(initialPlan.hidden,false);
+ const initialDraft=pd0.getElementById('draft');initialDraft.value='Fictional plan reply';await initialDraft.fire('input');
+ const approval0=pd0.getElementById('reviewCheck');approval0.checked=true;await approval0.fire('change');await pd0.getElementById('markReview').click();
+ pl.search.value='zz-no-match';await pl.search.fire('input');assert.equal(initialPlan.hidden,true);
+ pl.search.value='Finance';await pl.search.fire('input');assert.equal(initialPlan.hidden,false);
+ assert.deepEqual(pl.tickets.children.map(n=>n.dataset.ticketId),['HD-2404','HD-2418']);
+ await initialPlan.click();
+ assert.equal(pl.ticketId.textContent,'HD-2404');assert.equal(pl.search.value,'Finance');
+ assert.equal(pl.ticketHeading.focused,true);assert.equal(pl.analysisStatus.textContent,'READY');
+ assert.equal(pd0.getElementById('draft'),null);assert.equal(pl.reviewCount.textContent,'1');
+ await pl.analyze.click();assert.equal(pd0.getElementById('copyReply').disabled,true);
+ await pd0.getElementById('nextPlanTicket').click();
+ assert.equal(pl.ticketId.textContent,'HD-2418');assert.equal(pl.analysisStatus.textContent,'READY');
+ await pl.analyze.click();assert.equal(pd0.getElementById('nextPlanTicket').hidden,true);
+ pl.search.value='';await pl.search.fire('input');planning.context.changeFilter('all');
+ assert.equal(pd0.getElementById('nextPlanTicket').hidden,true);
+ await pl.tickets.children.find(n=>n.dataset.ticketId==='HD-2401').click();
+ assert.equal(pd0.getElementById('draft').value,'Fictional plan reply');assert.equal(pd0.getElementById('copyReply').disabled,false);
+ assert.equal(pl.reviewCount.textContent,'1');assert.equal(planning.files(),0);assert.equal(planning.clipboard(),'');
  // Next review opens only a pending, already analyzed plan, urgent first.
  const reviews=createHarness();await new Promise(r=>setImmediate(r));const rv=reviews.elements, rd=reviews.document;
  const selectReview=async id=>rv.tickets.children.find(n=>n.dataset.ticketId===id).click();
