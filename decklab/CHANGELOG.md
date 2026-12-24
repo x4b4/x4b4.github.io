@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: find cards within a Genesys points cap
+
+- Choose a maximum points value per copy in Card Search. Unknown points and cards excluded from Genesys do not match.
+
 ## December 24, 2026: download a saved deck directly
 
 - Use the download arrow on a saved deck to export its .ydk without replacing your current draft. Incomplete lists cannot be downloaded.

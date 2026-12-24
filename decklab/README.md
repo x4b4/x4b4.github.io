@@ -12,7 +12,7 @@ Tournament results, deck types, card search and TCGplayer sales rankings for TCG
 
 ## Card Search
 
-**Rising** and **Falling** sort cards by how much their share of decks moved between the last 30 days and the 30 before. Test it with `node decklab/source/test_card_trends.cjs`.
+**Rising** and **Falling** sort cards by how much their share of decks moved between the last 30 days and the 30 before. Test it with `node decklab/source/test_card_trends.cjs`. In Genesys, choose a maximum points value per copy to narrow card searches; missing point values and excluded card types never qualify.
 
 ## Refresh the data
 

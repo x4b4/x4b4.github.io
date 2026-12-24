@@ -1058,6 +1058,69 @@ def check_monster_filters(page, url, mobile=False):
     print(f"Verified monster filters, combined search and Back ({'phone' if mobile else 'desktop'})")
 
 
+def check_genesys_points(page, url, mobile=False):
+    page.goto(url + "#cards")
+    point = page.locator("#genesys-points")
+    assert point.is_hidden()
+    fmt = page.locator('[data-fmt="Genesys"]')
+    if mobile:
+        fmt.tap()
+    else:
+        fmt.focus()
+        page.keyboard.press("Enter")
+    assert point.is_visible() and point.input_value() == ""
+    assert point.bounding_box()["height"] >= 44
+    q = page.locator("#q")
+    q.fill("Blue-Eyes")
+    page.locator("#sort").select_option("Name A–Z")
+    def expected(cap):
+        return {c[0] for c in CATALOG
+                if "blue-eyes" in c[1].lower()
+                and not re.search(r"Link|Pendulum|Token", c[2], re.I)
+                and (p := FORMAT_VALUES["Genesys"].get(c[0], c[11])) is not None
+                and 0 <= p <= cap}
+    def ids():
+        return set(page.locator("#out .ygo-item").evaluate_all("els => els.map(e => Number(e.dataset.card))"))
+    if mobile:
+        point.select_option("0")
+    else:
+        point.focus()
+        page.keyboard.press("Home")
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Enter")
+    assert point.input_value() == "0"
+    assert ids() == expected(0) and ids()
+    fits(page, "Genesys zero points")
+    point.select_option("5")
+    assert ids() == expected(5) and expected(5) > expected(0)
+    page.locator("#out .ygo-item").first.click()
+    page.locator(".card-page").wait_for()
+    page.locator(".back").click()
+    point.wait_for()
+    assert point.input_value() == "5" and ids() == expected(5)
+    page.locator('[data-fmt="TCG"]').click()
+    assert point.is_hidden()
+    tcg = {c[0] for c in CATALOG if "blue-eyes" in c[1].lower() and
+           FORMAT_VALUES["TCG"].get(c[0], c[9]) is not None}
+    assert ids() == tcg
+    page.locator('[data-fmt="Genesys"]').click()
+    assert point.input_value() == "5" and ids() == expected(5)
+    point.select_option("20")
+    assert ids() == expected(20) and expected(20) > expected(5)
+    q.fill("Ash Blossom & Joyous Spring")
+    point.select_option("0")
+    assert not ids()
+    point.select_option("20")
+    assert len(ids()) == 1
+    point.select_option("")
+    q.fill("")
+    page.locator("#sort").select_option("Most played")
+    assert page.locator(".ygo-rank").count() == 32
+    page.locator('[data-fmt="OCG"]').click()
+    assert point.is_hidden()
+    print(f"Verified Genesys points cap, known zero, format and Back ({'phone' if mobile else 'desktop'})")
+
+
 def check_deck_trends(page, url, mobile=False):
     events, decks = DECK_DATA["events"], DECK_DATA["decks"]
     latest = datetime.fromisoformat(max(e[1] for e in events))
@@ -2670,6 +2733,7 @@ def main():
                 check_card_badges(page, url)
                 check_banlists(page, url, mobile)
                 check_monster_filters(page, url, mobile)
+                check_genesys_points(page, url, mobile)
                 smoke_screens(page, url, mobile)
                 check_event_result_search(page, url, mobile)
                 check_deck_trends(page, url, mobile)
