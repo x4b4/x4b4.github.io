@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: cheapest decks
+
+- **Deck Types** shows the price of each deck's cheapest list this month. Sort by **Lowest price** there or on a deck type.
+
 ## December 24, 2026: missing card lists
 
 - On a tournament deck, download the missing Main and Extra Deck cards as a plain text shopping list. Incomplete recorded lists do not export.
