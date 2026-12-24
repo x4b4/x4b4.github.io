@@ -9,7 +9,7 @@
   const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const FORMATS = ['TCG', 'OCG', 'Genesys'], IMG = 'https://images.ygoprodeck.com/images/';
   const S = { cards: [], byId: new Map(), aliases: {}, decks: [], events: [], latest: '',
-    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0, sort: '' }, events: { fmt: 'TCG', q: '', page: 0 }, check: { fmt: 'TCG', q: '', editing: false, name: '' }, owned: { fmt: 'TCG', page: 0, sort: '' }, band: 0 } };
+    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0, sort: '' }, events: { fmt: 'TCG', q: '', page: 0 }, check: { fmt: 'TCG', q: '', editing: false, name: '' }, owned: { fmt: 'TCG', page: 0, sort: '' }, band: 0, marketQuery: '' } };
   const version = new URL(document.currentScript.src).search; // set by source/stamp.py
   const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
   let textJob; const texts = () => textJob ||= json('data/text.json').then(base => { if (!base || typeof base !== 'object' || Array.isArray(base)) throw Error('Invalid card text'); return {...base, ...(S.catalogDelta?.texts || {})}; }).catch(e => { textJob = null; throw e; });
@@ -945,7 +945,7 @@
     try { const [{ market: m }] = await Promise.all([S.home || home(), currentPrices()]); if (here !== location.hash) return;
       const byName = new Map(S.cards.map(c => [c.norm, c.id]));
       if (!m.bands[S.ui.band]) S.ui.band = 0;
-      set(`<h2 class="sub" style="margin-top:6px">Best sellers</h2><p class="caption market-snapshot">${esc(priceSnapshot().note)} · USD</p><p class="caption historical-caption">Ranked by copies sold · ${esc(m.period)}</p><div class="bands" role="group" aria-label="Historical average sale price range"><span class="caption band-label">Report avg.</span>${m.bands.map((b, i) => `<button class="btn" data-band="${i}">${esc(b.label)}</button>`).join('')}</div><div id="out"></div>`);
+      set(`<h2 class="sub" style="margin-top:6px">Best sellers</h2><p class="caption market-snapshot">${esc(priceSnapshot().note)} · USD</p><p class="caption historical-caption">Ranked by copies sold · ${esc(m.period)}</p><label class="field market-search">Search rankings<input id="market-search" type="search" placeholder="Card, set or rarity" value="${esc(S.ui.marketQuery)}" maxlength="128"></label><div class="bands" role="group" aria-label="Historical average sale price range"><span class="caption band-label">Report avg.</span>${m.bands.map((b, i) => `<button class="btn" data-band="${i}">${esc(b.label)}</button>`).join('')}</div><div id="out"></div>`);
       const sale = ([r, full, setName, price], i) => {
         const { print, name, id } = marketProduct(full, byName), top = i < 3, quoted = marketRows(full, setName);
         const identities = [...new Set(quoted.map(r => [r.number, priceNorm(print) === priceNorm(r.rarity) ? null : r.rarity, r.edition].filter(Boolean).join(' · ')))];
@@ -953,9 +953,21 @@
         return `<li${top ? ' class="top"' : ''}>${id ? `<a class="sale" href="#card/${id}" data-card="${id}" data-img="${id}" data-sale-price="${Number.isFinite(price) ? price : ''}" data-sale-product="${esc(full)}" data-sale-set="${esc(setName)}" data-sale-period="${esc(m.period)}"${top ? art(id) : ''}>${body}</a>` : `<div class="sale">${body}</div>`}</li>`;
       };
       const draw = () => {
-        const b = m.bands[S.ui.band]; view.querySelectorAll('[data-band]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.band === S.ui.band));
-        $('#out').innerHTML = `<ol class="sales">${b.cards.map(sale).join('')}</ol><details class="data-details"><summary>About rankings &amp; prices</summary><p class="caption">TCGplayer via TCGCSV matches exact sets, printings and editions in a daily snapshot. Unavailable prices never fall back to report averages. Bands use historical average sales for ${esc(m.period)}, not market prices. Card pages have links to live product prices and separate YGOPRODeck catalog estimates. Images may show standard printings.</p><div class="links">${m.report ? `<a class="btn" href="${esc(m.report)}" target="_blank" rel="noopener">TCGplayer report ↗</a>` : ''}${b.csv ? `<a class="btn" href="${esc(b.csv)}">Download report</a>` : ''}</div></details>`;
+        hidePeek();
+        const b = m.bands[S.ui.band], words = L.normalize(S.ui.marketQuery).split(' ').filter(Boolean), searching = words.length > 0;
+        $('.bands').hidden = searching;
+        view.querySelectorAll('[data-band]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.band === S.ui.band));
+        const match = ([, full, setName]) => {
+          const quoted = marketRows(full, setName);
+          const text = L.normalize([full, setName, ...quoted.flatMap(r => [r.number, r.rarity, r.edition])].join(' '));
+          return words.every(word => text.includes(word));
+        };
+        // Search across the complete report, but keep each original rank and price band.
+        const groups = searching ? m.bands.map(band => [band, band.cards.filter(match)]).filter(([, rows]) => rows.length) : [[b, b.cards]];
+        const results = groups.map(([band, rows]) => (searching ? `<h3 class="section-heading market-band-heading">Report avg. ${esc(band.label)}</h3>` : '') + `<ol class="sales">${rows.map(row => sale(row, band.cards.indexOf(row))).join('')}</ol>`).join('');
+        $('#out').innerHTML = (results || '<p class="caption" role="status">No matching ranked products.</p>') + `<details class="data-details"><summary>About rankings &amp; prices</summary><p class="caption">TCGplayer via TCGCSV matches exact sets, printings and editions in a daily snapshot. Unavailable prices never fall back to report averages. Bands use historical average sales for ${esc(m.period)}, not market prices. Card pages have links to live product prices and separate YGOPRODeck catalog estimates. Images may show standard printings.</p><div class="links">${m.report ? `<a class="btn" href="${esc(m.report)}" target="_blank" rel="noopener">TCGplayer report ↗</a>` : ''}${!searching && b.csv ? `<a class="btn" href="${esc(b.csv)}">Download report</a>` : ''}</div></details>`;
       };
+      $('#market-search').oninput = e => { S.ui.marketQuery = e.target.value; draw(); };
       view.querySelectorAll('[data-band]').forEach(x => x.onclick = () => { S.ui.band = +x.dataset.band; draw(); }); draw();
     } catch (_) { set('<p class="caption">Rankings could not be loaded. Reload the page to try again.</p>'); }
   }

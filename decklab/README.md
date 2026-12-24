@@ -71,7 +71,7 @@ python decklab/source/test_market_browser.py
 
 The script checks the TCGCSV build timestamp before fetching each exact ranked set, stores raw responses locally, and emits only verified matched products and their separate editions/market prices. Run without `--refresh` to regenerate offline from the cached build. Do not commit the raw cache. TCGCSV is free but updated once a day; clients must not request it directly. See [TCGCSV usage guidelines](https://tcgcsv.com/docs).
 
-Market shows the published TCGplayer market price and build date; after 48 hours it is labeled stale, and failed or unverified quotes are unavailable. Product links point to TCGplayer for up-to-the-minute prices. The historical bestseller ranking, price bands and average sale belong to the older monthly report, not the daily prices.
+Search Market rankings across all report bands by card, set, rarity or known set number. Results retain their original rank and historical price band. Market shows the published TCGplayer market price and build date; after 48 hours it is labeled stale, and failed or unverified quotes are unavailable. Product links point to TCGplayer for up-to-the-minute prices. The historical bestseller ranking, price bands and average sale belong to the older monthly report, not the daily prices.
 
 Card data, images and deck lists come from YGOPRODeck, news from YGOrganization, and sales rankings from TCGplayer. Unofficial fan project, not affiliated with Konami.
 
