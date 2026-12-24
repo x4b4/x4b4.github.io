@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: all deck-type search matches
+
+- Home search opens all matching deck types when more than four match, keeping the query across every recorded format and date.
+
 ## December 24, 2026: tournament research on the portfolio
 
 - The portfolio now describes recorded deck and card research, with a real comparison screenshot instead of the old builder image.

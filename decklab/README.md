@@ -38,6 +38,8 @@ Recorded tournament lists can be copied, printed, compared with other recorded l
 
 ## Deck types
 
+Home search shows up to four matching deck types. If there are more, **See … deck types** opens all matches across the recorded dates and formats, keeping the query.
+
 Choose **Period** on Deck Types to rank archetypes by the last 30 days, last 90 days, or all recorded tournament lists. Counts and wins match the displayed date range. Price estimates and price sort are only offered for the recent 30-day window because older decks may no longer be legal. The period, query and page stay when returning.
 
 A deck type page shows a typical list and the share of recorded 40–60 card lists that play each card, once there are five. Search its tournament decks by player, event or included card across Main, Extra and Side Deck. Back keeps the search and sort. Test it with `node decklab/source/test_card_shares.cjs`.
