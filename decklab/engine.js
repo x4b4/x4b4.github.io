@@ -391,16 +391,35 @@
     }
     return rows.length ? rows.sort((a, b) => a[2].localeCompare(b[2], 'en') || a[0] - b[0]).map(([, n, name]) => `${n} ${name}`).join('\n') + '\n' : null;
   }
-  /** The recorded list of each deck type that needs the fewest new cards, closest first. Skips decks you own little of. */
-  function buildableDecks(owned, decks, least = .25) {
+  /** An estimate for missing copies only. Unknown prices never count as free. */
+  function missingCardPrice(need, cards) {
+    let total = 0;
+    for (const [id, n] of need) {
+      const p = cards.get(id)?.price;
+      if (!Number.isFinite(p) || p <= 0 || !Number.isSafeInteger(n) || n < 1) return null;
+      total += p * n;
+    }
+    return Number.isFinite(total) ? Math.round(total * 100) / 100 : null;
+  }
+  /** One recent list per deck type. Skip decks you own less than a quarter of. */
+  function buildableDecks(owned, decks, least = .25, cards = new Map(), sort = '') {
     const best = new Map();
+    const compare = (a, b) => {
+      if (sort === 'price') {
+        if (a.price == null && b.price != null) return 1;
+        if (a.price != null && b.price == null) return -1;
+        if (a.price != null && b.price != null && a.price !== b.price) return a.price - b.price;
+      }
+      return a.left - b.left || b.deck.id - a.deck.id;
+    };
     for (const d of decks) {
       const total = size(d.main) + size(d.extra); if (size(d.main) < 40) continue;
       const need = neededCards(owned, d), left = size(need); if (1 - left / total < least) continue;
+      const candidate = { deck: d, need, left, price: missingCardPrice(need, cards) };
       const key = d.archetype === 'Unknown' ? d.id : d.archetype, old = best.get(key);
-      if (!old || left < old.left || left === old.left && d.id > old.deck.id) best.set(key, { deck: d, need, left });
+      if (!old || compare(candidate, old) < 0) best.set(key, candidate);
     }
-    return [...best.values()].sort((a, b) => a.left - b.left || b.deck.id - a.deck.id);
+    return [...best.values()].sort(compare);
   }
   /** Probability of at least one copy when drawing without replacement. */
   function openingChance(total, copies, draws) {
@@ -475,5 +494,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { cardNameMatcher, deckPrice, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, missingCardText, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { cardNameMatcher, deckPrice, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });

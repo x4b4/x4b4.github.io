@@ -563,6 +563,63 @@ def check_missing_card_list(page, url, mobile=False):
     page.locator("#owned-unread").get_by_text("Card #4294967295", exact=False).wait_for()
     page.locator("#out .tiles a").first.wait_for()
     fits(page, "owned deck matches")
+    # Calculate expected collection rankings independently from the public fixtures.
+    def ranked(by_price):
+        latest = max(datetime.fromisoformat(e[1]) for e in DECK_DATA["events"])
+        since = (latest - timedelta(days=183)).date().isoformat()
+        candidates = {}
+        for d in DECK_DATA["decks"]:
+            e = DECK_DATA["events"][d[1]]
+            if e[2] != "TCG" or e[1] < since or sum(d[8][1::2]) < 40:
+                continue
+            needed = Counter()
+            for part in d[8:10]:
+                for code, qty in zip(part[::2], part[1::2]):
+                    needed[canonical(code)] += qty
+            remaining = needed - have
+            left = sum(remaining.values())
+            if 1 - left / sum(needed.values()) < .25:
+                continue
+            prices = [CARD_BY_ID.get(code, [None] * 12)[8] for code in remaining]
+            value = round(sum(qty * price for qty, price in zip(remaining.values(), prices)), 2) if all(p and p > 0 for p in prices) else None
+            key = (left, -d[0]) if not by_price else (value is None, value or 0, left, -d[0])
+            group = d[0] if d[3] == "Unknown" else d[3]
+            if group not in candidates or candidates[group][0] > key:
+                candidates[group] = (key, d[0], value)
+        return sorted(candidates.values())[:12]
+    rows = page.locator("#out .tiles a")
+    def check_order(by_price):
+        expected = ranked(by_price)
+        assert [int(row.get_attribute("href").split("/")[-1]) for row in rows.all()] == [r[1] for r in expected]
+        for row, (_, _, value) in zip(rows.all(), expected):
+            if value is None:
+                assert "No full estimate" in row.inner_text()
+            elif value:
+                assert usd(value) in row.inner_text()
+    check_order(False)
+    select = page.get_by_label("Sort by")
+    if mobile:
+        select.select_option("price")
+    else:
+        select.focus()
+        page.keyboard.press("End")
+        page.keyboard.press("Enter")
+    assert select.input_value() == "price"
+    check_order(True)
+    fits(page, "lowest missing price")
+    assert page.locator("#owned-text").input_value() == text
+    first = rows.first.get_attribute("href")
+    rows.first.click()
+    page.wait_for_url("**" + first)
+    page.locator(".deck-header").wait_for()
+    page.go_back()
+    select.wait_for()
+    assert select.input_value() == "price"
+    assert page.locator('[data-fmt="TCG"]').get_attribute("aria-pressed") == "true"
+    assert page.locator("#owned-text").input_value() == text
+    check_order(True)
+    select.select_option("")
+    check_order(False)
     # The deck-detail action remains tucked into its existing collapsed panel.
     open_screen(page, url, f"#deck/{deck[0]}", ".deck-header")
     panel = page.locator("#need")
