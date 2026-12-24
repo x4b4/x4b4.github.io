@@ -1119,6 +1119,103 @@ def check_card_limit(page, url, mobile=False):
     print(f"Verified exact card restrictions, combined search, format and Back ({'phone' if mobile else 'desktop'})")
 
 
+
+def check_event_period(page, url, mobile=False):
+    """Archive-relative date range composes with format, card search, paging and Back."""
+    events, decks = DECK_DATA["events"], DECK_DATA["decks"]
+    latest = datetime.fromisoformat(max(e[1] for e in events))
+    oldest = min(datetime.fromisoformat(events[d[1]][1]) for d in decks)
+    aliases = CARD_DATA["aliases"]
+    def ids(d):
+        return {aliases.get(str(code), code) for part in d[8:11] for code in part[::2]}
+    def activate(button):
+        if mobile:
+            button.tap()
+        else:
+            button.focus()
+            page.keyboard.press("Enter")
+    def date_label(d):
+        return f"{d:%b} {d.day}, {d.year}"
+    open_screen(page, url, "#events", "#event-period")
+    period = page.get_by_label("Period")
+    box = page.get_by_label("Search events")
+    tiles = page.locator("#out .tile")
+    assert period.input_value() == "all"
+    assert period.locator("option").all_inner_texts() == ["All recorded", "30 days", "90 days"]
+
+    def check(fmt, days, card=None, number=0):
+        start = oldest if days is None else latest - timedelta(days=days)
+        counts = Counter(d[1] for d in decks if (fmt == "All" or events[d[1]][2] == fmt)
+                         and datetime.fromisoformat(events[d[1]][1]) >= start
+                         and (card is None or card in ids(d)))
+        # Independent raw snapshot counts, locale-aware tie ordering.
+        expected = page.evaluate("""rows => rows.sort((a,b) =>
+            b[1].localeCompare(a[1]) || b[2]-a[2] || a[3].localeCompare(b[3])).map(r=>r[0])""",
+            [[i, events[i][1], n, events[i][0]] for i,n in counts.items()])
+        assert tiles.evaluate_all("els => els.map(e => Number(e.hash.slice(7)))") == expected[number*24:(number+1)*24]
+        noun = "tournament" if len(counts) == 1 else "tournaments"
+        assert page.locator("#event-window").inner_text() == f"{len(counts):,} {noun} · {date_label(start)} – {date_label(latest)}"
+        fits(page, "event date range")
+        return counts
+
+    check("TCG", None)
+    period.select_option("30")
+    recent = check("TCG", 30)
+    assert len(recent) > 24
+    activate(page.locator("#out [data-step='1']"))
+    check("TCG", 30, number=1)
+    # Enter an event from page two, then return to the same period and page.
+    tile = tiles.first
+    href = tile.get_attribute("href")
+    activate(tile)
+    page.wait_for_url("**" + href)
+    page.locator(".event-heading").wait_for()
+    page.go_back()
+    period.wait_for()
+    assert period.input_value() == "30"
+    check("TCG", 30, number=1)
+    period.select_option("90")
+    assert len(check("TCG", 90)) >= len(recent)
+    activate(page.locator('[data-fmt="OCG"]'))
+    check("OCG", 90)
+    activate(page.locator('[data-fmt="Genesys"]'))
+    check("Genesys", 90)
+    activate(page.locator('[data-fmt="All"]'))
+    all_recent = check("All", 90)
+    # A real card with older tournament coverage must not leak into the range.
+    old = next(d for d in decks if (latest - datetime.fromisoformat(events[d[1]][1])).days > 90)
+    card = next(i for i in sorted(ids(old)) if i in CARD_BY_ID)
+    box.fill(str(card))
+    count_recent = check("All", 90, card)
+    period.select_option("all")
+    count_all = check("All", None, card)
+    assert old[1] in count_all and old[1] not in count_recent
+    assert len(count_all) > len(count_recent)
+    period.select_option("30")
+    box.fill("zzzz-no-such-card-or-event-zzzz")
+    assert not tiles.count()
+    assert "0 tournaments" in page.locator("#event-window").inner_text()
+    page.reload()
+    period.wait_for()
+    assert period.input_value() == "30" and box.input_value() == "zzzz-no-such-card-or-event-zzzz"
+    # Home's all-results link must not inherit the earlier restricted date window.
+    open_screen(page, url, "#home", "#find")
+    home = page.locator("#find")
+    home.fill(str(card))
+    link = page.locator('#out a[data-find][href="#events"]')
+    link.wait_for()
+    activate(link)
+    period.wait_for()
+    assert period.input_value() == "all" and box.input_value() == str(card)
+    assert page.locator('[data-fmt="All"]').get_attribute("aria-pressed") == "true"
+    check("All", None, card)
+    box.fill("")
+    page.goto(url + "#home")
+    home.wait_for()
+    home.fill("")
+    print(f"Verified tournament date-range, exact counts, card search, paging, Back, reload and Home ({'phone' if mobile else 'desktop'})")
+
+
 def check_deck_trends(page, url, mobile=False):
     events, decks = DECK_DATA["events"], DECK_DATA["decks"]
     latest = datetime.fromisoformat(max(e[1] for e in events))
@@ -2222,6 +2319,7 @@ def main():
                 research_page.clock.set_fixed_time(datetime.fromisoformat(SNAPSHOT["updated_at"]) + timedelta(hours=6))
                 research_page.on("pageerror", lambda e: errors.append(str(e)))
                 research_page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+                check_event_period(research_page, url, mobile)
                 check_deck_type_period(research_page, url, mobile)
                 check_home_deck_type_search(research_page, url, mobile)
                 check_removed_builder(research_page, url, mobile)
