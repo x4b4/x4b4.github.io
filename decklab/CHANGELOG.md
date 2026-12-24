@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: portfolio update
+
+- The Stride demo and its card show **Catch up**, and Signal's card shows GitHub logs and a stolen GitHub token case.
+
 ## December 24, 2026: card usage date range
 
 - Card pages can show usage across all recorded decks or the latest 30 or 90 days. Copy counts, related cards, deck types and tournament lists follow the same period.
