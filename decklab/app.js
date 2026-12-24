@@ -272,7 +272,7 @@
     const facts = [c.type, c.attribute, c.race, /Monster/.test(c.type) && c.level != null ? `${lv} ${c.level}` : '', /Monster/.test(c.type) ? `ATK ${stat(c.atk)}${lv === 'Link' ? '' : ` / DEF ${stat(c.def)}`}` : ''].filter(Boolean).join(' · ');
     const plays = d => d.main.has(c.id) || d.extra.has(c.id) || d.side.has(c.id), using = S.decks.filter(plays);
     const preferred = FORMATS.reduce((best, f) => (popular(f).seen.get(c.id) || 0) > (popular(best).seen.get(c.id) || 0) ? f : best);
-    const state = cardUsage.get(c.id) || { fmt: preferred, page: 0 };
+    const state = cardUsage.get(c.id) || { fmt: preferred, page: 0, section: 'all' };
     if (using.length) cardUsage.set(c.id, state);
     const returnHash = history.state?.decklabCardReturn;
     const returnRoute = typeof returnHash === 'string' ? returnHash.slice(1).split('/')[0] : '';
@@ -281,7 +281,7 @@
     set(`<a class="btn back" href="${esc(knownReturn ? returnHash : '#cards')}">← ${knownReturn ? backLabels[returnRoute] : 'Cards'}</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614"><div class="detail-price">${priceLabel('Catalog estimate (USD)', c.price != null ? money(c.price) : 'Unavailable')}</div></div>
       <div><h1>${esc(c.name)}</h1><p class="caption">${esc(facts)}</p><p class="card-text" id="t">Loading card text…</p>
       <div class="card-statuses">${FORMATS.map(f => `<div class="card-status">${f} ${badge(c, f, true) || 'Not available'}</div>`).join('')}</div>${/Token|Skill/i.test(c.type) ? '' : `<div class="links"><button class="btn" id="add-to-deck">Add to ${L.isExtra(c.type) ? 'Extra' : 'Main'} Deck</button><button class="btn" id="add-to-side">Add to Side Deck</button><a class="btn" href="#check" id="open-my-deck">Deck builder →</a></div><p class="caption" id="card-deck-note" role="status"></p>`}</div></div>
-      <section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><section class="card-usage"><h2 class="sub">Tournament usage</h2>${using.length ? `<div class="seg usage-formats" role="group" aria-label="Usage format">${FORMATS.map(f => `<button data-usage-fmt="${f}" aria-pressed="${f === state.fmt}">${f}</button>`).join('')}</div>` : ''}<p id="usage-stat" class="caption" role="status"></p><div id="partners"></div><div id="usage-trend"></div><h3 class="sub" id="usage-decks" hidden>Played in</h3><div id="out"></div></section>`);
+      <section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><section class="card-usage"><h2 class="sub">Tournament usage</h2>${using.length ? `<div class="seg usage-formats" role="group" aria-label="Usage format">${FORMATS.map(f => `<button data-usage-fmt="${f}" aria-pressed="${f === state.fmt}">${f}</button>`).join('')}</div>` : ''}<p id="usage-stat" class="caption" role="status"></p><div id="usage-sections"></div><div id="partners"></div><div id="usage-trend"></div><h3 class="sub" id="usage-decks" hidden>Played in</h3><div id="out"></div></section>`);
     if ($('#add-to-deck')) bindCardDeck(c);
     const drawGroups = groups => {
       const out = $('#out');
@@ -290,18 +290,29 @@
       step(out, state, () => drawGroups(groups));
     };
     const drawUsage = () => {
-      const fmt = state.fmt, p = popular(fmt), n = p.seen.get(c.id) || 0;
-      const share = n && Math.round(n / p.total * 100);
-      $('#usage-stat').textContent = !using.length ? 'No recorded tournament decks use this card.' : n ? `${share || '<1'}% of recorded ${fmt} decks · ${count(n, 'deck')}` : p.total ? `No recorded ${fmt} decks use this card.` : `No recorded ${fmt} deck data.`;
-      const partners = L.playedWith(c.id, S.decks.filter(d => ev(d).format === fmt));
+      const fmt = state.fmt, ds = S.decks.filter(d => ev(d).format === fmt);
+      const counts = L.cardSectionUsage(c.id, ds);
+      const sections = ['main', 'extra', 'side'].filter(section => counts[section]);
+      if (sections.length < 2 || !counts[state.section]) state.section = 'all';
+      const section = state.section, matches = section === 'all' ? plays : d => d[section].has(c.id);
+      const n = counts[section], share = n && Math.round(n / ds.length * 100);
+      $('#usage-stat').textContent = !using.length ? 'No recorded tournament decks use this card.' : n ? `${share || '<1'}% of recorded ${fmt} decks · ${count(n, 'deck')}${section === 'all' ? '' : ' · ' + sectionName(section)}` : ds.length ? `No recorded ${fmt} decks use this card.` : `No recorded ${fmt} deck data.`;
+      const sectionBox = $('#usage-sections');
+      sectionBox.innerHTML = sections.length > 1 ? `<div class="usage-sections" role="group" aria-label="Card usage by deck section">${['all', ...sections].map(k => `<button class="btn" data-usage-section="${k}" aria-pressed="${k === section}">${sectionName(k)} <b>${counts[k].toLocaleString('en-US')}</b></button>`).join('')}</div>` : sections.length ? `<p class="caption usage-section-only">${sectionName(sections[0])} Deck</p>` : '';
+      sectionBox.querySelectorAll('[data-usage-section]').forEach(b => b.onclick = () => {
+        state.section = b.dataset.usageSection; state.page = 0;
+        drawUsage();
+        sectionBox.querySelector(`[data-usage-section="${state.section}"]`)?.focus({ preventScroll: true });
+      });
+      const partners = L.playedWith(c.id, ds, 8, section);
       $('#partners').innerHTML = partners.cards.length ? `<h3 class="sub">Often played with</h3><p class="caption usage-summary">In ${count(partners.using, `${fmt} deck`)} with this card</p><div class="ygo-grid">${partners.cards.map(p => item(p.id, fmt, '', `<span class="usage-label">${Math.round(p.share * 100)}%</span>`)).join('')}</div>` : '';
-      $('#usage-trend').innerHTML = n ? monthBars(fmt, plays) : '';
-      const groups = grouped(using.filter(d => ev(d).format === fmt));
+      $('#usage-trend').innerHTML = n ? monthBars(fmt, matches) : '';
+      const groups = grouped(ds.filter(matches));
       state.page = Math.min(state.page, Math.max(0, Math.ceil(groups.length / 12) - 1));
       drawGroups(groups);
     };
     view.querySelectorAll('[data-usage-fmt]').forEach(b => b.onclick = () => {
-      state.fmt = b.dataset.usageFmt; state.page = 0;
+      state.fmt = b.dataset.usageFmt; state.section = 'all'; state.page = 0;
       view.querySelectorAll('[data-usage-fmt]').forEach(x => x.setAttribute('aria-pressed', x === b));
       drawUsage();
     });

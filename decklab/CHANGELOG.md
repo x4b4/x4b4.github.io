@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: card usage by deck section
+
+- On a card, see which recorded lists play it in Main, Extra or Side Deck. Tap a section to narrow related cards, deck types and trends.
+
 ## December 24, 2026: from a skill to its projects
 
 - On the home page, tap a skill such as **Python** to see the projects that use it. Deck Lab's card mentions following a deck type.

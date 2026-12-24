@@ -502,15 +502,28 @@
     for (let i = pile.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [pile[i], pile[j]] = [pile[j], pile[i]]; }
     return pile;
   }
+  /** A deck can contain the same card in two sections; the total counts it once. */
+  function cardSectionUsage(id, decks) {
+    const counts = { all: 0, main: 0, extra: 0, side: 0 };
+    for (const d of decks) {
+      let found = false;
+      for (const section of ['main', 'extra', 'side']) if (d[section].has(id)) {
+        counts[section]++;
+        found = true;
+      }
+      if (found) counts.all++;
+    }
+    return counts;
+  }
   /**
    * Cards that turn up beside one card more often than in the format as a whole, so staples
    * found in nearly every deck don't crowd out its real partners. `decks` is one format.
    */
-  function playedWith(id, decks, limit = 8) {
+  function playedWith(id, decks, limit = 8, section = 'all') {
     const cardsOf = d => new Set([d.main, d.extra, d.side].flatMap(m => [...m.keys()]));
     const all = new Map(), beside = new Map(); let using = 0;
     for (const d of decks) {
-      const cards = cardsOf(d), here = cards.has(id); using += here;
+      const cards = cardsOf(d), here = section === 'all' ? cards.has(id) : d[section].has(id); using += here;
       for (const c of cards) { all.set(c, (all.get(c) || 0) + 1); if (here && c !== id) beside.set(c, (beside.get(c) || 0) + 1); }
     }
     if (using < 5) return { using, cards: [] };
@@ -562,5 +575,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { cardTrends, cardChanges, cardNameMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { cardTrends, cardChanges, cardNameMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, cardSectionUsage, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });

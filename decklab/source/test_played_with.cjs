@@ -17,4 +17,20 @@ assert.equal(L.playedWith(CARD, decks, 1).cards.length, 1);
 // A card in both the Main and Side Deck of one list counts once.
 const both = Array.from({ length: 5 }, () => deck([CARD, PARTNER], [], [PARTNER]));
 assert.deepEqual(L.playedWith(CARD, [...both, ...Array.from({ length: 5 }, () => deck([7]))]).cards.map(c => c.share), [1]);
+// Section counts overlap, but All counts each list just once. Related-card
+// ranking uses the selected section against every deck in the format.
+const split = [
+  ...Array.from({ length: 5 }, () => deck([CARD, PARTNER], [], [CARD])),
+  ...Array.from({ length: 5 }, () => deck([STAPLE], [], [CARD, RARE])),
+  ...Array.from({ length: 10 }, () => deck([STAPLE])),
+  deck([STAPLE], [CARD])
+];
+assert.deepEqual(L.cardSectionUsage(CARD, split), { all: 11, main: 5, extra: 1, side: 10 });
+assert.deepEqual(L.cardSectionUsage(99, split), { all: 0, main: 0, extra: 0, side: 0 });
+assert.equal(L.playedWith(CARD, split).using, 11);
+assert.equal(L.playedWith(CARD, split, 8, 'main').using, 5);
+assert.deepEqual(L.playedWith(CARD, split, 8, 'main').cards.map(c => [c.id, c.share]), [[PARTNER, 1]]);
+assert.equal(L.playedWith(CARD, split, 8, 'side').using, 10);
+assert.deepEqual(L.playedWith(CARD, split, 8, 'side').cards.map(c => [c.id, c.share]), [[PARTNER, .5], [RARE, .5]]);
+assert.deepEqual(L.playedWith(CARD, split, 8, 'extra'), { using: 1, cards: [] });
 console.log('played with: ok');
