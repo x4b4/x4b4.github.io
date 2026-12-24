@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: daily market snapshot
+
+- The December 23 TCGCSV build has market prices for all 40 ranked products, including the two previously unavailable Ultimate Tournament Pack 2 cards. Historical sale averages are unchanged.
+
 ## December 24, 2026: shorter project cards
 
 - The portfolio cards say the same in fewer words, and mention Deck Lab prices, comparing ECHO.EXE runs and Docker logs in Signal. Pictures on the wide cards line up with the text.
