@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: daily card news
+
+- Two new YGOrganization stories replace older previews. The card catalog version and tournament snapshot are unchanged.
+
 ## December 24, 2026: what's changing in a deck
 
 - A deck type page lists the cards its newest tournament lists play more and less.
