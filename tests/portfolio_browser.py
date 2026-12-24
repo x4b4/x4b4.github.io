@@ -564,6 +564,15 @@ def exercise_mobile_taps(browser, iphone, base):
     ctx.close()
 
 
+def settled(page):
+    page.evaluate("""async () => {
+      for (let last = -1, same = 0; same < 6;) {
+        await new Promise(requestAnimationFrame);
+        same = scrollY === last ? same + 1 : 0; last = scrollY;
+      }
+    }""")
+
+
 def exercise_skills(browser, options, base):
     """A skill opens only the projects that list it, and Show all brings the rest back."""
     ctx = browser.new_context(**options, reduced_motion="reduce")
@@ -579,7 +588,10 @@ def exercise_skills(browser, options, base):
         chip = page.locator(f'.chips button[aria-label^="{skill}: "]')
         assert chip.get_attribute("aria-label") == f"{skill}: show {len(expected)} project{'s' if len(expected) > 1 else ''}"
         chip.focus()
+        # The page scrolls smoothly to a focused skill; WebKit is still moving here.
+        settled(page)
         page.keyboard.press("Enter")
+        settled(page)
         assert set(shown()) == expected, (skill, shown())
         picked = page.locator("#picked")
         assert picked.locator("[role=status]").inner_text() == f"Projects with {skill}"
