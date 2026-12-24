@@ -14,7 +14,7 @@ import json
 import os
 import re
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from playwright.sync_api import sync_playwright
@@ -1969,6 +1969,94 @@ def check_card_chain_back(page, url, mobile=False):
     print(f"Verified related-card Back trail ({'phone' if mobile else 'desktop'})")
 
 
+def check_home_deck_type_search(page, url, mobile=False):
+    # Home searches every recorded date and format. The full list must show
+    # exactly that same cohort, not inherit a previous narrow deck filter.
+    query = "DrAgOn"
+    expected = {}
+    for row in DECK_DATA["decks"]:
+        archetype = row[3]
+        if archetype != "Unknown" and query.lower() in archetype.lower():
+            key = (DECK_DATA["events"][row[1]][2], archetype)
+            expected[key] = expected.get(key, 0) + 1
+    assert len(expected) > 24 and len({key[0] for key in expected}) > 1
+
+    def keys():
+        rows = page.locator("#out a.tile.type")
+        return [tuple(unquote(href[len("#type/"):]).split("/", 1))
+                for href in rows.evaluate_all("els => els.map(e => e.getAttribute('href'))")]
+
+    def activate(control):
+        if mobile:
+            control.tap()
+        else:
+            control.focus()
+            page.keyboard.press("Enter")
+
+    page.goto(url + "#types")
+    page.locator("#type-period").wait_for()
+    activate(page.locator('[data-fmt="OCG"]'))
+    page.locator("#type-period").select_option("30")
+    page.locator("#sort").select_option("price")
+    page.locator("#q").fill("previous search")
+    page.goto(url + "#home")
+    home_search = page.locator("#find")
+    home_search.wait_for()
+    home_search.fill(query)
+    link = page.locator('#out a[data-find][href="#types"]')
+    assert link.inner_text() == f"See {len(expected):,} deck types →"
+    preview = keys()
+    assert len(preview) == 4 and set(preview) <= expected.keys()
+    fits(page, "Home deck type matches")
+    activate(link)
+    page.wait_for_url("**#types")
+    page.locator("#type-period").wait_for()
+    assert page.locator("#q").input_value() == query
+    assert page.locator('[data-fmt="All"]').get_attribute("aria-pressed") == "true"
+    assert page.locator("#type-period").input_value() == "all"
+    assert page.locator("#sort").input_value() == ""
+    assert page.locator('#sort [value="price"]').evaluate("e => e.disabled && e.hidden")
+    assert keys()[:4] == preview
+    matched = {}
+    while True:
+        page_keys = keys()
+        texts = page.locator("#out a.tile.type").all_inner_texts()
+        for key, text in zip(page_keys, texts):
+            assert key in expected and key not in matched
+            n = expected[key]
+            assert re.search(rf"(?<![\d,]){n:,} decks?\b", text), (key, text)
+            matched[key] = n
+        next_page = page.locator('#out [data-step="1"]')
+        if not next_page.count() or next_page.is_disabled():
+            break
+        activate(next_page)
+    assert matched == expected
+    fits(page, "all Home deck type matches")
+
+    # Browser Back keeps the Home query; entering again resets the result page.
+    page.go_back()
+    page.wait_for_url("**#home")
+    home_search.wait_for()
+    assert home_search.input_value() == query
+    assert keys() == preview and link.is_visible()
+    activate(link)
+    page.wait_for_url("**#types")
+    assert keys()[:4] == preview
+    assert "Page 1 of" in page.locator("#out .pager").inner_text()
+    page.go_back()
+    page.wait_for_url("**#home")
+    home_search.wait_for()
+    home_search.fill("pendulum")
+    assert 0 < len(keys()) <= 4 and not link.count()
+    home_search.fill("")
+    # Return to the ordinary research defaults for later isolated checks.
+    page.goto(url + "#types")
+    activate(page.locator('[data-fmt="TCG"]'))
+    page.locator("#q").fill("")
+    page.locator("#type-period").select_option("30")
+    print(f"Verified all {len(expected)} Home deck-type matches, exact cohort, paging and Back ({'phone' if mobile else 'desktop'})")
+
+
 def check_removed_builder(page, url, mobile=False):
     # Seed fictional prior data before the app runs; monitor access, not just writes.
     # The test's raw getters deliberately bypass the instrumentation.
@@ -2107,6 +2195,7 @@ def main():
                 research_page.on("pageerror", lambda e: errors.append(str(e)))
                 research_page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
                 check_deck_type_period(research_page, url, mobile)
+                check_home_deck_type_search(research_page, url, mobile)
                 check_removed_builder(research_page, url, mobile)
                 research_context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
