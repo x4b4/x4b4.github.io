@@ -20,6 +20,8 @@ const active = c => c && state.selected === c.ticket.id && state.cases.get(c.tic
 const canDiscard = c => c && (WorkspaceCodec.touched(c) || c.busy || c.error || c.mode !== 'offline' || c.model);
 const needsPlan = c => !c.analysis && !c.busy;
 const needsReview = c => Boolean(c.analysis) && !c.busy && !c.reviewed;
+// Approval is a reply review, not a troubleshooting outcome.
+const needsResume = c => Boolean(c.analysis) && !c.busy && !c.solvedBy && c.checkedSteps.size > 0 && c.checkedSteps.size < c.analysis.steps.length;
 // The plan may escalate a ticket whose original urgency was Normal.
 const isUrgent = c => c.urgency === 'urgent' || c.analysis?.priority === 'urgent';
 const orderedCases = () => [...state.cases.values()].sort((a,b)=>Number(b.custom)-Number(a.custom) || (a.custom&&b.custom ? b.ticket.id.localeCompare(a.ticket.id,undefined,{numeric:true}) : 0));
@@ -44,9 +46,9 @@ function queueSearchFields(c) {
 }
 function matchingQueueCases(q, all = orderedCases()) {
   const data = all.filter(c => matchesWords(q, queueSearchFields(c))
-    && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && isUrgent(c)) || (state.filter === 'unplanned' && needsPlan(c)) || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'reviewed' && c.reviewed)));
-  // Both work queues show urgent tickets first, keeping the usual order within each priority.
-  if (state.filter === 'pending' || state.filter === 'unplanned') data.sort((a,b) => Number(isUrgent(b)) - Number(isUrgent(a)));
+    && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && isUrgent(c)) || (state.filter === 'unplanned' && needsPlan(c)) || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'resume' && needsResume(c)) || (state.filter === 'reviewed' && c.reviewed)));
+  // Work queues show urgent tickets first, keeping the usual order within each priority.
+  if (state.filter === 'pending' || state.filter === 'unplanned' || state.filter === 'resume') data.sort((a,b) => Number(isUrgent(b)) - Number(isUrgent(a)));
   return data;
 }
 function queue(resetScroll = false) {
@@ -91,8 +93,8 @@ function queue(resetScroll = false) {
     const copy = el('span', 'ticket-copy');
     const top = el('small');
     let status = c.reviewed ? 'Reviewed' : c.busy ? 'Analyzing' : needsReview(c) ? 'To review' : t.age;
-    if (needsReview(c) && c.checkedSteps.size) {
-      status += c.solvedBy ? ' · Fixed' : ' · ' + c.checkedSteps.size + '/' + c.analysis.steps.length;
+    if (c.analysis && !c.busy && c.checkedSteps.size) {
+      status += c.solvedBy ? ' · Fixed' : stuck(c) ? ' · Pass on' : ' · ' + c.checkedSteps.size + '/' + c.analysis.steps.length;
     }
     add(top, el('span', 'ticket-ref', t.id), el('span', '', status));
     add(copy, top, el('strong', '', c.title.trim() || t.practiceLabel || 'Untitled ticket'), el('small', '', t.team + (isUrgent(c) ? (c.urgency === 'urgent' ? ' · Urgent' : ' · Urgent plan') : '')));
@@ -100,7 +102,7 @@ function queue(resetScroll = false) {
     button.addEventListener('click', () => openTicket(c));
     list.append(button);
   }
-  if (!data.length) list.append(el('span', 'placeholder', state.filter === 'pending' && !q.length ? 'No plans need review.' : state.filter === 'unplanned' && !q.length ? 'No tickets need a plan.' : 'No tickets match this filter.'));
+  if (!data.length) list.append(el('span', 'placeholder', state.filter === 'pending' && !q.length ? 'No plans need review.' : state.filter === 'unplanned' && !q.length ? 'No tickets need a plan.' : state.filter === 'resume' && !q.length ? 'No started plans to resume.' : 'No tickets match this filter.'));
   list.scrollTop = scrollTop;
   if (focusedId) (replacement || $('search')).focus({preventScroll:true});
 }
