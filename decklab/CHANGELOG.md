@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: download a saved deck directly
+
+- Use the download arrow on a saved deck to export its .ydk without replacing your current draft. Incomplete lists cannot be downloaded.
+
 ## December 24, 2026: find affordable decks
 
 - Set a missing-card budget in Decks I can build. Unpriced lists are excluded, and a cheaper list of the same deck type can still appear.

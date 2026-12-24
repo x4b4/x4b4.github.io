@@ -2214,6 +2214,77 @@ def check_my_decks(page, url, mobile=False):
 
 
 
+
+def check_saved_download(page, url, mobile=False):
+    # Exact original artwork IDs, counts and all sections without opening a saved list.
+    alias, canonical = next((int(a), c) for a, c in CARD_DATA["aliases"].items()
+                            if c in CARD_BY_ID and a.isdigit() and int(a) not in CARD_BY_ID)
+    fusion = next(c[0] for c in CATALOG if c[2] == "Fusion Monster")
+    ash = next(c[0] for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
+    original = f"#created by Deck Lab\n#main\n{alias}\n{ash}\n{canonical}\n{alias}\n#extra\n{fusion}\n!side\n{canonical}\n{alias}\n"
+    name = "<b>Saved</b> / test"
+    saved = [{"name": name, "q": original, "fmt": "OCG"},
+             {"name": "Incomplete", "q": original + "unknown card", "fmt": "TCG"}]
+    page.goto(url + "#check")
+    box = page.get_by_label("Your deck")
+    box.wait_for()
+    page.evaluate("(saved) => localStorage.setItem('decklab-decks', JSON.stringify(saved))", saved)
+    page.reload()
+    box.wait_for()
+    draft = "2 Ash Blossom & Joyous Spring"
+    box.fill(draft)
+    page.locator('.verdicts [data-fmt="Genesys"]').click()
+    mine = page.locator("#my-decks")
+    if not mine.evaluate("(el) => el.open"):
+        mine.locator("summary").click()
+    button = page.get_by_role("button", name=f"Download {name} .ydk", exact=True)
+    assert button.is_visible()
+    assert not page.get_by_role("button", name="Download Incomplete .ydk").count()
+    before = page.evaluate("Object.fromEntries(Object.entries(localStorage))")
+    page.evaluate("""() => {
+        const create = URL.createObjectURL.bind(URL);
+        window.__savedDownload = null;
+        URL.createObjectURL = blob => {
+            window.__savedDownload = {type: blob.type, size: blob.size};
+            return create(blob);
+        };
+    }""")
+    with page.expect_download() as received:
+        if mobile:
+            assert button.bounding_box()["width"] >= 44 and button.bounding_box()["height"] >= 44
+            button.tap()
+        else:
+            button.focus()
+            page.keyboard.press("Enter")
+    file = received.value
+    expected = original.encode("utf-8")
+    assert file.suggested_filename == "deck-b-saved-b-test.ydk"
+    assert file.path().read_bytes() == expected
+    assert page.evaluate("window.__savedDownload") == {"type": "application/octet-stream", "size": len(expected)}
+    assert box.input_value() == draft and mine.evaluate("(el) => el.open")
+    assert page.locator('.verdicts [data-fmt="Genesys"]').get_attribute("aria-pressed") == "true"
+    assert page.evaluate("Object.fromEntries(Object.entries(localStorage))") == before
+    assert not page.locator("#undo").is_visible()
+    fits(page, "direct saved deck download")
+
+    # Another tab can change the saved list before a click; revalidate instead
+    # of exporting stale or unverified bytes.
+    saved[0]["q"] += "unknown card"
+    page.evaluate("""(saved) => {
+        localStorage.setItem('decklab-decks', JSON.stringify(saved));
+        window.__savedDownload = null;
+    }""", saved)
+    button.click()
+    assert page.evaluate("window.__savedDownload") is None
+    assert not button.count()
+    assert box.input_value() == draft
+    page.evaluate("localStorage.removeItem('decklab-decks')")
+    page.reload()
+    box.wait_for()
+    box.fill("")
+    print(f"Verified direct saved deck download, untouched draft, invalid list ({'phone' if mobile else 'desktop'})")
+
+
 def check_follow(page, url, mobile=False):
     page.goto(url)
     page.locator(".tile").first.wait_for()
@@ -2618,6 +2689,7 @@ def main():
                 check_share(page, url, mobile)
                 check_paper_list(page, url, mobile)
                 check_my_decks(page, url, mobile)
+                check_saved_download(page, url, mobile)
                 check_follow(page, url, mobile)
                 check_starter_reset(page, url, mobile)
                 check_draft_format(page, url, mobile)
