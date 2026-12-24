@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: Stride status updates
+
+- The Stride demo writes a status update from the board. The project cards mention it, Signal's open cloud files case, decks you can build and ECHO.EXE's week of daily runs.
+
 ## December 24, 2026: decks you can build
 
 - **Decks I can build** takes the cards you own and lists the tournament decks closest to complete. Each deck then shows what you still need.
