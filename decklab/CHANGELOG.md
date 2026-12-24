@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: find tournaments by card
+
+- Search for a card in an event’s recorded Main, Extra or Side Decks, then open that event with the same search. Event totals and winners stay accurate.
+
 ## December 24, 2026: search by card restriction
 
 - In TCG or OCG Card Search, choose a restriction and combine it with name, effect, type or monster filters. Unknown status never counts as Unlimited.

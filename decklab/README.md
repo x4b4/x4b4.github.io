@@ -26,7 +26,7 @@ Run `stamp.py` after any change here, so browsers don't mix old and new files. T
 
 ## Tournaments
 
-Find a player or deck type within a tournament without losing placement groups. Back from a deck keeps that event’s search.
+Search Events by player, deck, event or included card (name, card ID or artwork ID). Matching events retain their real winner and total deck count. Open a matching tournament to continue the same search; placement groups and Back are preserved. Test the search with `node decklab/source/test_deck_search.cjs`.
 
 ## Tournament deck downloads
 

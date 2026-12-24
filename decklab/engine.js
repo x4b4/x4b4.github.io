@@ -17,6 +17,15 @@
       : null;
     return c => !!c && (id === null ? c.norm.includes(q) : c.id === id);
   };
+  /** Find a recorded list by its normalized text or a known card in any section. */
+  function deckSearchMatcher(value, cards, aliases = {}) {
+    const q = normalize(value);
+    if (!q) return () => true;
+    const matchesCard = cardNameMatcher(value, cards, aliases);
+    const ids = new Set([...cards.values()].filter(matchesCard).map(c => c.id));
+    return deck => deck.search.includes(q) || ['main', 'extra', 'side'].some(k =>
+      [...deck[k].keys()].some(id => ids.has(id)));
+  }
   /** Cached, normalized text for literal phrase matching; unavailable text never matches. */
   const cardTextIndex = texts => new Map(Object.entries(texts || {})
     .filter(([, text]) => typeof text === 'string' && text.trim())
@@ -587,5 +596,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { cardTrends, cardChanges, cardNameMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, matchesGenesysPoints, cardSectionUsage, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { cardTrends, cardChanges, cardNameMatcher, deckSearchMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, matchesGenesysPoints, cardSectionUsage, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
