@@ -442,6 +442,74 @@ def exercise_gallery(browser, options, base):
     ctx.close()
 
 
+def exercise_screenshot_viewer(browser, options, base):
+    """Enlarged images and Close stay fully visible, including short screens."""
+    ctx = browser.new_context(**options)
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.goto(base, wait_until="domcontentloaded")
+    trigger = page.locator("#card-relay .zoom").first
+    dialog = page.locator("#lb")
+    close = dialog.get_by_role("button", name="Close screenshot")
+    trigger.focus()
+    page.keyboard.press("Enter")
+    assert dialog.evaluate("el => el.open")
+    page.wait_for_function("document.querySelector('#lb img').complete && document.querySelector('#lb img').naturalWidth > 0")
+    assert close.evaluate("el => el === document.activeElement")
+    for width, height in ((1440, 900), (320, 568), (390, 844), (844, 390)):
+        page.set_viewport_size({"width": width, "height": height})
+        # Simulated mobile safe areas keep the picture clear of notches too.
+        page.add_style_tag(content=":root { --safe-top: 26px; --safe-bottom: 26px; }")
+        page.wait_for_timeout(100)
+        geometry = dialog.evaluate("""d => {
+          const im = d.querySelector('img'), b = d.querySelector('button');
+          const i = im.getBoundingClientRect(), c = b.getBoundingClientRect();
+          return {width: innerWidth, height: innerHeight,
+                  image: {top:i.top,right:i.right,bottom:i.bottom,left:i.left,width:i.width,height:i.height},
+                  close: {top:c.top,right:c.right,bottom:c.bottom,left:c.left,width:c.width,height:c.height},
+                  aspect: im.naturalWidth/im.naturalHeight,
+                  scroll: [d.scrollWidth-d.clientWidth,d.scrollHeight-d.clientHeight]};
+        }""")
+        for r in (geometry["image"], geometry["close"]):
+            assert r["left"] >= -1 and r["top"] >= -1, geometry
+            assert r["right"] <= geometry["width"] + 1 and r["bottom"] <= geometry["height"] + 1, geometry
+        assert geometry["close"]["width"] >= 44 and geometry["close"]["height"] >= 44, geometry
+        assert geometry["close"]["bottom"] <= geometry["image"]["top"] + 1, geometry
+        assert abs(geometry["image"]["width"]/geometry["image"]["height"] - geometry["aspect"]) < .02, geometry
+        assert max(geometry["scroll"]) <= 1, geometry
+    if options.get("has_touch"):
+        close.tap()
+    else:
+        page.keyboard.press("Enter")
+    page.wait_for_function("!document.querySelector('#lb').open")
+    assert trigger.evaluate("el => el === document.activeElement")
+    closed_overlays(page)
+
+    # Opening a screenshot from a project bubble still returns to that
+    # project's sheet, and a second Escape is what dismisses the sheet.
+    page.set_viewport_size(options["viewport"])
+    bubble = page.get_by_role("button", name="Open Relay")
+    bubble.focus()
+    bubble.press("Enter")
+    page.wait_for_selector(".sheet.open .inner .relay")
+    page.wait_for_function("getComputedStyle(document.querySelector('.sheet .inner')).opacity === '1'")
+    detail = page.locator("#sheet .zoom").first
+    detail.focus()
+    page.keyboard.press("Enter")
+    assert close.evaluate("el => el === document.activeElement")
+    close.click()
+    page.wait_for_function("!document.querySelector('#lb').open")
+    assert page.locator("#sheet").get_attribute("aria-hidden") == "false"
+    assert detail.evaluate("el => el === document.activeElement")
+    page.keyboard.press("Escape")
+    page.wait_for_function("document.querySelector('#sheet').getAttribute('aria-hidden') === 'true'")
+    assert bubble.evaluate("el => el === document.activeElement")
+    closed_overlays(page)
+    assert not errors, errors
+    ctx.close()
+
+
 def exercise_mobile_taps(browser, iphone, base):
     """Real touch activation cannot navigate through a sheet or lose named bubbles."""
     ctx = browser.new_context(**iphone)
@@ -746,6 +814,8 @@ def main(engine):
             exercise(browser, p.devices["iPhone 13"], base)
             exercise_gallery(browser, {"viewport": {"width": 1440, "height": 900}}, base)
             exercise_gallery(browser, {**p.devices["iPhone 13"], "reduced_motion": "reduce"}, base)
+            exercise_screenshot_viewer(browser, {"viewport": {"width": 1440, "height": 900}}, base)
+            exercise_screenshot_viewer(browser, {**p.devices["iPhone 13"], "reduced_motion": "reduce"}, base)
             exercise_skills(browser, {"viewport": {"width": 1440, "height": 900}}, base)
             exercise_skills(browser, {**p.devices["iPhone 13"]}, base)
             exercise_contact_copy(browser, {"viewport": {"width": 1440, "height": 900}}, base)

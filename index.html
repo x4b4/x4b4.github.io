@@ -295,10 +295,32 @@
   .close:hover { transform: rotate(90deg); }
   .close svg { width: 15px; height: 15px; stroke: #fff; stroke-width: 2.4; }
 
-  dialog.lb { border: 0; background: transparent; max-width: min(1200px, 94vw); margin: auto; padding: 0; }
+  dialog.lb {
+    --lb-edge: max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    --lb-vertical: max(12px, var(--safe-top), var(--safe-bottom));
+    border: 0; background: transparent; color: #fff;
+    max-width: min(1200px, calc(100vw - var(--lb-edge) - var(--lb-edge)));
+    max-height: calc(100vh - var(--lb-vertical) - var(--lb-vertical));
+    max-height: calc(100dvh - var(--lb-vertical) - var(--lb-vertical));
+    margin: auto; padding: 0;
+  }
   dialog.lb:not([open]) { display: none; }
+  dialog.lb[open] { display: flex; flex-direction: column; align-items: center; gap: 8px; }
   dialog.lb::backdrop { background: rgba(4,2,16,.9); }
-  dialog.lb img { width: 100%; border-radius: 14px; image-rendering: pixelated; }
+  dialog.lb img {
+    width: auto; height: auto; max-width: 100%; flex: 0 0 auto;
+    max-height: calc(100vh - var(--lb-vertical) - var(--lb-vertical) - 52px);
+    max-height: calc(100dvh - var(--lb-vertical) - var(--lb-vertical) - 52px);
+    object-fit: contain; border-radius: 14px; image-rendering: pixelated;
+  }
+  .lb-close {
+    align-self: flex-end; flex: 0 0 44px; width: 44px; height: 44px;
+    display: grid; place-items: center; border: 1px solid var(--line);
+    border-radius: 50%; background: rgba(255,255,255,.13); cursor: pointer;
+  }
+  .lb-close:hover { background: rgba(255,255,255,.23); }
+  .lb-close:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+  .lb-close svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2.4; }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }
@@ -697,7 +719,10 @@
     <div class="inner"></div>
   </div>
 </div>
-<dialog class="lb" id="lb"><img alt=""></dialog>
+<dialog class="lb" id="lb">
+  <button type="button" class="lb-close" aria-label="Close screenshot" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <img alt="">
+</dialog>
 
 <script>
 (() => {
@@ -780,8 +805,22 @@
   };
   const shots = [['sentinel-boss', 'Sentinel boss'], ['worm-boss', 'THE WORM boss'], ['root-boss', 'ROOT boss'], ['breach-trace-dodge', 'TRACE DODGE breach']];
   const lb = document.getElementById('lb'); lb.onclick = () => lb.close();
-  const enlarge = (src, alt, pixel) => { const im = lb.querySelector('img'); im.src = src; im.alt = alt; im.style.imageRendering = pixel ? '' : 'auto'; lb.setAttribute('aria-label', `Enlarged screenshot: ${alt}`); lb.showModal(); };
-  document.addEventListener('click', e => { const z = e.target.closest?.('.zoom'); if (z) { const im = z.querySelector('img'); enlarge(im.src, im.alt); } });
+  let lbTrigger = null;
+  lb.addEventListener('close', () => {
+    if (lb.open) return;
+    const trigger = lbTrigger; lbTrigger = null;
+    if (trigger?.isConnected && trigger.getClientRects().length && !trigger.closest('[inert]')) {
+      trigger.focus({ preventScroll: true });
+    }
+  });
+  const enlarge = (src, alt, pixel, trigger) => {
+    const im = lb.querySelector('img'); im.src = src; im.alt = alt;
+    im.style.imageRendering = pixel ? '' : 'auto';
+    lb.setAttribute('aria-label', `Enlarged screenshot: ${alt}`);
+    lbTrigger = trigger;
+    lb.showModal();
+  };
+  document.addEventListener('click', e => { const z = e.target.closest?.('.zoom'); if (z) { const im = z.querySelector('img'); enlarge(im.src, im.alt, false, z); } });
   const gallery = root => {
     root.innerHTML = `<button type="button" class="shots" aria-haspopup="dialog">${shots.map(([f, a], i) => `<img src="assets/ghost/${f}.png" alt="ECHO.EXE: ${a}" aria-hidden="true" ${i ? 'loading="lazy"' : ''} decoding="async">`).join('')}</button>
       <div class="dots">${shots.map(([, a]) => `<button type="button" aria-label="${a}"></button>`).join('')}</div>`;
@@ -794,7 +833,7 @@
     };
     dots.forEach((d, i) => d.onclick = e => { e.stopPropagation(); show(i); });
     root.onpointerenter = () => hover = true; root.onpointerleave = () => hover = false;
-    control.onclick = () => enlarge(imgs[cur].src, imgs[cur].alt, true);
+    control.onclick = () => enlarge(imgs[cur].src, imgs[cur].alt, true, control);
     show(0);
     if (reduce) return () => {};
     return visibleInterval(root, () => { if (!hover && !root.contains(document.activeElement) && !lb.open) show((cur + 1) % shots.length); }, 3800);
