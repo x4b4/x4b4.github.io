@@ -306,7 +306,8 @@ def main():
             expect(page.locator("#ticketHeading")).to_be_focused()
             expect(page.locator("#removeDialog")).to_be_hidden()
             expect(page.locator("#tickets")).not_to_contain_text(imported_id)
-            expect(page.locator("#removeTicket")).to_be_hidden()
+            expect(page.locator("#removeTicket")).to_have_text("Reset sample")
+            expect(page.locator("#ticketId")).to_have_text("HD-2401")
             page.get_by_role("button",name="All",exact=True).click()
 
             page.get_by_role("button",name="New custom ticket").click()

@@ -466,8 +466,12 @@ async function run(){
  assert.ok(saved.cases.some(c=>c.original_id==='HD-C01'));
  assert.ok(!saved.cases.some(c=>c.original_id==='HD-C02'));
  await e.tickets.children.find(n=>n.textContent.includes('HD-2401')).click();
- assert.equal(e.removeTicket.hidden,true);
- await e.removeTicket.click();assert.equal(e.removeDialog.open,false);
+ assert.equal(e.removeTicket.hidden,false);
+ assert.equal(e.removeTicket.textContent,'Reset sample');
+ await e.removeTicket.click();assert.equal(e.removeDialog.open,true);
+ assert.equal(e.removeHeading.textContent,'Reset HD-2401?');
+ await e.cancelRemove.click();assert.equal(e.removeDialog.open,false);
+ assert.ok(e.tickets.children.some(n=>n.dataset.ticketId==='HD-2401'),'sample remains in the queue');
  // A guide chosen before analysis cannot override a security incident, and guides remain readable without a ticket.
  const safety=createHarness();await new Promise(r=>setImmediate(r));const ss=safety.elements;
  await ss.newTicket.click();await ss.kbButton.click();
@@ -769,6 +773,60 @@ async function run(){
  await be.tickets.children.find(n=>n.dataset.ticketId==='HD-2401').click();
  assert.equal(be.analysisStatus.textContent,'REVIEWED');assert.equal(bd.getElementById('draft').value,'Keep this fictional reply');
  assert.equal(bd.getElementById('copyReply').disabled,false);
+ {
+ // Reset a worked-on practice ticket without deleting it or losing another case.
+ const reset=createHarness();await new Promise(r=>setImmediate(r));
+ const se=reset.elements,sd=reset.document,sf=reset.context.fetch;
+ const original={title:se.title.value,description:se.description.value,urgency:se.urgency.value};
+ assert.equal(se.removeTicket.hidden,true);
+ sd.getElementById('analystNotes').value='First fictional observation';await sd.getElementById('analystNotes').fire('input');
+ assert.equal(se.removeTicket.hidden,false);assert.equal(se.removeTicket.textContent,'Reset sample');
+ se.title.value='Updated Wi-Fi title';await se.title.fire('input');
+ se.description.value='Wi-Fi connected but no internet';await se.description.fire('input');
+ se.urgency.value='urgent';await se.urgency.fire('change');
+ await se.analyze.click();
+ sd.getElementById('draft').value='Fictional sample reply';await sd.getElementById('draft').fire('input');
+ const checked=descendants(se.result).find(n=>n.attrs['aria-label']==='Step 1 done');
+ checked.checked=true;await checked.fire('change');
+ sd.getElementById('reviewCheck').checked=true;await sd.getElementById('reviewCheck').fire('change');await sd.getElementById('markReview').click();
+ await se.tickets.children.find(n=>n.dataset.ticketId==='HD-2402').click();
+ await se.analyze.click();
+ sd.getElementById('draft').value='Keep other fictional response';await sd.getElementById('draft').fire('input');
+ sd.getElementById('analystNotes').value='Keep other fictional note';await sd.getElementById('analystNotes').fire('input');
+ sd.getElementById('reviewCheck').checked=true;await sd.getElementById('reviewCheck').fire('change');await sd.getElementById('markReview').click();
+ await se.tickets.children.find(n=>n.dataset.ticketId==='HD-2401').click();
+ assert.equal(se.reviewCount.textContent,'2');
+ await se.removeTicket.click();assert.equal(se.removeDialog.open,true);
+ assert.equal(se.removeHeading.textContent,'Reset HD-2401?');
+ assert.equal(se.confirmRemove.textContent,'Reset sample');assert.ok(se.removeWarning.textContent.includes('Other tickets'));
+ await se.cancelRemove.click();
+ assert.equal(se.analysisStatus.textContent,'REVIEWED');
+ assert.equal(sd.getElementById('draft').value,'Fictional sample reply');
+ assert.equal(sd.getElementById('stepProgress').textContent.split(' of ')[0],'1');
+ await se.removeTicket.click();await se.confirmRemove.click();
+ assert.equal(se.ticketId.textContent,'HD-2401');assert.equal(se.queueCount.textContent,'20');
+ assert.equal(se.title.value,original.title);assert.equal(se.description.value,original.description);assert.equal(se.urgency.value,original.urgency);
+ assert.equal(se.analysisStatus.textContent,'READY');assert.equal(se.removeTicket.hidden,true);
+ assert.equal(sd.getElementById('analystNotes').value,'');assert.equal(sd.getElementById('draft'),null);assert.equal(sd.getElementById('copyReply'),null);
+ assert.equal(se.reviewCount.textContent,'1');assert.equal(se.ticketHeading.focused,true);
+ const retained=JSON.parse(vm.runInContext('WorkspaceCodec.encode(state.cases.values())',reset.context));
+ assert.deepEqual(retained.cases.map(c=>c.original_id),['HD-2402']);
+ await se.tickets.children.find(n=>n.dataset.ticketId==='HD-2402').click();
+ assert.equal(se.analysisStatus.textContent,'REVIEWED');assert.equal(sd.getElementById('draft').value,'Keep other fictional response');
+ assert.equal(sd.getElementById('analystNotes').value,'Keep other fictional note');assert.equal(sd.getElementById('copyReply').disabled,false);
+ // A late (even non-abortable) result for a reset sample never restores it.
+ await se.tickets.children.find(n=>n.dataset.ticketId==='HD-2401').click();
+ let lateReset;
+ reset.context.fetch=(url,opts)=>url==='/api/analyze'?new Promise(resolve=>{lateReset=async()=>resolve(await sf(url,opts));}):sf(url,opts);
+ const delayedSample=se.analyze.click();
+ assert.equal(se.analysisStatus.textContent,'ANALYZING');assert.equal(se.removeTicket.hidden,false);
+ await se.removeTicket.click();await se.confirmRemove.click();
+ await lateReset();await delayedSample;
+ assert.equal(se.analysisStatus.textContent,'READY');assert.equal(se.queueCount.textContent,'20');
+ assert.equal(se.reviewCount.textContent,'1');assert.equal(sd.getElementById('draft'),null);
+ assert.equal(se.removeTicket.hidden,true);
+ await se.removeTicket.click();assert.equal(se.removeDialog.open,false);
+ }
  // Deleting an analyzing ticket ignores a late response and frees a queue slot.
  const removed=createHarness();await new Promise(r=>setImmediate(r));
  const rb=removed.context.fetch, ro=removed.elements;let resolveRemoved;
