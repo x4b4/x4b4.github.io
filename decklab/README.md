@@ -42,6 +42,8 @@ Deck type and card pages show the share of recorded decks for each of the last s
 
 Deck prices add up the catalog price of every card, Side Deck included. A list with an unpriced card has no price. Test it with `node decklab/source/test_deck_price.cjs`.
 
+Wins count recorded first places in the dates shown. Test them with `node decklab/source/test_deck_wins.cjs`.
+
 **Print list** on a deck prints names and counts on plain paper. Test it with `node decklab/source/test_paper_list.cjs`.
 
 The bar above each Main Deck counts its monsters, spells and traps. Test it with `node decklab/source/test_type_mix.cjs`.

@@ -48,7 +48,7 @@
   const nameOf = id => S.byId.get(id)?.name ?? `Card #${id}`;
   const art = id => id ? ` style="--art:url('${IMG}cards_cropped/${+id}.jpg')"` : '';
   const ev = d => S.events[d.event];
-  const rank = p => /^(winner|champion|1st place)$/i.test(p) ? 1 : /^(runner-up|finalist)$/i.test(p) ? 2 : +(String(p).match(/\d+/)?.[0] ?? 9999);
+  const rank = L.placing;
 
   /* ---- paper deck list: on a page with a deck, printing gives the list instead of the screen ---- */
   let paper = null; // { deck, title, details, own } for the deck on this page
@@ -389,8 +389,8 @@
   const lowest = ds => ds.reduce((least, d) => Math.min(least, deckPrice(d) ?? Infinity), Infinity);
   const dollars = n => '$' + Math.round(n).toLocaleString('en-US');
   const monthStart = () => new Date(new Date(S.latest + 'T12:00:00Z') - 30 * 864e5).toISOString().slice(0, 10);
-  const sortPick = (first, cheap) => `<label class="sort-pick">Sort by<select id="sort"><option value="">${first}</option><option value="price"${cheap ? ' selected' : ''}>Lowest price</option></select></label>`;
-  const typeTiles = (gs, prices) => `<div class="tiles">${gs.map(ds => { const f = ev(ds[0]).format, pic = ds.find(d => d.tileArt); return `<a class="tile type" href="${typeHref(ds[0].archetype, f)}"${art(pic?.tileArt)}><span><b>${esc(ds[0].archetype)}</b>${f === 'TCG' ? '' : f + ' · '}${count(ds.length, 'deck')}${prices && lowest(ds) < Infinity ? ` · <span class="nowrap">from ${dollars(lowest(ds))}</span>` : ''}</span></a>`; }).join('')}</div>`;
+  const sortPick = (sort, choices) => `<label class="sort-pick">Sort by<select id="sort">${choices.map(([value, label]) => `<option value="${value}"${sort === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
+  const typeTiles = (gs, stats) => `<div class="tiles">${gs.map(ds => { const f = ev(ds[0]).format, won = stats ? L.wins(ds) : 0, pic = ds.find(d => d.tileArt); return `<a class="tile type" href="${typeHref(ds[0].archetype, f)}"${art(pic?.tileArt)}><span><b>${esc(ds[0].archetype)}</b>${f === 'TCG' ? '' : f + ' · '}${count(ds.length, 'deck')}${stats && lowest(ds) < Infinity ? ` · <span class="nowrap">from ${dollars(lowest(ds))}</span>` : ''}${won ? `<i class="won">${count(won, 'win')}</i>` : ''}</span></a>`; }).join('')}</div>`;
   function types() {
     const st = S.ui.types, since = monthStart();
     set(filters(st, 'Archetype', 'Search decks', true));
@@ -399,7 +399,7 @@
     trends.innerHTML = '<summary>Deck trends</summary><div id="deck-trends"></div>';
     $('.filters').after(trends);
     trends.insertAdjacentHTML('beforebegin', '<div class="links type-links"><a class="btn" href="#check">Build or check a deck</a><a class="btn" href="#owned">Decks I can build</a></div>');
-    $('#out').insertAdjacentHTML('beforebegin', `<div class="list-head"><p class="caption">${date(since)} – ${date(S.latest)} · Estimated prices</p>${sortPick('Most played', st.sort)}</div>`);
+    $('#out').insertAdjacentHTML('beforebegin', `<div class="list-head"><p class="caption">${date(since)} – ${date(S.latest)} · Estimated prices</p>${sortPick(st.sort, [['', 'Most played'], ['wins', 'Most wins'], ['price', 'Lowest price']])}</div>`);
     let shownFormat = null;
     const renderTrends = () => {
       if (!trends.open || shownFormat === st.fmt) return;
@@ -417,7 +417,8 @@
       renderTrends();
       const q = L.normalize(st.q), out = $('#out');
       const gs = grouped(S.decks.filter(d => ev(d).date >= since && (st.fmt === 'All' || ev(d).format === st.fmt) && L.normalize(d.archetype).includes(q)));
-      if (st.sort) gs.sort((a, b) => (lowest(a) === lowest(b) ? 0 : lowest(a) - lowest(b)));
+      if (st.sort === 'wins') gs.sort((a, b) => L.wins(b) - L.wins(a)); // ties stay in most played order
+      if (st.sort === 'price') gs.sort((a, b) => (lowest(a) === lowest(b) ? 0 : lowest(a) - lowest(b)));
       $('#sort').onchange = e => { st.sort = e.target.value; st.page = 0; draw(); };
       out.innerHTML = (gs.length ? typeTiles(gs.slice(st.page * 24, st.page * 24 + 24), true) + pager(st, gs.length, 24) : '<p class="caption">No deck types match your filters.</p>'); step(out, st, draw);
     });
@@ -432,17 +433,18 @@
     const s = L.sampleDeck(ds, cap, nameOf), title = esc(name) + (fmt === 'TCG' ? '' : ' · ' + fmt), state = { page: 0, sort: S.ui.types.sort };
     // Older lists can hold cards that are banned now, so only this month's are ranked by price.
     const since = monthStart(), cheap = ds.filter(d => ev(d).date >= since && deckPrice(d) != null).sort((a, b) => deckPrice(a) - deckPrice(b));
+    const best = [...ds].sort((a, b) => rank(a.placement) - rank(b.placement));
     const use = L.cardShares(ds, s, cap, nameOf), ydk = s ? L.formatYdk([[...s.main].flat(), [...s.extra].flat(), []], S.byId, S.aliases).text : null;
     const sec = (label, m, key) => m.size ? `<div class="sample-section"><div class="sample-label">${label}<span>${L.size(m)} cards</span></div>${key === 'main' ? mixBar(m) : ''}${deckGrid(m, fmt, null, use?.shares[key])}</div>` : '';
     const more = (label, cards) => cards?.length ? `<div class="sample-section"><div class="sample-label">${label}</div>${deckGrid(cards.map(c => [c.id, c.typical]), fmt, null, new Map(cards.map(c => [c.id, c.usage])))}</div>` : '';
-    set(`<a class="btn back" href="#types">← Decks</a>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><div class="sample-bar"><p class="caption">${use ? `% of ${s.lists} lists that play each card` : `Common cards across ${count(s.lists, 'list')}`}</p>${ydk ? '<button class="btn" id="edit-copy">Edit a copy</button>' : ''}</div>${sec('Main Deck', s.main, 'main')}${sec('Extra Deck', s.extra, 'extra')}${more('Also played', use?.others)}${more('Side Deck picks', use?.side)}</section>` : `<h2 class="sub">${title}</h2>`}${monthBars(fmt, d => d.archetype === name)}<div class="list-head"><h3 class="sub">Tournament decks</h3>${cheap.length ? sortPick('Newest', state.sort) : ''}</div><div id="out"></div>`);
+    set(`<a class="btn back" href="#types">← Decks</a>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><div class="sample-bar"><p class="caption">${use ? `% of ${s.lists} lists that play each card` : `Common cards across ${count(s.lists, 'list')}`}</p>${ydk ? '<button class="btn" id="edit-copy">Edit a copy</button>' : ''}</div>${sec('Main Deck', s.main, 'main')}${sec('Extra Deck', s.extra, 'extra')}${more('Also played', use?.others)}${more('Side Deck picks', use?.side)}</section>` : `<h2 class="sub">${title}</h2>`}${monthBars(fmt, d => d.archetype === name)}<div class="list-head"><h3 class="sub">Tournament decks</h3>${ds.length > 1 ? sortPick(state.sort, [['', 'Newest'], ['wins', 'Best finish'], ...(cheap.length ? [['price', 'Lowest price']] : [])]) : ''}</div><div id="out"></div>`);
     if (ydk) $('#edit-copy').onclick = () => editCopy(ydk, fmt);
     const draw = () => {
-      const byPrice = cheap.length && state.sort, list = byPrice ? cheap : ds;
+      const byPrice = cheap.length && state.sort === 'price', list = byPrice ? cheap : state.sort === 'wins' ? best : ds;
       $('#out').innerHTML = (byPrice ? `<p class="caption">${date(since)} – ${date(S.latest)} · Estimated, Side Deck included</p>` : '') + `<div class="tiles">${list.slice(state.page * 12, state.page * 12 + 12).map(d => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${byPrice ? `${dollars(deckPrice(d))} · ` : ''}${esc(d.player || 'Unknown player')}</b>${esc(d.placement || '')}${d.placement ? ' · ' : ''}${esc(ev(d).name)}<br>${date(ev(d).date)}</span></a>`).join('')}</div>` + pager(state, list.length, 12);
       step($('#out'), state, draw);
     };
-    if (cheap.length) $('#sort').onchange = e => { state.sort = e.target.value; state.page = 0; draw(); };
+    if ($('#sort')) $('#sort').onchange = e => { state.sort = e.target.value; state.page = 0; draw(); };
     draw();
   }
   function downloadText(text, filename, type = 'application/octet-stream') {
