@@ -9,7 +9,7 @@
   const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const FORMATS = ['TCG', 'OCG', 'Genesys'], IMG = 'https://images.ygoprodeck.com/images/';
   const S = { cards: [], byId: new Map(), aliases: {}, decks: [], events: [], latest: '',
-    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0, sort: '' }, events: { fmt: 'TCG', q: '', page: 0 }, check: { fmt: 'TCG', q: '', editing: false, name: '' }, owned: { fmt: 'TCG', page: 0, sort: '' }, band: 0, marketQuery: '' } };
+    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0, sort: '' }, events: { fmt: 'TCG', q: '', page: 0 }, check: { fmt: 'TCG', q: '', editing: false, name: '' }, owned: { fmt: 'TCG', page: 0, sort: '', budget: '' }, band: 0, marketQuery: '' } };
   const version = new URL(document.currentScript.src).search; // set by source/stamp.py
   const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
   let textJob; const texts = () => textJob ||= json('data/text.json').then(base => { if (!base || typeof base !== 'object' || Array.isArray(base)) throw Error('Invalid card text'); return {...base, ...(S.catalogDelta?.texts || {})}; }).catch(e => { textJob = null; throw e; });
@@ -893,19 +893,20 @@
     return panel;
   }
   function ownedDecks() {
-    const st = S.ui.owned, saved = myDecks(), since = new Date(new Date(S.latest + 'T12:00:00Z') - 183 * 864e5).toISOString().slice(0, 10);
+    const st = S.ui.owned, saved = myDecks(), budgetLevels = [0, 5, 10, 25, 50, 100, 200], since = new Date(new Date(S.latest + 'T12:00:00Z') - 183 * 864e5).toISOString().slice(0, 10);
     set(`<a class="btn back" href="#types">← Decks</a><h1 class="sub check-title">Decks I can build</h1>
       <textarea id="owned-text" rows="6" spellcheck="false" aria-label="My cards" aria-describedby="owned-note" placeholder="Paste the cards you own&#10;3 Ash Blossom &amp; Joyous Spring&#10;1 Raigeki">${esc(ownedList())}</textarea>
       <div class="links check-links"><button class="btn" id="owned-open">Add .ydk files</button><input type="file" id="owned-files" accept=".ydk,.txt" multiple hidden>${saved.length ? '<button class="btn" id="owned-saved">Add my saved decks</button>' : ''}<button class="btn" id="owned-clear">Clear</button></div>
       <p class="caption" id="owned-note" role="status"></p><p class="check-unread" id="owned-unread" hidden></p>
-      <div class="filters"><div class="field">Format<div class="seg" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}">${f}</button>`).join('')}</div></div><label class="field">Sort by<select id="owned-sort"><option value="">Fewest missing cards</option><option value="price"${st.sort === 'price' ? ' selected' : ''}>Lowest missing price</option></select></label></div><div id="out"></div>`);
+      <div class="filters owned-filters"><div class="field">Format<div class="seg" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}">${f}</button>`).join('')}</div></div><label class="field">Sort by<select id="owned-sort"><option value="">Fewest missing cards</option><option value="price"${st.sort === 'price' ? ' selected' : ''}>Lowest missing price</option></select></label><label class="field">Max missing cost (USD)<select id="owned-budget"><option value="">Any</option>${budgetLevels.map(n => `<option value="${n}"${st.budget === String(n) ? ' selected' : ''}>$${n}</option>`).join('')}</select></label></div><div id="out"></div>`);
     const box = $('#owned-text'), out = $('#out'), note = $('#owned-note'), unread = $('#owned-unread');
     const draw = () => {
       const have = owned(), any = have.size > 0;
       view.querySelector('.filters').hidden = !any; $('#owned-clear').hidden = !box.value;
-      const found = any ? L.buildableDecks(have, S.decks.filter(d => ev(d).format === st.fmt && ev(d).date >= since), .25, S.byId, st.sort) : [];
+      const budget = st.budget === '' ? null : +st.budget;
+      const found = any ? L.buildableDecks(have, S.decks.filter(d => ev(d).format === st.fmt && ev(d).date >= since), .25, S.byId, st.sort, budget) : [];
       st.page = Math.min(st.page, Math.max(0, Math.ceil(found.length / 12) - 1));
-      out.innerHTML = !any ? '' : found.length ? `<div class="tiles">${found.slice(st.page * 12, st.page * 12 + 12).map(({ deck: d, left, price }) => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.archetype === 'Unknown' ? d.player || 'Unknown player' : d.archetype)}</b>${left ? `Need ${count(left, 'card')} · ${price == null ? 'No full estimate' : 'about ' + money(price)}` : '<i class="won">You own it all</i>'}<br>${esc(ev(d).name)}</span></a>`).join('')}</div>${pager(st, found.length, 12)}<p class="caption">Main and Extra Deck · Since ${date(since)} · Catalog estimates (USD)</p>` : '<p class="caption">No recent tournament deck shares a quarter of its cards with yours yet. Add more cards.</p>';
+      out.innerHTML = !any ? '' : found.length ? `<div class="tiles">${found.slice(st.page * 12, st.page * 12 + 12).map(({ deck: d, left, price }) => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.archetype === 'Unknown' ? d.player || 'Unknown player' : d.archetype)}</b>${left ? `Need ${count(left, 'card')} · ${price == null ? 'No full estimate' : 'about ' + money(price)}` : '<i class="won">You own it all</i>'}<br>${esc(ev(d).name)}</span></a>`).join('')}</div>${pager(st, found.length, 12)}<p class="caption">Main and Extra Deck · Since ${date(since)} · Catalog estimates (USD)</p>` : budget != null ? '<p class="caption">No decks with a full missing-card estimate within budget.</p>' : '<p class="caption">No recent tournament deck shares a quarter of its cards with yours yet. Add more cards.</p>';
       step(out, st, draw);
     };
     const read = text => {
@@ -936,6 +937,7 @@
     $('#owned-clear').onclick = () => { if (!confirm('Clear your cards?')) return; clearTimeout(typing); box.value = ''; read(''); box.focus(); };
     view.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { st.fmt = b.dataset.fmt; st.page = 0; view.querySelectorAll('[data-fmt]').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); });
     $('#owned-sort').onchange = e => { st.sort = e.target.value; st.page = 0; draw(); };
+    $('#owned-budget').onchange = e => { st.budget = e.target.value; st.page = 0; draw(); };
     const page = st.page; if (ownedList()) { read(ownedList()); st.page = page; } draw();
   }
 

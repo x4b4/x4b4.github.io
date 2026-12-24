@@ -708,7 +708,7 @@ def check_missing_card_list(page, url, mobile=False):
     page.locator("#out .tiles a").first.wait_for()
     fits(page, "owned deck matches")
     # Calculate expected collection rankings independently from the public fixtures.
-    def ranked(by_price):
+    def ranked(by_price, budget=None):
         latest = max(datetime.fromisoformat(e[1]) for e in DECK_DATA["events"])
         since = (latest - timedelta(days=183)).date().isoformat()
         candidates = {}
@@ -726,14 +726,16 @@ def check_missing_card_list(page, url, mobile=False):
                 continue
             prices = [CARD_BY_ID.get(code, [None] * 12)[8] for code in remaining]
             value = round(sum(qty * price for qty, price in zip(remaining.values(), prices)), 2) if all(p and p > 0 for p in prices) else None
+            if budget is not None and (value is None or value > budget):
+                continue
             key = (left, -d[0]) if not by_price else (value is None, value or 0, left, -d[0])
             group = d[0] if d[3] == "Unknown" else d[3]
             if group not in candidates or candidates[group][0] > key:
                 candidates[group] = (key, d[0], value)
         return sorted(candidates.values())[:12]
     rows = page.locator("#out .tiles a")
-    def check_order(by_price):
-        expected = ranked(by_price)
+    def check_order(by_price, budget=None):
+        expected = ranked(by_price, budget)
         assert [int(row.get_attribute("href").split("/")[-1]) for row in rows.all()] == [r[1] for r in expected]
         for row, (_, _, value) in zip(rows.all(), expected):
             if value is None:
@@ -752,6 +754,27 @@ def check_missing_card_list(page, url, mobile=False):
     check_order(True)
     fits(page, "lowest missing price")
     assert page.locator("#owned-text").input_value() == text
+    budget_select = page.get_by_label("Max missing cost (USD)")
+    assert budget_select.input_value() == ""
+    if mobile:
+        budget_select.select_option("0")
+    else:
+        budget_select.focus()
+        page.keyboard.press("Home")
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Enter")
+    assert budget_select.input_value() == "0"
+    check_order(True, 0)
+    assert not rows.count()
+    page.get_by_text("No decks with a full missing-card estimate within budget.").wait_for()
+    cap = next(cap for cap in (5, 10, 25, 50, 100, 200) if ranked(True, cap))
+    budget_select.select_option(str(cap))
+    check_order(True, cap)
+    fits(page, "owned deck budget")
+    select.select_option("")
+    check_order(False, cap)
+    select.select_option("price")
+    check_order(True, cap)
     first = rows.first.get_attribute("href")
     rows.first.click()
     page.wait_for_url("**" + first)
@@ -765,6 +788,9 @@ def check_missing_card_list(page, url, mobile=False):
     assert select.input_value() == "price"
     assert page.locator('[data-fmt="TCG"]').get_attribute("aria-pressed") == "true"
     assert page.locator("#owned-text").input_value() == text
+    assert budget_select.input_value() == str(cap)
+    check_order(True, cap)
+    budget_select.select_option("")
     check_order(True)
     select.select_option("")
     check_order(False)

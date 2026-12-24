@@ -56,5 +56,10 @@ const candidates = [
 const collection = map({1: 40});
 assert.deepEqual(L.buildableDecks(collection, candidates, .25, prices).map(x => x.deck.id), [14,17,13,12,10,15], 'default remains fewest missing cards');
 assert.deepEqual(L.buildableDecks(collection, candidates, .25, prices, 'price').map(x => [x.deck.id, x.left, x.price]), [[14,0,0],[16,2,2.5],[15,2,2.5],[17,1,3],[12,1,3],[13,1,null]], 'choose cheapest list within archetype and put unknown estimates last');
+// A cap must be applied before choosing a representative for each type.
+assert.deepEqual(L.buildableDecks(collection, candidates, .25, prices, '', 3).map(x => [x.deck.id, x.left, x.price]), [[14,0,0],[17,1,3],[12,1,3],[16,2,2.5],[15,2,2.5]]);
+assert.deepEqual(L.buildableDecks(collection, candidates, .25, prices, 'price', 2.5).map(x => [x.deck.id, x.price]), [[14,0],[16,2.5],[15,2.5]]);
+assert.deepEqual(L.buildableDecks(collection, candidates, .25, prices, '', 0).map(x => x.deck.id), [14], 'zero means own every needed copy, not no limit');
+assert.deepEqual(L.buildableDecks(collection, candidates, .25, prices, '', 200).map(x => x.deck.id), [14,17,12,10,15], 'unknown cost stays excluded even for large cap');
 assert.deepEqual(collection, map({1: 40}));
 console.log('owned cards: ok');
