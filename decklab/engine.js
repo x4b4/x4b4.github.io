@@ -77,6 +77,24 @@
       others: common([...stats.main, ...stats.extra].filter(c => !sample.main.has(c.id) && !sample.extra.has(c.id)).sort((a, b) => b.usage - a.usage || cmp(nameOf(a.id), nameOf(b.id)) || a.id - b.id)),
       side: common(stats.side) };
   }
+  /**
+   * Cards a deck type's newest lists play much more or less than the same number of lists before them.
+   * Takes lists newest first and counts any section. Null when there are too few lists to compare.
+   */
+  function cardChanges(decks, nameOf, { least = 10, most = 20, change = .2, limit = 5 } = {}) {
+    const lists = Math.min(most, Math.floor(decks.length / 2));
+    if (lists < least) return null;
+    const share = part => {
+      const seen = new Map();
+      for (const d of part) for (const id of new Set([d.main, d.extra, d.side].flatMap(m => [...m.keys()]))) seen.set(id, (seen.get(id) || 0) + 1);
+      return id => (seen.get(id) || 0) / lists;
+    };
+    const recent = decks.slice(0, lists), earlier = decks.slice(lists, lists * 2), after = share(recent), before = share(earlier);
+    const ids = new Set([...recent, ...earlier].flatMap(d => [d.main, d.extra, d.side].flatMap(m => [...m.keys()])));
+    const rows = [...ids].map(id => ({ id, before: before(id), after: after(id) })).filter(r => Math.abs(r.after - r.before) >= change - 1e-9)
+      .sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before) || cmp(nameOf(a.id), nameOf(b.id)) || a.id - b.id);
+    return { lists, more: rows.filter(r => r.after > r.before).slice(0, limit), less: rows.filter(r => r.after < r.before).slice(0, limit) };
+  }
   // Keep each original exported ID, including catalog-verified artwork aliases.
   // YDK stores one numeric code per copy under #main, #extra and !side.
   // https://github.com/edo9300/edopro/blob/master/gframe/deck_manager.cpp
@@ -514,5 +532,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { cardNameMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { cardChanges, cardNameMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
