@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: Stride focus timer
+
+- The Stride demo has the new focus screen, and its card shows it. Signal's card mentions Google Cloud logs and links to the new case.
+
 ## December 24, 2026: sort by missing card prices
 
 - **Decks I can build** can rank by the estimated cost of missing Main and Extra Deck cards, with unknown prices last.
