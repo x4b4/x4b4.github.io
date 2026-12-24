@@ -207,6 +207,19 @@ def exercise(browser, options, base):
         assert page.locator(".hint").is_visible()
         assert page.locator(".mobile-hint").is_hidden()
         assert abs(geometry["playHeight"] - geometry["height"]) <= 1, geometry
+    # Phones show one detail per project until More is tapped; wide screens show all.
+    more = page.locator(".projects .proof-more")
+    assert more.count() == 6
+    phone = options["viewport"]["width"] <= 560
+    for i in range(more.count()):
+        details = page.locator(".projects .proof:has(+ .proof-more)").nth(i).locator("li")
+        assert more.nth(i).is_visible() == phone
+        assert details.last.is_visible() != phone
+        if phone:
+            assert more.nth(i).get_attribute("aria-expanded") == "false"
+            more.nth(i).evaluate("el => el.click()")
+            assert more.nth(i).get_attribute("aria-expanded") == "true"
+            assert details.last.is_visible()
     assert page.locator("#card-relay a[href*='/relay/']").count() >= 1
     assert page.locator("#card-decklab a[href='/decklab/']").count() == 1
     assert "opening-hand odds" in page.locator("#card-decklab .proof").inner_text()
