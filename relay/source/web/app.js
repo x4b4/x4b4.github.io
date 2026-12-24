@@ -842,7 +842,16 @@ function evaluationDetails(item) {
 function renderEvaluation() {
   const data=state.evaluationData; $('evalCases').replaceChildren();
   if(!data)return;
-  const rows=data.cases.filter(item=>!$('evalFailed').checked || !(item.top1&&item.decision_pass&&item.citations_valid));
+  const words = searchWords($('evalSearch').value);
+  const guideTitles = new Map(state.kb.map(guide => [guide.id, guide.title]));
+  const rows = data.cases.filter(item => {
+    const pass = item.top1 && item.decision_pass && item.citations_valid;
+    if ($('evalFailed').checked && pass) return false;
+    const guides = [item.expected, item.retrieved[0]];
+    return matchesWords(words, [item.id, item.kind, item.text, ...guides,
+      ...guides.map(id => guideTitles.get(id)), item.decision_expected, item.decision_actual,
+      evaluationMoves[item.decision_expected], evaluationMoves[item.decision_actual]]);
+  });
   $('evalCount').textContent=rows.length+' of '+data.total+' tickets';
   for(const item of rows){
     const pass=item.top1&&item.decision_pass&&item.citations_valid;
@@ -869,10 +878,11 @@ function renderEvaluation() {
     info.append(run);
     $('evalCases').append(add(el('details','source'),head,info));
   }
-  if(!rows.length)$('evalCases').append(el('p','quiet','No issues. Relay got all of these right.'));
+  if (!rows.length) $('evalCases').append(el('p', 'quiet', words.length
+    ? 'No test tickets match these filters.' : 'No issues. Relay got all of these right.'));
 }
 async function runEvaluation(){
-  if(state.evaluating)return;state.evaluating=true;$('evalRerun').disabled=true;$('evalScope').textContent='Running the practice tickets…';$('evalMetrics').replaceChildren();$('evalCases').replaceChildren();$('evalCount').textContent='';
+  if(state.evaluating)return;state.evaluating=true;state.evaluationData=null;$('evalRerun').disabled=true;$('evalScope').textContent='Running the practice tickets…';$('evalMetrics').replaceChildren();$('evalCases').replaceChildren();$('evalCount').textContent='';
   try{
     const response=await fetch('/api/evaluation');if(!response.ok)throw Error('Evaluation unavailable');
     const data=await response.json();state.evaluationData=data;$('evalScope').textContent='I wrote '+data.total+' practice tickets and the answer I expect for each one. This runs Relay on all of them. It shows that my changes didn\'t break anything, not how it would do on real tickets.';
@@ -882,7 +892,7 @@ async function runEvaluation(){
   }catch(err){state.evaluationData=null;$('evalScope').textContent=err.message;}finally{state.evaluating=false;$('evalRerun').disabled=false;}
 }
 async function evaluation() {
-  $('evalFailed').checked=false;$('evalDialog').showModal();await runEvaluation();
+  $('evalFailed').checked=false;$('evalSearch').value='';$('evalDialog').showModal();await runEvaluation();
 }
 async function init() {
   try {
@@ -940,6 +950,7 @@ $('closeKb').addEventListener('click', () => $('kbDialog').close());
 $('kbSearch').addEventListener('input',renderKnowledge);
 $('evalButton').addEventListener('click', evaluation);
 $('closeEval').addEventListener('click', () => $('evalDialog').close());
+$('evalSearch').addEventListener('input',renderEvaluation);
 $('evalFailed').addEventListener('change',renderEvaluation);$('evalRerun').addEventListener('click',runEvaluation);
 document.addEventListener?.('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !document.querySelector?.('dialog[open]')) {

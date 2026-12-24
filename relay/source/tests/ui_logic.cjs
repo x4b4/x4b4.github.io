@@ -261,6 +261,18 @@ async function run(){
  assert.ok(e.evalCases.children[0].textContent.includes('Guide: '));
  assert.ok(e.evalCases.children[0].textContent.includes('Next move: '));
  assert.ok(e.evalCases.children[0].textContent.includes('Step sources: All found among retrieved guides'));
+ // Search by case, fictional wording, expected/picked guide and next move.
+ e.evalSearch.value=' EV-06   KB-103  ';await e.evalSearch.fire('input');
+ assert.equal(e.evalCount.textContent,'1 of 52 tickets');
+ assert.equal(e.evalCases.children.length,1);
+ assert.ok(e.evalCases.textContent.includes('unexpected MFA approval'));
+ e.evalSearch.value='EV-06 authentication escalate';await e.evalSearch.fire('input');
+ assert.equal(e.evalCount.textContent,'1 of 52 tickets');
+ e.evalSearch.value='EV-06 impossibleword';await e.evalSearch.fire('input');
+ assert.equal(e.evalCount.textContent,'0 of 52 tickets');
+ assert.ok(e.evalCases.textContent.includes('No test tickets match'));
+ e.evalSearch.value='  ';await e.evalSearch.fire('input');
+ assert.equal(e.evalCases.children.length,52);
  const mismatch={expected:'KB-101',retrieved:['KB-102','KB-101'],top1:false,top3:true,decision_expected:'escalate',decision_actual:'triage',decision_pass:false,citations_valid:false};
  assert.deepEqual(Array.from(context.evaluationDetails(mismatch)),[
   'Guide: expected KB-101, picked KB-102 (expected in the top three)',
@@ -269,9 +281,19 @@ async function run(){
  ]);
  e.evalFailed.checked=true;await e.evalFailed.fire('change');
  assert.ok(e.evalCases.textContent.includes('No issues'));
+ e.evalSearch.value='EV-06';await e.evalSearch.fire('input');
+ assert.equal(e.evalCount.textContent,'0 of 52 tickets');
+ assert.ok(e.evalCases.textContent.includes('No test tickets match'));
  await e.evalRerun.click();
- assert.ok(e.evalCases.textContent.includes('No issues'));
+ assert.equal(e.evalSearch.value,'EV-06');
+ assert.equal(e.evalCount.textContent,'0 of 52 tickets');
+ e.evalFailed.checked=false;await e.evalFailed.fire('change');
+ assert.equal(e.evalCount.textContent,'1 of 52 tickets');
  await e.closeEval.click();assert.equal(e.evalDialog.open,false);
+ await e.evalButton.click();
+ assert.equal(e.evalSearch.value,'');
+ assert.equal(e.evalCases.children.length,52);
+ await e.closeEval.click();
  await e.newTicket.click();
  assert.equal(e.ticketId.textContent,'HD-C01');
  assert.equal(e.queueCount.textContent,'21');
