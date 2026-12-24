@@ -120,7 +120,7 @@ def exercise(page, url):
     # or sending it anywhere. All of this happens in the existing session.
     requests = []
     page.on('request', lambda request: requests.append(request.url))
-    expect(search).to_have_accessible_name('Search tickets and notes')
+    expect(search).to_have_accessible_name('Search tickets, notes and guides')
     # Notes follow the checklist and precede the handoff and reply.
     assert page.evaluate("""() => {
         const notes = document.querySelector('.notes-details');

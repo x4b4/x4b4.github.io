@@ -88,6 +88,14 @@ async function run(){
  assert.equal(e.clearQueueFilters.hidden,true);
  assert.equal(e.tickets.children.length,1);
  assert.ok(e.tickets.textContent.includes('HD-2401') && e.tickets.textContent.includes('To review'));
+ // Search the actual guide and route, combined with original ticket fields.
+ for (const query of ['KB-101 Alex', 'reach network Alex', 'Networking Alex']) {
+  e.search.value=query;await e.search.fire('input');
+  assert.equal(e.queueCount.textContent,'1/20');
+  assert.equal(e.tickets.children[0].dataset.ticketId,'HD-2401');
+ }
+ e.search.value='KB-106';await e.search.fire('input');assert.equal(e.queueCount.textContent,'0/20');
+ e.search.value='';await e.search.fire('input');
  // The return shortcut expands the current list, without rerunning analysis.
  await e.backToQueue.click();
  assert.equal(e.queueToggle.attrs['aria-expanded'],'true');

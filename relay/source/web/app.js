@@ -36,8 +36,14 @@ function matchesWords(words, fields) {
   const text = fields.join(' ').toLowerCase();
   return words.every(word => text.includes(word));
 }
+function queueSearchFields(c) {
+  // Include only the guide actually used by the current plan, not alternatives.
+  const guide = c.analysis?.sources[0];
+  return [c.ticket.id, c.title, c.description, c.ticket.team, c.ticket.requester, c.notes,
+    guide?.id, guide?.title, c.analysis?.route];
+}
 function matchingQueueCases(q, all = orderedCases()) {
-  const data = all.filter(c => matchesWords(q, [c.ticket.id, c.title, c.description, c.ticket.team, c.ticket.requester, c.notes])
+  const data = all.filter(c => matchesWords(q, queueSearchFields(c))
     && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && isUrgent(c)) || (state.filter === 'unplanned' && needsPlan(c)) || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'reviewed' && c.reviewed)));
   // Both work queues show urgent tickets first, keeping the usual order within each priority.
   if (state.filter === 'pending' || state.filter === 'unplanned') data.sort((a,b) => Number(isUrgent(b)) - Number(isUrgent(a)));
