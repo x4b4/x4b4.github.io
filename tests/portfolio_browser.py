@@ -243,8 +243,8 @@ def exercise(browser, options, base):
     # Live backdrop blur is what made scrolling slow; the frost is a pre-blurred image.
     assert page.evaluate("""() => [...document.querySelectorAll('.glass, .box')].every(el => {
       const s = getComputedStyle(el); return (s.backdropFilter || s.webkitBackdropFilter || 'none') === 'none'; })""")
-    # Every ECHO.EXE gallery picture and the Mirage logo must exist and decode.
-    pictures = page.evaluate("""async () => Promise.all([...document.querySelectorAll('#card-gh .shots img, .mirage-logo')].map(async i => {
+    # Every ECHO.EXE picture and the Mirage logo must exist and decode.
+    pictures = page.evaluate("""async () => Promise.all([...document.querySelectorAll('#card-gh .shots img, #card-gh .peeks img, .mirage-logo')].map(async i => {
       const probe = new Image(); probe.src = i.src;
       return [i.getAttribute('src'), await probe.decode().then(() => true, () => false)];
     }))""")
@@ -305,8 +305,8 @@ def exercise(browser, options, base):
     assert page.locator(".deck-logo").evaluate("el => getComputedStyle(el).objectFit") == "contain"
 
     # Keyboard access remains available for all the project bubbles.
-    # Signal, Relay and Stride show real screenshots that load and can be enlarged.
-    for card, shots in (("relay", 3), ("signal", 4), ("stride", 4)):
+    # These cards show real screenshots that load and can be enlarged.
+    for card, shots in (("gh", 2), ("decklab", 2), ("relay", 3), ("signal", 4), ("stride", 4)):
         sizes = page.evaluate("""async sel => Promise.all([...document.querySelectorAll(sel)].map(async i => { i.loading = 'eager'; await i.decode(); return i.naturalWidth; }))""", f"#card-{card} .zoom img")
         assert len(sizes) == shots and min(sizes) >= 900, (card, sizes)
         page.locator(f"#card-{card} .zoom").first.click()
