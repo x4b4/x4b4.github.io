@@ -185,8 +185,8 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 }
 
 /* Optional historical comparison; collapsed by default to keep deck pages compact. */
-.deck-compare,.test-hand{margin:0 0 18px;padding:0 10px 4px;background:#14243a;border:1px solid #355473;border-radius:10px}
-.deck-compare summary,.test-hand summary{font-size:.9rem;padding:9px 2px}
+#need,.deck-compare,.test-hand{margin:0 0 18px;padding:0 10px 4px;background:#14243a;border:1px solid #355473;border-radius:10px}
+#need summary,.deck-compare summary,.test-hand summary{font-size:.9rem;padding:9px 2px}
 .deck-compare .peer-cohort{margin-bottom:5px}
 .compare-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 8px}
 .compare-group{min-width:0}
@@ -275,9 +275,9 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 
 /* Check your own deck */
 .check-title{margin:0 0 10px}
-.home-find .check-link{margin-top:12px}.filters~.check-link{margin:-6px 0 14px}
-#deck-text{display:block;width:100%;min-height:96px;padding:12px 14px;background:#16263b;border:1px solid #4a678a;border-radius:12px;color:inherit;font:inherit;resize:vertical}
-#deck-text::placeholder{color:#8fa6c1}#deck-text:focus{outline:none;border-color:#69b7ff;box-shadow:0 0 0 3px rgba(67,153,242,.28)}
+.home-find .check-link{margin-top:12px}.type-links{margin:-6px 0 14px}.type-links .btn{min-height:44px}#owned-note:empty,.filters[hidden]{display:none}
+#deck-text,#owned-text{display:block;width:100%;min-height:96px;padding:12px 14px;background:#16263b;border:1px solid #4a678a;border-radius:12px;color:inherit;font:inherit;resize:vertical}
+#deck-text::placeholder,#owned-text::placeholder{color:#8fa6c1}#deck-text:focus,#owned-text:focus{outline:none;border-color:#69b7ff;box-shadow:0 0 0 3px rgba(67,153,242,.28)}
 .check-links [hidden]{display:none}.check-links{margin:10px 0 18px}.check-links .btn,.check-link{min-height:44px}
 .verdicts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
 .verdicts button{padding:12px 14px;text-align:left;background:#14243a;border:1px solid #355473;border-radius:12px;cursor:pointer}.verdicts button:hover{border-color:#93c5fd}

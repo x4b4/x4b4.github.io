@@ -30,6 +30,10 @@ The YDK format follows the [EDOPro deck writer](https://github.com/edo9300/edopr
 
 `#check` reads a pasted .ydk file, ydke:// link or card list in the browser, or starts from nothing. **Edit cards** adds and removes copies and suggests cards from similar tournament decks, **See what's different** compares your Main and Extra Deck with the closest tournament decks, and **Edit a copy** on a tournament deck brings it here. **Save** keeps named decks under **My decks**. Everything is saved in `localStorage` only. **Copy link** puts the deck itself after the `#`, which browsers don't send to the server. Download a complete recognized list as a .ydk: numeric imports retain each original ID and copy order, while names use canonical card IDs. Incomplete or invalid data is never downloaded. This is format conversion, not a legality guarantee. Test it with `node decklab/source/test_check_deck.cjs`, `node decklab/source/test_edit_deck.cjs`, `node decklab/source/test_suggest_cards.cjs`, `node decklab/source/test_share_deck.cjs` and `node decklab/source/test_my_decks.cjs`.
 
+## Decks you can build
+
+`#owned` compares the cards you list with recent tournament decks, one per deck type, and sorts them by how many Main and Extra Deck cards you still need. Adding a deck keeps the larger count of each card, because it may be the same copies. The list stays in `localStorage`. Test it with `node decklab/source/test_owned.cjs`.
+
 ## Deck types
 
 A deck type page shows a typical list and the share of recorded 40–60 card lists that play each card, once there are five. Test it with `node decklab/source/test_card_shares.cjs`.

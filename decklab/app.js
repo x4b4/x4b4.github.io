@@ -9,7 +9,7 @@
   const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const FORMATS = ['TCG', 'OCG', 'Genesys'], IMG = 'https://images.ygoprodeck.com/images/';
   const S = { cards: [], byId: new Map(), aliases: {}, decks: [], events: [], latest: '',
-    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0 }, events: { fmt: 'TCG', q: '', page: 0 }, check: { fmt: 'TCG', q: '', editing: false, name: '' }, band: 0 } };
+    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', attribute: '', race: '', scale: '', monsterFiltersOpen: false }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0 }, events: { fmt: 'TCG', q: '', page: 0 }, check: { fmt: 'TCG', q: '', editing: false, name: '' }, owned: { fmt: 'TCG', page: 0 }, band: 0 } };
   const version = new URL(document.currentScript.src).search; // set by source/stamp.py
   const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
   let textJob; const texts = () => textJob ||= json('data/text.json').then(base => { if (!base || typeof base !== 'object' || Array.isArray(base)) throw Error('Invalid card text'); return {...base, ...(S.catalogDelta?.texts || {})}; }).catch(e => { textJob = null; throw e; });
@@ -393,7 +393,7 @@
     trends.className = 'data-details deck-compare deck-trends';
     trends.innerHTML = '<summary>Deck trends</summary><div id="deck-trends"></div>';
     $('.filters').after(trends);
-    trends.insertAdjacentHTML('beforebegin', '<a class="btn check-link" href="#check">Build or check a deck</a>');
+    trends.insertAdjacentHTML('beforebegin', '<div class="links type-links"><a class="btn" href="#check">Build or check a deck</a><a class="btn" href="#owned">Decks I can build</a></div>');
     let shownFormat = null;
     const renderTrends = () => {
       if (!trends.open || shownFormat === st.fmt) return;
@@ -453,6 +453,7 @@
     compare.innerHTML = '<summary>Compare similar decks</summary><div id="peer-compare"></div>';
     $('.deck-header').after(compare);
     if (ydk.text) $('.deck-header').after(handPanel(d.main, e.format, d.images));
+    $('.deck-header').after(needPanel(d, e.format));
     compare.addEventListener('toggle', () => {
       if (!compare.open || compare.dataset.ready) return;
       compare.dataset.ready = 'true';
@@ -728,6 +729,67 @@
     mine.open = !st.q.trim(); draw();
   }
 
+  /* ---- decks you can build from the cards you own: kept in this browser, never sent anywhere ---- */
+  const OWNED_KEY = 'decklab-owned', OWNED_LIMIT = 200000;
+  let ownedText = null, ownedCards = null; // read when first needed
+  const ownedList = () => { if (ownedText === null) try { ownedText = localStorage.getItem(OWNED_KEY) || ''; } catch (_) { ownedText = ''; } return ownedText; };
+  const readOwned = text => L.parseDeck(text, S.byId, S.aliases, deckCardNames(), OWNED_LIMIT);
+  const owned = () => ownedCards ||= L.copiesOwned(readOwned(ownedList()));
+  const cost = cards => { let sum = 0, partial = false; for (const [id, n] of cards) { const p = S.byId.get(id)?.price; if (p != null) sum += p * n; else partial = true; } return sum ? ` · about ${money(sum)}${partial ? ' (partial)' : ''}` : ''; };
+  /** On a tournament deck: the cards you'd still need. Nothing until you've listed cards that are in it. */
+  function needPanel(d, fmt) {
+    const panel = document.createElement('details'), need = L.neededCards(owned(), d), left = L.size(need);
+    if (left === L.size(d.main) + L.size(d.extra)) { panel.hidden = true; return panel; }
+    panel.className = 'data-details'; panel.id = 'need';
+    panel.innerHTML = left ? `<summary>You need ${count(left, 'more card')}${cost(need)}</summary>${deckGrid(need, fmt, d.images)}<p class="caption">Main and Extra Deck only.</p>` : '<summary>You own this Main and Extra Deck</summary><a class="btn" href="#owned">My cards</a>';
+    return panel;
+  }
+  function ownedDecks() {
+    const st = S.ui.owned, saved = myDecks(), since = new Date(new Date(S.latest + 'T12:00:00Z') - 183 * 864e5).toISOString().slice(0, 10);
+    set(`<a class="btn back" href="#types">← Decks</a><h1 class="sub check-title">Decks I can build</h1>
+      <textarea id="owned-text" rows="6" spellcheck="false" aria-label="My cards" aria-describedby="owned-note" placeholder="Paste the cards you own&#10;3 Ash Blossom &amp; Joyous Spring&#10;1 Raigeki">${esc(ownedList())}</textarea>
+      <div class="links check-links"><button class="btn" id="owned-open">Add .ydk files</button><input type="file" id="owned-files" accept=".ydk,.txt" multiple hidden>${saved.length ? '<button class="btn" id="owned-saved">Add my saved decks</button>' : ''}<button class="btn" id="owned-clear">Clear</button></div>
+      <p class="caption" id="owned-note" role="status"></p><p class="check-unread" id="owned-unread" hidden></p>
+      <div class="filters"><div class="field">Format<div class="seg" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}">${f}</button>`).join('')}</div></div></div><div id="out"></div>`);
+    const box = $('#owned-text'), out = $('#out'), note = $('#owned-note'), unread = $('#owned-unread');
+    const draw = () => {
+      const have = owned(), any = have.size > 0;
+      view.querySelector('.filters').hidden = !any; $('#owned-clear').hidden = !box.value;
+      const found = any ? L.buildableDecks(have, S.decks.filter(d => ev(d).format === st.fmt && ev(d).date >= since)) : [];
+      st.page = Math.min(st.page, Math.max(0, Math.ceil(found.length / 12) - 1));
+      out.innerHTML = !any ? '' : found.length ? `<div class="tiles">${found.slice(st.page * 12, st.page * 12 + 12).map(({ deck: d, need, left }) => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${esc(d.archetype === 'Unknown' ? d.player || 'Unknown player' : d.archetype)}</b>${left ? `Need ${count(left, 'card')}${cost(need)}` : '<i class="won">You own it all</i>'}<br>${esc(ev(d).name)}</span></a>`).join('')}</div>${pager(st, found.length, 12)}<p class="caption">Main and Extra Deck of tournament lists since ${date(since)}.</p>` : '<p class="caption">No recent tournament deck shares a quarter of its cards with yours yet. Add more cards.</p>';
+      step(out, st, draw);
+    };
+    const read = text => {
+      if (text.length > OWNED_LIMIT) { note.textContent = 'That list is too long. Your cards are unchanged.'; box.value = ownedList(); return; }
+      const list = readOwned(text), n = L.size(L.copiesOwned(list));
+      ownedText = text; ownedCards = L.copiesOwned(list); st.page = 0;
+      let kept = true; try { localStorage.setItem(OWNED_KEY, text); } catch (_) { kept = false; }
+      note.textContent = !text.trim() ? '' : count(n, 'card') + (kept ? ' saved in this browser' : ". This browser couldn't save them.");
+      unread.hidden = !list.unknown.length;
+      unread.innerHTML = list.unknown.length ? `<b>Not recognized:</b> ${esc(list.unknown.slice(0, 8).join(', '))}${list.unknown.length > 8 ? ` and ${list.unknown.length - 8} more` : ''}` : '';
+      draw();
+    };
+    /** Add whole decks. What couldn't be read stays in the box, so nothing you typed is lost. */
+    const addLists = texts => {
+      const now = readOwned(box.value); let all = L.copiesOwned(now); const lost = [...now.unknown];
+      for (const text of texts) { const list = readOwned(text); all = L.mergeOwned(all, L.copiesOwned(list)); lost.push(...list.unknown); }
+      box.value = [...lost, ...[...all].map(([id, n]) => [n, nameOf(id)]).sort((a, b) => a[1].localeCompare(b[1], 'en')).map(([n, name]) => `${n} ${name}`)].join('\n'); read(box.value);
+    };
+    let typing; box.oninput = () => { clearTimeout(typing); typing = setTimeout(() => { if (box.isConnected) read(box.value); }, 250); };
+    box.onchange = () => { clearTimeout(typing); if (box.value !== ownedText) read(box.value); }; // redrawing here would swallow a tap on a deck
+    $('#owned-open').onclick = () => $('#owned-files').click();
+    $('#owned-files').onchange = async e => {
+      const files = [...e.target.files]; e.target.value = '';
+      if (files.some(f => f.size > 80000)) { note.textContent = 'A file is too large. Your cards are unchanged.'; return; }
+      try { const texts = await Promise.all(files.map(f => f.text())); if (box.isConnected) addLists(texts); } catch (_) { note.textContent = 'A file could not be read. Your cards are unchanged.'; }
+    };
+    if (saved.length) $('#owned-saved').onclick = () => addLists(saved.map(d => d.q));
+    $('#owned-clear').onclick = () => { if (!confirm('Clear your cards?')) return; clearTimeout(typing); box.value = ''; read(''); box.focus(); };
+    view.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { st.fmt = b.dataset.fmt; st.page = 0; view.querySelectorAll('[data-fmt]').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); });
+    const page = st.page; if (ownedList()) { read(ownedList()); st.page = page; } draw();
+  }
+
   /* ---- tournaments ---- */
   function eventTile(i, ds) {
     const e = S.events[i], best = ds.reduce((m, d) => rank(d.placement) < rank(m.placement) ? d : m);
@@ -809,9 +871,9 @@
   function missing(title, route, label) { set(`<h2 class="sub">${title}</h2><a class="btn" href="#${route}">Go to ${label}</a>`); }
 
   /* ---- routing: Back returns to the same filters, page and scroll position ---- */
-  const routes = { home: news, cards, card, types, type, deck, events, event: eventPage, market, banlist, check }, parent = { check: 'types', card: 'cards', type: 'types', deck: 'events', event: 'events' };
+  const routes = { home: news, cards, card, types, type, deck, events, event: eventPage, market, banlist, check, owned: ownedDecks }, parent = { check: 'types', owned: 'types', card: 'cards', type: 'types', deck: 'events', event: 'events' };
   const scrolls = new Map(); let current = null;
-  const titles = { cards: 'Card Search', types: 'Deck Types', events: 'Tournaments', market: 'Market', banlist: 'Ban & point lists', check: 'Build or check a deck' };
+  const titles = { cards: 'Card Search', types: 'Deck Types', events: 'Tournaments', market: 'Market', banlist: 'Ban & point lists', check: 'Build or check a deck', owned: 'Decks I can build' };
   try { const saved = JSON.parse(sessionStorage.getItem('decklab-ui') || '{}'); for (const k in S.ui) if (typeof saved[k] === typeof S.ui[k]) S.ui[k] = typeof saved[k] === 'object' ? { ...S.ui[k], ...saved[k] } : saved[k]; } catch (_) {}
   try {
     if (!S.ui.check.q) {
