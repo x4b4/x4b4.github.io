@@ -177,6 +177,14 @@ function focusPanel(id) {
   heading.focus({preventScroll:true});
   heading.scrollIntoView({block:'start'});
 }
+// Return to the same filtered queue, without changing the current plan.
+function returnToQueue() {
+  queueExpanded(true);
+  const selected = [...$('tickets').children].find(row => row.dataset.ticketId === state.selected);
+  const target = selected || $('queueHeading');
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'center'});
+}
 function openTicket(c) {
   choose(c);
   if (stackedLayout()) focusPanel(c.analysis || c.busy ? 'planHeading' : 'ticketHeading');
@@ -821,6 +829,7 @@ $('keepReply').addEventListener('click', keepReply);
 $('confirmReplaceReply').addEventListener('click', replaceReply);
 $('replaceReplyDialog').addEventListener('cancel', e => { e.preventDefault(); keepReply(); });
 $('cancelAnalysis').addEventListener('click',stopWaiting);
+$('backToQueue').addEventListener('click', returnToQueue);
 $('backToTicket').addEventListener('click',()=>focusPanel('ticketHeading'));
 $('workspaceButton').addEventListener('click',openWorkspace);
 $('closeWorkspace').addEventListener('click',()=>$('workspaceDialog').close());
