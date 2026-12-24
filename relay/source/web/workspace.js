@@ -5,7 +5,7 @@ const WorkspaceCodec = (() => {
   const FORMAT = 'relay-workspace', VERSION=1, MAX_CASES=100, MAX_BYTES=500000;
   const validText=(v,max)=>typeof v==='string' && v.length<=max;
   const bytes=text=>new TextEncoder().encode(text).length;
-  const touched=c=>c.custom || !!c.analysis || !!c.notes || !!c.reply
+  const touched=c=>c.custom || !!c.analysis || !!c.notes || !!c.reply || !!c.pendingReply
     || c.title!==c.ticket.title || c.description!==c.ticket.text || c.urgency!==c.ticket.severity;
   function reviewSafeEntry(c){
     return {original_id:c.ticket.id,title:c.title,description:c.description,urgency:c.urgency,notes:c.notes||'',draft:c.reply||c.pendingReply||''};

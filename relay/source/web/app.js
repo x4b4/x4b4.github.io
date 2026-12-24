@@ -12,7 +12,7 @@ const tag = (text, cls = '') => el('span', 'tag ' + cls, text);
 const state = { tickets: [], cases: new Map(), kb: [], selected: null, filter: 'all', nextCustom: 1, models: [], modelStatus: 'Not checked', evaluationData:null, evaluating:false };
 
 function makeCase(ticket) {
-  return { ticket, title: ticket.title, description: ticket.text, urgency: ticket.severity, mode: 'offline', model: '', revision: 0, guide: '', busy: false, controller:null, previousPlan: null, analysis: null, reply: '', pendingReply: '', restoredDraft: false, reviewed: false, reviewedAt: null, checkedSteps: new Set(), solvedBy: '', notes: '', error: '', custom: ticket.custom || false };
+  return { ticket, title: ticket.title, description: ticket.text, urgency: ticket.severity, mode: 'offline', model: '', revision: 0, guide: '', busy: false, controller:null, previousPlan: null, analysis: null, reply: '', pendingReply: '', restoredDraft: false, editedReply: false, reviewed: false, reviewedAt: null, checkedSteps: new Set(), solvedBy: '', notes: '', error: '', custom: ticket.custom || false };
 }
 const current = () => state.cases.get(state.selected);
 const active = c => c && state.selected === c.ticket.id;
@@ -111,10 +111,10 @@ function changeFilter(filter) {
   }
   queue(true);
 }
-function clearResult() {
+function clearResult(c) {
   $('analysisStatus').textContent = 'READY';
   const box = el('div', 'empty');
-  add(box, el('span', 'empty-logo'), el('h3', '', 'Ready when you are'), el('p', '', 'Press Get a plan and the steps will show up here.'));
+  add(box, el('span', 'empty-logo'), el('h3', '', 'Ready when you are'), el('p', '', c.pendingReply ? 'Get a new plan to review your kept draft.' : 'Press Get a plan and the steps will show up here.'));
   $('result').replaceChildren(box);
 }
 function showError(text) { $('error').textContent = text; $('error').hidden = !text; }
@@ -149,7 +149,7 @@ function renderPlan(c) {
   } else if (c.analysis) {
     showResult(c);
   } else {
-    clearResult();
+    clearResult(c);
   }
 }
 // Disclosure state belongs to this exact in-memory plan. Snapshot the DOM
@@ -241,7 +241,10 @@ function removeTicket() {
 function invalidate(c) {
   c.controller?.abort();c.controller=null;c.revision++;
   c.analysis = null; c.previousPlan = null;
-  c.reply = ''; c.pendingReply=''; c.restoredDraft=false;
+  // Keep intentionally edited text as an unapproved draft, never the old
+  // analysis or review. Further edits leave an already pending draft intact.
+  if (c.editedReply && c.reply.trim()) c.pendingReply = c.reply;
+  c.reply = ''; c.restoredDraft=false; c.editedReply=false;
   c.reviewed = false;
   c.reviewedAt = null;
   c.checkedSteps = new Set(); c.solvedBy = ''; c.guide = '';
@@ -290,7 +293,7 @@ function updateQuestionAction(c) {
 function applyOutcomeReply(c, text) {
   const draft = $('draft');
   if (c.reply !== text) {
-    c.reply = text;
+    c.reply = text; c.restoredDraft = false; c.editedReply = false;
     if (draft) draft.value = text;
     invalidateReview(c);
     updateQuestionAction(c);
@@ -383,7 +386,7 @@ function invalidateReview(c) {
   const check=$('reviewCheck'),mark=$('markReview'),copy=$('copyReply'),json=$('exportJson'),md=$('exportMd'),info=$('reviewStatus');
   if (check) check.checked=false;
   for(const button of [mark,copy,json,md]) if(button) button.disabled=true;
-  if (info) info.textContent='';
+  if (info) info.textContent=c.restoredDraft ? 'Your saved reply is back. Check that it still fits the new plan.' : '';
   $('analysisStatus').textContent='REVIEW NEEDED';
   queue();
 }
@@ -428,7 +431,7 @@ function makeReview(c) {
   else if(c.restoredDraft) info.textContent='Your saved reply is back. Check that it still fits the new plan.';
   function resetApproval() { invalidateReview(c); }
   check.addEventListener('change', () => { if (!check.checked) resetApproval(); else { mark.disabled = !c.reply.trim(); if(!c.reply.trim()) info.textContent='Add a reply before reviewing.'; } });
-  draft.addEventListener('input', () => { c.reply = draft.value; resetApproval(); updateQuestionAction(c); });
+  draft.addEventListener('input', () => { c.reply = draft.value; c.editedReply = Boolean(c.reply.trim()) && c.reply !== data.reply; resetApproval(); updateQuestionAction(c); });
   mark.addEventListener('click', () => {
     if (!check.checked || !c.reply.trim() || !active(c) || c.analysis !== data) return;
     c.reviewed = true; c.reviewedAt = new Date().toISOString(); mark.disabled = true; copy.disabled = false; exportBtn.disabled = false; markdown.disabled=false;
@@ -684,7 +687,7 @@ async function analyze(guide = '') {
   if (!c || c.busy) return;
   if (!c.description.trim()) { c.error = 'Describe the problem first, then get a plan.'; showError(c.error); return; }
   rememberPlanPanels(c);
-  c.previousPlan = c.analysis ? { analysis: c.analysis, guide: c.guide, reply: c.reply, restoredDraft: c.restoredDraft, reviewed: c.reviewed, reviewedAt: c.reviewedAt, checkedSteps: c.checkedSteps, solvedBy: c.solvedBy } : null;
+  c.previousPlan = c.analysis ? { analysis: c.analysis, guide: c.guide, reply: c.reply, restoredDraft: c.restoredDraft, editedReply: c.editedReply, reviewed: c.reviewed, reviewedAt: c.reviewedAt, checkedSteps: c.checkedSteps, solvedBy: c.solvedBy } : null;
   c.guide = guide;
   const text = [c.title.trim(), c.description.trim()].filter(Boolean).join('\n');
   const revision = ++c.revision;
@@ -698,7 +701,7 @@ async function analyze(guide = '') {
     if (revision !== c.revision) return;
     if (!response.ok) throw Error(data.error || 'Analysis failed.');
     c.previousPlan = null;
-    c.analysis = data; c.restoredDraft=Boolean(c.pendingReply); c.reply = c.pendingReply || data.reply; c.pendingReply='';
+    c.analysis = data; c.restoredDraft=Boolean(c.pendingReply); c.editedReply=c.restoredDraft; c.reply = c.pendingReply || data.reply; c.pendingReply='';
   } catch (err) {
     if (revision !== c.revision) return;
     c.error = (err.message || 'The local server is unavailable.') + (restorePreviousPlan(c) ? ' Previous plan kept.' : '');
