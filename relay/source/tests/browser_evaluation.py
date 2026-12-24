@@ -44,6 +44,27 @@ def exercise(page, url):
     expect(first.locator('.info')).to_contain_text('Step sources: All found among retrieved guides')
     expect(first.locator('.info')).to_contain_text('· matched')
 
+    # Search exact case IDs with multiple terms across fictional text, guide names
+    # and expected/actual decisions, without changing the benchmark totals.
+    search = page.get_by_role('searchbox', name='Search test tickets')
+    search.focus()
+    if page.evaluate('navigator.maxTouchPoints > 0'):
+        search.fill('EV-06 KB-103')
+    else:
+        page.keyboard.insert_text('EV-06 KB-103')
+    expect(page.locator('#evalCount')).to_have_text('1 of 52 tickets')
+    expect(page.locator('#evalCases .source summary')).to_contain_text('EV-06')
+    search.fill('EV-06 authentication escalate')
+    expect(page.locator('#evalCount')).to_have_text('1 of 52 tickets')
+    search.fill('not-a-test-ticket-123')
+    expect(page.locator('#evalCount')).to_have_text('0 of 52 tickets')
+    expect(page.locator('#evalCases')).to_contain_text('No test tickets match')
+    search.fill('')
+    expect(page.locator('#evalCases .source')).to_have_count(52)
+    expect(page.locator('#evalMetrics .eval-stat')).to_have_count(4)
+    # The dialog itself must fit both viewports, even though the test list scrolls.
+    assert page.locator('#evalDialog').evaluate('e => e.scrollWidth <= e.clientWidth + 1')
+
     # Inject an intentionally mismatched fictional result into the view only.
     # The actual planner and 52-case benchmark above were untouched.
     page.evaluate("""() => {
@@ -71,10 +92,20 @@ def exercise(page, url):
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors, errors
     assert not outgoing, outgoing
+    search.fill('EV-01 KB-102')
+    expect(cards).to_have_count(1)  # picked guide also searchable
+    search.fill('EV-02')
+    expect(cards).to_have_count(0)  # search intersects issues-only
+    expect(page.locator('#evalCases')).to_contain_text('No test tickets match')
     page.locator('#evalRerun').click()
+    expect(search).to_have_value('EV-02')
+    expect(page.locator('#evalCount')).to_have_text('0 of 52 tickets')
+    search.fill('')
     expect(page.locator('#evalCases')).to_contain_text('No issues')
-    # Reopen all real synthetic rows and try an urgent safety case.
+    # Find the urgent safety case among 52 real synthetic rows.
     page.locator('#evalFailed').uncheck()
+    search.fill('EV-06')
+    expect(page.locator('#evalCount')).to_have_text('1 of 52 tickets')
     safety = page.locator('#evalCases .source').filter(has_text='EV-06')
     safety.locator('summary').click()
     exact_text = safety.locator('.info p').first.inner_text()
