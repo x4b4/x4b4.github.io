@@ -161,6 +161,17 @@ async function run(){
  step.checked=false;await step.fire('change');assert.equal(details.hidden,false);assert.equal(toggle.hidden,true);assert.equal(nextStep.hidden,true);
  step.checked=true;await step.fire('change');assert.equal(details.hidden,true);
  const notes=document.getElementById('analystNotes');notes.value='Fictional note';await notes.fire('input');
+ // Find the ticket by an observation in its notes, combined with ticket text.
+ e.search.value='Alex fictional';await e.search.fire('input');
+ assert.equal(e.tickets.children.length,1);assert.equal(e.tickets.children[0].dataset.ticketId,'HD-2401');
+ // Notes are searchable without appearing in the queue itself.
+ assert.ok(!e.tickets.textContent.toLowerCase().includes('fictional note'));
+ context.changeFilter('urgent');assert.equal(e.queueCount.textContent,'0/20');
+ context.changeFilter('pending');assert.equal(e.queueCount.textContent,'1/20');
+ notes.value='Updated observation';await notes.fire('input');assert.equal(e.queueCount.textContent,'0/20');
+ e.search.value='observation Alex';await e.search.fire('input');assert.equal(e.queueCount.textContent,'1/20');
+ notes.value='Fictional note';await notes.fire('input');assert.equal(e.queueCount.textContent,'0/20');
+ e.search.value='';await e.search.fire('input');context.changeFilter('all');
  const checkAgain=document.getElementById('reviewCheck');checkAgain.checked=true;await checkAgain.fire('change');
  await find(e.result,'button','Approve it').click();await find(e.result,'button','Save report').click();
  assert.equal(files(),2);
@@ -331,7 +342,11 @@ async function run(){
  assert.equal(e.ticketId.textContent,'HD-C02');assert.equal(e.analysisStatus.textContent,'READY');
  await e.closeWorkspace.click();
  context.changeFilter('unplanned');
+ // Imported notes are searchable even while a fresh plan is still required.
+ e.search.value='VPN Fictional note';await e.search.fire('input');
+ assert.equal(e.tickets.children.length,1);assert.equal(e.tickets.children[0].dataset.ticketId,'HD-C02');
  assert.ok(e.tickets.children.some(n=>n.dataset.ticketId===e.ticketId.textContent));
+ e.search.value='';await e.search.fire('input');
  await e.analyze.click();
  assert.ok(!e.tickets.children.some(n=>n.dataset.ticketId===e.ticketId.textContent));
  context.changeFilter('custom');

@@ -116,6 +116,35 @@ def exercise(page, url):
     expect(page.locator('#stepProgress')).to_have_text(progress)
     expect(page.locator('#draft')).to_have_value(reply)
     expect(page.locator('#copyReply')).to_be_disabled()
+    # An observation in a note is searchable, without exposing it in the queue
+    # or sending it anywhere. All of this happens in the existing session.
+    requests = []
+    page.on('request', lambda request: requests.append(request.url))
+    expect(search).to_have_accessible_name('Search tickets and notes')
+    page.locator('.notes-details summary').click()
+    notes = page.locator('#analystNotes')
+    notes.fill('Fictional observation: spooler-failure-123')
+    page.locator('#reviewCheck').check()
+    page.locator('#markReview').click()
+    expect(page.locator('#copyReply')).to_be_enabled()
+    search.fill('OPERATIONS   SPOOLER-FAILURE-123')
+    expect(matches).to_have_count(1)
+    expect(matches.first).to_contain_text('HD-2406')
+    expect(matches.first).not_to_contain_text('spooler-failure-123')
+    page.locator('[data-filter="reviewed"]').click()
+    expect(matches).to_have_count(1)
+    notes.fill('Updated fictional observation')
+    expect(matches).to_have_count(0)
+    expect(page.locator('#copyReply')).to_be_disabled()
+    page.locator('[data-filter="pending"]').click()
+    search.fill('operations updated fictional observation')
+    expect(matches).to_have_count(1)
+    matches.first.focus()
+    page.keyboard.press('Enter')
+    expect(page.locator('#ticketId')).to_have_text('HD-2406')
+    expect(page.locator('#analystNotes')).to_have_value('Updated fictional observation')
+    expect(page.locator('#copyReply')).to_be_disabled()
+    assert not requests, requests
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors, errors
 
@@ -142,7 +171,7 @@ def main():
                                 exercise(context.new_page(), url)
                 finally:
                     browser.close()
-                print('PASS', engine, 'desktop/mobile, local/public, word search, filter, citation return, keyboard, review gate')
+                print('PASS', engine, 'desktop/mobile, local/public, word and note search, filter, citation return, keyboard, review gate')
     finally:
         server.shutdown()
         server.server_close()
