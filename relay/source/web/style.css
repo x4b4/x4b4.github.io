@@ -265,3 +265,6 @@ dialog::backdrop { background: #000b; }
 #removeDialog .workspace-actions, #replacePlanDialog .workspace-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; }
 #removeDialog .workspace-actions .btn, #replacePlanDialog .workspace-actions .btn { min-height:44px; }
 #removeTicket { margin-top:8px; min-height:44px; }
+
+/* Leave room for notes while a ticket is waiting for a plan. */
+.ready-empty { min-height: 180px; }
