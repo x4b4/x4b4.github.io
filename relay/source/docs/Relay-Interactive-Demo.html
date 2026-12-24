@@ -1129,6 +1129,11 @@ function showResult(c) {
   for (const flag of data.flags) root.append(el('div', 'warning', flag));
   if (data.warning) root.append(el('div', 'warning', data.warning));
   if (data.redactions) root.append(el('p', 'tiny', 'Relay hid ' + data.redactions + ' private detail' + (data.redactions === 1 ? '' : 's') + ', like an email address or password.'));
+  const comparison = practiceComparison(c);
+  if (comparison) {
+    const check = el('p', 'tiny', comparison); check.id = 'practiceComparison';
+    root.append(check);
+  }
   const explanation=add(el('details','explanation'),el('summary','','Why did it pick this?'),el('p','quiet',data.reason||data.summary));if(data.related_note)explanation.append(el('p','quiet',data.related_note));root.append(explanation);
   if(data.picked_by!=='safety')root.append(guidePicker(c));
   if(data.question){
@@ -1433,6 +1438,16 @@ async function refreshModels() {
   finally { if (current()) updateEngine(current()); $('refreshModels').disabled = false; }
 }
 const evaluationMoves = {triage: 'Try these steps', escalate: 'Hand it off', clarify: 'Ask for more info'};
+// Compare only the unchanged, automatically planned synthetic case. Expected
+// answers stay in the presentation layer and are never sent to the planner.
+function practiceComparison(c) {
+  const expected = c.ticket.practiceExpected, plan = c.analysis;
+  if (!expected || !plan || c.mode !== 'offline' || plan.mode !== 'offline' || c.guide ||
+      c.title !== c.ticket.title || c.description !== c.ticket.text || c.urgency !== c.ticket.severity) return '';
+  return plan.sources[0].id === expected.guide && plan.decision === expected.move
+    ? 'Practice check: guide and next move match.'
+    : 'Practice check: expected ' + expected.guide + ' · ' + evaluationMoves[expected.move] + '.';
+}
 function evaluationDetails(item) {
   const picked = item.retrieved[0] || 'None', expected = evaluationMoves[item.decision_expected] || item.decision_expected;
   const actual = evaluationMoves[item.decision_actual] || item.decision_actual;
@@ -1475,7 +1490,8 @@ function renderEvaluation() {
       // the benchmark text; no plan, guide override or approval is imported.
       const practiceLabel = 'Practice ' + item.id;
       $('evalDialog').close();
-      addCustomTicket({text:item.text, requester:practiceLabel, team:'Test results', practiceLabel});
+      const practiceExpected = {guide:item.expected, move:item.decision_expected};
+      addCustomTicket({text:item.text, requester:practiceLabel, team:'Test results', practiceLabel, practiceExpected});
       focusPanel('ticketHeading');
     });
     info.append(run);

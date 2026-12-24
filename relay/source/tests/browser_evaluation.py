@@ -128,6 +128,7 @@ def exercise(page, url):
     page.locator('#analyze').click()
     expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')
     expect(page.locator('#result')).to_contain_text('Hand this off')
+    expect(page.locator('#practiceComparison')).to_have_text('Practice check: guide and next move match.')
     expect(page.locator('#copyReply')).to_be_disabled()
     # The former approved draft is still available exactly as it was.
     if page.locator('#backToQueue').is_visible():
@@ -136,6 +137,48 @@ def exercise(page, url):
     expect(page.locator('#analysisStatus')).to_have_text('REVIEWED')
     expect(page.locator('#draft')).to_have_value(draft)
     expect(page.locator('#copyReply')).to_be_enabled()
+    expect(page.locator('#practiceComparison')).to_have_count(0)
+
+    def use(control):
+        if page.evaluate('navigator.maxTouchPoints > 0'):
+            control.tap()
+        else:
+            control.focus()
+            page.keyboard.press('Enter')
+
+    # Inject a deliberately different authored expectation into the fictional
+    # evaluation view only, not the planner, and try the exact normal case.
+    if page.locator('#toolsToggle').is_visible():
+        use(page.locator('#toolsToggle'))
+    use(page.locator('#evalButton'))
+    expect(page.locator('#evalCases .source')).to_have_count(52)
+    page.evaluate("""() => {
+        state.evaluationData = {...state.evaluationData, cases: state.evaluationData.cases.map(row =>
+            row.id === 'EV-01' ? {...row, expected:'KB-120',decision_expected:'escalate'} : row)};
+        renderEvaluation();
+    }""")
+    search.fill('EV-01')
+    case = page.locator('#evalCases .source').first
+    use(case.locator('summary'))
+    use(case.get_by_role('button', name='Try ticket'))
+    expect(page.locator('#practiceComparison')).to_have_count(0)
+    use(page.locator('#analyze'))
+    expect(page.locator('.plan-title')).to_have_text("Can't reach the network")
+    expect(page.locator('#practiceComparison')).to_have_text('Practice check: expected KB-120 · Hand it off.')
+    expect(page.locator('#copyReply')).to_be_disabled()
+    # Picking the expected guide manually cannot count as a matching result.
+    use(page.locator('#guidePicker summary'))
+    page.locator('#guideChoice').select_option('KB-120')
+    use(page.locator('#useGuide'))
+    expect(page.locator('.plan-title')).to_have_text('No sound from speakers or headphones')
+    expect(page.locator('#practiceComparison')).to_have_count(0)
+    expect(page.locator('#copyReply')).to_be_disabled()
+    use(page.locator('#analyze'))
+    expect(page.locator('#practiceComparison')).to_have_text('Practice check: expected KB-120 · Hand it off.')
+    page.locator('#urgency').select_option('urgent')
+    use(page.locator('#analyze'))
+    expect(page.locator('#practiceComparison')).to_have_count(0)
+    expect(page.locator('#copyReply')).to_be_disabled()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors, errors
     assert not outgoing, outgoing
