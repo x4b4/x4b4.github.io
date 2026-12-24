@@ -105,6 +105,8 @@ function queue(resetScroll = false) {
   if (!data.length) list.append(el('span', 'placeholder', state.filter === 'pending' && !q.length ? 'No plans need review.' : state.filter === 'unplanned' && !q.length ? 'No tickets need a plan.' : state.filter === 'resume' && !q.length ? 'No started plans to resume.' : 'No tickets match this filter.'));
   list.scrollTop = scrollTop;
   if (focusedId) (replacement || $('search')).focus({preventScroll:true});
+  // A running plan may change the filtered queue while the dialog is open.
+  if ($('workspaceDialog').open) updateWorkspaceActions();
 }
 
 function queueExpanded(expanded) {
@@ -818,6 +820,16 @@ function updateWorkspaceActions(){
   const c=current(), single=$('saveTicketWorkspace');
   single.hidden=count<2 || !c || !WorkspaceCodec.touched(c);
   single.setAttribute('aria-label', c ? 'Download this ticket ('+c.ticket.id+')' : 'Download this ticket');
+  const words = searchWords($('search').value), filtered = state.filter !== 'all' || words.length > 0;
+  const matching = filtered ? matchingQueueCases(words).filter(WorkspaceCodec.touched) : [];
+  const matches = $('saveMatchingWorkspace');
+  // Do not duplicate the whole-workspace or selected-ticket actions.
+  matches.hidden = !matching.length || matching.length === count ||
+    (matching.length === 1 && matching[0] === c && !single.hidden);
+  matches.textContent = 'Download matches (' + matching.length + ')';
+  matches.setAttribute('aria-label', 'Download matching tickets (' + matching.length + ')');
+  if (matches.hidden && document.activeElement === matches) $('closeWorkspace').focus({preventScroll:true});
+  return matching;
 }
 function openWorkspace(){
   updateWorkspaceActions();
@@ -841,6 +853,12 @@ function saveTicketWorkspace(){
   updateWorkspaceActions();
   if (!$('workspaceDialog').open || $('saveTicketWorkspace').hidden || !c) return;
   downloadWorkspace([c],'relay-'+c.ticket.id+'.json',c.ticket.id);
+}
+function saveMatchingWorkspace(){
+  // Reuse the exact visible queue filter, not the selected case or all work.
+  const matching = updateWorkspaceActions();
+  if (!$('workspaceDialog').open || $('saveMatchingWorkspace').hidden) return;
+  downloadWorkspace(matching,'relay-matching-tickets.json','Filtered work');
 }
 async function importWorkspace(){
   const input=$('workspaceFile');
@@ -1008,6 +1026,7 @@ $('workspaceButton').addEventListener('click',openWorkspace);
 $('closeWorkspace').addEventListener('click',()=>$('workspaceDialog').close());
 $('saveWorkspace').addEventListener('click',saveWorkspace);
 $('saveTicketWorkspace').addEventListener('click',saveTicketWorkspace);
+$('saveMatchingWorkspace').addEventListener('click',saveMatchingWorkspace);
 $('importWorkspaceButton').addEventListener('click',()=>$('workspaceFile').click());
 $('workspaceFile').addEventListener('change',importWorkspace);
 $('kbButton').addEventListener('click', knowledge);
