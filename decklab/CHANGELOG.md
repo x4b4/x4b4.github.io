@@ -4,6 +4,10 @@
 
 - Deck Types shows what TCG, OCG and Genesys play most, side by side, when the format is **All**.
 
+## December 25, 2026: portfolio update
+
+- Stride's demo works offline, shares tasks as a link and shows formatted notes. Signal's card adds FortiGate, `.zip` files and offline use.
+
 ## December 25, 2026: tournament deck types
 
 - A big tournament shows its five most played deck types as bars. The rest open underneath, so the winner is near the top.
