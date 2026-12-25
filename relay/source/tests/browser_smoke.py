@@ -393,6 +393,9 @@ def main():
             page.locator("#mode").select_option("ollama")
             page.get_by_role("button",name="Get a",exact=False).click()
             expect(page.locator("#result")).to_contain_text("Local model unavailable",timeout=60000)
+            # The local API fallback warning must survive in the handoff note.
+            warning = page.locator("#result .warning").filter(has_text="Local model unavailable").inner_text()
+            assert "Watch out:\n- " + warning in page.locator("#handoffText").input_value()
             expect(page.locator(".result-top")).not_to_contain_text("Local AI")
             page.locator("#mode").select_option("offline")
             page.set_viewport_size({"width":390,"height":844})

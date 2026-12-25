@@ -684,7 +684,74 @@ def check_event_result_search(page, url, mobile=False):
     box.fill("")
     assert rows.evaluate_all("els => els.map(e => e.getAttribute('href'))") == original
     assert page.locator("#event-matches").inner_text() == ""
-    print(f"Verified event-specific player and deck search, placements, Back and clearing ({'phone' if mobile else 'desktop'})")
+    # Placement cutoffs are cumulative recorded finish groups, never guessed exact places.
+    def result_rank(raw):
+        p = (raw or "").lower()
+        if p in ("winner", "champion"): return 1
+        if p in ("runner-up", "finalist"): return 2
+        m = re.fullmatch(r"(?:top |standing )([1-9]\d*)|([1-9]\d*)(?:st|nd|rd|th) place", p)
+        return int(m.group(1) or m.group(2)) if m else float("inf")
+
+    placement = page.get_by_role("combobox", name="Placement")
+    assert placement.input_value() == "0"
+    cuts = [4, 8, 16, 32, 64, 128]
+    selected_cuts = []
+    last_count = 0
+    for n in cuts:
+        count = sum(result_rank(d[4]) <= n for d in decks)
+        if last_count < count < total:
+            selected_cuts.append(n)
+        last_count = count
+    assert placement.locator("option").evaluate_all("els => els.map(e => Number(e.value))") == [0] + selected_cuts
+    for n in selected_cuts:
+        if mobile: placement.select_option(str(n))
+        else:
+            placement.focus()
+            page.keyboard.press("ArrowDown")
+        assert placement.input_value() == str(n)
+        allowed = {f"#deck/{d[0]}" for d in decks if result_rank(d[4]) <= n}
+        assert rows.evaluate_all("els => els.map(e => e.getAttribute('href'))") == [href for href in original if href in allowed]
+        assert page.locator("#event-matches").inner_text() == f"{len(allowed)} of {total} decks"
+        assert page.locator(".event-heading .spread a").evaluate_all("els => els.map(e => e.getAttribute('href'))") == archetypes
+        fits(page, "placement filtered tournament results")
+    cutoff = selected_cuts[0]
+    placement.select_option(str(cutoff))
+    # Combine with an exact player query; Back restores both controls.
+    player = next(d[2] for d in decks if result_rank(d[4]) <= cutoff and d[2])
+    box.fill(player)
+    allowed = {f"#deck/{d[0]}" for d in decks if result_rank(d[4]) <= cutoff and matches_text(d, player)}
+    assert set(rows.evaluate_all("els => els.map(e => e.getAttribute('href'))")) == allowed
+    rows.first.click()
+    page.locator(".deck-header").wait_for()
+    page.locator(".back").click()
+    placement.wait_for()
+    assert placement.input_value() == str(cutoff) and box.input_value() == player
+    assert set(rows.evaluate_all("els => els.map(e => e.getAttribute('href'))")) == allowed
+    box.fill("zzzzzz-not-a-deck-000000")
+    assert rows.count() == 0
+    assert page.locator("#event-matches").inner_text() == "No matching decks."
+    box.fill("")
+    assert placement.input_value() == str(cutoff)
+    # A deliberately opened global event search resets the local cutoff so it
+    # cannot hide an advertised matching list.
+    open_screen(page, url, "#events", "#q")
+    fmt = DECK_DATA["events"][event][2]
+    page.locator(f'.seg [data-fmt="{fmt}"]').click()
+    page.get_by_label("Search events").fill(DECK_DATA["events"][event][0])
+    tile = page.locator(f'a.tile[href="#event/{event}"]')
+    assert tile.count() == 1 and tile.get_attribute("data-event-query") is not None
+    tile.click()
+    placement.wait_for()
+    assert placement.input_value() == "0"
+    box.fill("")
+    assert rows.evaluate_all("els => els.map(e => e.getAttribute('href'))") == original
+    assert page.locator("#event-matches").inner_text() == ""
+    # A simpler event with one finish group doesn't get a redundant selector.
+    one = next(i for i, n in counts.items() if n == 1)
+    open_screen(page, url, f"#event/{one}", ".event-heading")
+    assert page.locator("#event-placement").count() == 0
+    assert rows.count() == 1
+    print(f"Verified event-specific player and deck search, cumulative recorded placement cutoffs, Back and clearing ({'phone' if mobile else 'desktop'})")
 
 
 def check_event_card_search(page, url, mobile=False):
