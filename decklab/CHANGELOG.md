@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: portfolio update
+
+- Signal's card links to an antivirus case and mentions Cisco firewalls. Deck Lab's says a deck can be checked for legality.
+
 ## December 25, 2026: daily card news
 
 - Refreshed six card-news previews with one new December 24 item; catalog version and market report unchanged.

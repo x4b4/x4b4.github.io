@@ -47,7 +47,7 @@ def moving(page):
         """initial => window.__bubbles.B.some((b, i) =>
            Math.hypot(b.x - initial[i][0], b.y - initial[i][1]) > 2)""",
         arg=initial,
-        timeout=4000,
+        timeout=10000,  # a busy runner can take a few seconds after decoding every picture
     )
 
 
@@ -224,7 +224,7 @@ def exercise(browser, options, base):
     assert page.locator("#card-decklab a[href='/decklab/']").count() == 1
     decklab = page.locator("#card-decklab")
     proof = decklab.locator(".proof").inner_text()
-    assert "opening-hand odds" in proof and "Recorded lists" in proof
+    assert "opening-hand odds" in proof and "Recorded lists" in proof and "legal today" in proof
     assert "Main, Extra or Side Deck" in proof
     assert all(term not in decklab.inner_text().lower() for term in
                ("your deck:", "build, fix", "cards can build", "deck checker", "deck checks"))
@@ -248,6 +248,7 @@ def exercise(browser, options, base):
     assert any(c.endswith("#example=prompts") for c in cases), cases
     assert any(c.endswith("#example=github") for c in cases), cases
     assert any(c.endswith("#example=router") for c in cases), cases
+    assert any(c.endswith("#example=antivirus") for c in cases), cases
     assert all(c.startswith("https://x4b4.github.io/signal-log-investigator/#example=") for c in cases), cases
     assert cases[0].endswith("#example=ransomware"), cases
     # The card explains Signal's replay. Its picture is decoded with the other enlargeable ones below.
@@ -262,7 +263,7 @@ def exercise(browser, options, base):
     rows = page.locator(".card .nums").evaluate_all("els => els.map(e => new Set([...e.children].map(c => c.offsetTop)).size)")
     assert set(rows) == {1}, rows
     assert page.locator("#card-signal .project-links a[href='https://x4b4.github.io/signal-log-investigator/#example=breach&replay']").count() == 1
-    assert page.locator("#card-signal .nums b").last.inner_text() == "150+"
+    assert page.locator("#card-signal .nums b").last.inner_text() == "200+"
     # Live backdrop blur is what made scrolling slow; the frost is a pre-blurred image.
     assert page.evaluate("""() => [...document.querySelectorAll('.glass, .box')].every(el => {
       const s = getComputedStyle(el); return (s.backdropFilter || s.webkitBackdropFilter || 'none') === 'none'; })""")
