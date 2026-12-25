@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: share a card search
+
+- **Copy link** on Card Search copies a link that opens the same search and filters.
+
 ## December 25, 2026: a tournament's cards
 
 - **Most played cards** on a tournament with eight or more decks shows what they ran, by deck section and finish.

@@ -132,6 +132,22 @@
     const pick = (test, by) => rows.filter(r => test(keys[0].has(r.id), keys[1].has(r.id))).sort((x, y) => by(y) - by(x) || cmp(nameOf(x.id), nameOf(y.id)) || x.id - y.id);
     return { both: pick((x, y) => x && y, r => r.a + r.b), onlyA: pick((x, y) => x && !y, r => r.a - r.b), onlyB: pick((x, y) => !x && y, r => r.b - r.a) };
   }
+  // A card search as a link: only what differs from a fresh search, so links stay short.
+  const FRESH_SEARCH = { fmt: 'TCG', q: '', searchIn: 'Name', kind: 'All cards', sort: 'Most played', section: 'all', attribute: '', race: '', scale: '', limit: '', pointsCap: '' };
+  function cardSearchLink(search) {
+    const unused = search.fmt === 'Genesys' ? 'limit' : 'pointsCap', params = new URLSearchParams();
+    for (const [key, fresh] of Object.entries(FRESH_SEARCH)) { const value = search[key] ?? fresh; if (value !== fresh && key !== unused) params.set(key, value); }
+    return params.toString();
+  }
+  /** The search a link asks for, or null when it asks for nothing. `choices` lists what each filter accepts; anything else is dropped. */
+  function readCardSearch(text, choices) {
+    const found = {};
+    for (const [key, value] of new URLSearchParams(text)) {
+      if (key === 'q') found.q = value.slice(0, 128);
+      else if (Object.hasOwn(FRESH_SEARCH, key) && choices[key]?.includes(value)) found[key] = value;
+    }
+    return Object.keys(found).length ? { ...FRESH_SEARCH, ...found } : null;
+  }
   /**
    * Cards a deck type's newest lists play much more or less than the same number of lists before them.
    * Takes lists newest first and counts any section. Null when there are too few lists to compare.
@@ -699,5 +715,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { keyCards, similarDecks, compareTypes, topByMonth, cardTrends, listDrops, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { cardSearchLink, readCardSearch, keyCards, similarDecks, compareTypes, topByMonth, cardTrends, listDrops, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });

@@ -316,7 +316,7 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 @media(max-width:650px){.monster-filters{margin:-8px 0 14px}.monster-filter-fields .field{flex-basis:calc(50% - 10px)}}
 
 /* A single reset appears only while card-search controls differ from defaults. */
-.card-reset{display:flex;justify-content:flex-end;margin:-8px 0 14px}
+.card-reset{display:flex;justify-content:flex-end;gap:8px;margin:-8px 0 14px}
 .card-reset[hidden]{display:none}
 .card-reset .btn{min-height:44px;padding:8px 12px}
 

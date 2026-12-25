@@ -2886,6 +2886,44 @@ def check_card_section(page, url, mobile=False):
     assert page.locator("#out h2").inner_text() == "Most played · TCG"
 
 
+def check_card_link(page, url, mobile=False):
+    page.goto(url + "#cards")
+    page.locator("#q").wait_for()
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: async text => { window.__copied = text; }}})")
+    if page.locator("#card-clear").is_visible():
+        page.locator("#card-clear").click()
+    link = page.locator("#card-link")
+    assert link.is_hidden()
+    page.locator('[data-fmt="OCG"]').click()
+    page.locator("#card-limit").select_option("ocg")
+    page.locator("#sort").select_option("Name A–Z")
+    page.locator(".monster-filters summary").click()
+    page.locator("#monster-attribute").select_option("DARK")
+    page.locator("#q").fill("dragon")
+    shown = page.locator("#out").inner_text()
+    assert link.is_visible() and link.bounding_box()["height"] >= 44
+    fits(page, "copy a card search link")
+    link.click()
+    page.locator("#card-link", has_text="Copied").wait_for()
+    copied = page.evaluate("window.__copied")
+    assert copied.split("#")[0] == url.split("#")[0], copied
+    page.locator("#card-clear").click()
+    page.locator('[data-fmt="TCG"]').click()
+    page.goto(url + "#home")
+    page.goto(copied)
+    page.locator("#q").wait_for()
+    assert page.locator("#q").input_value() == "dragon" and page.locator("#out").inner_text() == shown
+    assert page.locator('[data-fmt="OCG"]').get_attribute("aria-pressed") == "true"
+    assert page.locator("#card-limit").input_value() == "ocg" and page.locator("#monster-attribute").input_value() == "DARK"
+    assert page.url.endswith("#cards"), page.url
+    page.goto(url + "#home")
+    page.goto(url + "#cards/fmt=%3Cimg%3E&sort=nope&q=%E0%A4%A")
+    page.locator("#q").wait_for()
+    page.locator("#card-clear").click()
+    page.locator('[data-fmt="TCG"]').click()
+    print(f"Verified a card search link ({'phone' if mobile else 'desktop'})")
+
+
 def check_card_clear(page, url, mobile=False):
     page.goto(url + "#cards")
     clear = page.locator("#card-clear")
@@ -2980,6 +3018,7 @@ def main():
                 check_genesys_points(page, url, mobile)
                 check_card_limit(page, url, mobile)
                 check_card_clear(page, url, mobile)
+                check_card_link(page, url, mobile)
                 smoke_screens(page, url, mobile)
                 check_event_result_search(page, url, mobile)
                 check_event_card_search(page, url, mobile)

@@ -16,7 +16,7 @@ Research recorded tournament results, deck types, card search and TCGplayer sale
 
 **Most deck types** sorts cards by how many different decks play them, so staples come before cards from one popular deck.
 
-**Rising** and **Falling** sort cards by how much their share of decks moved between the last 30 days and the 30 before. Home shows the top eight rising in TCG. Test it with `node decklab/source/test_card_trends.cjs`. Choose a TCG/OCG restriction or a Genesys maximum points value to narrow card searches. **OCG only** finds cards not released in the TCG; Home shows the eight most played. Missing values never qualify; excluded card types do not match a Genesys cap.
+**Rising** and **Falling** sort cards by how much their share of decks moved between the last 30 days and the 30 before. Home shows the top eight rising in TCG. Test it with `node decklab/source/test_card_trends.cjs`. Choose a TCG/OCG restriction or a Genesys maximum points value to narrow card searches. **OCG only** finds cards not released in the TCG; Home shows the eight most played. **Copy link** shares a filtered search. Test it with `node decklab/source/test_card_search_link.cjs`. Missing values never qualify; excluded card types do not match a Genesys cap.
 
 ## Refresh the data
 
