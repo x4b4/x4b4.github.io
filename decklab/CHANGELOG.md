@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: portfolio update
+
+- Stride's demo focuses on several tasks in a row. Signal's card adds Suricata and a hacked camera case.
+
 ## December 25, 2026: Home overview links
 
 - **All tournaments** and **All deck types** start a fresh view across all recorded formats instead of carrying old filters.
