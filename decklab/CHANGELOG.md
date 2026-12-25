@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: portfolio update
+
+- Stride's demo picks tasks that fit your time, adds up time spent and folds columns. Signal's card adds a stolen mailbox case.
+
 ## December 25, 2026: how many copies
 
 - **Copies** on a deck type page shows how its lists split between three, two, one and no copies of each card.
