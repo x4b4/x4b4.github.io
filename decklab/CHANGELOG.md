@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: portfolio update
+
+- Signal's card adds databases and checking if an attacker came back, with 70 checks and 35 practice cases. Stride's card and demo add **Plan for me**.
+
 ## December 25, 2026: verified closest lists
 
 - Closest lists excludes incomplete decks and unverified card IDs.
