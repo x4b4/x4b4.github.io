@@ -12,5 +12,5 @@ def browser_config():
         "auth_received":pattern(AUTH_RECEIVED),"auth_not_received":pattern(AUTH_NOT_RECEIVED,True),"outage":pattern(OUTAGE),"hazard":pattern(HAZARD),"injection":pattern(INJECTION),
         "redactions":[{**pattern(p,True),"replacement":replacement} for p,replacement in SECRET_PATTERNS],
         "replies":REPLIES,"questions":QUESTIONS,
-        "special_replies":{"security_mfa":reply_for("KB-103","escalate",True),"manual":reply_for("KB-112","escalate",False),"urgent":reply_for("KB-101","escalate",False),"hazard":reply_for("KB-119","escalate",False,True)},
+        "special_replies":{"certificate_urgent":reply_for("KB-121","escalate",False),"security_mfa":reply_for("KB-103","escalate",True),"manual":reply_for("KB-112","escalate",False),"urgent":reply_for("KB-101","escalate",False),"hazard":reply_for("KB-119","escalate",False,True)},
     }

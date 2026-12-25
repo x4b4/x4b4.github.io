@@ -82,7 +82,10 @@ def retrieve(text: str, limit: int=3) -> list[dict]:
     normalized=" ".join(terms(text))
     query=set(terms(text))
     plain=plain_words(text)
-    docs = [d for d in KB if d["id"]!="KB-112"]
+    # General words such as "unknown" or "invalid" are not certificate
+    # evidence. Keep the existing corpus unless a specific warning is present.
+    cert_warning = bool(said("KB-121", plain))
+    docs = [d for d in KB if d["id"]!="KB-112" and (d["id"]!="KB-121" or cert_warning)]
     doc_terms = [set(terms(d["title"]+" "+d["summary"]+" "+" ".join(d["tags"]))) for d in docs]
     df=Counter(t for ts in doc_terms for t in ts)
     ranked=[]
@@ -125,12 +128,15 @@ REPLIES = {
     "KB-118":"Thanks for reporting this. Please save what you can. I'm going to look for a known problem with that app before we repair it.",
     "KB-119":"Thanks for reporting this. If the computer is hot, swollen, wet or smells like it's burning, please stop using it and tell me right away. If not, let's start with the charger.",
     "KB-120":"Thanks for reporting this. I'm going to check where the sound is going first, since it often gets sent to the wrong device.",
+    "KB-121":"Thanks for reporting this. Please don't continue past the browser warning or enter a password. I'll check the known site address, date and time, and the error with you.",
 }
 def reply_for(doc_id, decision, security, hazard=False):
     if hazard and doc_id=="KB-119":
         return "Thanks for reporting this. Please stop using the computer. Unplug it only if it's safe to touch, don't press on it, and keep it away from anything that can burn. I'm sending this to someone right away."
     if security and doc_id=="KB-103":
         return "Thanks for reporting this. Please deny any sign-in you didn't start, and don't share any codes. I'm sending this to the security team now."
+    if decision=="escalate" and doc_id=="KB-121":
+        return "Thanks for reporting this. Please don't continue past the browser warning or enter a password. I'm passing this to the right team."
     if decision=="escalate" and doc_id=="KB-112":
         return "Thanks for reporting this. I need someone to take a closer look before we go any further. Please don't send any passwords or codes."
     if decision=="escalate" and doc_id not in ("KB-105","KB-103","KB-111"):

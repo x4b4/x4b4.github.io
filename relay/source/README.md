@@ -14,7 +14,7 @@ Relay only gives advice. It doesn't change anything on a computer or send anythi
 
 ## What it can do
 
-- **20 guides** for things like Wi-Fi, passwords, printers, VPN, slow computers, no sound and computers that won't turn on. Search using several words in any order, like `printer offline`, or use a guide directly for your ticket. Your guide search and open articles stay in place while you work.
+- **21 guides** for things like Wi-Fi, passwords, printers, VPN, browser certificate warnings, slow computers, no sound and computers that won't turn on. Search using several words in any order, like `printer offline`, or use a guide directly for your ticket. Your guide search and open articles stay in place while you work.
 - **It knows when to stop.** Scams, unrequested sign-in approvals, big outages, and safety problems like a swollen battery get handed off right away. Repeated approvals prompt an identity check instead of assuming compromise.
 - **It asks first when a ticket is vague.** "It's broken, help" gets a question, not a guess.
 - **You can pick the guide yourself.** If Relay gets it wrong, choose another one. Relay asks before replacing checked steps or an edited or approved reply. If a replacement fails or you stop waiting, your previous plan stays.
@@ -104,7 +104,7 @@ node tests/browser_parity.cjs
 node tests/ui_logic.cjs
 ```
 
-There are 65 Python tests, 348 plans that have to match exactly in Python and in the browser, and a test that clicks through the whole workflow. `tests/browser_smoke.py` does the same in a real browser and needs Playwright. They all [run on GitHub](https://github.com/x4b4/x4b4.github.io/actions/workflows/relay-tests.yml) when I change something.
+There are 67 Python tests, 364 plans that have to match exactly in Python and in the browser, and a test that clicks through the whole workflow. `tests/browser_smoke.py` does the same in a real browser and needs Playwright. They all [run on GitHub](https://github.com/x4b4/x4b4.github.io/actions/workflows/relay-tests.yml) when I change something.
 
 Relay gets all 52 practice tickets right, but I wrote those tickets myself. That shows my changes didn't break anything. It doesn't show how it would do on real ones.
 

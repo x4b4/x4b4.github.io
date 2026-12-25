@@ -734,5 +734,43 @@
       ]
     ],
     "escalate": "Pass it to desktop support if there's still no sound from anything after a restart."
+  },
+  {
+    "id": "KB-121",
+    "title": "Browser certificate warning",
+    "area": "Web support",
+    "tags": [
+      "certificate warning",
+      "connection is not private",
+      "certificate expired",
+      "invalid certificate",
+      "certificate not trusted",
+      "SSL certificate error",
+      "ERR_CERT_DATE_INVALID",
+      "ERR_CERT_AUTHORITY_INVALID",
+      "ERR_CERT_COMMON_NAME_INVALID",
+      "SEC_ERROR_UNKNOWN_ISSUER",
+      "SSL_ERROR_BAD_CERT_DOMAIN"
+    ],
+    "summary": "Investigate TLS certificate warnings without bypassing browser protections or exposing credentials.",
+    "steps": [
+      [
+        "stop",
+        "Stop at the certificate warning; do not proceed, enter credentials or install a certificate."
+      ],
+      [
+        "address",
+        "Check the intended site against a known approved address or bookmark; do not follow the original link."
+      ],
+      [
+        "clock",
+        "Compare the device date, time and time zone with a trusted source; ask IT to correct inaccurate settings."
+      ],
+      [
+        "scope",
+        "Record the hostname, error code, browser and time; check the scope without bypassing the warning."
+      ]
+    ],
+    "escalate": "Pass it on if the warning remains on the known site, the address is unexpected, or other devices have the same problem. If a suspicious message sent you there, contact security."
   }
 ]

@@ -340,7 +340,7 @@ def main():
             page.get_by_role("checkbox",name="Step 1 done").check()
             page.get_by_role("button",name="Guides",exact=False).click()
             expect(page.get_by_role("dialog")).to_be_visible()
-            expect(page.locator("#kbArticles .dialog-article")).to_have_count(20)
+            expect(page.locator("#kbArticles .dialog-article")).to_have_count(21)
             # A modal shortcut must not silently replace the background plan.
             page.locator("#kbSearch").fill("KB-120")
             page.keyboard.press("Control+Enter")
@@ -664,6 +664,11 @@ def main():
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
                         has_touch=width < 500, is_mobile=width < 500) as tool_context:
                     tool_dialog_flow(tool_context.new_page(), tool_url, width < 500)
+            from browser_certificate_guide import exercise as certificate_flow
+            for cert_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),320,650)):
+                with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
+                        has_touch=width < 500, is_mobile=width < 500) as cert_context:
+                    certificate_flow(cert_context.new_page(), cert_url, width < 500)
             assert not errors,errors
             browser.close()
             print("PASS UI: desktop, mobile, retrieval, citations, filtering, review gate, clipboard, export, model fallback, KB modal, no JS errors")

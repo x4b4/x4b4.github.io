@@ -65,7 +65,7 @@ def exercise(page, url):
         page.locator('#kbButton').click()
     open_guides()
     guides = page.locator('#kbArticles .dialog-article')
-    expect(guides).to_have_count(20)
+    expect(guides).to_have_count(21)
     page.locator('#kbSearch').fill('  spooler  KB-106 ')
     expect(guides).to_have_count(1)
     expect(guides.first).to_contain_text('KB-106')

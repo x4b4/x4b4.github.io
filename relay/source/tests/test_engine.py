@@ -23,6 +23,58 @@ class RetrievalTests(unittest.TestCase):
             ("What should I do if a colleague sent a suspicious email and malicious attachment","KB-105"),
         ]:
             with self.subTest(text=text):self.assertEqual(generate(text)["sources"][0]["id"],expected)
+    def test_certificate_warnings_get_safe_specific_guidance(self):
+        for text in (
+            "Chrome says your connection is not private on our reports site",
+            "NET::ERR_CERT_DATE_INVALID",
+            "Safari says it cannot verify the identity of the website",
+            "Firefox says SEC_ERROR_UNKNOWN_ISSUER",
+            "The browser says the site's certificate expired",
+            "Chrome ERR_CERT_AUTHORITY_INVALID",
+            "SSL certificate error when trying to open the company portal",
+            "ERR_CERT_COMMON_NAME_INVALID",
+        ):
+            with self.subTest(text=text):
+                r=generate(text)
+                self.assertEqual((r["sources"][0]["id"],r["decision"],r["route"]),("KB-121","triage","Web support"))
+                self.assertTrue(r["requires_review"])
+                self.assertEqual(r["flags"],[])
+                self.assertEqual([step["id"] for step in r["steps"]],
+                                 ["KB-121:stop","KB-121:address","KB-121:clock","KB-121:scope"])
+                self.assertIn("Don't click through the warning",r["steps"][0]["how"])
+                self.assertIn("don't change the clock to bypass",r["steps"][2]["how"])
+                self.assertIn("don't continue past",r["reply"])
+                self.assertEqual(r["question"]["source"],"KB-121")
+                self.assertTrue(all(step["source"]=="KB-121" for step in r["steps"]))
+                self.assertEqual([step["id"] for step in r["steps"] if step["fixed"]],["KB-121:address"])
+
+    def test_certificate_routing_preserves_existing_safety_and_other_guides(self):
+        def never(*args): self.fail("explicit incident routing must not call the model")
+        for text,wanted in (
+            ("I clicked a suspicious email link and got a certificate warning","KB-105"),
+            ("Everyone cannot reach reports due to certificate expired","KB-111"),
+            ("I got authentication requests that I didn't start and got a certificate warning","KB-103"),
+            ("Laptop battery is swollen and the browser says certificate expired","KB-119"),
+        ):
+            with self.subTest(text=text):
+                r=generate(text,guide="KB-121",model=never,picker=never)
+                self.assertEqual((r["sources"][0]["id"],r["decision"],r["priority"],r["picked_by"]),
+                                 (wanted,"escalate","urgent","safety"))
+                self.assertTrue(r["requires_review"])
+        for text,wanted in (
+            ("Error invalid verification code","KB-103"),
+            ("Browser cannot load pages at all","KB-101"),
+            ("VPN connects but internal apps unavailable","KB-104"),
+        ):
+            self.assertEqual(generate(text)["sources"][0]["id"],wanted)
+        urgent=generate("The browser says certificate expired",urgency="urgent")
+        self.assertEqual(urgent["decision"],"escalate")
+        self.assertIn("don't continue past",urgent["reply"])
+        self.assertEqual(generate("Unknown\nSomething weird occurred on a Tuesday.")["decision"],"clarify")
+        for text in ("Unknown error", "Please renew my training certificate", "An authority denied this request"):
+            self.assertNotIn("KB-121",[source["id"] for source in generate(text)["sources"]])
+        self.assertEqual(generate("Show me the certificate guide",guide="KB-121")["sources"][0]["id"],"KB-121")
+
     def test_unknown(self):
         self.assertEqual(generate("The moon is beautiful.")["decision"],"clarify")
     def test_empty(self):
