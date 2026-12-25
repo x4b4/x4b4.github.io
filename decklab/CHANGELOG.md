@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: portfolio update
+
+- Signal's card shows a case you solve yourself. The Stride demo opens links in descriptions and checklists.
+
 ## December 25, 2026: daily market prices
 
 - Refreshed the December 24 TCGCSV snapshot: all 40 ranked products matched and priced, 56 printing prices changed. Eight supplemental printings remain unpriced rather than guessed.
