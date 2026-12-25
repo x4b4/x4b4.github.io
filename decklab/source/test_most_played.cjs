@@ -24,4 +24,10 @@ assert.equal(trend('side'), 1);
 assert.equal(trend('main'), -1);
 assert.equal(trend(), undefined);
 
+// Deck types: each name counts once however many lists it has, by section, and unnamed decks don't count.
+const named = (archetype, ...parts) => ({ ...deck(...parts), archetype });
+const spread = [named('A', [[1, 3]], [], [[2, 1]]), named('A', [[1, 3]], [], []), named('B', [[2, 3]], [], []), named('Unknown', [[1, 1]], [], []), named('', [[1, 1]], [], [])];
+assert.deepEqual([...L.deckTypesPlaying(spread)], [[1, 1], [2, 2]]);
+assert.deepEqual([...L.deckTypesPlaying(spread, 'side')], [[2, 1]]);
+
 console.log('most played cards by deck section: exact decks, tie breaks and trends');

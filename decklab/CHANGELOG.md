@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: find staples
+
+- Sort Card Search by **Most deck types** to see the cards that fit in the most different decks.
+
 ## December 25, 2026: clear card filters
 
 - A single Clear filters button resets card search, sort and all refinements without changing the format.
