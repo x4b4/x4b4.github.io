@@ -287,7 +287,7 @@
     if (using.length) cardUsage.set(c.id, state);
     const returnHash = history.state?.decklabCardReturn;
     const returnRoute = typeof returnHash === 'string' ? returnHash.slice(1).split('/')[0] : '';
-    const backLabels = {home:'Home', cards:'Cards', card:'Previous card', types:'Decks', type:'Deck type', deck:'Deck', events:'Events', event:'Event', market:'Market', banlist:'Lists'};
+    const backLabels = {home:'Home', cards:'Cards', card:'Previous card', types:'Decks', type:'Deck type', compare:'Compare', deck:'Deck', events:'Events', event:'Event', market:'Market', banlist:'Lists'};
     const knownReturn = typeof returnHash === 'string' && returnHash.startsWith('#') && Object.hasOwn(backLabels, returnRoute);
     set(`<a class="btn back" href="${esc(knownReturn ? returnHash : '#cards')}">← ${knownReturn ? backLabels[returnRoute] : 'Cards'}</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614"><div class="detail-price">${priceLabel('Catalog estimate (USD)', c.price != null ? money(c.price) : 'Unavailable')}</div></div>
       <div><h1>${esc(c.name)}</h1><p class="caption">${esc(facts)}</p><p class="card-text" id="t">Loading card text…</p>

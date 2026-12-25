@@ -1999,6 +1999,37 @@ def check_compare_types(page, url, mobile=False):
     page.go_back()
     page.locator("#follow").wait_for()
     assert page.locator(".sample-deck h2").inner_text() == "Sky Striker"
+    # Both user-selected types and the exact card-list position survive the
+    # card-detail Back link (not just the browser's Back button).
+    page.go_forward()
+    assert page.get_by_label("Second deck type").input_value() == slash
+    comparison = page.evaluate("location.hash")
+    key_card = page.locator(".ygo-item").last
+    key_card.scroll_into_view_if_needed()
+    key_card.evaluate("""el => el.addEventListener('click', () => {
+        window.__comparisonBackScroll = [scrollY, el.getBoundingClientRect().top];
+    }, {once: true})""")
+    card_hash = key_card.get_attribute("href")
+    if mobile:
+        key_card.tap()
+    else:
+        key_card.focus()
+        page.keyboard.press("Enter")
+    page.wait_for_url("**" + card_hash)
+    page.locator(".card-page h1").wait_for()
+    previous_scroll = page.evaluate("window.__comparisonBackScroll")
+    assert previous_scroll[0] > 0
+    back = page.locator(".back")
+    assert back.get_attribute("href") == comparison
+    assert back.inner_text() == "← Compare"
+    back.click()
+    page.wait_for_function("hash => location.hash === hash", arg=comparison)
+    assert page.get_by_label("First deck type").input_value() == "Sky Striker"
+    assert page.get_by_label("Second deck type").input_value() == slash
+    key_card.wait_for()
+    assert key_card.get_attribute("href") == card_hash
+    assert abs(key_card.bounding_box()["y"] - previous_scroll[1]) < 5
+    fits(page, "comparison card Back")
     page.goto(url + "#compare/TCG/Nope|Sky%20Striker")
     page.get_by_role("heading", name="Nothing to compare").wait_for()
 
@@ -2533,6 +2564,8 @@ def check_removed_builder(page, url, mobile=False):
 
 def check_card_section(page, url, mobile=False):
     page.goto(url + "#cards")
+    # Wait for the catalog to load before intentionally reloading the route.
+    page.get_by_label("Played in").wait_for()
     page.reload()  # drop filters left by earlier checks
     section = page.get_by_label("Played in")
     section.wait_for()
