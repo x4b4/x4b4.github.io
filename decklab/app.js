@@ -769,6 +769,15 @@
     $('#print').onclick = () => print();
     const costs = L.priciestCards(d, S.byId);
     if (costs.length > 1) $('.deck-header').insertAdjacentHTML('afterend', `<details class="data-details deck-costs"><summary>Most expensive cards</summary><ol class="event-types">${costs.map(r => `<li><a href="#card/${r.id}" data-card="${r.id}" data-img="${r.id}"><span>${r.copies}× ${esc(nameOf(r.id))}</span><i style="--n:${r.cost / costs[0].cost}"></i><b>${money(r.cost)}</b></a></li>`).join('')}</ol><p class="caption">${Math.round(costs.reduce((sum, r) => sum + r.share, 0) * 100)}% of the estimate</p></details>`);
+    const costPanel = $('.deck-costs');
+    if (costPanel) {
+      // Keep the expanded prices on this history entry, not on every deck.
+      costPanel.open = history.state?.decklabCostsOpen === true;
+      costPanel.addEventListener('toggle', () => {
+        if (costPanel.isConnected && history.state?.decklabCostsOpen !== costPanel.open)
+          history.replaceState({ ...history.state, decklabCostsOpen: costPanel.open }, '');
+      });
+    }
     const closest = document.createElement('details');
     closest.className = 'data-details closest-lists';
     closest.innerHTML = '<summary>Closest lists</summary><div></div>';

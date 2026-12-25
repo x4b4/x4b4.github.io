@@ -1986,6 +1986,27 @@ def check_deck_costs(page, url, mobile=False):
     share = round(100 * sum(r[0] for r in rows[:5]) / sum(r[0] for r in rows))
     assert panel.locator(".caption").inner_text() == f"{share}% of the estimate"
     fits(page, "Deck costs")
+    first = shown.first.locator("a")
+    destination = first.get_attribute("href")
+    if mobile:
+        first.tap()
+    else:
+        first.focus()
+        page.keyboard.press("Enter")
+    page.locator(".card-page").wait_for()
+    assert page.evaluate("location.hash") == destination
+    page.locator(".back").click()
+    panel.locator("summary").wait_for()
+    first.wait_for()
+    assert panel.get_attribute("open") is not None
+    assert first.get_attribute("href") == destination
+    panel.locator("summary").click()
+    assert not first.is_visible()
+    # A new history entry for another deck must retain its normal folded view.
+    page.goto(url + f"#deck/{DECK_DATA['decks'][-2][0]}")
+    page.locator(".deck-header").wait_for()
+    if panel.count():
+        assert panel.get_attribute("open") is None
     print(f"Verified the most expensive cards in a deck ({'phone' if mobile else 'desktop'})")
 
 
