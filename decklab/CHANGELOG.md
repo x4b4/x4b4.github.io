@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: comparison card Back
+
+- Open a card from Compare and return to the same two deck types and scroll position.
+
 ## December 25, 2026: most played ban list cards
 
 - **Most played** on Ban Lists shows which listed cards decks used in the last 30 days, with each one's share.
