@@ -248,7 +248,7 @@ def exercise(browser, options, base):
     assert any(c.endswith("#example=mailbox") for c in cases), cases
     assert any(c.endswith("#example=github") for c in cases), cases
     assert any(c.endswith("#example=router") for c in cases), cases
-    assert any(c.endswith("#example=antivirus") for c in cases), cases
+    assert any(c.endswith("#example=homeserver") for c in cases), cases
     assert any(c.endswith("#example=camera") for c in cases), cases
     assert any(c.endswith("#example=dns") for c in cases), cases
     assert all(c.startswith("https://x4b4.github.io/signal-log-investigator/#example=") for c in cases), cases
