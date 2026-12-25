@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: top decks by format
+
+- Deck Types shows what TCG, OCG and Genesys play most, side by side, when the format is **All**.
+
 ## December 25, 2026: portfolio update
 
 - Stride's demo works offline, shares tasks as a link and shows formatted notes. Signal's card adds FortiGate, `.zip` files and offline use.
