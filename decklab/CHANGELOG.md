@@ -2,6 +2,10 @@
 
 ## December 25, 2026: portfolio update
 
+- Stride's demo adds up each day's work in the week view, and its pictures show it.
+
+## December 25, 2026: portfolio update
+
 - Signal's card shows a file rebuilt from name lookups. Stride's demo adds time needed. Deck Lab's card mentions cards decks dropped.
 
 ## December 25, 2026: find the big tournaments
