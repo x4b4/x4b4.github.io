@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: OCG-only cards
+
+- Home shows the most played OCG cards the TCG doesn't have. Find them all in Card Search with OCG and **Restriction: OCG only**.
+
 ## December 25, 2026: rising cards on Home
 
 - **Rising cards** on Home shows the eight cards gaining the most play, such as 4% → 30%. The link opens the full list.
