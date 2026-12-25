@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: portfolio update
+
+- Signal's card shows a file rebuilt from name lookups. Stride's demo adds time needed. Deck Lab's card mentions cards decks dropped.
+
 ## December 25, 2026: Home card search
 
 - **All matches** clears the previous Main or Side Deck filter, so the new search includes every matching card.
