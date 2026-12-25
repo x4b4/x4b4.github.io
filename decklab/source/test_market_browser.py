@@ -1952,6 +1952,33 @@ def check_follow(page, url, mobile=False):
     assert following.count() == 0
 
 
+def check_compare_types(page, url, mobile=False):
+    """Compare opens from a deck type, picks can change by keyboard, and Back returns."""
+    start = url + "#type/TCG/" + quote("Sky Striker")
+    page.goto(start)
+    page.get_by_role("link", name="Compare", exact=True).click()
+    first, second = page.get_by_label("First deck type"), page.get_by_label("Second deck type")
+    assert first.input_value() == "Sky Striker" and second.input_value() not in ("", "Sky Striker")
+    assert second.locator("option", has_text=re.compile("^Sky Striker$")).count() == 0
+    decks = sum(d[3] == "Sky Striker" and DECK_DATA["events"][d[1]][2] == "TCG" for d in DECK_DATA["decks"])
+    assert page.locator(".versus tbody tr").first.locator("td").first.inner_text() == str(decks)
+    # A name with a slash survives the address, and the changed picker keeps focus.
+    slash = next(o for o in second.locator("option").all_inner_texts() if "/" in o)
+    second.focus()
+    second.select_option(slash)
+    page.wait_for_function("name => document.querySelector('[data-side=\"1\"]').value === name", arg=slash)
+    assert page.evaluate("document.activeElement.dataset.side") == "1"
+    page.reload()
+    assert page.get_by_label("Second deck type").input_value() == slash
+    assert page.locator(".ygo-item").count() > 0
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.go_back()
+    page.locator("#follow").wait_for()
+    assert page.locator(".sample-deck h2").inner_text() == "Sky Striker"
+    page.goto(url + "#compare/TCG/Nope|Sky%20Striker")
+    page.get_by_role("heading", name="Nothing to compare").wait_for()
+
+
 def check_card_usage_format(page, url, mobile=False):
     cid = next(c[0] for c in CATALOG if c[1] == "Called by the Grave")
     aliases = CARD_DATA["aliases"]
@@ -2660,6 +2687,7 @@ def main():
                 research_page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
                 check_event_period(research_page, url, mobile)
                 check_deck_type_period(research_page, url, mobile)
+                check_compare_types(research_page, url, mobile)
                 check_home_deck_type_search(research_page, url, mobile)
                 check_removed_builder(research_page, url, mobile)
                 research_context.close()
