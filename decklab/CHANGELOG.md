@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: portfolio update
+
+- Signal's card adds WordPress and counts 67 checks and 34 practice cases. Stride's says you can type “every Friday”.
+
 ## December 25, 2026: what a deck costs
 
 - **Most expensive cards** on a tournament deck shows the five that cost the most.
