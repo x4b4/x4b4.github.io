@@ -548,10 +548,34 @@
     const group = (title, rows) => rows.length ? `<div class="compare-group"><h4>${title}</h4><ul>${rows.map(r => `<li><a href="#card/${r.id}" data-card="${r.id}" data-img="${r.id}">${esc(nameOf(r.id))}</a><span>${pct(r.before)} → <b>${pct(r.after)}</b></span></li>`).join('')}</ul></div>` : '';
     return `<section class="card-moves"><h3 class="sub">What’s changing</h3><p class="caption">Newest ${moved.lists} lists (${date(ev(ds[moved.lists - 1]).date)} – ${date(ev(ds[0]).date)}), compared with the ${moved.lists} before</p><div class="compare-grid">${group('Played more', moved.more)}${group('Played less', moved.less)}</div></section>`;
   }
+  const typesIn = fmt => new Map(grouped(S.decks.filter(d => ev(d).format === fmt)).map(ds => [ds[0].archetype, ds]));
   const keysFor = new Map(); // format -> each deck type's key cards
+  const keysIn = (fmt, types) => { if (!keysFor.has(fmt)) keysFor.set(fmt, new Map([...types].map(([a, ds]) => [a, L.keyCards(ds)]).filter(([, cards]) => cards))); return keysFor.get(fmt); };
+  const compareHref = (fmt, a, b) => `#compare/${fmt}/${encodeURIComponent(a)}|${encodeURIComponent(b)}`;
+  /** The most similar deck type, or else the most played one, to compare this one with. */
+  function rival(fmt, name) {
+    const keys = keysIn(fmt, typesIn(fmt)); if (!keys.has(name)) return null;
+    return L.similarDecks(keys, name, { limit: 1 })[0]?.name ?? [...keys.keys()].find(other => other !== name) ?? null;
+  }
+  /** Two deck types side by side. */
+  function compare(arg) {
+    const i = arg.indexOf('/'), fmt = arg.slice(0, i), names = arg.slice(i + 1).split('|'), types = typesIn(fmt), keys = keysIn(fmt, types);
+    if (names.length !== 2 || names[0] === names[1] || !names.every(n => keys.has(n))) return missing('Nothing to compare', 'types', 'Deck Types');
+    const sides = names.map(n => types.get(n)), cards = L.compareTypes(...sides, nameOf), since = monthStart();
+    const cheapest = sides.map(ds => lowest(ds.filter(d => ev(d).date >= since))), months = names.map(n => L.useByMonth(S.decks, ev, S.latest, fmt, d => d.archetype === n));
+    const top = Math.max(...months.flat().map(m => m.share || 0)) || 1, pct = n => Math.round(n * 100) + '%';
+    const choices = [...keys.keys()].sort((a, b) => a.localeCompare(b));
+    const pick = side => `<span class="versus-pick"><b aria-hidden="true">${esc(names[side])}</b><select data-side="${side}" aria-label="${side ? 'Second' : 'First'} deck type">${choices.filter(n => n !== names[1 - side]).map(n => `<option${n === names[side] ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></span>`;
+    const row = (label, cells) => cells.every(c => c === '–') ? '' : `<tr><th scope="row">${label}</th>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
+    const group = (title, list) => list.length ? `<h3 class="sub">${title} <span class="caption">${list.length}</span></h3><div class="ygo-grid">${list.map(r => item(r.id, fmt, '', `<span class="usage-label">${pct(r.a)} · ${pct(r.b)}</span>`)).join('')}</div>` : '';
+    set(`<div class="type-top"><a class="btn back" href="${typeHref(names[0], fmt)}">← Back</a></div><h2 class="sub">Compare decks</h2>
+      <table class="versus"><thead><tr><td></td><th scope="col">${pick(0)}</th><th scope="col">${pick(1)}</th></tr></thead><tbody>${row('Recorded decks', sides.map(ds => ds.length))}${row('Wins', sides.map(L.wins))}${row('Estimated price from', cheapest.map(p => p < Infinity ? dollars(p) : '–'))}
+      ${months[0].map((m, k) => `<tr><th scope="row">${monthName(m)} share</th>${months.map(s => `<td><span${s[k].share ? ` class="versus-bar" style="--w:${(s[k].share / top).toFixed(3)}"` : ''}>${esc(monthShare(s[k]))}</span></td>`).join('')}</tr>`).join('')}</tbody></table>
+      <p class="caption">Key cards are in at least half of the lists. Shares: ${esc(names[0])} · ${esc(names[1])}</p>${group(`Key only in ${esc(names[0])}`, cards.onlyA)}${group(`Key only in ${esc(names[1])}`, cards.onlyB)}${group('Key in both', cards.both)}`);
+    view.querySelectorAll('[data-side]').forEach(s => s.onchange = () => { const next = [...names]; next[+s.dataset.side] = s.value; history.replaceState(history.state, '', compareHref(fmt, ...next)); route(); $(`[data-side="${s.dataset.side}"]`)?.focus(); });
+  }
   function similarTiles(fmt, name) {
-    const types = new Map(grouped(S.decks.filter(d => ev(d).format === fmt)).map(ds => [ds[0].archetype, ds]));
-    if (!keysFor.has(fmt)) keysFor.set(fmt, new Map([...types].map(([a, ds]) => [a, L.keyCards(ds)]).filter(([, cards]) => cards)));
+    const types = typesIn(fmt); keysIn(fmt, types);
     const rows = L.similarDecks(keysFor.get(fmt), name);
     return rows.length ? `<section id="similar"><h3 class="sub">Similar decks</h3><div class="tiles">${rows.map(r => `<a class="tile" href="${typeHref(r.name, fmt)}"${art(types.get(r.name).find(d => d.tileArt)?.tileArt)}><span><b>${esc(r.name)}</b>Shares ${r.shared} of its ${r.of} key cards</span></a>`).join('')}</div></section>` : '';
   }
@@ -590,10 +614,10 @@
     const priceSince = monthStart(), cheap = ds.filter(d => ev(d).date >= priceSince && deckPrice(d) != null).sort((a, b) => deckPrice(a) - deckPrice(b));
     if (!cheap.length && state.sort === 'price') state.sort = '';
     const best = [...ds].sort((a, b) => rank(a.placement) - rank(b.placement));
-    const use = L.cardShares(ds, s, cap, nameOf);
+    const use = L.cardShares(ds, s, cap, nameOf), other = rival(fmt, name);
     const sec = (label, m, key) => m.size ? `<div class="sample-section"><div class="sample-label">${label}<span>${L.size(m)} cards</span></div>${key === 'main' ? mixBar(m) : ''}${deckGrid(m, fmt, null, use?.shares[key])}</div>` : '';
     const more = (label, cards) => cards?.length ? `<div class="sample-section"><div class="sample-label">${label}</div>${deckGrid(cards.map(c => [c.id, c.typical]), fmt, null, new Map(cards.map(c => [c.id, c.usage])))}</div>` : '';
-    set(`<div class="type-top"><a class="btn back" href="#types">← Decks</a><button class="btn" id="follow" aria-live="polite"></button></div>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><div class="sample-bar"><p class="caption">${use ? `% of ${s.lists} recorded lists that play each card` : `Common cards across ${count(s.lists, 'recorded list')}`}</p></div>${sec('Main Deck', s.main, 'main')}${sec('Extra Deck', s.extra, 'extra')}${more('Also played', use?.others)}${more('Side Deck picks', use?.side)}</section>` : `<h2 class="sub">${title}</h2>`}${cardMoves(ds)}${monthBars(fmt, d => d.archetype === name)}${similarTiles(fmt, name)}<h3 class="sub">Tournament decks</h3><div class="list-head type-range-head"><p class="caption" id="type-result-window" role="status"></p><div class="type-range-controls"><label class="sort-pick">Period<select id="type-result-period">${periods.map(([key, label]) => `<option value="${key}"${key === state.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${ds.length > 1 ? sortPick(state.sort, [['', 'Newest'], ['wins', 'Best finish'], ...(cheap.length ? [['price', 'Lowest price']] : [])]) : ''}</div></div>${ds.length > 1 ? `<label class="field event-find"><input type="search" id="type-find" aria-label="Find a tournament deck" placeholder="Player, event or card" value="${esc(state.q)}" maxlength="128" autocomplete="off"></label><p class="caption" id="type-matches" role="status"></p>` : ''}<div id="out"></div>`);
+    set(`<div class="type-top"><a class="btn back" href="#types">← Decks</a><span>${other ? `<a class="btn" href="${compareHref(fmt, name, other)}">Compare</a> ` : ''}<button class="btn" id="follow" aria-live="polite"></button></span></div>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><div class="sample-bar"><p class="caption">${use ? `% of ${s.lists} recorded lists that play each card` : `Common cards across ${count(s.lists, 'recorded list')}`}</p></div>${sec('Main Deck', s.main, 'main')}${sec('Extra Deck', s.extra, 'extra')}${more('Also played', use?.others)}${more('Side Deck picks', use?.side)}</section>` : `<h2 class="sub">${title}</h2>`}${cardMoves(ds)}${monthBars(fmt, d => d.archetype === name)}${similarTiles(fmt, name)}<h3 class="sub">Tournament decks</h3><div class="list-head type-range-head"><p class="caption" id="type-result-window" role="status"></p><div class="type-range-controls"><label class="sort-pick">Period<select id="type-result-period">${periods.map(([key, label]) => `<option value="${key}"${key === state.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${ds.length > 1 ? sortPick(state.sort, [['', 'Newest'], ['wins', 'Best finish'], ...(cheap.length ? [['price', 'Lowest price']] : [])]) : ''}</div></div>${ds.length > 1 ? `<label class="field event-find"><input type="search" id="type-find" aria-label="Find a tournament deck" placeholder="Player, event or card" value="${esc(state.q)}" maxlength="128" autocomplete="off"></label><p class="caption" id="type-matches" role="status"></p>` : ''}<div id="out"></div>`);
     followButton(arg, ds);
     const draw = () => {
       const since = state.period === 'all' ? first : daysBeforeLatest(+state.period);
@@ -798,7 +822,7 @@
   function missing(title, route, label) { set(`<h2 class="sub">${title}</h2><a class="btn" href="#${route}">Go to ${label}</a>`); }
 
   /* ---- routing: Back returns to the same filters, page and scroll position ---- */
-  const routes = { home: news, cards, card, types, type, deck, events, event: eventPage, market, banlist }, parent = { card: 'cards', type: 'types', deck: 'events', event: 'events' };
+  const routes = { home: news, cards, card, types, type, compare, deck, events, event: eventPage, market, banlist }, parent = { card: 'cards', type: 'types', compare: 'types', deck: 'events', event: 'events' };
   const scrolls = new Map(); let current = null;
   const titles = { cards: 'Card Search', types: 'Deck Types', events: 'Tournaments', market: 'Market', banlist: 'Ban & point lists' };
   try { const saved = JSON.parse(sessionStorage.getItem('decklab-research-ui') || '{}'); for (const k in S.ui) if (typeof saved[k] === typeof S.ui[k]) S.ui[k] = typeof saved[k] === 'object' ? { ...S.ui[k], ...saved[k] } : saved[k]; } catch (_) {}
