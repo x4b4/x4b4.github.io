@@ -52,6 +52,7 @@ main{padding:22px 0 50px;min-height:75vh}
 .event-heading .spread{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.spread a{padding:5px 11px;border:1px solid #35506f;border-radius:8px;background:#14243a;color:#cfe0f3;font:600 .86rem Outfit,sans-serif;text-decoration:none}.spread a:hover{border-color:#93c5fd}.spread b{color:#93c5fd}
 .tournament-placement-group{font:800 1.02rem Sora,sans-serif;letter-spacing:.13em;text-transform:uppercase;color:#a8c9f0;margin:30px 0 17px;padding:8px 2px 11px;border-bottom:2px solid #40658e}
 .event-find{max-width:520px}
+.event-types{list-style:none;max-width:560px;margin:12px 0 0;padding:0}.event-types a{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 1.6em;align-items:center;gap:12px;min-height:34px;color:#e5f0fc;font:600 .9rem/1.3 Outfit,sans-serif;text-decoration:none}.event-types a:hover span{color:#93c5fd;text-decoration:underline}.event-types span{overflow-wrap:anywhere}.event-types i{height:10px;width:calc(var(--n)*100%);border-radius:3px;background:#4a96e2}.event-types b{color:#9fb8d3;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}.event-heading .data-details{border:0}.event-heading .data-details .spread{margin-top:4px}
 .event-result-filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.event-result-filters .event-find{flex:1 1 220px;min-width:0}.event-placement{flex:0 0 auto;min-width:0}.event-placement select{max-width:100%}
 .event-heading{margin:6px 0 24px}.event-heading h2{font:700 clamp(1.65rem,2.5vw,2.3rem)/1.2 Sora,sans-serif;margin-bottom:7px}.event-heading div{font-size:1.12rem;color:#b7d5f5;font-weight:700}
 .sub{font:700 1.25rem Outfit,sans-serif;margin:30px 0 16px}
@@ -191,7 +192,7 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
   .deck-meta span{padding:3px 6px}
   .deck-header .links{gap:7px;margin-top:8px}
   .sample-top{gap:8px;margin-bottom:19px}
-  .event-heading{margin:4px 0 16px}.event-heading .spread{gap:6px;margin-top:9px}
+  .event-types a{min-height:44px}.event-heading{margin:4px 0 16px}.event-heading .spread{gap:6px;margin-top:9px}
   .tournament-placement-group{margin:19px 0 10px;padding-bottom:7px}
   .top .sale{padding:12px}.top .sale-pic{width:76px}
   footer{padding:16px 0 30px}

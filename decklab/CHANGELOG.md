@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: tournament deck types
+
+- A big tournament shows its five most played deck types as bars. The rest open underneath, so the winner is near the top.
+
 ## December 25, 2026: portfolio shortcuts
 
 - Deck Lab's card opens straight to a top deck, two decks compared and OCG-only cards.

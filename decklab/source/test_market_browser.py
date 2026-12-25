@@ -815,6 +815,30 @@ def check_event_result_search(page, url, mobile=False):
     print(f"Verified event-specific player and deck search, cumulative recorded placement cutoffs, Back and clearing ({'phone' if mobile else 'desktop'})")
 
 
+def check_event_types(page, url, mobile=False):
+    """A big tournament's bars and folded list name every recorded deck type once, with the right counts."""
+    names = lambda i: Counter(d[3] for d in DECK_DATA["decks"] if d[1] == i and d[3] != "Unknown")
+    big = next(d[1] for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][0] == "YCS Bologna")
+    read = "els => els.map(e => [e.querySelector('span')?.textContent ?? e.firstChild.textContent.trim(), +(e.querySelector('b')?.textContent ?? 1)])"
+    open_screen(page, url, f"#event/{big}", ".event-types")
+    heading = page.locator(".event-heading")
+    bars = heading.locator(".event-types a").evaluate_all(read)
+    assert [n for _, n in bars] == sorted(names(big).values(), reverse=True)[:5], bars
+    assert not heading.locator(".spread").is_visible()
+    heading.locator("summary").click()
+    rest = heading.locator(".spread a").evaluate_all(read)
+    assert dict(map(tuple, bars + rest)) == dict(names(big)) and len(bars + rest) == len(names(big))
+    fits(page, "tournament deck types")
+    heading.locator(".event-types a").first.click()
+    page.locator(".sample-section").first.wait_for()
+    assert bars[0][0] in page.locator("#view h2").first.inner_text()
+    # A small one keeps its short list as it was.
+    small = next(i for i in range(len(DECK_DATA["events"])) if 2 <= len(names(i)) <= 6)
+    open_screen(page, url, f"#event/{small}", ".event-heading .spread a")
+    assert page.locator(".event-types, .event-heading details").count() == 0
+    print(f"Verified a tournament's deck types ({'phone' if mobile else 'desktop'})")
+
+
 def check_event_cards(page, url, mobile=False):
     """A tournament's most played cards match its recorded decks, by section and finish, and Back keeps them open."""
     decks = [d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][0] == "YCS Bologna"]
@@ -3022,6 +3046,7 @@ def main():
                 smoke_screens(page, url, mobile)
                 check_event_result_search(page, url, mobile)
                 check_event_card_search(page, url, mobile)
+                check_event_types(page, url, mobile)
                 check_event_cards(page, url, mobile)
                 check_deck_trends(page, url, mobile)
                 check_type_return(page, url, mobile)
