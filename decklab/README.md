@@ -54,6 +54,8 @@ A deck type page shows a typical list and the share of recorded 40–60 card lis
 
 **Top decks by month** on Deck Types shows the five most played decks of the last six months and their share of each. A month with fewer than 10 decks shows a dash. Test it with `node decklab/source/test_top_by_month.cjs`.
 
+**Top decks by format** shows what TCG, OCG and Genesys play most, side by side, when the format is All. Test it with `node decklab/source/test_top_by_format.cjs`.
+
 **What’s changing** lists cards whose share moved by 20 points or more between the newest lists and the same number before them (10 to 20 each). Test it with `node decklab/source/test_card_changes.cjs`.
 
 **Similar decks** lists up to four deck types in the same format that share the most key cards, the ones at least half of their lists play. Cards that are key in a fifth of deck types are staples and don’t count. Test it with `node decklab/source/test_similar_decks.cjs`.

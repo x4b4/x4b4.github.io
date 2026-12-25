@@ -1452,7 +1452,10 @@ def check_deck_trends(page, url, mobile=False):
                     assert row.locator("a").get_attribute("href").startswith(f"#type/{fmt}/")
         fits(page, f"{fmt} deck trends")
     page.locator('[data-fmt="All"]').click()
-    panel.get_by_text("Choose one format to compare.", exact=True).wait_for()
+    # All formats side by side replace the trends, which compare one format with itself.
+    page.locator(".format-tops").wait_for()
+    assert panel.is_hidden()
+    assert page.locator(".format-tops h3").count() == len({e[2] for e in DECK_DATA["events"]})
     assert panel.locator(".trend-periods").count() == 0
     page.locator('[data-fmt="TCG"]').click()
     panel.locator(".trend-periods").wait_for()

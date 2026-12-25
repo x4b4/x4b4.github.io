@@ -552,6 +552,12 @@
     if (!rows.length) return '';
     return `<table class="top-months"><caption>Top decks by month</caption><thead><tr><th scope="col">Share of ${fmt} decks</th>${rows[0].months.map(m => `<th scope="col">${monthName(m)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><th scope="row"><a href="${typeHref(r.archetype, fmt)}">${esc(r.archetype)}</a></th>${r.months.map(m => `<td style="--heat:${((m.share || 0) / top).toFixed(2)}" title="${m.share == null ? 'Too few decks' : `${m.used} of ${count(m.total, 'deck')}`}">${m.used || m.share == null ? esc(monthShare(m)) : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   }
+  /** What each format plays most, side by side. */
+  function formatTops(since) {
+    const all = L.topByFormat(S.decks, ev, since, S.latest); if (all.length < 2) return '';
+    const most = Math.max(...all.map(f => f.top[0].share));
+    return `<section class="format-tops" aria-labelledby="format-tops"><h2 class="sub" id="format-tops">Top decks by format</h2><div>${all.map(f => `<section><h3>${f.format}<small>${count(f.total, 'deck')}</small></h3><ol>${f.top.map(t => `<li><a href="${typeHref(t.archetype, f.format)}" style="--share:${(t.share / most * 100).toFixed(1)}%" title="${t.used} of ${count(f.total, 'deck')}"><span>${esc(t.archetype)}</span><b>${esc(percent(t.share))}</b></a></li>`).join('')}</ol></section>`).join('')}</div></section>`;
+  }
   function types() {
     const st = S.ui.types, periods = [['30', '30 days'], ['90', '90 days'], SINCE_LIST, ['all', 'All recorded']];
     if (!periods.some(([key]) => key === st.period)) st.period = '30';
@@ -581,7 +587,10 @@
     bind(st, function draw() {
       renderTrends();
       syncListPeriod($('#type-period'), st, '30');
-      if (tableFormat !== st.fmt) months.innerHTML = topTable(tableFormat = st.fmt);
+      const all = st.fmt === 'All', shown = all ? st.period : st.fmt;
+      trends.hidden = all; // It compares one format with itself.
+      if (tableFormat !== shown) months.innerHTML = all ? formatTops(periodStart(st.period, st.fmt, first)) : topTable(st.fmt);
+      tableFormat = shown;
       months.hidden = !!st.q.trim();
       const q = L.normalize(st.q), out = $('#out'), recent = st.period === '30';
       const since = periodStart(st.period, st.fmt, first);
