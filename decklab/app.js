@@ -813,6 +813,14 @@
       eventPlacements.delete(id);
     }
   });
+  /** Which decks were here. With many, the most played get bars and the rest fold away, so the results stay near the top. */
+  function eventTypes(ds, fmt) {
+    const all = grouped(ds), top = all.filter(g => g.length > 1).slice(0, 5), href = g => typeHref(g[0].archetype, fmt);
+    const chips = gs => `<p class="spread">${gs.map(g => `<a href="${href(g)}">${esc(g[0].archetype)}${g.length > 1 ? ` <b>${g.length}</b>` : ''}</a>`).join('')}</p>`;
+    if (all.length < 7 || !(top[0]?.length > 2)) return `<section aria-label="Deck types here">${chips(all)}</section>`;
+    const rest = all.slice(top.length);
+    return `<section aria-label="Deck types here"><ol class="event-types">${top.map(g => `<li><a href="${href(g)}"><span>${esc(g[0].archetype)}</span><i style="--n:${g.length / top[0].length}"></i><b>${g.length}</b></a></li>`).join('')}</ol>${rest.length ? `<details class="data-details"><summary>${count(rest.length, 'more deck type')}</summary>${chips(rest)}</details>` : ''}</section>`;
+  }
   function eventPage(i) {
     const e = S.events[+i]; if (!e) return missing('Tournament not found', 'events', 'Tournaments');
     // Top N is a recorded cutoff, not an inferred exact finishing place. Unrecognised labels stay in Other results.
@@ -826,7 +834,7 @@
     if (!options.includes(cutoff)) cutoff = 0;
     const place = p => recordedRank(p) === 1 ? 'Winner' : recordedRank(p) === 2 ? 'Runner-Up' : /^(\d+(st|nd|rd|th) place)$/i.test(p) ? p : '';
     const row = d => `<a class="tile row" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${place(d.placement) ? place(d.placement) + ' · ' : ''}${esc(d.player || 'Unknown player')}</b>${esc(d.archetype)}</span></a>`;
-    set(`<a class="btn back" href="#events">← Events</a><div class="event-heading"><h2>${esc(e.name)}</h2><div>${date(e.date)} · ${e.format}</div>${ds.length > 1 ? `<p class="spread" aria-label="Deck types here">${grouped(ds).map(g => `<a href="${typeHref(g[0].archetype, e.format)}">${esc(g[0].archetype)}${g.length > 1 ? ` <b>${g.length}</b>` : ''}</a>`).join('')}</p>` : ''}</div>${ds.length > 1 ? `<div class="event-result-filters"><label class="field event-find"><input type="search" id="event-find" aria-label="Find a player, deck or card" placeholder="Player, deck or card" value="${esc(eventQueries.get(+i) || '')}" maxlength="128" autocomplete="off"></label>${options.length ? `<label class="field event-placement"><select id="event-placement" aria-label="Placement"><option value="0">All finishes</option>${options.map(n => `<option value="${n}"${n === cutoff ? ' selected' : ''}>Top ${n}</option>`).join('')}</select></label>` : ''}</div><p class="caption" id="event-matches" role="status"></p>` : ''}${ds.length >= EVENT_CARDS_FROM ? `<details class="data-details" id="event-cards"${eventCards.has(+i) ? ' open' : ''}><summary>Most played cards</summary><div class="seg" role="group" aria-label="Deck section">${['all', 'main', 'extra', 'side'].map(s => `<button data-section="${s}">${sectionName(s)}</button>`).join('')}</div><div class="ygo-grid home-rising"></div></details>` : ''}<div id="event-results"></div>`);
+    set(`<a class="btn back" href="#events">← Events</a><div class="event-heading"><h2>${esc(e.name)}</h2><div>${date(e.date)} · ${e.format}</div>${ds.length > 1 ? eventTypes(ds, e.format) : ''}</div>${ds.length > 1 ? `<div class="event-result-filters"><label class="field event-find"><input type="search" id="event-find" aria-label="Find a player, deck or card" placeholder="Player, deck or card" value="${esc(eventQueries.get(+i) || '')}" maxlength="128" autocomplete="off"></label>${options.length ? `<label class="field event-placement"><select id="event-placement" aria-label="Placement"><option value="0">All finishes</option>${options.map(n => `<option value="${n}"${n === cutoff ? ' selected' : ''}>Top ${n}</option>`).join('')}</select></label>` : ''}</div><p class="caption" id="event-matches" role="status"></p>` : ''}${ds.length >= EVENT_CARDS_FROM ? `<details class="data-details" id="event-cards"${eventCards.has(+i) ? ' open' : ''}><summary>Most played cards</summary><div class="seg" role="group" aria-label="Deck section">${['all', 'main', 'extra', 'side'].map(s => `<button data-section="${s}">${sectionName(s)}</button>`).join('')}</div><div class="ygo-grid home-rising"></div></details>` : ''}<div id="event-results"></div>`);
     const box = $('#event-find'), placement = $('#event-placement'), cards = $('#event-cards');
     /** What the decks in the chosen finishes played, as plain counts: some groups are only four decks. */
     const drawCards = () => {
