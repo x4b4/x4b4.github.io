@@ -1989,6 +1989,30 @@ def check_deck_costs(page, url, mobile=False):
     print(f"Verified the most expensive cards in a deck ({'phone' if mobile else 'desktop'})")
 
 
+def check_closest_lists(page, url, mobile=False):
+    """The most similar recorded lists, what differs, and a way there and back."""
+    page.goto(url + "#deck/2254")
+    panel = page.locator(".closest-lists")
+    panel.locator("> summary").click()
+    rows = panel.locator("details")
+    rows.first.wait_for()  # the list is worked out when the panel opens
+    assert rows.count() == 5
+    changed = [0 if text == "Same list" else int(text.split()[0]) for text in rows.locator("summary i").all_inner_texts()]
+    assert changed == sorted(changed), changed
+    row = rows.nth(next(i for i, n in enumerate(changed) if n))
+    row.locator("summary").click()
+    totals = [sum(int(n.rstrip("×")) for n in group.locator("li span").all_inner_texts()) for group in row.locator(".compare-group").all()]
+    assert max(totals) == next(n for n in changed if n), totals
+    fits(page, "Closest lists")
+    link = row.locator("a.btn")
+    target = link.get_attribute("href")
+    link.click()
+    page.wait_for_function("hash => location.hash === hash", arg=target)
+    page.locator(".back").click()
+    page.wait_for_function("location.hash === '#deck/2254'")
+    print(f"Verified the closest lists to a deck ({'phone' if mobile else 'desktop'})")
+
+
 def check_hand_panel(page, mobile=False):
     panel = page.locator(".test-hand")
     assert panel.count() == 1 and panel.get_attribute("open") is None
@@ -3152,6 +3176,7 @@ def main():
                 check_home_overview(research_page, url, mobile)
                 check_did_you_mean(research_page, url, mobile)
                 check_deck_costs(research_page, url, mobile)
+                check_closest_lists(research_page, url, mobile)
                 check_removed_builder(research_page, url, mobile)
                 research_context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)

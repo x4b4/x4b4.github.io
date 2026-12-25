@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: closest lists
+
+- **Closest lists** on a tournament deck shows the five most alike, and exactly which cards differ. **Compare similar decks** is now **Compare with its deck type**.
+
 ## December 25, 2026: portfolio update
 
 - Signal's card adds WordPress and counts 67 checks and 34 practice cases. Stride's says you can type “every Friday”.
