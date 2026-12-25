@@ -1533,6 +1533,90 @@ def check_type_result_search(page, url, mobile=False):
     assert page.locator("#type-matches").inner_text() == ""
     print(f"Verified deck type player, event, card search, paging and Back ({'phone' if mobile else 'desktop'})")
 
+
+def check_type_result_period(page, url, mobile=False):
+    events, decks = DECK_DATA["events"], DECK_DATA["decks"]
+    latest = max(events[d[1]][1] for d in decks)
+    cutoffs = {n: (datetime.fromisoformat(latest) - timedelta(days=int(n))).date().isoformat()
+               for n in ("30", "90")}
+    cohorts = {}
+    for d in decks:
+        if d[3] not in ("", "Unknown"):
+            cohorts.setdefault((events[d[1]][2], d[3]), []).append(d)
+    def recent(ds, period):
+        return [d for d in ds if period == "all" or events[d[1]][1] >= cutoffs[period]]
+    (fmt, name), records = next((key, ds) for key, ds in cohorts.items()
+                                if len(recent(ds, "90")) > len(recent(ds, "30")) > 12)
+    all_decks = sorted(records, key=lambda d: (events[d[1]][1], d[0]), reverse=True)
+    route = f"#type/{fmt}/{quote(name, safe='')}"
+    open_screen(page, url, route, "#out .tile")
+    select = page.locator("#type-result-period")
+    search = page.get_by_role("searchbox", name="Find a tournament deck")
+    sort = page.get_by_label("Sort by")
+    window = page.locator("#type-result-window")
+    assert select.input_value() == "all"
+    sort.select_option("")
+    summary = page.locator(".sample-deck").inner_text()
+    def links():
+        return page.locator("#out .tile").evaluate_all("els => els.map(e => e.getAttribute('href'))")
+    def verify(period):
+        select.select_option(period)
+        expected = recent(all_decks, period)
+        assert links() == [f"#deck/{d[0]}" for d in expected[:12]]
+        start = min(events[d[1]][1] for d in all_decks) if period == "all" else cutoffs[period]
+        fmt_date = lambda day: datetime.fromisoformat(day).strftime("%b %d, %Y").replace(" 0", " ")
+        assert window.inner_text() == f"{len(expected):,} decks · {fmt_date(start)} – {fmt_date(latest)}"
+        assert page.locator(".sample-deck").inner_text() == summary
+        fits(page, "deck type results period")
+        return expected
+    for period in ("30", "90", "all"):
+        verify(period)
+    expected = verify("30")
+    search.fill(name)
+    assert page.locator("#type-matches").inner_text() == f"{len(expected)} of {len(expected)} decks"
+    assert links() == [f"#deck/{d[0]}" for d in expected[:12]]
+    sort.select_option("wins")
+    page.locator('#out [data-step="1"]').click()
+    last = page.locator("#out .tile").last
+    before = links()
+    if mobile:
+        last.tap()
+    else:
+        last.focus()
+        page.keyboard.press("Enter")
+    page.locator(".deck-header").wait_for()
+    page.locator(".back").click()
+    page.wait_for_url("**" + route)
+    select.wait_for()
+    assert select.input_value() == "30"
+    assert sort.input_value() == "wins"
+    assert search.input_value() == name
+    assert "Page 2 of" in page.locator("#out .pager").inner_text()
+    assert links() == before
+    search.fill("")
+    if sort.locator("option[value=price]").count():
+        sort.select_option("price")
+        assert "Estimated prices" in window.inner_text()
+        for period in ("90", "all"):
+            old = links()
+            select.select_option(period)
+            assert links() == old
+            assert "Side Deck included" in page.locator("#out > .caption").first.inner_text()
+            assert all(events[next(d for d in records if f"#deck/{d[0]}" == href)[1]][1] >= cutoffs["30"]
+                       for href in links())
+    # An older type with no decks in the recent range remains an honest empty list.
+    (old_fmt, old_name), old_decks = next((key, ds) for key, ds in cohorts.items()
+                                        if len(ds) > 1 and not recent(ds, "30"))
+    open_screen(page, url, f"#type/{old_fmt}/{quote(old_name, safe='')}", "#out .tile")
+    select.select_option("30")
+    assert not links()
+    assert "0 decks" in window.inner_text()
+    assert "No decks in this period." in page.locator("#out").inner_text()
+    select.select_option("all")
+    assert links()
+    print(f"Verified deck type list dates, snapshot counts, empty period, search, sort and Back ({'phone' if mobile else 'desktop'})")
+
+
 def check_peer_compare(page, url, mobile=False):
     decks, events = DECK_DATA["decks"], DECK_DATA["events"]
     aliases = CARD_DATA["aliases"]
@@ -2428,6 +2512,7 @@ def main():
                 check_deck_trends(page, url, mobile)
                 check_type_return(page, url, mobile)
                 check_type_result_search(page, url, mobile)
+                check_type_result_period(page, url, mobile)
                 check_peer_compare(page, url, mobile)
                 check_ydk(page, url, mobile)
                 check_paper_list(page, url, mobile)
