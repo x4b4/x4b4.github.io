@@ -40,6 +40,8 @@
   };
   /** Match only an explicit TCG/OCG restriction value, never infer Unlimited. */
   const matchesCardLimit = (value, limit) => Number.isInteger(limit) && limit >= 0 && limit <= 3 && value === limit;
+  /** Released in the OCG but not the TCG. A recorded TCG deck outweighs a catalog that lags behind. */
+  const isOcgOnly = (tcg, ocg, tcgDecks) => tcg == null && ocg != null && !tcgDecks;
   /** A points cap searches known Genesys values, not a guess for missing data. */
   const matchesGenesysPoints = (c, points, cap) => !/Link|Pendulum|Token/i.test(c.type) &&
     Number.isInteger(points) && points >= 0 && Number.isInteger(cap) && cap >= 0 && points <= cap;
@@ -695,5 +697,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { keyCards, similarDecks, compareTypes, topByMonth, cardTrends, listDrops, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { keyCards, similarDecks, compareTypes, topByMonth, cardTrends, listDrops, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });

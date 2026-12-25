@@ -173,6 +173,7 @@
     return `<figure class="by-month"><figcaption class="caption">Share of recorded ${fmt} decks by month</figcaption><ol>${rows.map(r => `<li title="${r.share == null ? 'Too few decks' : `${r.used} of ${count(r.total, 'deck')}`}"><b>${esc(monthShare(r))}</b><i style="height:${Math.round((r.share || 0) / top * 72)}px"></i><span>${monthName(r)}</span></li>`).join('')}</ol></figure>`;
   }
   const inPool = (c, fmt) => statusValue(c, fmt) != null;
+  const ocgOnly = c => L.isOcgOnly(statusValue(c, 'TCG'), statusValue(c, 'OCG'), popular('TCG').seen.get(c.id));
   const EXTRA = /Fusion|Synchro|XYZ|Link/i, KINDS = { Monsters: c => /Monster/.test(c.type) && !EXTRA.test(c.type), 'Extra Deck': c => /Monster/.test(c.type) && EXTRA.test(c.type), Spells: c => /Spell/.test(c.type), Traps: c => /Trap/.test(c.type) };
   const trendsFor = new Map();
   const cardTrends = (fmt, section) => { const key = fmt + ' ' + section; if (!trendsFor.has(key)) trendsFor.set(key, L.cardTrends(S.decks, ev, S.latest, fmt, section)); return trendsFor.get(key); };
@@ -197,7 +198,8 @@
     const pointsCaps = [0, 5, 10, 15, 20, 25, 30, 50, 100];
     if (!pointsCaps.map(String).includes(st.pointsCap)) st.pointsCap = '';
     const limits = ['Forbidden', 'Limited', 'Semi-Limited', 'Unlimited'];
-    if (!['', '0', '1', '2', '3'].includes(st.limit)) st.limit = '';
+    if (!['', '0', '1', '2', '3', 'ocg'].includes(st.limit)) st.limit = '';
+    const ocgOption = new Option('OCG only', 'ocg');
     $('.refine').insertAdjacentHTML('beforeend', `<label class="field format-search-filter" id="card-limit-field" hidden>Restriction<select id="card-limit"><option value="">Any</option>${limits.map((label, n) => `<option value="${n}"${st.limit === String(n) ? ' selected' : ''}>${label}</option>`).join('')}</select></label><label class="field format-search-filter" id="genesys-point-field" hidden>Max points per copy<select id="genesys-points"><option value="">Any</option>${pointsCaps.map(n => `<option value="${n}"${st.pointsCap === String(n) ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`);
     $('.refine').insertAdjacentHTML('afterend', `<details class="data-details monster-filters"${st.monsterFiltersOpen ? ' open' : ''}><summary>Monster filters<span id="monster-filter-count"></span></summary><div class="refine monster-filter-fields">${monsterPick('attribute', 'Attribute', unique(monsters.map(c => c.attribute)))}${monsterPick('race', 'Monster type', unique(monsters.map(c => c.race)))}${monsterPick('scale', 'Level / Rank / Link', unique(monsters.map(L.monsterScale)))}<button class="btn" id="monster-clear" type="button">Reset monsters</button></div></details>`);
     const monsterPanel = $('.monster-filters');
@@ -225,7 +227,9 @@
       $('#genesys-point-field').hidden = !genesys;
       $('#card-limit-field').hidden = genesys;
       const cap = genesys && st.pointsCap !== '' ? Number(st.pointsCap) : null;
-      const limit = !genesys && st.limit !== '' ? Number(st.limit) : null;
+      if (st.fmt === 'OCG') $('#card-limit').append(ocgOption); else { ocgOption.remove(); if (st.limit === 'ocg') st.limit = ''; }
+      $('#card-limit').value = st.limit;
+      const onlyOcg = st.limit === 'ocg', limit = !genesys && st.limit !== '' && !onlyOcg ? Number(st.limit) : null;
 
       // Include remembered filters from the other format so a reset cannot leave a hidden restriction.
       resetRow.hidden = !(st.q || st.searchIn !== 'Name' || (st.kind && st.kind !== 'All cards') ||
@@ -246,11 +250,11 @@
         return;
       }
       const mark = id => { const n = pop.seen.get(id); return n ? `<span class="usage-label">${count(n, 'deck')} · ${Math.max(1, Math.round(n / pop.total * 100))}%</span>` : ''; };
-      if (!q && !kind && !sort && !way && !spread && !active && cap == null && limit == null) { out.innerHTML = `<h2 class="sub" style="margin-top:0">Most played · ${st.fmt}${where}</h2><div class="ygo-grid">${pop.ranked.slice(0, 32).map(([id], i) => item(id, st.fmt, `<span class="ygo-rank" role="img" aria-label="Popularity rank ${i + 1}">#${i + 1}</span>`, mark(id))).join('')}</div>`; return; }
+      if (!q && !kind && !sort && !way && !spread && !active && cap == null && limit == null && !onlyOcg) { out.innerHTML = `<h2 class="sub" style="margin-top:0">Most played · ${st.fmt}${where}</h2><div class="ygo-grid">${pop.ranked.slice(0, 32).map(([id], i) => item(id, st.fmt, `<span class="ygo-rank" role="img" aria-label="Popularity rank ${i + 1}">#${i + 1}</span>`, mark(id))).join('')}</div>`; return; }
       const played = (a, b) => (pop.seen.get(b.id) || 0) - (pop.seen.get(a.id) || 0) || a.name.localeCompare(b.name);
       const trends = way && cardTrends(st.fmt, st.section), moved = c => way * (trends.get(c.id)?.change || 0);
       if (way && !trends) { out.innerHTML = `<p class="caption" role="status">Not enough recent ${st.fmt} decks.</p>`; return; }
-      const f = S.cards.filter(c => (!where || pop.seen.has(c.id)) && (!way || moved(c) > 0) && (!spread || spread.has(c.id)) && (!q || (byText ? effectIndex.get(c.id)?.includes(q) : matchName(c))) && inPool(c, st.fmt) && (cap == null || L.matchesGenesysPoints(c, statusValue(c, st.fmt), cap)) && (limit == null || L.matchesCardLimit(statusValue(c, st.fmt), limit)) && (!kind || kind(c)) && L.matchesMonsterFilters(c, st)).sort((a, b) => way ? moved(b) - moved(a) || played(a, b) : spread ? spread.get(b.id) - spread.get(a.id) || played(a, b) : sort ? sort(a, b) || played(a, b) : q && !byText ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
+      const f = S.cards.filter(c => (!where || pop.seen.has(c.id)) && (!way || moved(c) > 0) && (!spread || spread.has(c.id)) && (!q || (byText ? effectIndex.get(c.id)?.includes(q) : matchName(c))) && inPool(c, st.fmt) && (cap == null || L.matchesGenesysPoints(c, statusValue(c, st.fmt), cap)) && (limit == null || L.matchesCardLimit(statusValue(c, st.fmt), limit)) && (!onlyOcg || ocgOnly(c)) && (!kind || kind(c)) && L.matchesMonsterFilters(c, st)).sort((a, b) => way ? moved(b) - moved(a) || played(a, b) : spread ? spread.get(b.id) - spread.get(a.id) || played(a, b) : sort ? sort(a, b) || played(a, b) : q && !byText ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
       const price = c => spread ? `<span class="usage-label">${count(spread.get(c.id), 'deck type')}</span>` : way ? trendLabel(trends.get(c.id)) : /^Price/.test(st.sort) ? `<span class="usage-label">${c.price != null ? money(c.price) : 'No price'}</span>` : mark(c.id);
       out.innerHTML = `<p class="caption" role="status" style="margin-bottom:14px">${f.length > shown ? `Showing ${shown} of ${f.length.toLocaleString('en-US')} cards` : f.length ? count(f.length, 'card') : `No ${st.fmt} matches. Try another search or filter.`}${/^Price/.test(st.sort) ? ' · Catalog estimates in USD' : way && f.length ? ` · Share of${where || ' decks'}, 30 days before → latest 30 days` : ''}</p><div class="ygo-grid">${f.slice(0, shown).map(c => item(c.id, st.fmt, '', price(c))).join('')}</div>${f.length > shown ? '<div class="pager"><button class="btn" id="more">More cards</button></div>' : ''}`;
       if ($('#more')) $('#more').onclick = () => { st.page = (st.page || 0) + 1; draw(); view.querySelectorAll('#out .ygo-item')[shown]?.focus({ preventScroll: true }); };
@@ -827,12 +831,17 @@
     const up = S.cards.filter(c => trends.get(c.id)?.change > 0 && inPool(c, 'TCG')).sort((a, b) => trends.get(b.id).change - trends.get(a.id).change || (seen.get(b.id) || 0) - (seen.get(a.id) || 0) || a.name.localeCompare(b.name));
     return up.length ? `<div class="home-head"><h2>Rising cards</h2><a href="#cards" data-rising>All rising cards →</a></div><div class="ygo-grid home-rising">${up.slice(0, 8).map(c => item(c.id, 'TCG', '', trendLabel(trends.get(c.id)))).join('')}</div>` : '';
   }
+  /** The same cards, in the same order, as an OCG Card Search for "OCG only". */
+  function ocgOnlyCards() {
+    const seen = popular('OCG').seen, top = S.cards.filter(c => seen.has(c.id) && ocgOnly(c)).sort((a, b) => seen.get(b.id) - seen.get(a.id) || a.name.localeCompare(b.name));
+    return top.length ? `<div class="home-head"><h2>OCG-only cards</h2><a href="#cards" data-ocg-only>All OCG-only cards →</a></div><div class="ygo-grid home-rising">${top.slice(0, 8).map(c => item(c.id, 'OCG', '', `<span class="usage-label">${count(seen.get(c.id), 'deck')}</span>`)).join('')}</div>` : '';
+  }
   function news() {
     set(`<section class="home-find"><h1>Find cards &amp; decks</h1><input type="search" id="find" aria-label="Search cards by name or ID, decks, players and tournaments" placeholder="Card, ID, deck, player, event" value="${esc(S.ui.find || '')}" maxlength="128" autocomplete="off"></section><div id="out"></div>`);
     const since = new Date(new Date(S.latest + 'T12:00:00Z') - 30 * 864e5).toISOString().slice(0, 10), tcg = S.decks.filter(d => ev(d).format === 'TCG');
     const overview = followedTiles() + heading('Latest tournaments', 'events', 'All tournaments') + `<div class="tiles">${byEvent(tcg).slice(0, 4).map(([i, ds]) => eventTile(i, ds)).join('')}</div>`
       + heading('Top decks this month', 'types', 'All deck types') + typeTiles(grouped(tcg.filter(d => ev(d).date >= since)).slice(0, 4))
-      + risingCards() + '<div class="home-head"><h2>Card news</h2></div><div id="news"><p class="caption">Loading news…</p></div>';
+      + risingCards() + ocgOnlyCards() + '<div class="home-head"><h2>Card news</h2></div><div id="news"><p class="caption">Loading news…</p></div>';
     const fill = () => { const box = $('#news'); if (box) box.innerHTML = newsTiles(S.home.news); };
     const draw = () => {
       if (L.normalize(S.ui.find)) { $('#out').innerHTML = findAll(S.ui.find); return; }
@@ -842,7 +851,8 @@
     $('#find').oninput = e => { S.ui.find = e.target.value; draw(); };
     // "See all" carries the search over to the full page.
     $('#out').onclick = e => {
-      if (e.target.closest('[data-rising]')) { Object.assign(S.ui.cards, { fmt: 'TCG', q: '', searchIn: 'Name', kind: 'All cards', sort: 'Rising', section: 'all', attribute: '', race: '', scale: '', monsterFiltersOpen: false, limit: '', pointsCap: '', page: 0 }); return; }
+      const rising = e.target.closest('[data-rising]');
+      if (rising || e.target.closest('[data-ocg-only]')) { Object.assign(S.ui.cards, { fmt: rising ? 'TCG' : 'OCG', q: '', searchIn: 'Name', kind: 'All cards', sort: rising ? 'Rising' : 'Most played', section: 'all', attribute: '', race: '', scale: '', monsterFiltersOpen: false, limit: rising ? '' : 'ocg', pointsCap: '', page: 0 }); return; }
       const a = e.target.closest('[data-find]'); if (!a) return; const st = S.ui[a.hash.slice(1)]; st.q = a.dataset.find; st.page = 0; if (a.hash === '#types') { st.fmt = 'All'; st.period = 'all'; st.sort = ''; return; } if (a.hash === '#events') st.period = 'all'; if (a.hash === '#cards') { st.section = 'all'; st.searchIn = 'Name'; st.attribute = st.race = st.scale = ''; st.monsterFiltersOpen = false; st.pointsCap = st.limit = ''; } delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
     draw();
   }
