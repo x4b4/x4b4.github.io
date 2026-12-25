@@ -58,6 +58,10 @@ async function run(){
  assert.ok(markdown().includes('Recorded outcome: 0 of 2 steps marked done. No fix recorded.'));
  assert.ok(markdown().includes('## Watch out\n- Possible security incident\n- Local model skipped, because this ticket needs a person.'));
  assert.ok(markdown().includes('- [ ] First check (KB-103)'));
+ const handoffCase={ticket:{id:report.ticket_id},analysis:report.analysis,checkedSteps:new Set(),solvedBy:null,notes:'Fictional notes'};
+ const handoff=()=>context.handoffNote(handoffCase);
+ assert.ok(handoff().includes('Watch out:\n- Possible security incident\n- Local model skipped, because this ticket needs a person.'));
+ assert.ok(handoff().includes('What I found:\nFictional notes'));
  report.checked_step_ids=['one'];report.solved_by_step_id='two'; // an unsupported fix must not be reported
  assert.ok(markdown().includes('Recorded outcome: 1 of 2 steps marked done. No fix recorded.'));
  assert.ok(!markdown().includes('**This fixed it.**'));
@@ -69,6 +73,7 @@ async function run(){
  assert.ok(markdown().includes('Relay did not send or change anything.'));
  report.analysis.flags=[];report.analysis.warning=null;
  assert.ok(!markdown().includes('## Watch out'));
+ assert.ok(!handoff().includes('Watch out:'));
  assert.equal(e.queueCount.textContent,'20');
  assert.equal(e.queueCountStatus.textContent,'20 tickets');
  assert.equal(e.clearQueueFilters.hidden,true);
@@ -440,14 +445,14 @@ async function run(){
  const note=document.getElementById('handoffText').value;
  assert.ok(note.includes('Printer paper jam')&&note.includes('- Print a test page')&&!note.includes('Not done yet'));
  await document.getElementById('copyHandoff').click();assert.equal(clipboard(),note);
- const handoffButton=find(e.result,'button',"Tell the person it's being passed on");
+ const handoffButton=find(e.result,'button',"Write handoff reply");
  document.getElementById('draft').value='My own fictional handoff';
  await document.getElementById('draft').fire('input');
  const priorOutcomeDraft=document.getElementById('draft').value;
  await handoffButton.click();assert.equal(e.replaceReplyDialog.open,true);
  await e.keepReply.click();assert.equal(document.getElementById('draft').value,priorOutcomeDraft);
  await handoffButton.click();await e.confirmReplaceReply.click();
- assert.ok(document.getElementById('draft').value.includes('passing this to someone'));
+ assert.equal(document.getElementById('draft').value,"Thanks for your patience. I've tried what I can from here. The next step is to pass this to someone who can take a closer look. I'll share what we've tried so far.");
  assert.equal(find(e.result,'button','Copy reply').disabled,true);
  // Undoing a completed step cannot leave an unchanged handoff claim in the draft.
  document.getElementById('reviewCheck').checked=true;
@@ -463,7 +468,7 @@ async function run(){
  assert.equal(find(e.result,'button','Save report').disabled,true);
  // A revised reply remains the analyst's work, even when the outcome changes.
  undone.checked=true;await undone.fire('change');
- await find(e.result,'button',"Tell the person it's being passed on").click();
+ await find(e.result,'button',"Write handoff reply").click();
  const editedHandoff=document.getElementById('draft').value+' My fictional reference.';
  document.getElementById('draft').value=editedHandoff;await document.getElementById('draft').fire('input');
  undone.checked=false;await undone.fire('change');

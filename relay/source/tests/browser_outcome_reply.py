@@ -88,10 +88,10 @@ def exercise(page, url, touch):
         item = checkbox(number)
         if not item.is_checked():
             use(item, 'Space')
-    use(page.get_by_role('button', name="Tell the person it's being passed on"))
+    use(page.get_by_role('button', name="Write handoff reply"))
     expect(page.locator('#replaceReplyDialog')).to_be_visible()
     use(page.locator('#confirmReplaceReply'))
-    assert "passing this to someone" in draft.input_value()
+    assert "The next step is to pass this to someone" in draft.input_value()
     approve()
     use(checkbox(4), 'Space')
     expect(draft).to_have_value(original)
@@ -100,9 +100,9 @@ def exercise(page, url, touch):
 
     # The exact generated handoff was removed; no more confirmation is needed.
     use(checkbox(4), 'Space')
-    use(page.get_by_role('button', name="Tell the person it's being passed on"))
+    use(page.get_by_role('button', name="Write handoff reply"))
     expect(page.locator('#replaceReplyDialog')).not_to_be_visible()
-    assert "passing this to someone" in draft.input_value()
+    assert "The next step is to pass this to someone" in draft.input_value()
     approve()
     edited = draft.input_value() + ' Fictional contact details.'
     draft.fill(edited)
@@ -113,11 +113,11 @@ def exercise(page, url, touch):
 
     # Adding a cited question to a generated reply is also intentional.
     use(checkbox(4), 'Space')
-    use(page.get_by_role('button', name="Tell the person it's being passed on"))
+    use(page.get_by_role('button', name="Write handoff reply"))
     use(page.locator('#confirmReplaceReply'))
     use(page.locator('#addQuestion'))
     with_question = draft.input_value()
-    assert "passing this to someone" in with_question
+    assert "The next step is to pass this to someone" in with_question
     expect(page.locator('#addQuestion')).to_have_text('View reply')
     use(checkbox(4), 'Space')
     expect(draft).to_have_value(with_question)

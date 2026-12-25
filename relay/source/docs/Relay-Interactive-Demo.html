@@ -873,11 +873,14 @@ function guideStep(doc, step) {
   const g = doc.guide?.steps[step[0]];
   return g ? add(el('li'), el('strong', '', g.title), el('div', '', g.how), el('div', 'means', g.means)) : el('li', '', step[1]);
 }
+// Keep the exact same safety context in both handoff notes and reviewed reports.
+const planWarnings = a => [...a.flags, ...(a.warning ? [a.warning] : [])];
 /* A note the next person can use without asking the same questions again. */
 function handoffNote(c) {
   const a = c.analysis, tried = a.steps.filter(s => c.checkedSteps.has(s.id)), left = a.steps.filter(s => !c.checkedSteps.has(s.id));
   const lines = ['Ticket ' + c.ticket.id + ' (' + a.priority + ')', 'For: ' + a.route, '', "What's wrong:", a.ticket_text, ''];
-  if (a.flags.length) lines.push('Watch out: ' + a.flags.join(', '), '');
+  const warnings = planWarnings(a);
+  if (warnings.length) lines.push('Watch out:', ...warnings.map(text => '- ' + text), '');
   lines.push("What I've done:", ...(tried.length ? tried.map(s => '- ' + s.title + (c.solvedBy === s.id ? ' (this fixed it)' : '')) : ['- Nothing yet']));
   if (left.length && !c.solvedBy) lines.push('', 'Not done yet:', ...left.map(s => '- ' + s.title));
   if (c.notes.trim()) lines.push('', 'What I found:', c.notes.trim());
@@ -889,7 +892,7 @@ function closingReply(c) {
   const step = c.analysis.steps.find(s => s.id === c.solvedBy);
   return "I'm glad it's working again. What fixed it was " + step.fixed + '. If it happens again, reply to this ticket and I\'ll take another look.';
 }
-const HANDOFF_REPLY = "Thanks for your patience. I've tried what I can from here, so I'm passing this to someone who can take a closer look. I sent them everything we've done so far, so you shouldn't have to start over.";
+const HANDOFF_REPLY = "Thanks for your patience. I've tried what I can from here. The next step is to pass this to someone who can take a closer look. I'll share what we've tried so far.";
 function outcomeReply(c) {
   return c.solvedBy ? closingReply(c) : stuck(c) ? HANDOFF_REPLY : '';
 }
@@ -966,7 +969,7 @@ function renderProgress(c) {
     add(box, el('strong', '', 'Nice, you fixed it.'), el('p', '', 'Let the person know, then you can close the ticket.'), useReply('Write the closing reply', closingReply(c)));
   } else if (stuck(c)) {
     box.className = 'outcome stuck';
-    add(box, el('strong', '', "That's every step, so it's time to hand it off."), el('p', '', "The note below already says what you tried. That's not failing, it's how support is supposed to work."), useReply('Tell the person it\'s being passed on', HANDOFF_REPLY));
+    add(box, el('strong', '', "That's every step, so it's time to hand it off."), el('p', '', "The note below already says what you tried. That's not failing, it's how support is supposed to work."), useReply('Write handoff reply', HANDOFF_REPLY));
     if (panel) panel.open = true;
   }
 }
@@ -1030,7 +1033,7 @@ function reportMarkdown(report) {
     'Team: '+a.route+' | Priority: '+a.priority, 'Recorded outcome: '+outcome,'','## What happened',a.ticket_text,''];
   // Keep the same safety context as the reviewed plan, without claiming
   // that Relay verified the fix or carried out a handoff.
-  const warnings = [...a.flags, ...(a.warning ? [a.warning] : [])];
+  const warnings = planWarnings(a);
   if (warnings.length) lines.push('## Watch out', ...warnings.map(text => '- '+text), '');
   lines.push('## Plan',a.headline,'',a.reason||'','');
   for (const step of a.steps) lines.push('- ['+(report.checked_step_ids.includes(step.id)?'x':' ')+'] '+step.title+' ('+step.source+')'+(fix?.id===step.id?' **This fixed it.**':''));

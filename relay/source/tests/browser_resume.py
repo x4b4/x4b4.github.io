@@ -137,7 +137,7 @@ def exercise(page, url, touch):
     ids(['HD-2402'])
     filter('all')
     expect(row('HD-2401')).to_contain_text('To review · Pass on')
-    use(page.get_by_role('button', name="Tell the person it's being passed on"))
+    use(page.get_by_role('button', name="Write handoff reply"))
     approve()
     expect(row('HD-2401')).to_contain_text('Reviewed · Pass on')
     filter('resume')
