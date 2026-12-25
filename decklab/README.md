@@ -30,7 +30,7 @@ Run `stamp.py` after any change here, so browsers don't mix old and new files. T
 
 ## Tournaments
 
-Search Events by player, deck, event or included card (name, card ID or artwork ID). Matching events retain their real winner and total deck count. Open a matching tournament to continue the same search; placement groups and Back are preserved. **Event** sorts tournaments into YCS, championships, regionals and other by name. Test with `node decklab/source/test_deck_search.cjs` and `test_event_kinds.cjs`.
+Search Events by player, deck, event or included card (name, card ID or artwork ID). Matching events retain their real winner and total deck count. Open a matching tournament to continue the same search; placement groups and Back are preserved. **Event** sorts tournaments into YCS, championships, regionals and other by name. **Most played cards** on a tournament with eight or more decks follows the chosen finish and deck section. Test with `node decklab/source/test_deck_search.cjs` and `test_event_kinds.cjs`.
 
 ## Tournament deck downloads
 

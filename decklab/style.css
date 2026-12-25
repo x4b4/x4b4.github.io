@@ -400,3 +400,4 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 .copy-bar .tight{font-size:0}.copy-bar .c3{background:#7cc0ff;color:#0b1b2e}.copy-bar .c2{background:#4384c4;color:#fff}.copy-bar .c1{background:#2b5583;color:#fff}.copy-bar .c0{background:#0f1c2e80;color:#a9bfd8}
 @media(max-width:900px){.copy-rows{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.copy-bar .snug{font-size:0}}
+#event-cards .seg{max-width:420px;margin:4px 0 12px}
