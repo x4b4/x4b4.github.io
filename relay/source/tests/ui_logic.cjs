@@ -46,6 +46,29 @@ async function run(){
  const {context,elements:e,document,clipboard,files}=createHarness();
  // Allow the app's Promise.all and init() to complete.
  await new Promise(r=>setImmediate(r));
+ // Reports retain exact plan warnings, cited steps, and only recorded outcomes.
+ const report={ticket_id:'HD-FICTIONAL',reviewed_at:'2026-01-01T00:00:00Z',
+  analysis:{route:'Security',priority:'urgent',ticket_text:'Fictional ticket',
+   headline:'Check these steps',reason:'Known safety rule',flags:['Possible security incident'],
+   warning:'Local model skipped, because this ticket needs a person.',
+   steps:[{id:'one',title:'First check',source:'KB-103'},{id:'two',title:'Second check',source:'KB-103'}],
+   escalation:'Escalate for review',sources:[{id:'KB-103',title:'Sign-in guide'}]},
+  checked_step_ids:[],solved_by_step_id:null,analyst_notes:'',reviewed_reply:'Fictional reply'};
+ const markdown=()=>context.reportMarkdown(report);
+ assert.ok(markdown().includes('Recorded outcome: 0 of 2 steps marked done. No fix recorded.'));
+ assert.ok(markdown().includes('## Watch out\n- Possible security incident\n- Local model skipped, because this ticket needs a person.'));
+ assert.ok(markdown().includes('- [ ] First check (KB-103)'));
+ report.checked_step_ids=['one'];report.solved_by_step_id='two'; // an unsupported fix must not be reported
+ assert.ok(markdown().includes('Recorded outcome: 1 of 2 steps marked done. No fix recorded.'));
+ assert.ok(!markdown().includes('**This fixed it.**'));
+ report.solved_by_step_id='one';
+ assert.ok(markdown().includes('Recorded outcome: 1 of 2 steps marked done. Marked fixed: First check.'));
+ assert.ok(markdown().includes('- [x] First check (KB-103) **This fixed it.**'));
+ report.checked_step_ids=['one','two'];report.solved_by_step_id=null;
+ assert.ok(markdown().includes('Recorded outcome: 2 of 2 steps marked done. No fix recorded.'));
+ assert.ok(markdown().includes('Relay did not send or change anything.'));
+ report.analysis.flags=[];report.analysis.warning=null;
+ assert.ok(!markdown().includes('## Watch out'));
  assert.equal(e.queueCount.textContent,'20');
  assert.equal(e.queueCountStatus.textContent,'20 tickets');
  assert.equal(e.clearQueueFilters.hidden,true);
