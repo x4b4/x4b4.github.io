@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 24, 2026: tournament lists by period
+
+- A deck type’s Tournament decks list now filters to the latest 30 or 90 days, or all recorded dates. Search, sort and Back retain the selected period.
+
 ## December 24, 2026: portfolio update
 
 - The Stride demo and its card show **Catch up**, and Signal's card shows GitHub logs and a stolen GitHub token case.
