@@ -71,7 +71,8 @@ function queue(resetScroll = false) {
   const countStatus = $('queueCountStatus'), countText = filtered ? data.length + ' of ' + all.length + ' tickets shown' : all.length + ' tickets';
   if (countStatus.textContent !== countText) countStatus.textContent = countText;
   const clearFilters = $('clearQueueFilters');
-  clearFilters.hidden = !filtered || data.length > 0;
+  // Single matching filters already have an All pill or the search clear.
+  clearFilters.hidden = !filtered || (data.length > 0 && (state.filter === 'all' || !q.length));
   if (clearFilters.hidden && document.activeElement === clearFilters) $('search').focus({preventScroll:true});
   $('urgentCount').textContent = all.filter(isUrgent).length;
   $('reviewCount').textContent = all.filter(c => c.reviewed).length;
@@ -131,6 +132,7 @@ function updateCount() { $('charCount').textContent = $('description').value.len
 function changeFilter(filter) {
   state.filter = filter;
   for (const p of $('filters').querySelectorAll('button')) {
+    if (!p.dataset.filter) continue;
     const selected = p.dataset.filter === filter;
     p.classList.toggle('active', selected);
     p.setAttribute('aria-pressed', String(selected));
@@ -1029,7 +1031,7 @@ $('clearQueueFilters').addEventListener('click', () => {
   changeFilter('all');
   $('search').focus({preventScroll:true});
 });
-$('filters').addEventListener('click', e => { const b = e.target.closest('button'); if (b) changeFilter(b.dataset.filter); });
+$('filters').addEventListener('click', e => { const b = e.target.closest('button'); if (b?.dataset.filter) changeFilter(b.dataset.filter); });
 $('newTicket').addEventListener('click', newTicket);
 $('removeTicket').addEventListener('click', askRemoveTicket);
 $('cancelRemove').addEventListener('click', () => $('removeDialog').close());

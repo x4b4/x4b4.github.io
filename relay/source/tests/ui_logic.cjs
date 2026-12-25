@@ -56,7 +56,17 @@ async function run(){
  e.search.value='Alex internet';await e.search.fire('input');
  assert.equal(e.queueCount.textContent,'1/20');
  assert.equal(e.ticketId.textContent,'HD-2401');
- e.search.value='';await e.search.fire('input');context.changeFilter('all');
+ assert.equal(e.clearQueueFilters.hidden,false);
+ e.search.value='  ';await e.search.fire('input');
+ assert.equal(e.clearQueueFilters.hidden,true);
+ e.search.value='Alex internet';await e.search.fire('input');
+ assert.equal(e.clearQueueFilters.hidden,false);
+ await e.clearQueueFilters.click();
+ assert.equal(e.search.value,'');
+ assert.equal(e.search.focused,true);
+ assert.equal(e.queueCount.textContent,'20');
+ assert.equal(e.clearQueueFilters.hidden,true);
+ assert.equal(e.filters.children.find(n=>n.dataset.filter==='all').attrs['aria-pressed'],'true');
  // Count the intersection of search and filter; reset both without leaving the selected ticket.
  e.search.value='Alex internet';await e.search.fire('input');
  assert.equal(e.queueCount.textContent,'1/20');

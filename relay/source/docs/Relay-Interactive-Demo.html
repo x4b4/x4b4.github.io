@@ -78,7 +78,7 @@ main { max-width: 1520px; margin: 0 auto; padding: 26px 26px 0; }
 .ticket small { display: flex; justify-content: space-between; gap: 4px; color: var(--muted); font-size: 11px; }
 .ticket-ref { font: 11px var(--mono); color: #a9c9b8; }
 .placeholder { display: block; padding: 20px 13px; color: var(--muted); font-size: 13px; }
-.clear-filters { margin: 0 13px 13px; }
+.pill.clear-filters { color: var(--accent); }
 .ticket-main { padding: 17px; }
 .ticket-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: #c6d3cc; margin-bottom: 17px; }
 .initials { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #2b4036; color: var(--accent); font-size: 12px; font-weight: 700; }
@@ -306,9 +306,8 @@ dialog::backdrop { background: #000b; }
         <div class="panel-head"><div><h2 id="queueHeading" tabindex="-1">Tickets <span id="queueCount" class="num" aria-hidden="true">—</span><span id="queueCountStatus" class="sr" role="status"></span></h2><p class="queue-status"><span id="urgentCount">—</span> urgent · <span id="reviewCount">0</span> reviewed</p></div><button id="newTicket" class="btn new-ticket" aria-label="New custom ticket" title="New custom ticket">＋ New</button></div>
         <button id="queueToggle" class="btn queue-toggle" aria-expanded="false" aria-controls="queueBody">Browse tickets</button>
         <div id="queueBody" class="queue-body">
-          <div class="queue-filter"><label class="sr" for="search">Search tickets, notes and guides</label><input type="search" id="search" placeholder="Tickets, notes, guides…"><div class="pills" id="filters"><button class="pill active" data-filter="all" aria-pressed="true">All</button><button class="pill" data-filter="custom" aria-pressed="false">Mine</button><button class="pill" data-filter="urgent" aria-pressed="false">Urgent</button><button class="pill" data-filter="unplanned" aria-pressed="false">Needs plan <span id="unplannedCount">0</span></button><button class="pill" data-filter="pending" aria-pressed="false">To review <span id="reviewPendingCount">0</span></button><button class="pill" data-filter="resume" aria-pressed="false" aria-label="Resume unfinished plans">Resume</button><button class="pill" data-filter="reviewed" aria-pressed="false">Reviewed</button></div></div>
+          <div class="queue-filter"><label class="sr" for="search">Search tickets, notes and guides</label><input type="search" id="search" placeholder="Tickets, notes, guides…"><div class="pills" id="filters"><button class="pill active" data-filter="all" aria-pressed="true">All</button><button class="pill" data-filter="custom" aria-pressed="false">Mine</button><button class="pill" data-filter="urgent" aria-pressed="false">Urgent</button><button class="pill" data-filter="unplanned" aria-pressed="false">Needs plan <span id="unplannedCount">0</span></button><button class="pill" data-filter="pending" aria-pressed="false">To review <span id="reviewPendingCount">0</span></button><button class="pill" data-filter="resume" aria-pressed="false" aria-label="Resume unfinished plans">Resume</button><button class="pill" data-filter="reviewed" aria-pressed="false">Reviewed</button><button id="clearQueueFilters" class="pill clear-filters" type="button" hidden>Clear filters</button></div></div>
           <div class="ticket-list" id="tickets" role="list"><span class="placeholder">Loading tickets…</span></div>
-          <button id="clearQueueFilters" class="btn subtle clear-filters" type="button" hidden>Clear filters</button>
         </div>
       </section>
       <div class="case-workspace">
@@ -627,7 +626,8 @@ function queue(resetScroll = false) {
   const countStatus = $('queueCountStatus'), countText = filtered ? data.length + ' of ' + all.length + ' tickets shown' : all.length + ' tickets';
   if (countStatus.textContent !== countText) countStatus.textContent = countText;
   const clearFilters = $('clearQueueFilters');
-  clearFilters.hidden = !filtered || data.length > 0;
+  // Single matching filters already have an All pill or the search clear.
+  clearFilters.hidden = !filtered || (data.length > 0 && (state.filter === 'all' || !q.length));
   if (clearFilters.hidden && document.activeElement === clearFilters) $('search').focus({preventScroll:true});
   $('urgentCount').textContent = all.filter(isUrgent).length;
   $('reviewCount').textContent = all.filter(c => c.reviewed).length;
@@ -687,6 +687,7 @@ function updateCount() { $('charCount').textContent = $('description').value.len
 function changeFilter(filter) {
   state.filter = filter;
   for (const p of $('filters').querySelectorAll('button')) {
+    if (!p.dataset.filter) continue;
     const selected = p.dataset.filter === filter;
     p.classList.toggle('active', selected);
     p.setAttribute('aria-pressed', String(selected));
@@ -1585,7 +1586,7 @@ $('clearQueueFilters').addEventListener('click', () => {
   changeFilter('all');
   $('search').focus({preventScroll:true});
 });
-$('filters').addEventListener('click', e => { const b = e.target.closest('button'); if (b) changeFilter(b.dataset.filter); });
+$('filters').addEventListener('click', e => { const b = e.target.closest('button'); if (b?.dataset.filter) changeFilter(b.dataset.filter); });
 $('newTicket').addEventListener('click', newTicket);
 $('removeTicket').addEventListener('click', askRemoveTicket);
 $('cancelRemove').addEventListener('click', () => $('removeDialog').close());
