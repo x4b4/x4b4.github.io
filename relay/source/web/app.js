@@ -107,6 +107,7 @@ function queue(resetScroll = false) {
     const t = c.ticket;
     const button = el('button', 'ticket' + (active(c) ? ' selected' : ''));
     button.setAttribute('aria-pressed', String(active(c)));
+    button.setAttribute('aria-keyshortcuts', 'ArrowDown ArrowUp Home End');
     button.dataset.ticketId = t.id;
     if (focusedId === t.id) replacement = button;
     const dot = el('span', 'ticket-dot' + (c.reviewed ? ' reviewed' : isUrgent(c) ? ' urgent' : ''));
@@ -123,6 +124,7 @@ function queue(resetScroll = false) {
     add(copy, top, el('strong', '', c.title.trim() || t.practiceLabel || 'Untitled ticket'), el('small', '', t.team + (isUrgent(c) ? (c.urgency === 'urgent' ? ' · Urgent' : ' · Urgent plan') : '')));
     add(button, dot, copy);
     button.addEventListener('click', () => openTicket(c));
+    button.addEventListener('keydown', event => queueRowKey(event, button));
     list.append(button);
   }
   if (!data.length) list.append(el('span', 'placeholder', state.filter === 'pending' && !q.length ? 'No plans need review.' : state.filter === 'unplanned' && !q.length ? 'No tickets need a plan.' : state.filter === 'resume' && !q.length ? 'No started plans to resume.' : state.filter === 'handoff' && !q.length ? 'No plans to hand off.' : 'No tickets match this filter.'));
@@ -130,6 +132,48 @@ function queue(resetScroll = false) {
   if (focusedId) (replacement || $('search')).focus({preventScroll:true});
   // A running plan may change the filtered queue while the dialog is open.
   if ($('workspaceDialog').open) updateWorkspaceActions();
+}
+
+// Navigate only visible queue results, without selecting or planning by
+// accident. Tab and ordinary button activation remain unchanged.
+function queueRows() {
+  return [...$('tickets').children].filter(row => row.dataset.ticketId);
+}
+function plainKey(event) {
+  return !event.defaultPrevented && !event.isComposing && !event.altKey &&
+    !event.ctrlKey && !event.metaKey && !event.shiftKey;
+}
+function focusQueueRow(row) {
+  row.focus({preventScroll:true});
+  row.scrollIntoView({block:'nearest'});
+}
+function queueSearchKey(event) {
+  if (!plainKey(event) || !['Enter','ArrowDown','ArrowUp'].includes(event.key)) return;
+  const rows = queueRows();
+  if (!rows.length) return;
+  event.preventDefault();
+  if (event.key === 'Enter' && rows.length === 1 && !event.repeat) {
+    const c = state.cases.get(rows[0].dataset.ticketId);
+    if (!c) return;
+    openTicket(c);
+    if (!stackedLayout()) $(c.analysis || c.busy ? 'planHeading' : 'ticketHeading').focus({preventScroll:true});
+  } else if (event.key !== 'Enter' || !event.repeat) {
+    focusQueueRow(event.key === 'ArrowUp' ? rows.at(-1) : rows[0]);
+  }
+}
+function queueRowKey(event, row) {
+  if (!plainKey(event) || !['ArrowDown','ArrowUp','Home','End'].includes(event.key)) return;
+  const rows = queueRows();
+  const index = rows.indexOf(row);
+  if (index < 0) return;
+  event.preventDefault();
+  if (event.key === 'ArrowUp' && index === 0) {
+    focusQueueRow($('search'));
+    return;
+  }
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1 :
+    Math.min(rows.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1));
+  focusQueueRow(rows[next]);
 }
 
 function queueExpanded(expanded) {
@@ -1102,6 +1146,7 @@ window.matchMedia?.('(max-width: 760px)').addEventListener?.('change',()=>toolsE
 $('queueToggle').addEventListener('click', () => queueExpanded($('queueBody').dataset.collapsed === 'true'));
 queueExpanded(!compactLayout());
 $('search').addEventListener('input', () => queue(true));
+$('search').addEventListener('keydown', queueSearchKey);
 $('clearQueueFilters').addEventListener('click', () => {
   $('search').value = '';
   changeFilter('all');

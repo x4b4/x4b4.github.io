@@ -116,6 +116,22 @@ async function run(){
  assert.equal(e.ticketId.textContent,'HD-2401');
  assert.equal(e.reviewPendingCount.textContent,'0');
  assert.equal(e.handoffCount.textContent,'0');
+ // Keyboard movement never selects a different result or starts a plan.
+ e.search.value='Operations';await e.search.fire('input');
+ const many=e.tickets.children;
+ assert.ok(many.length>1);
+ const key=(name,extra={})=>({key:name,preventDefault(){this.prevented=true;},...extra});
+ const enter=key('Enter');context.queueSearchKey(enter);
+ assert.equal(enter.prevented,true);assert.equal(many[0].focused,true);
+ context.queueRowKey(key('End'),many[0]);assert.equal(many.at(-1).focused,true);
+ context.queueRowKey(key('Home'),many.at(-1));assert.equal(many[0].focused,true);
+ context.queueRowKey(key('ArrowUp'),many[0]);assert.equal(e.search.focused,true);
+ assert.equal(e.ticketId.textContent,'HD-2401');assert.equal(e.analysisStatus.textContent,'READY');
+ e.search.value='Alex internet';await e.search.fire('input');
+ const modified=key('Enter',{shiftKey:true});context.queueSearchKey(modified);assert.equal(modified.prevented,undefined);
+ context.queueSearchKey(key('Enter'));assert.equal(e.ticketHeading.focused,true);
+ assert.equal(e.analysisStatus.textContent,'READY');assert.equal(e.ticketId.textContent,'HD-2401');
+ e.search.value='';await e.search.fire('input');
  assert.equal(e.filters.children.find(n=>n.dataset.filter==='handoff').hidden,true);
  context.changeFilter('pending');
  assert.ok(e.tickets.textContent.includes('No plans need review'));
