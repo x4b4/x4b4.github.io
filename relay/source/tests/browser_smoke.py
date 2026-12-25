@@ -620,11 +620,11 @@ def main():
             plan_reading_flow(page)
             plan_reading_flow(preview)
             from browser_report import exercise as report_flow
-            page.set_viewport_size({"width":1440,"height":1060})
-            report_flow(page, url, False)
-            preview.set_viewport_size({"width":390,"height":844})
-            preview.emulate_media(reduced_motion="reduce")
-            report_flow(preview, (ROOT.parent/"index.html").as_uri(), False)
+            for report_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),390,844)):
+                for scenario in ('outcomes', 'exhausted', 'urgent'):
+                    with browser.new_context(viewport={"width":width,"height":height},
+                            reduced_motion="reduce", accept_downloads=True) as report_context:
+                        report_flow(report_context.new_page(), report_url, False, scenario)
             assert not errors,errors
             browser.close()
             print("PASS UI: desktop, mobile, retrieval, citations, filtering, review gate, clipboard, export, model fallback, KB modal, no JS errors")

@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT))
 from server import Handler
 
 
-def exercise(page, url, touch):
+def exercise(page, url, touch, scenario='outcomes'):
     errors, outgoing = [], []
     page.on('pageerror', lambda err: errors.append(str(err)))
     page.on('request', lambda req: outgoing.append(req.url)
@@ -54,37 +54,42 @@ def exercise(page, url, touch):
 
     page.goto(url)
     expect(page.locator('#queueCount')).to_have_text('20')
-    use(page.locator('#analyze'))
-    expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')
-    md, report = exports()
-    count = len(report['analysis']['steps'])
-    assert f'Recorded outcome: 0 of {count} steps marked done. No fix recorded.' in md
-    use(page.get_by_role('checkbox', name='Step 1 done'), 'Space')
-    md, _ = exports()
-    assert f'Recorded outcome: 1 of {count} steps marked done. No fix recorded.' in md
-    use(page.get_by_role('button', name='Step 2 fixed it'))
-    md, report = exports()
-    step = report['analysis']['steps'][1]
-    assert f"Recorded outcome: 2 of {count} steps marked done. Marked fixed: {step['title']}." in md
-    # Undoing the recorded fix invalidates approval and cannot export a stale report.
-    use(page.get_by_role('checkbox', name='Step 2 done'), 'Space')
-    md, _ = exports()
-    assert 'No fix recorded.' in md and 'Marked fixed:' not in md
-    for number in range(1, count + 1):
-        control = page.get_by_role('checkbox', name=f'Step {number} done')
-        if not control.is_checked():
-            use(control, 'Space')
-    md, _ = exports()
-    assert f'Recorded outcome: {count} of {count} steps marked done. No fix recorded.' in md
-    # Urgent sample: an approval does not mean an incident was resolved.
-    if page.locator('#queueBody').get_attribute('data-collapsed') == 'true':
-        use(page.locator('#queueToggle'))
-    use(page.locator('[data-ticket-id="HD-2402"]'))
-    use(page.locator('#analyze'))
-    md, report = exports()
-    assert 'Possible security incident' in report['analysis']['flags']
-    assert '## Watch out\n- Possible security incident' in md
-    assert 'No fix recorded.' in md
+    if scenario == 'urgent':
+        # Urgent sample: an approval does not mean an incident was resolved.
+        if page.locator('#queueBody').get_attribute('data-collapsed') == 'true':
+            use(page.locator('#queueToggle'))
+        use(page.locator('[data-ticket-id="HD-2402"]'))
+        use(page.locator('#analyze'))
+        md, report = exports()
+        assert 'Possible security incident' in report['analysis']['flags']
+        assert '## Watch out\n- Possible security incident' in md
+        assert 'No fix recorded.' in md
+    else:
+        use(page.locator('#analyze'))
+        expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')
+        if scenario == 'exhausted':
+            count = page.locator('.step-check').count()
+            assert count > 0
+            for number in range(1, count + 1):
+                control = page.get_by_role('checkbox', name=f'Step {number} done')
+                use(control, 'Space')
+            md, _ = exports()
+            assert f'Recorded outcome: {count} of {count} steps marked done. No fix recorded.' in md
+        else:
+            md, report = exports()
+            count = len(report['analysis']['steps'])
+            assert f'Recorded outcome: 0 of {count} steps marked done. No fix recorded.' in md
+            use(page.get_by_role('checkbox', name='Step 1 done'), 'Space')
+            md, _ = exports()
+            assert f'Recorded outcome: 1 of {count} steps marked done. No fix recorded.' in md
+            use(page.get_by_role('button', name='Step 2 fixed it'))
+            md, report = exports()
+            step = report['analysis']['steps'][1]
+            assert f"Recorded outcome: 2 of {count} steps marked done. Marked fixed: {step['title']}." in md
+            # Undoing the recorded fix invalidates approval and cannot export a stale report.
+            use(page.get_by_role('checkbox', name='Step 2 done'), 'Space')
+            md, _ = exports()
+            assert 'No fix recorded.' in md and 'Marked fixed:' not in md
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors, errors
     assert not outgoing, outgoing
@@ -108,10 +113,13 @@ def main():
                 try:
                     for url in urls:
                         for width, height in ((1440, 1060), (390, 844)):
-                            with browser.new_context(viewport={'width': width, 'height': height},
-                                    reduced_motion='reduce', has_touch=width < 500,
-                                    is_mobile=width < 500, accept_downloads=True) as context:
-                                exercise(context.new_page(), url, width < 500)
+                            # Separate sessions avoid Chromium's multiple-download
+                            # limiter, without relaxing or bypassing the download test.
+                            for scenario in ('outcomes', 'exhausted', 'urgent'):
+                                with browser.new_context(viewport={'width': width, 'height': height},
+                                        reduced_motion='reduce', has_touch=width < 500,
+                                        is_mobile=width < 500, accept_downloads=True) as context:
+                                    exercise(context.new_page(), url, width < 500, scenario)
                 finally:
                     browser.close()
                 print('PASS', engine, 'desktop/mobile local/public reviewed Markdown reports')
