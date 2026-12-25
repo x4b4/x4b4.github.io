@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: legal today
+
+- A tournament deck says if it's still legal and names the cards that aren't. Deck type pages can hide the illegal ones.
+
 ## December 25, 2026: portfolio update
 
 - Stride's card mentions printing, and Deck Lab's card mentions the most played ban list cards.

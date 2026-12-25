@@ -34,7 +34,9 @@ Search Events by player, deck, event or included card (name, card ID or artwork 
 
 ## Tournament deck downloads
 
-Open an individual tournament deck and select **Download .ydk**. Back returns to the list you opened it from, keeping the deck type’s order and page. The downloaded file preserves the original recorded Main, Extra and Side sections, copies and artwork IDs verified by the public catalog or its alias table. If a recorded ID or quantity cannot be verified, the button explains that the download is unavailable. This is the recorded list, not a legality check for the current format.
+Open an individual tournament deck and select **Download .ydk**. Back returns to the list you opened it from, keeping the deck type’s order and page. The downloaded file preserves the original recorded Main, Extra and Side sections, copies and artwork IDs verified by the public catalog or its alias table. If a recorded ID or quantity cannot be verified, the button explains that the download is unavailable. This is the recorded list, even when it's no longer legal.
+
+**Legal today** checks a deck against the saved ban list or Genesys points (100 at most), copy limits and deck sizes. New cards the list doesn't cover are counted, not judged. **Hide decks illegal today** does the same on a deck type page.
 
 The YDK format follows the [EDOPro deck writer](https://github.com/edo9300/edopro/blob/master/gframe/deck_manager.cpp). Test the formatter against the public snapshots with `node decklab/source/test_ydk.cjs`; the browser regression below also tests the actual download.
 

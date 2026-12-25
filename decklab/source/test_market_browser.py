@@ -1708,6 +1708,56 @@ def check_type_result_period(page, url, mobile=False):
     print(f"Verified deck type list dates, snapshot counts, empty period, search, sort and Back ({'phone' if mobile else 'desktop'})")
 
 
+def check_legal_today(page, url, mobile=False):
+    """Work out TCG legality here, without the site's engine, and compare."""
+    aliases, events = CARD_DATA["aliases"], DECK_DATA["events"]
+
+    def over(deck):
+        total = {}
+        for part in deck[8:]:
+            for i, n in zip(part[::2], part[1::2]):
+                i = aliases.get(str(i), i)
+                total[i] = total.get(i, 0) + n
+        found = {}
+        for i, n in total.items():
+            cap = FORMAT_VALUES["TCG"].get(i, CARD_BY_ID[i][9] if i in CARD_BY_ID else None)
+            if n > (3 if cap is None else cap):
+                found[i] = cap
+        return found
+
+    kind = "Radiant Typhoon"
+    decks = [d for d in DECK_DATA["decks"] if d[3] == kind and events[d[1]][2] == "TCG"]
+    bad = [d for d in decks if over(d)]
+    assert bad and len(bad) < len(decks)
+    for deck in (bad[0], next(d for d in decks if d not in bad)):
+        page.goto(url + f"#deck/{deck[0]}")
+        box = page.locator(".deck-legal")
+        box.wait_for()
+        found = over(deck)
+        assert {int(x) for x in box.locator("a").evaluate_all("els => els.map(e => e.dataset.card)")} == set(found)
+        assert box.locator("b").inner_text().startswith("Not legal today" if found else ("Legal today", "No problems found"))
+        assert box.locator("li").filter(has_text="Forbidden").count() == sum(cap == 0 for cap in found.values())
+        fits(page, "legal line")
+    page.goto(url + "#type/TCG/" + quote(kind, safe=""))
+    window = page.locator("#type-result-window")
+    window.wait_for()
+    assert window.inner_text().startswith(f"{len(decks)} decks")
+    box = page.get_by_label("Hide decks illegal today")
+    box.focus()
+    page.keyboard.press("Space")
+    assert window.inner_text().startswith(f"{len(decks) - len(bad)} decks")
+    shown = set(page.locator("#out .tile").evaluate_all("els => els.map(e => e.hash)"))
+    assert shown and not shown & {f"#deck/{d[0]}" for d in bad}
+    page.locator("#out .tile").first.click()
+    page.locator(".deck-legal").wait_for()
+    page.locator(".back").click()
+    box.wait_for()
+    assert box.is_checked(), "Back keeps the choice"
+    box.uncheck()
+    assert window.inner_text().startswith(f"{len(decks)} decks")
+    print(f"Verified which recorded decks are legal today, and hiding the rest ({'phone' if mobile else 'desktop'})")
+
+
 def check_peer_compare(page, url, mobile=False):
     decks, events = DECK_DATA["decks"], DECK_DATA["events"]
     aliases = CARD_DATA["aliases"]
@@ -2722,6 +2772,7 @@ def main():
                 check_type_return(page, url, mobile)
                 check_type_result_search(page, url, mobile)
                 check_type_result_period(page, url, mobile)
+                check_legal_today(page, url, mobile)
                 check_peer_compare(page, url, mobile)
                 check_ydk(page, url, mobile)
                 check_paper_list(page, url, mobile)
