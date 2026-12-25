@@ -2721,7 +2721,35 @@ def check_card_section(page, url, mobile=False):
         assert boxes[0]["y"] == boxes[1]["y"] and boxes[2]["y"] == boxes[3]["y"], "two filters to a row"
         assert all(b["height"] >= 44 for b in boxes)
     fits(page, "played in")
-    section.select_option("all")
+    # Home starts a new search, not a continuation of the previous section.
+    # Pick a recorded main-only TCG card, so the stale Side Deck filter
+    # would otherwise hide the exact Home preview result.
+    ranked, _, _ = expected("TCG", "main")
+    cid = next(i for i in ranked if i not in seen and i in CARD_BY_ID
+               and FORMAT_VALUES["TCG"].get(i, CARD_BY_ID[i][9]) is not None)
+    page.locator("#q").fill(str(cid))
+    assert not ids()
+    page.goto(url + "#home")
+    page.locator("#find").fill(str(cid))
+    assert ids() == [cid]
+    more = page.locator('#out a[data-find][href="#cards"]')
+    if mobile:
+        more.tap()
+    else:
+        more.focus()
+        page.keyboard.press("Enter")
+    page.wait_for_url("**#cards")
+    assert section.input_value() == "all" and ids() == [cid]
+    assert page.locator("#q").input_value() == str(cid)
+    page.locator("#out .ygo-item").click()
+    page.locator(".card-page").wait_for()
+    page.locator(".back").click()
+    page.wait_for_url("**#cards")
+    assert section.input_value() == "all" and ids() == [cid]
+    page.goto(url + "#home")
+    page.locator("#find").fill("")
+    page.goto(url + "#cards")
+    page.locator("#q").fill("")
     assert page.locator("#out h2").inner_text() == "Most played · TCG"
 
 

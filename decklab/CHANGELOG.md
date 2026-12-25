@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: Home card search
+
+- **All matches** clears the previous Main or Side Deck filter, so the new search includes every matching card.
+
 ## December 25, 2026: what the ban list changed
 
 - **Biggest drops** on Ban Lists shows which listed cards decks stopped playing, such as Called by the Grave, 92% → 1%.
