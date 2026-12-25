@@ -239,7 +239,7 @@ def exercise(browser, options, base):
     assert page.locator("[data-open='card-stride']").count() == 1
     assert page.locator("#card-stride a[href='/stride/']").count() == 1
     stride_proof = page.locator("#card-stride .proof").inner_text().lower()
-    assert all(feature in stride_proof for feature in ("calendar", "wait on another", "paste a list", "trello", "one line", "several tasks", "one undo", "repeat tasks", "how long they take", "save filters", "print your tasks", "spreadsheet")), stride_proof
+    assert all(feature in stride_proof for feature in ("calendar", "wait on another", "paste a list", "trello", "one line", "several tasks", "one undo", "repeat tasks", "how long they take", "save filters", "print your tasks", "as a link", "spreadsheet")), stride_proof
     assert page.locator("#card-stride .nums b").first.inner_text() == "500+"
     assert "Say how much time you have" in page.locator("#card-stride figcaption").nth(1).inner_text()
     # Each case link must name a different Signal example, on the card and in its pop-up copy.
@@ -256,6 +256,7 @@ def exercise(browser, options, base):
     # The card explains Signal's replay. Its picture is decoded with the other enlargeable ones below.
     replay = page.locator("#card-signal .peeks .wide")
     assert "replay it" in replay.inner_text().lower()
+    assert "fortigate" in page.locator("#card-signal .proof").inner_text().lower()
     assert "att&ck navigator" in page.locator("#card-signal .proof").inner_text().lower()
     assert "select event details to find matches" in page.locator("#card-signal .proof").inner_text().lower()
     # The three numbers on a card stay on one row, on phones too.
