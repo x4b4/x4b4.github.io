@@ -551,6 +551,15 @@
     }
     return { total: decks.length, seen, ranked: [...seen].sort((a, b) => b[1] - a[1] || copies.get(b[0]) - copies.get(a[0]) || a[0] - b[0]) };
   }
+  /** How many different deck types play each card, so one popular deck can't make a card look like a staple. Unnamed decks don't count. */
+  function deckTypesPlaying(decks, section = 'all') {
+    const types = new Map();
+    for (const d of decks) if (d.archetype && d.archetype !== 'Unknown') for (const [id] of cardsIn(d, section)) {
+      if (!types.has(id)) types.set(id, new Set());
+      types.get(id).add(d.archetype);
+    }
+    return new Map([...types].map(([id, names]) => [id, names.size]));
+  }
   /** A deck can contain the same card in two sections; the total counts it once. */
   function cardSectionUsage(id, decks) {
     const counts = { all: 0, main: 0, extra: 0, side: 0 };
@@ -633,5 +642,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { topByMonth, cardTrends, cardChanges, cardNameMatcher, deckSearchMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { topByMonth, cardTrends, cardChanges, cardNameMatcher, deckSearchMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
