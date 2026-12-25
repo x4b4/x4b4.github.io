@@ -330,6 +330,7 @@ async function run(){
  assert.ok(e.evalCases.children[0].textContent.includes('Guide: '));
  assert.ok(e.evalCases.children[0].textContent.includes('Next move: '));
  assert.ok(e.evalCases.children[0].textContent.includes('Step sources: All found among retrieved guides'));
+ e.evalCases.children[0].open=true;
  // Search by case, fictional wording, expected/picked guide and next move.
  e.evalSearch.value=' EV-06   KB-103  ';await e.evalSearch.fire('input');
  assert.equal(e.evalCount.textContent,'1 of 52 tickets');
@@ -342,6 +343,7 @@ async function run(){
  assert.ok(e.evalCases.textContent.includes('No test tickets match'));
  e.evalSearch.value='  ';await e.evalSearch.fire('input');
  assert.equal(e.evalCases.children.length,52);
+ assert.equal(e.evalCases.children[0].open,true);
  const mismatch={expected:'KB-101',retrieved:['KB-102','KB-101'],top1:false,top3:true,decision_expected:'escalate',decision_actual:'triage',decision_pass:false,citations_valid:false};
  assert.deepEqual(Array.from(context.evaluationDetails(mismatch)),[
   'Guide: expected KB-101, picked KB-102 (expected in the top three)',
@@ -873,7 +875,9 @@ async function run(){
  await bd.getElementById('markReview').click();
  assert.equal(be.analysisStatus.textContent,'REVIEWED');
  await be.evalButton.click();
+ be.evalSearch.value='EV-06';await be.evalSearch.fire('input');
  const security=be.evalCases.children.find(n=>n.textContent.includes('EV-06'));
+ security.open=true;
  const tryTicket=find(security,'button','Try ticket');
  const benchmarkText=vm.runInContext("state.evaluationData.cases.find(row=>row.id==='EV-06').text",bench.context);
  await tryTicket.click();
@@ -890,6 +894,14 @@ async function run(){
  await be.analyze.click();assert.deepEqual(planText,{text:benchmarkText,urgency:'normal',mode:'offline'});
  assert.ok(be.result.textContent.includes('Hand this off'));assert.equal(bd.getElementById('copyReply').disabled,true);
  assert.equal(bd.getElementById('practiceComparison').textContent,'Practice check: guide and next move match.');
+ await be.evalButton.click();
+ assert.equal(be.evalSearch.value,'EV-06');
+ assert.equal(be.evalCases.children.length,1);
+ assert.equal(be.evalCases.children[0].dataset.caseId,'EV-06');
+ assert.equal(be.evalCases.children[0].open,true);
+ assert.equal(be.evalCases.children[0].querySelector('summary').focused,true);
+ await tryTicket.click();assert.equal(be.queueCount.textContent,'21','detached action cannot create another ticket');
+ await be.closeEval.click();
  // Changed inputs are no longer the authored evaluation ticket.
  be.title.value='Extra fictional detail';await be.title.fire('input');await be.analyze.click();
  assert.equal(bd.getElementById('practiceComparison'),null);

@@ -61,6 +61,7 @@ def exercise(page, url):
     expect(page.locator('#evalCases')).to_contain_text('No test tickets match')
     search.fill('')
     expect(page.locator('#evalCases .source')).to_have_count(52)
+    expect(page.locator('[data-case-id="EV-01"]')).to_have_attribute('open', '')
     expect(page.locator('#evalMetrics .eval-stat')).to_have_count(4)
     # The dialog itself must fit both viewports, even though the test list scrolls.
     assert page.locator('#evalDialog').evaluate('e => e.scrollWidth <= e.clientWidth + 1')
@@ -82,7 +83,7 @@ def exercise(page, url):
     expect(cards).to_have_count(1)
     first = cards.first
     expect(first.locator('summary')).to_contain_text('Wrong')
-    first.locator('summary').click()
+    expect(first.locator('.info')).to_be_visible()  # preserved through filtering
     for line in (
         'Guide: expected KB-101, picked KB-102 (expected in the top three)',
         'Next move: expected Hand it off, got Try these steps',
@@ -151,6 +152,11 @@ def exercise(page, url):
     if page.locator('#toolsToggle').is_visible():
         use(page.locator('#toolsToggle'))
     use(page.locator('#evalButton'))
+    expect(page.locator('#evalCases .source')).to_have_count(1)
+    expect(search).to_have_value('EV-06')
+    expect(page.locator('[data-case-id="EV-06"]')).to_have_attribute('open', '')
+    expect(page.locator('[data-case-id="EV-06"] summary')).to_be_focused()
+    search.fill('')
     expect(page.locator('#evalCases .source')).to_have_count(52)
     page.evaluate("""() => {
         state.evaluationData = {...state.evaluationData, cases: state.evaluationData.cases.map(row =>
@@ -159,7 +165,8 @@ def exercise(page, url):
     }""")
     search.fill('EV-01')
     case = page.locator('#evalCases .source').first
-    use(case.locator('summary'))
+    if not case.locator('.info').is_visible():
+        use(case.locator('summary'))
     use(case.get_by_role('button', name='Try ticket'))
     expect(page.locator('#practiceComparison')).to_have_count(0)
     use(page.locator('#analyze'))

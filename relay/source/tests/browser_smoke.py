@@ -633,6 +633,11 @@ def main():
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
                         has_touch=width < 500, is_mobile=width < 500) as handoff_context:
                     handoff_queue_flow(handoff_context.new_page(), handoff_url, width < 500)
+            from browser_evaluation import exercise as evaluation_flow
+            for eval_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),390,844)):
+                with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
+                        has_touch=width < 500, is_mobile=width < 500) as eval_context:
+                    evaluation_flow(eval_context.new_page(), eval_url)
             assert not errors,errors
             browser.close()
             print("PASS UI: desktop, mobile, retrieval, citations, filtering, review gate, clipboard, export, model fallback, KB modal, no JS errors")

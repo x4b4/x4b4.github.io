@@ -977,7 +977,17 @@ function evaluationDetails(item) {
     'Step sources: ' + (item.citations_valid ? 'All found among retrieved guides' : 'Missing from retrieved guides')
   ];
 }
+// A filtered result is still the same authored case. Remember disclosures by
+// case ID, not by DOM position, and resume the exact case after trying it.
+const openEvaluationCases = new Set();
+let resumeEvaluationId = '';
+function rememberEvaluationCases() {
+  for (const row of $('evalCases').children) {
+    if (row.dataset.caseId) row.open ? openEvaluationCases.add(row.dataset.caseId) : openEvaluationCases.delete(row.dataset.caseId);
+  }
+}
 function renderEvaluation() {
+  rememberEvaluationCases();
   const data=state.evaluationData; $('evalCases').replaceChildren();
   if(!data)return;
   const words = searchWords($('evalSearch').value);
@@ -1003,25 +1013,29 @@ function renderEvaluation() {
     };
     updateLimit();
     run.addEventListener('click', () => {
-      if (!$('evalDialog').open || !state.evaluationData?.cases.includes(item)) return;
+      if (!$('evalDialog').open || !$('evalCases').contains(run) || !state.evaluationData?.cases.includes(item)) return;
       updateLimit();
       if (run.disabled) return;
       // Keep the label out of the input so the first plan receives exactly
       // the benchmark text; no plan, guide override or approval is imported.
       const practiceLabel = 'Practice ' + item.id;
+      resumeEvaluationId = item.id;
       $('evalDialog').close();
       const practiceExpected = {guide:item.expected, move:item.decision_expected};
       addCustomTicket({text:item.text, requester:practiceLabel, team:'Test results', practiceLabel, practiceExpected});
       focusPanel('ticketHeading');
     });
     info.append(run);
-    $('evalCases').append(add(el('details','source'),head,info));
+    const row = add(el('details','source'),head,info);
+    row.dataset.caseId = item.id;
+    row.open = openEvaluationCases.has(item.id);
+    $('evalCases').append(row);
   }
   if (!rows.length) $('evalCases').append(el('p', 'quiet', words.length
     ? 'No test tickets match these filters.' : 'No issues. Relay got all of these right.'));
 }
 async function runEvaluation(){
-  if(state.evaluating)return;state.evaluating=true;state.evaluationData=null;$('evalRerun').disabled=true;$('evalScope').textContent='Running the practice tickets…';$('evalMetrics').replaceChildren();$('evalCases').replaceChildren();$('evalCount').textContent='';
+  if(state.evaluating)return;rememberEvaluationCases();state.evaluating=true;state.evaluationData=null;$('evalRerun').disabled=true;$('evalScope').textContent='Running the practice tickets…';$('evalMetrics').replaceChildren();$('evalCases').replaceChildren();$('evalCount').textContent='';
   try{
     const response=await fetch('/api/evaluation');if(!response.ok)throw Error('Evaluation unavailable');
     const data=await response.json();state.evaluationData=data;$('evalScope').textContent='I wrote '+data.total+' practice tickets and the answer I expect for each one. This runs Relay on all of them. It shows that my changes didn\'t break anything, not how it would do on real tickets.';
@@ -1031,7 +1045,24 @@ async function runEvaluation(){
   }catch(err){state.evaluationData=null;$('evalScope').textContent=err.message;}finally{state.evaluating=false;$('evalRerun').disabled=false;}
 }
 async function evaluation() {
-  $('evalFailed').checked=false;$('evalSearch').value='';$('evalDialog').showModal();await runEvaluation();
+  const resume = resumeEvaluationId && state.evaluationData;
+  const id = resumeEvaluationId;
+  resumeEvaluationId = '';
+  if (!resume) {
+    $('evalFailed').checked=false;
+    $('evalSearch').value='';
+    openEvaluationCases.clear();
+    $('evalCases').replaceChildren();
+  }
+  $('evalDialog').showModal();
+  if (resume) {
+    // Keep the last run, search and result; Run again is still explicit.
+    renderEvaluation();
+    const row = [...$('evalCases').children].find(item => item.dataset.caseId === id);
+    const target = row?.querySelector('summary') || $('evalSearch');
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'center'});
+  } else await runEvaluation();
 }
 async function init() {
   try {
