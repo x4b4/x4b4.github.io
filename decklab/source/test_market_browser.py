@@ -1960,6 +1960,35 @@ def check_peer_compare(page, url, mobile=False):
     print(f"Verified historical peer comparison ({'phone' if mobile else 'desktop'})")
 
 
+def check_deck_costs(page, url, mobile=False):
+    """The cards that cost a deck the most, every copy counted, and how much of the price they are."""
+    aliases, price = CARD_DATA["aliases"], {row[0]: row[8] or 0 for row in CARD_DATA["cards"]}
+
+    def costs(deck):
+        copies = {}
+        for raw in deck[8:]:
+            for code, n in zip(raw[::2], raw[1::2]):
+                code = aliases.get(str(code), code)
+                copies[code] = copies.get(code, 0) + n
+        return sorted(((round(price.get(code, 0) * n, 2), code, n) for code, n in copies.items()), key=lambda r: (-r[0], r[1]))
+
+    chosen = DECK_DATA["decks"][-1]
+    rows = costs(chosen)
+    page.goto(url + f"#deck/{chosen[0]}")
+    panel = page.locator(".deck-costs")
+    panel.locator("summary").click()
+    shown = panel.locator("li")
+    assert shown.count() == 5
+    for row, (cost, code, n) in zip(shown.all(), rows):
+        text = row.inner_text()
+        assert text.startswith(f"{n}× ") and f"${cost:,.2f}" in text, (text, cost)
+        assert row.locator("a").get_attribute("href") == f"#card/{code}"
+    share = round(100 * sum(r[0] for r in rows[:5]) / sum(r[0] for r in rows))
+    assert panel.locator(".caption").inner_text() == f"{share}% of the estimate"
+    fits(page, "Deck costs")
+    print(f"Verified the most expensive cards in a deck ({'phone' if mobile else 'desktop'})")
+
+
 def check_hand_panel(page, mobile=False):
     panel = page.locator(".test-hand")
     assert panel.count() == 1 and panel.get_attribute("open") is None
@@ -3122,6 +3151,7 @@ def main():
                 check_home_deck_type_search(research_page, url, mobile)
                 check_home_overview(research_page, url, mobile)
                 check_did_you_mean(research_page, url, mobile)
+                check_deck_costs(research_page, url, mobile)
                 check_removed_builder(research_page, url, mobile)
                 research_context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
