@@ -815,6 +815,51 @@ def check_event_result_search(page, url, mobile=False):
     print(f"Verified event-specific player and deck search, cumulative recorded placement cutoffs, Back and clearing ({'phone' if mobile else 'desktop'})")
 
 
+def check_event_cards(page, url, mobile=False):
+    """A tournament's most played cards match its recorded decks, by section and finish, and Back keeps them open."""
+    decks = [d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][0] == "YCS Bologna"]
+    event = decks[0][1]
+
+    def expected(rows, parts):
+        played, copies = {}, {}
+        for row in rows:
+            here = {}
+            for part in parts:
+                for card, n in zip(row[part][::2], row[part][1::2]):
+                    card = CARD_DATA["aliases"].get(str(card), card)  # other artworks are the same card
+                    here[card] = here.get(card, 0) + n
+            for card, n in here.items():
+                played[card] = played.get(card, 0) + 1
+                copies[card] = copies.get(card, 0) + n
+        top = sorted(played, key=lambda c: (-played[c], -copies[c], c))[:16]
+        return [(str(c), f"{played[c]} of {len(rows)} deck{'' if len(rows) == 1 else 's'}") for c in top]
+
+    def shown():
+        return [tuple(x) for x in panel.locator(".ygo-item").evaluate_all("els => els.map(e => [e.dataset.card, e.querySelector('.usage-label').textContent])")]
+
+    open_screen(page, url, f"#event/{event}", "#event-cards")
+    panel = page.locator("#event-cards")
+    assert panel.locator(".ygo-item").count() == 0, "closed until asked for"
+    panel.locator("summary").click()
+    panel.locator(".ygo-item").first.wait_for()
+    assert shown() == expected(decks, (8, 9, 10))
+    panel.get_by_role("button", name="Side", exact=True).click()
+    assert shown() == expected(decks, (10,))
+    fits(page, "event cards")
+    page.locator("#event-placement").select_option("8")
+    top8 = [d for d in decks if re.fullmatch(r"(?i)winner|champion|runner-up|finalist|(top|standing) [1-8]|[1-8](st|nd|rd|th) place", d[4] or "")]
+    assert shown() == expected(top8, (10,)), "follows the finish"
+    panel.locator(".ygo-item").first.click()
+    page.locator(".card-page").wait_for()
+    page.locator(".btn.back").click()
+    panel.locator(".ygo-item").first.wait_for()
+    assert shown() == expected(top8, (10,)) and panel.get_by_role("button", name="Side", exact=True).get_attribute("aria-pressed") == "true"
+    small = next(i for i in range(len(DECK_DATA["events"])) if sum(d[1] == i for d in DECK_DATA["decks"]) == 7)
+    open_screen(page, url, f"#event/{small}", "#event-results .tile")
+    assert page.locator("#event-cards").count() == 0
+    print(f"Verified a tournament's most played cards ({'phone' if mobile else 'desktop'})")
+
+
 def check_event_card_search(page, url, mobile=False):
     aliases = CARD_DATA["aliases"]
     event_lists = {}
@@ -2938,6 +2983,7 @@ def main():
                 smoke_screens(page, url, mobile)
                 check_event_result_search(page, url, mobile)
                 check_event_card_search(page, url, mobile)
+                check_event_cards(page, url, mobile)
                 check_deck_trends(page, url, mobile)
                 check_type_return(page, url, mobile)
                 check_type_result_search(page, url, mobile)
