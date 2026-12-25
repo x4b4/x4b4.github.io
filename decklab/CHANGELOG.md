@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: what a deck costs
+
+- **Most expensive cards** on a tournament deck shows the five that cost the most.
+
 ## December 25, 2026: did you mean
 
 - A misspelled or incomplete name on Home, Card Search or Deck Types offers the closest ones, such as "ash blosom" or "blue eyes dragon".

@@ -8,6 +8,11 @@ assert.equal(L.deckPrice(deck([[1, 40]], [[2, 1]], [[4, 2]]), cards), 34.5); // 
 assert.equal(L.deckPrice(deck([[1, 39]]), cards), null); // an incomplete list isn't a cheap one
 assert.equal(L.deckPrice(deck([[1, 40]], [[3, 1]]), cards), null); // no price
 assert.equal(L.deckPrice(deck([[1, 40]], [], [[99, 1]]), cards), null); // unknown card
+// All copies count, in every section, and unpriced cards are left out.
+const list = deck([[1, 37], [2, 2], [3, 1]], [[4, 1]], [[2, 1], [4, 2]]);
+assert.deepEqual(L.priciestCards(list, cards, 2), [{ id: 2, copies: 3, cost: 30, share: 30 / 55.25 }, { id: 1, copies: 37, cost: 18.5, share: 18.5 / 55.25 }]);
+assert.deepEqual(L.priciestCards(list, cards).map(r => r.id), [2, 1, 4]);
+assert.deepEqual(L.priciestCards(deck([[3, 3]]), cards), []);
 const read = name => JSON.parse(fs.readFileSync(path.join(__dirname, '../data', name), 'utf8')), c = read('cards.json');
 const known = new Map(c.cards.map(r => [r[0], { price: r[8] || null }]));
 const part = a => { const m = new Map(); for (let i = 0; i < a.length; i += 2) { const id = c.aliases[a[i]] ?? a[i]; m.set(id, (m.get(id) || 0) + a[i + 1]); } return m; };

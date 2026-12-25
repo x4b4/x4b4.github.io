@@ -767,6 +767,8 @@
     if (knownReturn) $('.back').onclick = event => { event.preventDefault(); history.back(); };
     paper = { deck: d, title: d.archetype === 'Unknown' ? d.player || 'Deck list' : d.archetype, details: [d.player, d.placement, e.name, date(e.date), e.format].filter(Boolean).join(' · ') };
     $('#print').onclick = () => print();
+    const costs = L.priciestCards(d, S.byId);
+    if (costs.length > 1) $('.deck-header').insertAdjacentHTML('afterend', `<details class="data-details deck-costs"><summary>Most expensive cards</summary><ol class="event-types">${costs.map(r => `<li><a href="#card/${r.id}" data-card="${r.id}" data-img="${r.id}"><span>${r.copies}× ${esc(nameOf(r.id))}</span><i style="--n:${r.cost / costs[0].cost}"></i><b>${money(r.cost)}</b></a></li>`).join('')}</ol><p class="caption">${Math.round(costs.reduce((sum, r) => sum + r.share, 0) * 100)}% of the estimate</p></details>`);
     const compare = document.createElement('details');
     compare.className = 'data-details deck-compare';
     compare.innerHTML = '<summary>Compare similar decks</summary><div id="peer-compare"></div>';

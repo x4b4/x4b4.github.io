@@ -64,7 +64,7 @@ A deck type page shows a typical list and the share of recorded 40–60 card lis
 
 Deck type and card pages show the share of recorded decks for each of the last six months. On a card, choose TCG, OCG or Genesys to see only that format’s usage, related cards and deck types. Section counts distinguish Main, Extra and Side Deck use; select a section to filter related cards, deck types and monthly usage. A deck with the card in two sections counts once in All. The copy distribution shows the recorded counts and proportions among matching lists, summing across sections in All and using only the selected section otherwise. It does not imply current legality. Open **Tournament lists** for the actual matching decklists, newest first, with recorded copies by section. The selected format, section and page remain when returning from a deck. A month with fewer than 10 decks shows a dash. Test it with `node decklab/source/test_use_by_month.cjs`.
 
-Deck prices add up the catalog price of every card, Side Deck included. A list with an unpriced card has no price. Test it with `node decklab/source/test_deck_price.cjs`.
+Deck prices add up the catalog price of every card, Side Deck included. A list with an unpriced card has no price. **Most expensive cards** on a deck shows the five that cost the most. Test it with `node decklab/source/test_deck_price.cjs`.
 
 Wins count recorded first places in the dates shown. Test them with `node decklab/source/test_deck_wins.cjs`.
 
