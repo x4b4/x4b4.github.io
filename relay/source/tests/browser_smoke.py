@@ -250,7 +250,8 @@ def main():
             expect(page.locator("#reviewPendingCount")).to_have_text("1")
             expect(page.locator("#unplannedCount")).to_have_text("19")
             expect(page.locator("#tickets .ticket")).to_have_count(1)
-            expect(page.get_by_role("button",name="Copy reply")).to_be_disabled()
+            expect(page.get_by_role("button",name="Copy reply",include_hidden=True)).to_be_disabled()
+            expect(page.locator("#copyReply")).to_be_hidden()
             question_cite=page.get_by_role("button",name="Guide for this question KB-101")
             source=page.locator("#source-KB-101")
             return_button=page.locator("#return-KB-101")
@@ -286,7 +287,8 @@ def main():
             expect(page.get_by_role("checkbox",name="Step 2 done")).to_be_focused()
             expect(page.get_by_role("checkbox",name="Step 2 done")).not_to_be_checked()
             expect(page.locator("#stepProgress")).to_have_text("1 of 4 done")
-            expect(page.get_by_role("button",name="Copy reply")).to_be_disabled()
+            expect(page.get_by_role("button",name="Copy reply",include_hidden=True)).to_be_disabled()
+            expect(page.locator("#copyReply")).to_be_hidden()
             toggle.focus();page.keyboard.press("Enter")
             expect(details).to_be_visible()
             expect(page.get_by_role("button",name="Hide step 1 details")).to_have_attribute("aria-expanded","true")
@@ -310,7 +312,8 @@ def main():
             exported=json.loads(Path(file).read_text())
             assert exported["ticket_id"]=="HD-2401" and exported["external_action_taken"] is False
             page.locator("#draft").fill("Edited after review")
-            expect(page.get_by_role("button",name="Copy reply")).to_be_disabled()
+            expect(page.get_by_role("button",name="Copy reply",include_hidden=True)).to_be_disabled()
+            expect(page.locator("#copyReply")).to_be_hidden()
             expect(page.locator("#reviewCount")).to_have_text("0")
             expect(page.locator("#reviewPendingCount")).to_have_text("1")
             expect(page.locator("#tickets .ticket")).to_have_count(1)
@@ -352,7 +355,8 @@ def main():
             page.get_by_role("button",name="Replace plan",exact=True).click()
             expect(page.locator("#result")).to_contain_text("KB-120")
             expect(page.locator("#planHeading")).to_be_focused()
-            expect(page.get_by_role("button",name="Copy reply")).to_be_disabled()
+            expect(page.get_by_role("button",name="Copy reply",include_hidden=True)).to_be_disabled()
+            expect(page.locator("#copyReply")).to_be_hidden()
             page.get_by_role("button",name="Save / open",exact=True).click()
             snapshot={"format":"relay-workspace","version":1,"cases":[{"original_id":"HD-C90","title":"Imported VPN request","description":"VPN connected but internal site fails","urgency":"normal","notes":"Fictional note","draft":"Imported reply","reviewed":True,"analysis":{"fake":True}}]}
             page.locator("#workspaceFile").set_input_files({"name":"workspace.json","mimeType":"application/json","buffer":json.dumps(snapshot).encode()})
@@ -365,7 +369,8 @@ def main():
             page.get_by_role("button",name="Get a",exact=False).click()
             expect(page.locator("#tickets")).not_to_contain_text(imported_id)
             expect(page.locator("#draft")).to_have_value("Imported reply")
-            expect(page.get_by_role("button",name="Copy reply")).to_be_disabled()
+            expect(page.get_by_role("button",name="Copy reply",include_hidden=True)).to_be_disabled()
+            expect(page.locator("#copyReply")).to_be_hidden()
             imported_id=page.locator("#ticketId").inner_text()
             page.locator("#removeTicket").click()
             expect(page.locator("#cancelRemove")).to_be_focused()
@@ -497,7 +502,8 @@ def main():
             preview.get_by_role("button",name="Use this guide",exact=True).click()
             expect(preview.locator("#result")).to_contain_text("Possible security incident")
             expect(preview.locator("#result")).to_contain_text("KB-103")
-            expect(preview.get_by_role("button",name="Copy reply")).to_be_disabled()
+            expect(preview.get_by_role("button",name="Copy reply",include_hidden=True)).to_be_disabled()
+            expect(preview.locator("#copyReply")).to_be_hidden()
             # Everyday, explicitly unrequested sign-in approvals take priority over a chosen guide.
             preview.get_by_role("button",name="New custom ticket").click()
             preview.locator("#description").fill("Several authentication requests came through and none were mine")
@@ -648,6 +654,11 @@ def main():
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
                         has_touch=width < 500, is_mobile=width < 500) as queue_context:
                     queue_keyboard_flow(queue_context.new_page(), queue_url, width < 500)
+            from browser_review_controls import exercise as review_controls_flow
+            for review_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),390,844)):
+                with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
+                        has_touch=width < 500, is_mobile=width < 500, accept_downloads=True) as review_context:
+                    review_controls_flow(review_context.new_page(), review_url, width < 500)
             assert not errors,errors
             browser.close()
             print("PASS UI: desktop, mobile, retrieval, citations, filtering, review gate, clipboard, export, model fallback, KB modal, no JS errors")

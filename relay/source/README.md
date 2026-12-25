@@ -10,7 +10,7 @@ I wanted to explore how AI could help with everyday IT tickets, so I used AI to 
 2. **Follow the steps.** Each one tells you how to do it on Windows or Mac and what the result means. Completed steps fold away. Choose **Next step** to resume a partly finished plan, or **Show details** to read a completed step again. Open a cited guide and choose **Back to step** to return where you left off. After adding a question, choose **View reply** to jump to the draft. Use **Your notes** to record what you found before or while getting a plan. Changing a note requires a fresh review, even if a replacement plan fails. Opened notes, handoff panels, explanations, step details and guides stay open when you return to the same plan.
 3. **Say what happened.** If a step fixes it, press **This fixed it** and Relay writes the closing reply. If you run out of steps, it writes a handoff note with the plan's warnings and everything you tried, plus a suggested reply for the next step. Relay asks before replacing a reply you edited. Undoing an outcome restores the plan reply unless you edited it. Correcting a ticket keeps your edited or imported draft, but clears the old plan and approval. When replacing a plan, you can also choose to keep an edited reply and review it again.
 
-Relay only gives advice. It doesn't change anything on a computer or send anything, and you have to approve a reply before you can copy it.
+Relay only gives advice. It doesn't change anything on a computer or send anything. Copying or saving a reviewed report becomes available only after you approve the reply.
 
 ## What it can do
 

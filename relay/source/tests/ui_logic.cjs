@@ -168,6 +168,11 @@ async function run(){
  assert.ok(e.result.textContent.includes('Good question to ask'));
  assert.equal(e.analysisStatus.textContent,'REVIEW NEEDED');
  assert.equal(find(e.result,'button','Copy reply').disabled,true);
+ assert.equal(document.getElementById('markReview').hidden,false);
+ for (const id of ['copyReply','exportJson','exportMd']) {
+   assert.equal(document.getElementById(id).hidden,true);
+   assert.equal(document.getElementById(id).disabled,true);
+ }
  // Notes are available before handoff and review, not buried inside review.
  const resultBlocks=e.result.children;
  const notesBlock=document.getElementById('analystNotes').parentNode;
@@ -195,6 +200,8 @@ async function run(){
  assert.ok(e.tickets.textContent.includes('No plans need review'));
  assert.equal(e.ticketId.textContent,'HD-2401');
  assert.equal(find(e.result,'button','Copy reply').disabled,false);
+ assert.equal(document.getElementById('markReview').hidden,true);
+ for (const id of ['copyReply','exportJson','exportMd']) assert.equal(document.getElementById(id).hidden,false);
  context.changeFilter('unplanned');
  assert.equal(e.tickets.children.length,19);
  assert.ok(!e.tickets.children.some(n=>n.dataset.ticketId==='HD-2401'));
@@ -207,6 +214,8 @@ async function run(){
  await e.tickets.children.find(n=>n.textContent.includes('HD-2401')).click();
  assert.equal(e.analysisStatus.textContent,'REVIEWED');
  assert.equal(find(e.result,'button','Copy reply').disabled,false);
+ assert.equal(document.getElementById('markReview').hidden,true);
+ assert.equal(document.getElementById('copyReply').hidden,false);
  await find(e.result,'button','Copy reply').click();
  assert.ok(clipboard().includes('Thanks for reporting'));
  await find(e.result,'button','Save as JSON').click();
@@ -218,6 +227,11 @@ async function run(){
  assert.equal(details.hidden,false);assert.equal(toggle.hidden,true);
  const nextStep=document.getElementById('nextStep');assert.equal(nextStep.hidden,true);
  step.checked=true;await step.fire('change');
+ assert.equal(document.getElementById('markReview').hidden,false);
+ for (const id of ['copyReply','exportJson','exportMd']) {
+   assert.equal(document.getElementById(id).hidden,true);
+   assert.equal(document.getElementById(id).disabled,true);
+ }
  assert.equal(document.getElementById('stepProgress').textContent,'1 of 4 done');
  assert.equal(find(e.result,'button','Save as JSON').disabled,true);
  assert.equal(details.hidden,true);assert.equal(toggle.hidden,false);assert.equal(toggle.attrs['aria-expanded'],'false');
