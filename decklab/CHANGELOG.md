@@ -4,6 +4,10 @@
 
 - **Copy link** on Card Search copies a link that opens the same search and filters.
 
+## December 25, 2026: portfolio update
+
+- Stride's demo opens Trello boards. Signal's card says it reads Windows `.evtx` files.
+
 ## December 25, 2026: a tournament's cards
 
 - **Most played cards** on a tournament with eight or more decks shows what they ran, by deck section and finish.
