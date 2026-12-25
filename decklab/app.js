@@ -839,8 +839,8 @@
   function news() {
     set(`<section class="home-find"><h1>Find cards &amp; decks</h1><input type="search" id="find" aria-label="Search cards by name or ID, decks, players and tournaments" placeholder="Card, ID, deck, player, event" value="${esc(S.ui.find || '')}" maxlength="128" autocomplete="off"></section><div id="out"></div>`);
     const since = new Date(new Date(S.latest + 'T12:00:00Z') - 30 * 864e5).toISOString().slice(0, 10), tcg = S.decks.filter(d => ev(d).format === 'TCG');
-    const overview = followedTiles() + heading('Latest tournaments', 'events', 'All tournaments') + `<div class="tiles">${byEvent(tcg).slice(0, 4).map(([i, ds]) => eventTile(i, ds)).join('')}</div>`
-      + heading('Top decks this month', 'types', 'All deck types') + typeTiles(grouped(tcg.filter(d => ev(d).date >= since)).slice(0, 4))
+    const overview = followedTiles() + heading('Latest tournaments', 'events', 'All tournaments', '') + `<div class="tiles">${byEvent(tcg).slice(0, 4).map(([i, ds]) => eventTile(i, ds)).join('')}</div>`
+      + heading('Top decks this month', 'types', 'All deck types', '') + typeTiles(grouped(tcg.filter(d => ev(d).date >= since)).slice(0, 4))
       + risingCards() + ocgOnlyCards() + '<div class="home-head"><h2>Card news</h2></div><div id="news"><p class="caption">Loading news…</p></div>';
     const fill = () => { const box = $('#news'); if (box) box.innerHTML = newsTiles(S.home.news); };
     const draw = () => {

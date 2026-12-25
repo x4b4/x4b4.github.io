@@ -2590,6 +2590,69 @@ def check_home_deck_type_search(page, url, mobile=False):
     print(f"Verified all {len(expected)} Home deck-type matches, exact cohort, paging and Back ({'phone' if mobile else 'desktop'})")
 
 
+def check_home_overview(page, url, mobile=False):
+    """Home overview is a fresh broad search; ordinary tabs retain filters."""
+    def activate(control):
+        if mobile:
+            control.tap()
+        else:
+            control.focus()
+            page.keyboard.press("Enter")
+
+    events = DECK_DATA["events"]
+    event_ids = {row[1] for row in DECK_DATA["decks"]}
+    for route, period_id, filter_id, label in (
+        ("events", "event-period", "event-kind", "All tournaments"),
+        ("types", "type-period", "sort", "All deck types"),
+    ):
+        page.goto(url + "#" + route)
+        query = page.locator("#q")
+        query.wait_for()
+        activate(page.locator('[data-fmt="OCG"]'))
+        period = page.locator("#" + period_id)
+        period.select_option("30")
+        selector = page.locator("#" + filter_id)
+        selector.select_option(index=1)
+        prior = selector.input_value()
+        assert prior
+        query.fill("no such result zzzzzz")
+        assert not page.locator("#out .tile").count()
+
+        page.goto(url + "#home")
+        page.locator("#find").wait_for()
+        page.locator("#find").fill("")
+        # A normal tab visit is not a fresh search.
+        activate(page.locator(f'nav a[href="#{route}"]'))
+        assert query.input_value() == "no such result zzzzzz"
+        assert period.input_value() == "30"
+        assert selector.input_value() == prior
+        assert page.locator('[data-fmt="OCG"]').get_attribute("aria-pressed") == "true"
+        page.goto(url + "#home")
+        page.locator("#find").wait_for()
+        activate(page.get_by_role("link", name=label + " →", exact=True))
+        page.wait_for_url("**#" + route)
+        assert query.input_value() == ""
+        assert period.input_value() == "all"
+        assert selector.input_value() == ""
+        assert page.locator('[data-fmt="All"]').get_attribute("aria-pressed") == "true"
+        rows = page.locator("#out .tile")
+        assert rows.count() == 24
+        if route == "events":
+            assert f"{len(event_ids):,} tournament" in page.locator("#event-window").inner_text()
+            result_ids = [int(h.split("/")[-1]) for h in rows.evaluate_all("els => els.map(e => e.hash)")]
+            assert all(i in event_ids for i in result_ids)
+            assert events[result_ids[0]][1] == max(events[i][1] for i in event_ids)
+        else:
+            counts = Counter((events[row[1]][2], row[3]) for row in DECK_DATA["decks"] if row[3] != "Unknown")
+            first = tuple(unquote(rows.first.get_attribute("href")[len("#type/"):]).split("/", 1))
+            assert counts[first] == max(counts.values())
+        fits(page, label)
+        page.go_back()
+        page.wait_for_url("**#home")
+        assert page.locator("#find").input_value() == ""
+    print(f"Verified fresh unfiltered Home overview links and retained normal-tab filters ({'phone' if mobile else 'desktop'})")
+
+
 def check_removed_builder(page, url, mobile=False):
     # Seed fictional prior data before the app runs; monitor access, not just writes.
     # The test's raw getters deliberately bypass the instrumentation.
@@ -2879,6 +2942,7 @@ def main():
                 check_deck_type_period(research_page, url, mobile)
                 check_compare_types(research_page, url, mobile)
                 check_home_deck_type_search(research_page, url, mobile)
+                check_home_overview(research_page, url, mobile)
                 check_removed_builder(research_page, url, mobile)
                 research_context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
