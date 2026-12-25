@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: portfolio update
+
+- Stride's card and demo show printing, and Deck Lab's card mentions the most played ban list cards.
+
 ## December 25, 2026: comparison card Back
 
 - Open a card from Compare and return to the same two deck types and scroll position.

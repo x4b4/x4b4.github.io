@@ -239,8 +239,8 @@ def exercise(browser, options, base):
     assert page.locator("[data-open='card-stride']").count() == 1
     assert page.locator("#card-stride a[href='/stride/']").count() == 1
     stride_proof = page.locator("#card-stride .proof").inner_text().lower()
-    assert all(feature in stride_proof for feature in ("calendar", "wait on another", "paste a list", "one line", "several tasks", "one undo", "repeat tasks", "save the filters", "spreadsheet")), stride_proof
-    assert page.locator("#card-stride .nums b").first.inner_text() == "350+"
+    assert all(feature in stride_proof for feature in ("calendar", "wait on another", "paste a list", "one line", "several tasks", "one undo", "repeat tasks", "save filters", "print your tasks", "spreadsheet")), stride_proof
+    assert page.locator("#card-stride .nums b").first.inner_text() == "450+"
     assert "Sort out late tasks, one key each" in page.locator("#card-stride figcaption").nth(1).inner_text()
     # Each case link must name a different Signal example, on the card and in its pop-up copy.
     cases = page.locator("#card-signal .cases a").evaluate_all("links => links.map(a => a.href)")
