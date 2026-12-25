@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: clear card filters
+
+- A single Clear filters button resets card search, sort and all refinements without changing the format.
+
 ## December 25, 2026: top decks by month
 
 - Deck Types opens with the five most played decks and how their share moved over six months.

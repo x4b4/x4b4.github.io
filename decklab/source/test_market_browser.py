@@ -2470,6 +2470,63 @@ def check_card_section(page, url, mobile=False):
     assert page.locator("#out h2").inner_text() == "Most played · TCG"
 
 
+def check_card_clear(page, url, mobile=False):
+    page.goto(url + "#cards")
+    clear = page.locator("#card-clear")
+    q = page.locator("#q")
+    q.wait_for()
+    if clear.is_visible():
+        clear.click()
+    assert clear.is_hidden()
+    page.locator('[data-fmt="TCG"]').click()
+    page.locator("#card-limit").select_option("1")
+    page.locator('[data-fmt="Genesys"]').click()
+    assert page.locator("#card-limit").is_hidden() and clear.is_visible()
+    page.locator("#genesys-points").select_option("10")
+    page.locator("#kind").select_option("Monsters")
+    page.locator("#sort").select_option("Name A–Z")
+    page.locator("#section").select_option("side")
+    panel = page.locator(".monster-filters")
+    panel.locator("summary").click()
+    page.locator("#monster-attribute").select_option("DARK")
+    page.locator("#monster-race").select_option("Dragon")
+    page.locator("#monster-scale").select_option("Level 4")
+    page.locator("#search-in").select_option("Card text")
+    q.fill("missing phrase zzzzz")
+    page.get_by_text("No Genesys matches.", exact=False).wait_for()
+    assert clear.is_visible() and clear.bounding_box()["height"] >= 44
+    fits(page, "stacked card filters")
+    if mobile:
+        clear.tap()
+    else:
+        clear.focus()
+        page.keyboard.press("Enter")
+    assert clear.is_hidden() and q.input_value() == ""
+    assert page.evaluate("document.activeElement.id") == "q"
+    assert q.get_attribute("placeholder") == "Card name or ID"
+    assert page.locator('[data-fmt="Genesys"]').get_attribute("aria-pressed") == "true"
+    assert page.locator("#search-in").input_value() == "Name"
+    assert page.locator("#kind").input_value() == "All cards"
+    assert page.locator("#sort").input_value() == "Most played"
+    assert page.locator("#section").input_value() == "all"
+    assert page.locator("#genesys-points").input_value() == ""
+    assert panel.get_attribute("open") is None
+    for key in ("attribute", "race", "scale"):
+        assert page.locator("#monster-" + key).input_value() == ""
+    assert page.locator("#out h2").inner_text() == "Most played · Genesys"
+    assert page.locator(".ygo-rank").count() == 32
+    page.locator('[data-fmt="TCG"]').click()
+    assert page.locator("#card-limit").input_value() == "" and clear.is_hidden()
+    assert page.locator("#out h2").inner_text() == "Most played · TCG"
+    # Reset is available even if only the text-search mode changed.
+    page.locator("#search-in").select_option("Card text")
+    assert clear.is_visible()
+    clear.click()
+    assert clear.is_hidden() and q.get_attribute("placeholder") == "Card name or ID"
+    fits(page, "clear card filters")
+    print(f"Verified clear filters across both formats, stacked filters and focus ({'phone' if mobile else 'desktop'})")
+
+
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -2506,6 +2563,7 @@ def main():
                 check_card_section(page, url, mobile)
                 check_genesys_points(page, url, mobile)
                 check_card_limit(page, url, mobile)
+                check_card_clear(page, url, mobile)
                 smoke_screens(page, url, mobile)
                 check_event_result_search(page, url, mobile)
                 check_event_card_search(page, url, mobile)

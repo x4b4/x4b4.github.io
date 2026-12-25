@@ -190,8 +190,10 @@
     const limits = ['Forbidden', 'Limited', 'Semi-Limited', 'Unlimited'];
     if (!['', '0', '1', '2', '3'].includes(st.limit)) st.limit = '';
     $('.refine').insertAdjacentHTML('beforeend', `<label class="field format-search-filter" id="card-limit-field" hidden>Restriction<select id="card-limit"><option value="">Any</option>${limits.map((label, n) => `<option value="${n}"${st.limit === String(n) ? ' selected' : ''}>${label}</option>`).join('')}</select></label><label class="field format-search-filter" id="genesys-point-field" hidden>Max points per copy<select id="genesys-points"><option value="">Any</option>${pointsCaps.map(n => `<option value="${n}"${st.pointsCap === String(n) ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`);
-    $('.refine').insertAdjacentHTML('afterend', `<details class="data-details monster-filters"${st.monsterFiltersOpen ? ' open' : ''}><summary>Monster filters<span id="monster-filter-count"></span></summary><div class="refine monster-filter-fields">${monsterPick('attribute', 'Attribute', unique(monsters.map(c => c.attribute)))}${monsterPick('race', 'Monster type', unique(monsters.map(c => c.race)))}${monsterPick('scale', 'Level / Rank / Link', unique(monsters.map(L.monsterScale)))}<button class="btn" id="monster-clear" type="button">Clear filters</button></div></details>`);
+    $('.refine').insertAdjacentHTML('afterend', `<details class="data-details monster-filters"${st.monsterFiltersOpen ? ' open' : ''}><summary>Monster filters<span id="monster-filter-count"></span></summary><div class="refine monster-filter-fields">${monsterPick('attribute', 'Attribute', unique(monsters.map(c => c.attribute)))}${monsterPick('race', 'Monster type', unique(monsters.map(c => c.race)))}${monsterPick('scale', 'Level / Rank / Link', unique(monsters.map(L.monsterScale)))}<button class="btn" id="monster-clear" type="button">Reset monsters</button></div></details>`);
     const monsterPanel = $('.monster-filters');
+    monsterPanel.insertAdjacentHTML('afterend', '<div class="card-reset" hidden><button class="btn" id="card-clear" type="button">Clear filters</button></div>');
+    const clear = $('#card-clear'), resetRow = $('.card-reset');
     const updateMonsterControls = () => {
       const unavailable = st.kind === 'Spells' || st.kind === 'Traps';
       if (unavailable) {
@@ -216,6 +218,9 @@
       const cap = genesys && st.pointsCap !== '' ? Number(st.pointsCap) : null;
       const limit = !genesys && st.limit !== '' ? Number(st.limit) : null;
 
+      // Include remembered filters from the other format so a reset cannot leave a hidden restriction.
+      resetRow.hidden = !(st.q || st.searchIn !== 'Name' || (st.kind && st.kind !== 'All cards') ||
+        (st.sort && st.sort !== 'Most played') || st.section !== 'all' || active || st.limit !== '' || st.pointsCap !== '');
       const q = L.normalize(st.q), pop = popular(st.fmt, st.section), out = $('#out'), where = st.section === 'all' ? '' : ` ${SECTIONS[st.section]}s`, kind = KINDS[st.kind], sort = SORTS[st.sort], way = TREND[st.sort], shown = 80 * ((st.page || 0) + 1);
       const byText = st.searchIn === 'Card text', matchName = L.cardNameMatcher(st.q, S.byId, S.aliases);
       if (byText && q && !effectIndex) {
@@ -247,6 +252,14 @@
     $('#search-in').onchange = e => { st.searchIn = e.target.value; st.page = 0; failed = false; syncSearch(); draw(); };
     for (const k of ['kind', 'sort', 'section']) $('#' + k).onchange = e => { st[k] = e.target.value; st.page = 0; draw(); };
     for (const k of monsterKeys) $('#monster-' + k).onchange = e => { st[k] = e.target.value; st.page = 0; draw(); };
+    clear.onclick = () => {
+      Object.assign(st, {q: '', searchIn: 'Name', kind: 'All cards', sort: 'Most played', section: 'all',
+        attribute: '', race: '', scale: '', monsterFiltersOpen: false, limit: '', pointsCap: '', page: 0});
+      for (const [id, value] of Object.entries({q: '', 'search-in': st.searchIn, kind: st.kind, sort: st.sort,
+        section: st.section, 'card-limit': '', 'genesys-points': ''})) $('#' + id).value = value;
+      for (const key of monsterKeys) $('#monster-' + key).value = '';
+      monsterPanel.open = false; failed = false; syncSearch(); hidePeek(); draw(); $('#q').focus({preventScroll: true});
+    };
     $('#monster-clear').onclick = () => {
       for (const k of monsterKeys) { st[k] = ''; $('#monster-' + k).value = ''; }
       st.page = 0; draw(); $('#monster-attribute').focus({ preventScroll: true });
