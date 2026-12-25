@@ -1859,6 +1859,43 @@ def check_copy_split(page, url, mobile):
     assert page.locator(".sample-deck .ygo-item").count() == names
 
 
+def check_finishes(page, url, mobile=False):
+    """Finish counts on a deck type page add up, filter its lists, follow the period and survive Back."""
+    route = "#type/TCG/Angelechy"
+    open_screen(page, url, route, "#out .tile")
+    page.locator("#type-result-period").select_option("all")
+    page.get_by_label("Sort by").select_option("")  # an earlier check may have left it on price, which hides older lists
+    box, window = page.get_by_role("group", name="Finish", exact=True), page.locator("#type-result-window")
+    def counts():
+        return {label: int(n) for label, n in (b.rsplit(" ", 1) for b in box.get_by_role("button").all_inner_texts())}
+    records = [d for d in DECK_DATA["decks"] if d[3] == "Angelechy" and DECK_DATA["events"][d[1]][2] == "TCG"]
+    every = counts()
+    assert sum(every.values()) == len(records)
+    assert list(every)[0] == "Winner" and every["Winner"] == sum(d[4] == "Winner" for d in records)
+    winner = box.get_by_role("button", name="Winner")
+    winner.focus()
+    page.keyboard.press("Enter")
+    assert winner.get_attribute("aria-pressed") == "true" and winner.evaluate("e => e === document.activeElement")
+    assert window.inner_text().startswith(f"{every['Winner']} decks") and counts() == every
+    won = {f"#deck/{d[0]}" for d in records if d[4] == "Winner"}
+    shown = page.locator("#out .tile").evaluate_all("els => els.map(e => e.getAttribute('href'))")
+    assert len(shown) == min(12, len(won)) and set(shown) <= won
+    page.locator("#type-result-period").select_option("30")
+    assert 0 < counts()["Winner"] < every["Winner"] and winner.get_attribute("aria-pressed") == "true"
+    page.locator("#out .tile").first.click()
+    page.locator(".deck-header").wait_for()
+    page.locator(".back").click()
+    page.wait_for_url("**" + route)
+    winner.wait_for()
+    assert winner.get_attribute("aria-pressed") == "true"
+    fits(page, "finishes")
+    winner.click()
+    assert winner.get_attribute("aria-pressed") == "false"
+    page.locator("#type-result-period").select_option("all")
+    assert window.inner_text().startswith(f"{len(records)} decks")
+    print(f"Verified finish counts and filter ({'phone' if mobile else 'desktop'})")
+
+
 def check_legal_today(page, url, mobile=False):
     """Work out TCG legality here, without the site's engine, and compare."""
     aliases, events = CARD_DATA["aliases"], DECK_DATA["events"]
@@ -3182,6 +3219,7 @@ def main():
                 check_type_result_search(page, url, mobile)
                 check_type_result_period(page, url, mobile)
                 check_copy_split(page, url, mobile)
+                check_finishes(page, url, mobile)
                 check_legal_today(page, url, mobile)
                 check_peer_compare(page, url, mobile)
                 check_ydk(page, url, mobile)
