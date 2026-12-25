@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: share a card search
+
+- **Copy link** on Card Search copies a link that opens the same search and filters.
+
 ## December 25, 2026: portfolio update
 
 - Stride's demo opens Trello boards. Signal's card says it reads Windows `.evtx` files.
