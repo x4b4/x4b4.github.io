@@ -694,7 +694,7 @@
     const ds = decksOf(arg);
     if (!ds.length) return missing('Deck type not found', 'types', 'Deck Types');
     const cap = id => { const c = S.byId.get(id), n = statusValue(c, fmt); if (fmt === 'Genesys') return !c || n == null || /Link|Pendulum|Token/.test(c.type) ? 0 : 3; return n ?? 3; };
-    const s = L.sampleDeck(ds, cap, nameOf), title = esc(name) + (fmt === 'TCG' ? '' : ' · ' + fmt), state = typeState.get(arg) || { page: 0, sort: S.ui.types.sort, q: '', period: 'all', legal: false, view: 'cards' };
+    const s = L.sampleDeck(ds, cap, nameOf), title = esc(name) + (fmt === 'TCG' ? '' : ' · ' + fmt), state = typeState.get(arg) || { page: 0, sort: S.ui.types.sort, q: '', period: 'all', legal: false, view: 'cards', finish: '' };
     const illegal = new Set(ds.filter(d => today(d)?.problems.length)), canHide = illegal.size && illegal.size < ds.length;
     const periods = [['all', 'All recorded'], ['30', '30 days'], ['90', '90 days'], ...(listStart(fmt) ? [SINCE_LIST] : [])];
     if (!periods.some(([key]) => state.period === key)) state.period = 'all';
@@ -718,7 +718,7 @@
       const rows = (ids, ...keys) => ids.map(id => [id, use.copies[keys.find(k => use.copies[k].has(id))].get(id)]);
       return `<div class="sample-bar"><p class="caption">Copies in ${s.lists} recorded lists</p></div>${split('Main Deck', rows([...s.main.keys()], 'main'))}${split('Extra Deck', rows([...s.extra.keys()], 'extra'))}${split('Also played', rows(use.others.map(c => c.id), 'main', 'extra'))}${split('Side Deck picks', rows(use.side.map(c => c.id), 'side'))}`;
     };
-    set(`<div class="type-top"><a class="btn back" href="#types">← Decks</a><span>${other ? `<a class="btn" href="${compareHref(fmt, name, other)}">Compare</a> ` : ''}<button class="btn" id="follow" aria-live="polite"></button></span></div>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div>${use ? `<div class="seg sample-view" role="group" aria-label="Show">${[['cards', 'Cards'], ['copies', 'Copies']].map(([key, label]) => `<button data-view="${key}" aria-pressed="${key === state.view}">${label}</button>`).join('')}</div>` : ''}<div id="sample-list">${listView()}</div></section>` : `<h2 class="sub">${title}</h2>`}${cardMoves(ds)}${monthBars(fmt, d => d.archetype === name)}${similarTiles(fmt, name)}<h3 class="sub">Tournament decks</h3><div class="list-head type-range-head"><p class="caption" id="type-result-window" role="status"></p><div class="type-range-controls"><label class="sort-pick">Period<select id="type-result-period">${periods.map(([key, label]) => `<option value="${key}"${key === state.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${ds.length > 1 ? sortPick(state.sort, [['', 'Newest'], ['wins', 'Best finish'], ...(cheap.length ? [['price', 'Lowest price']] : [])]) : ''}</div></div>${ds.length > 1 ? `<label class="field event-find"><input type="search" id="type-find" aria-label="Find a tournament deck" placeholder="Player, event or card" value="${esc(state.q)}" maxlength="128" autocomplete="off"></label><p class="caption" id="type-matches" role="status"></p>` : ''}${canHide ? `<label class="legal-pick"><input type="checkbox" id="type-legal"${state.legal ? ' checked' : ''}> Hide decks illegal today</label>` : ''}<div id="out"></div>`);
+    set(`<div class="type-top"><a class="btn back" href="#types">← Decks</a><span>${other ? `<a class="btn" href="${compareHref(fmt, name, other)}">Compare</a> ` : ''}<button class="btn" id="follow" aria-live="polite"></button></span></div>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div>${use ? `<div class="seg sample-view" role="group" aria-label="Show">${[['cards', 'Cards'], ['copies', 'Copies']].map(([key, label]) => `<button data-view="${key}" aria-pressed="${key === state.view}">${label}</button>`).join('')}</div>` : ''}<div id="sample-list">${listView()}</div></section>` : `<h2 class="sub">${title}</h2>`}${cardMoves(ds)}${monthBars(fmt, d => d.archetype === name)}${similarTiles(fmt, name)}<h3 class="sub">Tournament decks</h3><div class="list-head type-range-head"><p class="caption" id="type-result-window" role="status"></p><div class="type-range-controls"><label class="sort-pick">Period<select id="type-result-period">${periods.map(([key, label]) => `<option value="${key}"${key === state.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${ds.length > 1 ? sortPick(state.sort, [['', 'Newest'], ['wins', 'Best finish'], ...(cheap.length ? [['price', 'Lowest price']] : [])]) : ''}</div></div><div class="finishes" id="type-finishes" role="group" aria-label="Finish"></div>${ds.length > 1 ? `<label class="field event-find"><input type="search" id="type-find" aria-label="Find a tournament deck" placeholder="Player, event or card" value="${esc(state.q)}" maxlength="128" autocomplete="off"></label><p class="caption" id="type-matches" role="status"></p>` : ''}${canHide ? `<label class="legal-pick"><input type="checkbox" id="type-legal"${state.legal ? ' checked' : ''}> Hide decks illegal today</label>` : ''}<div id="out"></div>`);
     followButton(arg, ds);
     for (const b of document.querySelectorAll('.sample-view button')) b.onclick = () => {
       state.view = b.dataset.view; hidePeek(); $('#sample-list').innerHTML = listView();
@@ -727,7 +727,11 @@
     const draw = () => {
       const since = periodStart(state.period, fmt, first);
       const byPrice = cheap.length && state.sort === 'price';
-      const base = (byPrice ? cheap : state.sort === 'wins' ? best : ds).filter(d => ev(d).date >= since && !(state.legal && illegal.has(d)));
+      const every = (byPrice ? cheap : state.sort === 'wins' ? best : ds).filter(d => ev(d).date >= since && !(state.legal && illegal.has(d)));
+      const finishes = L.finishCounts(every);
+      if (finishes.length < 2 || !finishes.some(([f]) => f === state.finish)) state.finish = '';
+      $('#type-finishes').innerHTML = finishes.length > 1 ? finishes.map(([f, n]) => `<button data-finish="${f}" aria-pressed="${f === state.finish}">${f} <b>${n}</b></button>`).join('') : '';
+      const base = state.finish ? every.filter(d => L.finishOf(d.placement) === state.finish) : every;
       const from = byPrice && priceSince > since ? priceSince : since;
       $('#type-result-window').textContent = `${count(base.length, 'deck')} · ${date(from)} – ${date(S.latest)}${byPrice ? ' · Estimated prices' : ''}`;
       const q = L.normalize(state.q), list = q ? base.filter(L.deckSearchMatcher(state.q, S.byId, S.aliases)) : base;
@@ -736,6 +740,10 @@
       state.page = Math.min(state.page, Math.max(0, Math.ceil(list.length / 12) - 1));
       $('#out').innerHTML = (byPrice ? `<p class="caption">Estimated, Side Deck included</p>` : '') + `<div class="tiles">${list.slice(state.page * 12, state.page * 12 + 12).map(d => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${byPrice ? `${dollars(deckPrice(d))} · ` : ''}${esc(d.player || 'Unknown player')}</b>${esc(d.placement || '')}${d.placement ? ' · ' : ''}${esc(ev(d).name)}<br>${date(ev(d).date)}</span></a>`).join('')}</div>` + pager(state, list.length, 12) + (!base.length ? `<p class="caption">No ${state.legal ? 'legal ' : ''}decks in this period.</p>` : '');
       step($('#out'), state, draw);
+    };
+    $('#type-finishes').onclick = e => {
+      const f = e.target.closest('[data-finish]')?.dataset.finish; if (!f) return;
+      state.finish = f === state.finish ? '' : f; state.page = 0; hidePeek(); draw(); $(`[data-finish="${f}"]`).focus();
     };
     $('#type-result-period').onchange = e => { state.period = e.target.value; state.page = 0; draw(); };
     if ($('#sort')) $('#sort').onchange = e => { state.sort = e.target.value; state.page = 0; draw(); };
@@ -868,8 +876,7 @@
   }
   function eventPage(i) {
     const e = S.events[+i]; if (!e) return missing('Tournament not found', 'events', 'Tournaments');
-    // Top N is a recorded cutoff, not an inferred exact finishing place. Unrecognised labels stay in Other results.
-    const recordedRank = p => /^(winner|champion|runner-up|finalist|top [1-9]\d*|standing [1-9]\d*|[1-9]\d*(st|nd|rd|th) place)$/i.test(p || '') ? rank(p) : Infinity;
+    const recordedRank = L.recordedPlace;
     const ds = S.decks.filter(d => d.event === +i).sort((a, b) => recordedRank(a.placement) - recordedRank(b.placement) || (a.player || '').localeCompare(b.player || '')), groups = new Map();
     const cuts = [4, 8, 16, 32, 64, 128];
     for (const d of ds) { const n = cuts.find(n => recordedRank(d.placement) <= n), k = n ? `Top ${n}` : 'Other results'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }

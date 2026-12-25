@@ -418,3 +418,8 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 @media(max-width:900px){.copy-rows{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.copy-bar .snug{font-size:0}}
 #event-cards .seg{max-width:420px;margin:4px 0 12px}
+/* How a deck type's lists finished. Each one filters them. */
+.finishes{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.finishes:empty{display:none}
+.finishes button{min-height:36px;padding:0 12px;border:1px solid #334962;border-radius:18px;background:#16263b;color:#b9cce2;font-family:inherit;font-weight:500;font-size:.88rem;cursor:pointer}.finishes b{margin-left:3px;color:#f0f7ff;font-weight:650;font-variant-numeric:tabular-nums}
+.finishes button:hover{color:#fff}.finishes [aria-pressed=true]{border-color:#60a5fa;background:#2f5580;color:#fff}
+@media(pointer:coarse){.finishes button{min-height:44px;border-radius:22px}}
