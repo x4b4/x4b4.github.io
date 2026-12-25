@@ -134,7 +134,18 @@ def provider_cache(cache):
     ver = state.get("catalog_version")
     if not isinstance(ver, str) or not re.fullmatch(r"\d+(?:\.\d+)*", ver):
         raise ValueError("Invalid provider version")
-    checked = state.get("last_attempt", "")[:10]
+    # New catalog operators explicitly mark a matching, complete raw cache.
+    # If an attempt failed or was interrupted, retain the prior public Lists
+    # rather than giving yesterday's data today's verification date. Older
+    # caches without this marker retain the existing validation behavior.
+    if "catalog_verified_at" in state:
+        verified = state.get("catalog_verified_at")
+        if (not isinstance(verified, str) or not verified or verified != state.get("last_attempt")
+                or state.get("catalog_observed_version") != ver):
+            raise ValueError("Latest catalog check did not verify a matching raw cache")
+        checked = verified[:10]
+    else:
+        checked = state.get("last_attempt", "")[:10]
     provider_date = state.get("catalog_provider_update", "")[:10] or checked
     cards_path, genesys_path = cache / f"cards-{ver}.json", cache / f"genesys-{ver}.json"
     cards_raw, genesys_raw = cards_path.read_bytes(), genesys_path.read_bytes()

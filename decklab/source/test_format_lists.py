@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from collections import Counter
 from refresh_format_lists import (
-    build, vectors, validate_vector, public_id, public_catalog, same_list_content, write,
+    build, vectors, validate_vector, public_id, public_catalog, same_list_content, provider_cache, write,
 )
 
 
@@ -82,6 +82,31 @@ class FormatListsTests(unittest.TestCase):
             self.assertEqual(old, (p / "vectors.json").read_bytes())
             vectors(p, True, now + timedelta(hours=25), fetch)
             self.assertEqual(calls, ["TCG", "OCG", "TCG"])
+
+    def test_provider_cache_requires_matching_verified_attempt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            now = "2026-12-25T05:45:35+00:00"
+            state = {"catalog_version": "148.50", "catalog_provider_update": "2026-12-22 16:05:43",
+                     "last_attempt": now, "catalog_observed_version": "148.50", "catalog_verified_at": now}
+            payload = {"data": [{"id": i, "name": f"Card {i}"} for i in range(1, 10001)]}
+            for kind in ("cards", "genesys"):
+                write(p / f"{kind}-148.50.json", payload)
+            write(p / "state.json", state)
+            verified = provider_cache(p)
+            self.assertEqual(verified[:3], ("148.50", "2026-12-22", "2026-12-25"))
+            for bad in (
+                {**state, "catalog_verified_at": None},
+                {**state, "catalog_verified_at": "2026-12-24T05:45:35+00:00"},
+                {**state, "catalog_observed_version": "148.51"},
+            ):
+                write(p / "state.json", bad)
+                with self.assertRaisesRegex(ValueError, "did not verify a matching raw cache"):
+                    provider_cache(p)
+            # Existing pre-marker caches still follow the original validation.
+            legacy = {k: v for k, v in state.items() if k not in ("catalog_observed_version", "catalog_verified_at")}
+            write(p / "state.json", legacy)
+            self.assertEqual(provider_cache(p)[:3], verified[:3])
 
     def test_published_snapshot(self):
         data_dir = Path(__file__).resolve().parents[1] / "data"

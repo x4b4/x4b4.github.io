@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: recover daily list cache
+
+- The next daily catalog check restores missing source files needed for Lists without changing published catalog dates.
+
 ## December 25, 2026: since the ban list
 
 - **Period** on Deck Types, deck type and card pages can start at the current TCG or OCG ban list.
