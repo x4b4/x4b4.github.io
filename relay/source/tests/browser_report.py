@@ -44,8 +44,11 @@ def exercise(page, url, touch, scenario='outcomes'):
         warnings = plan['flags'] + ([plan['warning']] if plan['warning'] else [])
         if warnings:
             assert '## Watch out\n' + '\n'.join('- ' + w for w in warnings) in md
+            assert 'Watch out:\n' + '\n'.join('- ' + w for w in warnings) in report['handoff_note']
+            assert report['handoff_note'] == page.locator('#handoffText').input_value()
         else:
             assert '## Watch out' not in md
+            assert 'Watch out:' not in report['handoff_note']
         for step in plan['steps']:
             mark = 'x' if step['id'] in report['checked_step_ids'] else ' '
             assert f"- [{mark}] {step['title']} ({step['source']})" in md
@@ -73,7 +76,11 @@ def exercise(page, url, touch, scenario='outcomes'):
             for number in range(1, count + 1):
                 control = page.get_by_role('checkbox', name=f'Step {number} done')
                 use(control, 'Space')
-            md, _ = exports()
+            use(page.get_by_role('button', name='Write handoff reply'))
+            assert page.locator('#draft').input_value() == (
+                "Thanks for your patience. I've tried what I can from here. The next step is to pass this to someone who can take a closer look. I'll share what we've tried so far.")
+            md, report = exports()
+            assert report['reviewed_reply'] in md
             assert f'Recorded outcome: {count} of {count} steps marked done. No fix recorded.' in md
         else:
             md, report = exports()
