@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: return to deck prices
+
+- Back from a card keeps the tournament deck’s **Most expensive cards** panel open.
+
 ## December 25, 2026: closest lists
 
 - **Closest lists** on a tournament deck shows the five most alike, and exactly which cards differ. **Compare similar decks** is now **Compare with its deck type**.
