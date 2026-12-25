@@ -512,8 +512,13 @@ function evidence(source, runbook, pickedBy) {
 function invalidateReview(c, notice = '') {
   c.reviewed = false; c.reviewedAt = null;
   const check=$('reviewCheck'),mark=$('markReview'),copy=$('copyReply'),json=$('exportJson'),md=$('exportMd'),info=$('reviewStatus');
+  // Hide unavailable actions without loosening the approval gate. If
+  // focus was on an action that disappears, return it to review.
+  const lostFocus = [mark,copy,json,md,$('nextReview')].filter(Boolean).includes(document.activeElement);
   if (check) check.checked=false;
-  for(const button of [mark,copy,json,md]) if(button) button.disabled=true;
+  if (mark) { mark.hidden=false; mark.disabled=true; }
+  for(const button of [copy,json,md]) if(button) { button.hidden=true; button.disabled=true; }
+  if (lostFocus) check?.focus({preventScroll:true});
   if (info) info.textContent=notice || (c.restoredDraft ? 'Your saved reply is back. Check that it still fits the new plan.' : '');
   $('analysisStatus').textContent='REVIEW NEEDED';
   queue();
@@ -550,10 +555,10 @@ function makeReview(c) {
   const label = el('label', 'review-label');
   const check = el('input'); check.type = 'checkbox'; check.id = 'reviewCheck'; check.checked = c.reviewed;
   add(label, check, el('span', '', 'I read this reply and it\'s right.'));
-  const mark = el('button', 'btn primary', 'Approve it'); mark.id='markReview'; mark.disabled = true;
-  const copy = el('button', 'btn', 'Copy reply'); copy.id='copyReply'; copy.disabled = !c.reviewed;
-  const exportBtn = el('button', 'btn', 'Save as JSON'); exportBtn.id='exportJson'; exportBtn.disabled = !c.reviewed;
-  const markdown = el('button','btn','Save report'); markdown.id='exportMd'; markdown.disabled=!c.reviewed;
+  const mark = el('button', 'btn primary', 'Approve it'); mark.id='markReview'; mark.disabled = true; mark.hidden = c.reviewed;
+  const copy = el('button', 'btn primary', 'Copy reply'); copy.id='copyReply'; copy.disabled = copy.hidden = !c.reviewed;
+  const exportBtn = el('button', 'btn', 'Save as JSON'); exportBtn.id='exportJson'; exportBtn.disabled = exportBtn.hidden = !c.reviewed;
+  const markdown = el('button','btn','Save report'); markdown.id='exportMd'; markdown.disabled = markdown.hidden = !c.reviewed;
   const next = el('button', 'btn subtle', 'Next review'); next.id='nextReview'; next.type='button';
   next.hidden = !c.reviewed || !nextPendingReview();
   next.addEventListener('click', () => {
@@ -570,9 +575,13 @@ function makeReview(c) {
   check.addEventListener('change', () => { if (!check.checked) resetApproval(); else { mark.disabled = !c.reply.trim(); if(!c.reply.trim()) info.textContent='Add a reply before reviewing.'; } });
   draft.addEventListener('input', () => { c.reply = draft.value; c.editedReply = Boolean(c.reply.trim()) && c.reply !== data.reply; resetApproval(); updateQuestionAction(c); });
   mark.addEventListener('click', () => {
-    if (!check.checked || !c.reply.trim() || !active(c) || c.analysis !== data) return;
-    c.reviewed = true; c.reviewedAt = new Date().toISOString(); mark.disabled = true; copy.disabled = false; exportBtn.disabled = false; markdown.disabled=false;
+    if (c.reviewed || mark.disabled || !check.checked || !c.reply.trim() || !active(c) || c.analysis !== data) return;
+    const wasFocused = document.activeElement === mark;
+    c.reviewed = true; c.reviewedAt = new Date().toISOString();
+    mark.disabled = mark.hidden = true;
+    for (const button of [copy, exportBtn, markdown]) button.disabled = button.hidden = false;
     $('analysisStatus').textContent = 'REVIEWED'; info.textContent = 'Approved. You can copy it now.'; queue();
+    if (wasFocused) copy.focus({preventScroll:true});
   });
   copy.addEventListener('click', async () => {
     if (!c.reviewed || !active(c) || c.analysis !== data) return;
@@ -593,7 +602,7 @@ function makeReview(c) {
   const actions = add(el('div', 'review-actions'), mark, copy, exportBtn, markdown, next);
   const heading = el('h3', '', 'Reply to the person');
   heading.id = 'replyHeading'; heading.setAttribute('tabindex', '-1');
-  return add(review, heading, el('p', '', 'Change anything you want, then approve it to copy or save it. Relay never sends it for you.'), draft, label, actions, info);
+  return add(review, heading, el('p', '', 'Approve your reply to copy or save it. Relay never sends it.'), draft, label, actions, info);
 }
 function notesPanel(c) {
   const notes = el('textarea', 'notes'); notes.id = 'analystNotes'; notes.value = c.notes;
