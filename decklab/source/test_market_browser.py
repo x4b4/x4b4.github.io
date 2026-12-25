@@ -531,6 +531,9 @@ def check_banlists(page, url, mobile=False):
         mark = tiles.first.locator(".usage-label")
         assert mark.inner_text().startswith(f"{int(before * 100 + .5)}% → "), mark.inner_text()
         assert mark.get_attribute("aria-label").startswith(f"From {int(before * 100 + .5)}% to ")
+        assert page.locator(".banlist-drops .usage-label").evaluate_all("""ls => ls.every(l => {
+            const a = l.getBoundingClientRect(), b = l.closest('.ygo-name').getBoundingClientRect();
+            return a.height > 0 && a.bottom <= b.bottom + 1 && l.scrollWidth <= l.clientWidth + 1; })"""), "numbers cut off"
         fits(page, f"{fmt} biggest drops")
     assert checked
     page.locator("#sort").select_option("played")

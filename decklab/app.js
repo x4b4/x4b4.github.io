@@ -482,7 +482,7 @@
     const drops = effective && L.listDrops(S.decks, ev, effective, fmt, new Set(ids));
     if (!drops) return `<p class="caption" role="status">Not enough ${fmt} decks under this list yet.</p>`;
     return drops.length
-      ? `<section class="banlist-type banlist-played"><p class="caption">${count(drops.length, 'card')} · share of decks 60 days before and after ${date(effective)}</p><div class="ygo-grid">${drops.map(c => item(c.id, fmt, '', `<span class="usage-label" role="img" aria-label="From ${esc(percent(c.before))} to ${esc(percent(c.after))} of decks">${esc(percent(c.before))} → ${esc(percent(c.after))}</span>`)).join('')}</div></section>`
+      ? `<section class="banlist-type banlist-played banlist-drops"><p class="caption">${count(drops.length, 'card')} · share of decks 60 days before and after ${date(effective)}</p><div class="ygo-grid">${drops.map(c => item(c.id, fmt, '', `<span class="usage-label" role="img" aria-label="From ${esc(percent(c.before))} to ${esc(percent(c.after))} of decks">${esc(percent(c.before))} → ${esc(percent(c.after))}</span>`)).join('')}</div></section>`
       : '<p class="caption" role="status">No matching card fell by 5 points.</p>';
   }
 
