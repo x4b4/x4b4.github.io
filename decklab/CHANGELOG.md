@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: top decks by format
+
+- Deck Types shows what TCG, OCG and Genesys play most, side by side, when the format is **All**.
+
 ## December 25, 2026: tournament deck types
 
 - A big tournament shows its five most played deck types as bars. The rest open underneath, so the winner is near the top.
