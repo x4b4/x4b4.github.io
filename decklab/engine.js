@@ -92,6 +92,29 @@
       side: common(stats.side) };
   }
   /**
+   * The Main and Extra Deck cards at least half of a deck type's lists play. Null under 5 full lists.
+   */
+  function keyCards(decks) {
+    const full = decks.filter(d => { const n = size(d.main); return n >= 40 && n <= 60; }), seen = new Map();
+    if (full.length < 5) return null;
+    for (const d of full) for (const id of new Set([...d.main.keys(), ...d.extra.keys()])) seen.set(id, (seen.get(id) || 0) + 1);
+    return new Set([...seen].filter(([, n]) => n >= full.length / 2).map(([id]) => id));
+  }
+  /**
+   * Deck types that share the most key cards with this one: at least 5, and 40% of theirs.
+   * keys: name -> keyCards. Cards that are key in a fifth of the types are staples and don't count.
+   */
+  function similarDecks(keys, name, { least = 5, share = .4, staple = .2, limit = 4 } = {}) {
+    const mine = keys.get(name), types = new Map(); if (!mine) return [];
+    for (const cards of keys.values()) for (const id of cards) types.set(id, (types.get(id) || 0) + 1);
+    const own = id => types.get(id) < Math.max(3, keys.size * staple);
+    return [...keys].filter(([other]) => other !== name).map(([other, cards]) => {
+      const theirs = [...cards].filter(own);
+      return { name: other, shared: theirs.filter(id => mine.has(id)).length, of: theirs.length };
+    }).filter(r => r.shared >= least && r.shared >= r.of * share)
+      .sort((a, b) => b.shared / b.of - a.shared / a.of || b.shared - a.shared || cmp(a.name, b.name)).slice(0, limit);
+  }
+  /**
    * Cards a deck type's newest lists play much more or less than the same number of lists before them.
    * Takes lists newest first and counts any section. Null when there are too few lists to compare.
    */
@@ -642,5 +665,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { topByMonth, cardTrends, cardChanges, cardNameMatcher, deckSearchMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { keyCards, similarDecks, topByMonth, cardTrends, cardChanges, cardNameMatcher, deckSearchMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });

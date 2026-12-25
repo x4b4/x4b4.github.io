@@ -370,3 +370,4 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 
 .format-search-filter[hidden]{display:none}
 @media(max-width:650px){[data-route="cards"] .refine:has(.format-search-filter){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+#type-matches:empty{height:14px}
