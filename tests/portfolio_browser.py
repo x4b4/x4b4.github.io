@@ -517,6 +517,25 @@ def exercise_screenshot_viewer(browser, options, base):
     ctx.close()
 
 
+def exercise_decklab_links(browser, base):
+    """Each Deck Lab shortcut opens the screen it names, so a data update can't leave a dead link."""
+    page = browser.new_page()
+    page.goto(base, wait_until="domcontentloaded")
+    links = page.locator("#card-decklab .cases a").evaluate_all("els => els.map(a => a.href)")
+    page.close()
+    ready = ("#type/", ".sample-section"), ("#compare/", "h2:has-text('Compare decks')"), ("#cards/", ".ygo-item")
+    assert len(links) == len(ready), links
+    for link, (route, selector) in zip(links, ready):
+        assert "/decklab/" + route in link, link
+        page = browser.new_page()
+        page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base) else r.abort())
+        page.goto(link, wait_until="domcontentloaded")
+        page.locator(selector).first.wait_for(timeout=30000)
+        if route == "#cards/":
+            assert page.get_by_label("Restriction").input_value() == "ocg"
+        page.close()
+
+
 def exercise_mobile_taps(browser, iphone, base):
     """Real touch activation cannot navigate through a sheet or lose named bubbles."""
     ctx = browser.new_context(**iphone)
@@ -830,6 +849,7 @@ def main(engine):
             exercise_native_email_clipboard(browser, base)
             clear_introduction(browser, base)
             project_collision_at_walls(browser, base)
+            exercise_decklab_links(browser, base)
             exercise_iphone_sizes(browser, p.devices["iPhone 13"], base)
             exercise_mobile_taps(browser, p.devices["iPhone 13"], base)
             exercise(browser, {"viewport": {"width": 1440, "height": 900}, "reduced_motion": "reduce"}, base)

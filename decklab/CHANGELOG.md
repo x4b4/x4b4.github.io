@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: portfolio shortcuts
+
+- Deck Lab's card opens straight to a top deck, two decks compared and OCG-only cards.
+
 ## December 25, 2026: share a card search
 
 - **Copy link** on Card Search copies a link that opens the same search and filters.

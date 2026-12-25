@@ -247,6 +247,8 @@
   .cases ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; }
   .cases a { display: block; padding: 9px 13px; border-radius: 12px; background: rgba(12,28,22,.62); box-shadow: inset 0 0 0 1px rgba(201,239,137,.34); font-size: .83rem; font-weight: 600; line-height: 1.35; transition: background .2s, color .2s; }
   .cases a:hover { background: #c9ef89; color: #102015; }
+  .decklab .cases a { background: rgba(11,26,44,.62); box-shadow: inset 0 0 0 1px rgba(165,206,241,.34); }
+  .decklab .cases a:hover { background: #a5cef1; color: #0b1a2c; }
   .cases a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
   .chips span { font-size: .8rem; font-weight: 500; padding: 6px 11px; border-radius: 99px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px var(--line); }
   /* A skill that opens its projects. */
@@ -540,10 +542,11 @@
             <div class="project-links"><a href="/decklab/">Try Deck Lab</a><a href="https://github.com/x4b4/x4b4.github.io/tree/main/decklab">View site source</a></div>
             <p class="project-lead">Deck Lab is a browser-based Yu-Gi-Oh! tool I built to follow the competitive scene.</p>
             <div class="nums"><div><b>4,688</b><span>tournament decks</span></div><div><b>845</b><span>events</span></div><div><b>14,900+</b><span>cards</span></div></div>
+            <div class="cases"><p>Look inside:</p><ul aria-label="Look inside Deck Lab"><li><a href="/decklab/#type/TCG/Angelechy">A top deck</a></li><li><a href="/decklab/#compare/TCG/Angelechy%7CArs%20Magna%20Elfnote">Two decks compared</a></li><li><a href="/decklab/#cards/fmt=OCG&amp;limit=ocg">OCG-only cards</a></li></ul></div>
             <ul class="proof">
-              <li><b>Tournaments:</b> Browse YCS events, championships and regionals, compare two deck types, and download or find the cheapest recorded decks.</li>
+              <li><b>Tournaments:</b> Browse YCS events, championships and regionals, see the cards decks played most, and download or find the cheapest lists.</li>
               <li><b>Recorded lists:</b> See if a deck is legal today, test opening-hand odds, and find lists using a card in Main, Extra or Side Deck.</li>
-              <li><b>Cards:</b> Find staples, rising cards, cards only OCG players have, and the ones decks dropped after a ban list.</li>
+              <li><b>Cards:</b> Find staples, rising cards, and the ones decks dropped after a ban list.</li>
             </ul>
             <div class="tech-tags"><span>JavaScript</span><span>Python</span><span>SQLite</span></div>
             <p class="source-note">Prices and tournament data are saved snapshots.</p>
