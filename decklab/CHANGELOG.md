@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: Signal card
+
+- Signal's card adds home servers and a finished case about one. Its log list is shorter.
+
 ## December 25, 2026: top decks by format
 
 - Deck Types shows what TCG, OCG and Genesys play most, side by side, when the format is **All**.
