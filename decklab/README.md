@@ -48,7 +48,7 @@ Home search shows up to four matching deck types. If there are more, **See … d
 
 Choose **Period** on Deck Types to rank archetypes by the last 30 days, last 90 days, since the format's current ban list, or all recorded tournament lists. Counts and wins match the displayed date range. Price estimates and price sort are only offered for the recent 30-day window because older decks may no longer be legal. The period, query and page stay when returning.
 
-A deck type page shows a typical list and the share of recorded 40–60 card lists that play each card, once there are five. Search its tournament decks by player, event or included card across Main, Extra and Side Deck. Back keeps the search and sort. Test it with `node decklab/source/test_card_shares.cjs`.
+A deck type page shows a typical list and the share of recorded 40–60 card lists that play each card, once there are five. **Copies** shows how they split between three, two, one and none. Search its tournament decks by player, event or included card across Main, Extra and Side Deck. Back keeps the search and sort. Test it with `node decklab/source/test_card_shares.cjs`.
 
 **Top decks by month** on Deck Types shows the five most played decks of the last six months and their share of each. A month with fewer than 10 decks shows a dash. Test it with `node decklab/source/test_top_by_month.cjs`.
 

@@ -22,4 +22,8 @@ assert.equal(L.cardShares([partial], null, cap, String), null);
 // The limit keeps the most played.
 const wide = Array.from({ length: 5 }, () => ({ main: new Map(Array.from({ length: 40 }, (_, i) => [i + 1, 1])), extra: new Map(), side: new Map(Array.from({ length: 15 }, (_, i) => [i + 1, 1])) }));
 assert.equal(L.cardShares(wide, L.sampleDeck(wide, cap, String), cap, String).side.length, 10);
+// Copies: how the same lists split between one, two and three.
+const mixed = [3, 3, 2, 1, 0].map(n => ({ main: new Map([...CORE.map(id => [id, 3]), [99, 1], ...(n ? [[FLEX, n]] : [])]), extra: new Map(), side: new Map() }));
+const { copies, shares } = L.cardShares(mixed, L.sampleDeck(mixed, cap, String), cap, String), near = (a, b) => a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-9, `${a}`));
+near(copies.main.get(FLEX), [.2, .2, .4]); near(copies.main.get(CORE[0]), [0, 0, 1]); near([copies.main.get(FLEX).reduce((a, b) => a + b)], [shares.main.get(FLEX)]);
 console.log('card shares: ok');

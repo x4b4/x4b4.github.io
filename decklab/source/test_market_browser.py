@@ -1762,6 +1762,31 @@ def check_type_result_period(page, url, mobile=False):
     print(f"Verified deck type list dates, snapshot counts, empty period, search, sort and Back ({'phone' if mobile else 'desktop'})")
 
 
+def check_copy_split(page, url, mobile):
+    """Copies on a deck type page: every card's bar adds up, and Back keeps the view."""
+    page.goto(url + "#type/TCG/Angelechy")
+    names = page.locator(".sample-deck .ygo-item").count()
+    copies = page.locator(".sample-view").get_by_role("button", name="Copies")
+    copies.focus()
+    page.keyboard.press("Enter")
+    page.locator(".copy-rows li").first.wait_for()
+    assert copies.get_attribute("aria-pressed") == "true" and page.locator(".sample-deck .ygo-item").count() == 0
+    assert page.locator(".copy-rows li").count() == names, "the same cards in both views"
+    for bar in page.locator(".copy-bar").all():
+        total = sum(float(x) for x in bar.locator("span").evaluate_all("els => els.map(e => e.style.getPropertyValue('--w'))"))
+        assert abs(total - 1) < .005, bar.get_attribute("aria-label")
+        assert re.fullmatch(r"((3×|2×|1×|None) (<1|\d+)%(, )?)+", bar.get_attribute("aria-label"))
+    clipped = page.locator(".copy-bar span:not(.tight)").evaluate_all("els => els.filter(e => getComputedStyle(e).fontSize !== '0px' && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)")
+    assert not clipped, clipped
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.locator(".copy-rows a").first.click()
+    page.wait_for_url("**/#card/**")
+    page.go_back()
+    page.locator(".copy-rows").first.wait_for()
+    page.locator(".sample-view").get_by_role("button", name="Cards").click()
+    assert page.locator(".sample-deck .ygo-item").count() == names
+
+
 def check_legal_today(page, url, mobile=False):
     """Work out TCG legality here, without the site's engine, and compare."""
     aliases, events = CARD_DATA["aliases"], DECK_DATA["events"]
@@ -2917,6 +2942,7 @@ def main():
                 check_type_return(page, url, mobile)
                 check_type_result_search(page, url, mobile)
                 check_type_result_period(page, url, mobile)
+                check_copy_split(page, url, mobile)
                 check_legal_today(page, url, mobile)
                 check_peer_compare(page, url, mobile)
                 check_ydk(page, url, mobile)

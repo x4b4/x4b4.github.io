@@ -83,6 +83,7 @@
   /**
    * How many of the lists behind a sample deck play each card, and the common picks it leaves out.
    * Null under 5 lists, where a share says little. shares: section -> Map of id -> 0 to 1.
+   * copies: section -> Map of id -> shares of lists with one, two and three copies.
    */
   function cardShares(decks, sample, cap, nameOf, limit = 10) {
     if (!sample || sample.lists < 5) return null;
@@ -90,6 +91,7 @@
     const stats = Object.fromEntries(['main', 'extra', 'side'].map(k => [k, sectionStats(full, k, nameOf)]));
     const common = rows => rows.filter(c => c.usage >= .2 && cap(c.id) > 0).slice(0, limit);
     return { shares: Object.fromEntries(Object.entries(stats).map(([k, rows]) => [k, new Map(rows.map(c => [c.id, c.usage]))])),
+      copies: Object.fromEntries(Object.entries(stats).map(([k, rows]) => [k, new Map(rows.map(c => [c.id, c.support.map((s, i) => s - (c.support[i + 1] || 0))]))])),
       others: common([...stats.main, ...stats.extra].filter(c => !sample.main.has(c.id) && !sample.extra.has(c.id)).sort((a, b) => b.usage - a.usage || cmp(nameOf(a.id), nameOf(b.id)) || a.id - b.id)),
       side: common(stats.side) };
   }

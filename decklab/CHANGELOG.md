@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: how many copies
+
+- **Copies** on a deck type page shows how its lists split between three, two, one and no copies of each card.
+
 ## December 25, 2026: portfolio update
 
 - Stride's demo focuses on several tasks in a row. Signal's card adds Suricata and a hacked camera case.
