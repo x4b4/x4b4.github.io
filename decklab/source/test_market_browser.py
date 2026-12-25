@@ -1385,7 +1385,9 @@ def check_deck_type_period(page, url, mobile=False):
             event = events[d[1]]
             if d[3] == "Unknown" or (fmt != "All" and event[2] != fmt):
                 continue
-            if days is not None and (latest - datetime.fromisoformat(event[1])).days > days:
+            if days == "list" and event[1] < FORMAT_LISTS[fmt]["effective"]:
+                continue
+            if isinstance(days, int) and (latest - datetime.fromisoformat(event[1])).days > days:
                 continue
             key = (event[2], d[3])
             counts[key] += 1
@@ -1409,11 +1411,11 @@ def check_deck_type_period(page, url, mobile=False):
     window = page.locator("#type-window")
     tiles = page.locator("#out .tile.type")
     assert period.input_value() == "30"
-    assert period.locator("option").all_inner_texts() == ["30 days", "90 days", "All recorded"]
+    assert period.locator("option").all_inner_texts() == ["30 days", "90 days", "Since the ban list", "All recorded"]
 
     def check_window(fmt, days, by_wins=False):
         counts, wins = groups(fmt, days)
-        start = oldest if days is None else latest - timedelta(days=days)
+        start = oldest if days is None else datetime.fromisoformat(FORMAT_LISTS[fmt]["effective"]) if days == "list" else latest - timedelta(days=days)
         assert window.inner_text() == f"{date_label(start)} – {date_label(latest)}" + (" · Estimated prices" if days == 30 else "")
         assert tiles.count() == min(24, len(counts))
         scores = []
@@ -1445,6 +1447,20 @@ def check_deck_type_period(page, url, mobile=False):
     activate(page.locator('[data-fmt="All"]'))
     check_window("All", None, by_wins=True)
     activate(page.locator('[data-fmt="TCG"]'))
+    check_window("TCG", None, by_wins=True)
+
+    # The current list's window follows the format, and leaves when a format has no decks under it.
+    period.select_option("list")
+    check_window("TCG", "list", by_wins=True)
+    activate(page.locator('[data-fmt="OCG"]'))
+    assert period.input_value() == "list"
+    check_window("OCG", "list", by_wins=True)
+    activate(page.locator('[data-fmt="All"]'))
+    assert period.input_value() == "30" and period.locator('[value="list"]').evaluate("e => e.disabled && e.hidden")
+    activate(page.locator('[data-fmt="Genesys"]'))
+    assert period.locator('[value="list"]').evaluate("e => e.disabled") == (not groups("Genesys", "list")[0])
+    activate(page.locator('[data-fmt="TCG"]'))
+    period.select_option("all")
     check_window("TCG", None, by_wins=True)
 
     # Archetypes absent from the latest month become discoverable in longer windows.
@@ -1634,10 +1650,11 @@ def check_type_result_period(page, url, mobile=False):
     for d in decks:
         if d[3] not in ("", "Unknown"):
             cohorts.setdefault((events[d[1]][2], d[3]), []).append(d)
+    cutoffs["list"] = FORMAT_LISTS["TCG"]["effective"]
     def recent(ds, period):
         return [d for d in ds if period == "all" or events[d[1]][1] >= cutoffs[period]]
     (fmt, name), records = next((key, ds) for key, ds in cohorts.items()
-                                if len(recent(ds, "90")) > len(recent(ds, "30")) > 12)
+                                if key[0] == "TCG" and len(recent(ds, "90")) > len(recent(ds, "30")) > 12)
     all_decks = sorted(records, key=lambda d: (events[d[1]][1], d[0]), reverse=True)
     route = f"#type/{fmt}/{quote(name, safe='')}"
     open_screen(page, url, route, "#out .tile")
@@ -1660,7 +1677,7 @@ def check_type_result_period(page, url, mobile=False):
         assert page.locator(".sample-deck").inner_text() == summary
         fits(page, "deck type results period")
         return expected
-    for period in ("30", "90", "all"):
+    for period in ("30", "90", "list", "all"):
         verify(period)
     expected = verify("30")
     search.fill(name)
@@ -2107,7 +2124,7 @@ def check_card_usage_format(page, url, mobile=False):
         fmt_decks = by_format[fmt]
         latest = max(e[1] for e in DECK_DATA["events"])
         first = min(DECK_DATA["events"][d[1]][1] for d in DECK_DATA["decks"])
-        since = first if period == "all" else (datetime.fromisoformat(latest) - timedelta(days=int(period))).date().isoformat()
+        since = first if period == "all" else FORMAT_LISTS[fmt]["effective"] if period == "list" else (datetime.fromisoformat(latest) - timedelta(days=int(period))).date().isoformat()
         ds = [(d, parts) for d, parts in fmt_decks if DECK_DATA["events"][d[1]][1] >= since]
         display_day = lambda day: datetime.fromisoformat(day).strftime("%b %d, %Y").replace(" 0", " ")
         assert page.locator("#usage-window").inner_text() == f"{display_day(since)} – {display_day(latest)}"
@@ -2222,8 +2239,8 @@ def check_card_usage_format(page, url, mobile=False):
     check_format("TCG")
     period = page.locator("#usage-period")
     assert period.input_value() == "all"
-    assert period.locator("option").all_inner_texts() == ["All recorded", "30 days", "90 days"]
-    for days in ("30", "90"):
+    assert period.locator("option").all_inner_texts() == ["All recorded", "30 days", "90 days", "Since the ban list"]
+    for days in ("30", "list", "90"):
         period.select_option(days)
         check_usage("TCG", period=days)
         activate(page.locator('[data-usage-section="side"]'))
