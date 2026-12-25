@@ -628,6 +628,11 @@ def main():
                     with browser.new_context(viewport={"width":width,"height":height},
                             reduced_motion="reduce", accept_downloads=True) as report_context:
                         report_flow(report_context.new_page(), report_url, False, scenario)
+            from browser_handoff_queue import exercise as handoff_queue_flow
+            for handoff_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),390,844)):
+                with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
+                        has_touch=width < 500, is_mobile=width < 500) as handoff_context:
+                    handoff_queue_flow(handoff_context.new_page(), handoff_url, width < 500)
             assert not errors,errors
             browser.close()
             print("PASS UI: desktop, mobile, retrieval, citations, filtering, review gate, clipboard, export, model fallback, KB modal, no JS errors")

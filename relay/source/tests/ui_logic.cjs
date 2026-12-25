@@ -31,7 +31,7 @@ function createHarness(){
  const elements={};const body=new Element('body');
  for(const match of html.matchAll(/<([a-z0-9]+)[^>]*\sid="([^"]+)"/g)){const [,tag,id]=match;let x=new Element(tag);x.id=id;elements[id]=x;body.append(x);}
  elements.urgency.value='normal';elements.mode.value='offline';
- elements.filters.append(...['all','custom','urgent','unplanned','pending','resume','reviewed'].map(filter=>{const b=new Element('button');b.dataset.filter=filter;return b;}));
+ elements.filters.append(...['all','custom','urgent','unplanned','pending','resume','handoff','reviewed'].map(filter=>{const b=new Element('button');b.dataset.filter=filter;return b;}));
  const document={body,createElement:tag=>new Element(tag),getElementById:id=>elements[id]??descendants(body).find(n=>n.id===id)??null};
  let clipboard='',files=0;
  const context={document,TextEncoder,navigator:{clipboard:{writeText:async t=>{clipboard=t;}}},setTimeout:()=>0,Blob:class{},URL:{createObjectURL:()=>{files++;return 'blob:demo';},revokeObjectURL:()=>{}},console};
@@ -115,6 +115,8 @@ async function run(){
  assert.equal(e.urgentCount.textContent,'3');
  assert.equal(e.ticketId.textContent,'HD-2401');
  assert.equal(e.reviewPendingCount.textContent,'0');
+ assert.equal(e.handoffCount.textContent,'0');
+ assert.equal(e.filters.children.find(n=>n.dataset.filter==='handoff').hidden,true);
  context.changeFilter('pending');
  assert.ok(e.tickets.textContent.includes('No plans need review'));
  assert.equal(e.queueCount.textContent,'0/20');
@@ -1014,6 +1016,16 @@ async function run(){
  assert.equal(rd.getElementById('copyReply').disabled,true);
  assert.equal(rd.getElementById('nextPlanTicket').hidden,true);
  }
+ // Handoff membership is distinct from review and follows the recorded outcome.
+ const handoffMatches=vm.runInContext(`(() => {
+   const make=(decision,checked,reviewed=false,solvedBy='',busy=false) => ({
+     analysis:{decision,steps:[{id:'one'},{id:'two'}]},checkedSteps:new Set(checked),reviewed,solvedBy,busy
+   });
+   return [needsHandoff(make('triage',['one'])),needsHandoff(make('triage',['one','two'],true)),
+     needsHandoff(make('escalate',[])),needsHandoff(make('triage',['one','two'],true,'two')),
+     needsHandoff(make('escalate',[],false,'',true)),needsHandoff({analysis:null})].join(',');
+ })()`,context);
+ assert.equal(handoffMatches,'false,true,true,false,false,false');
  // Save exactly the touched subset of the queue, not the hidden selected case.
  {
  const filtered=createHarness();await new Promise(r=>setImmediate(r));
