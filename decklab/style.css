@@ -256,6 +256,9 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 @media(max-width:750px){.banlist-type .ygo-grid{grid-template-columns:repeat(8,minmax(0,1fr))}}
 @media(max-width:650px){.banlist-type .ygo-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(max-width:480px){.banlist-type .ygo-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.banlist-type .ygo-name{font-size:.68rem}.list-type-jumps .list-jump{padding-inline:8px}}
+/* The numbers sit under the name, so the name is never cut short. */
+.banlist-drops .ygo-name{display:block;overflow:visible}.banlist-drops .usage-label{white-space:nowrap}
+@media(max-width:480px){.banlist-drops .ygo-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:350px){.banlist-type .ygo-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.banlist-type .ygo-art{max-width:64px;margin-inline:auto}}
 
 /* Phone home: horizontal artwork rows instead of square widgets. */

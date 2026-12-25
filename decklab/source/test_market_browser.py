@@ -501,6 +501,43 @@ def check_banlists(page, url, mobile=False):
         assert shares == sorted(shares, reverse=True) and 0 < shares[0] <= 100
         assert page.locator(".list-jump, .list-point-picker").count() == 0
         fits(page, f"{fmt} most played listed cards")
+    # Biggest drops counts the same decks on its own, 60 days each side of the list.
+    page.locator("#sort").select_option("drops")
+    checked = 0
+    for fmt in ("OCG", "Genesys", "TCG"):
+        page.locator(f'[data-fmt="{fmt}"]').click()
+        begins = datetime.fromisoformat(FORMAT_LISTS[fmt]["effective"])
+        sides = ([], [])
+        for deck in DECK_DATA["decks"]:
+            _name, day, deck_fmt = DECK_DATA["events"][deck[1]]
+            age = (datetime.fromisoformat(day) - begins).days
+            if deck_fmt == fmt and -60 <= age < 60:
+                sides[age >= 0].append({CARD_DATA["aliases"].get(str(cid), cid) for part in deck[8:11] for cid in part[::2]})
+        if min(map(len, sides)) < 10:
+            assert "Not enough" in page.locator("#out [role=status]").inner_text()
+            continue
+        checked += 1
+        tiles.first.wait_for()
+        falls = {}
+        for cid in FORMAT_VALUES[fmt]:
+            before, after = (sum(cid in deck for deck in side) / len(side) for side in sides)
+            if cid in CARD_BY_ID and before - after >= .05:
+                falls[cid] = (before, after)
+        ids = tiles.evaluate_all("ts => ts.map(t => Number(t.dataset.card))")
+        assert len(ids) == len(falls) and set(ids) == set(falls), fmt
+        sizes = [falls[cid][0] - falls[cid][1] for cid in ids]
+        assert all(a >= b - 1e-9 for a, b in zip(sizes, sizes[1:])), fmt
+        before, after = falls[ids[0]]
+        mark = tiles.first.locator(".usage-label")
+        assert mark.inner_text().startswith(f"{int(before * 100 + .5)}% → "), mark.inner_text()
+        assert mark.get_attribute("aria-label").startswith(f"From {int(before * 100 + .5)}% to ")
+        assert page.locator(".banlist-drops .usage-label").evaluate_all("""ls => ls.every(l => {
+            const a = l.getBoundingClientRect(), b = l.closest('.ygo-name').getBoundingClientRect();
+            return a.height > 0 && a.bottom <= b.bottom + 1 && l.scrollWidth <= l.clientWidth + 1; })"""), "numbers cut off"
+        fits(page, f"{fmt} biggest drops")
+    assert checked
+    page.locator("#sort").select_option("played")
+    tiles.first.wait_for()
     first = tiles.first
     assert first.get_attribute("title") == first.locator(".ygo-name").inner_text()
     first.click()

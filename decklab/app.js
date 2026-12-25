@@ -413,7 +413,7 @@
   };
   function banlist() {
     const st = S.ui.banlist;
-    set(`<h1 class="sub banlist-title">Ban Lists</h1><div class="filters banlist-filters"><div class="seg" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}">${f}</button>`).join('')}</div><input type="search" id="q" aria-label="Search lists" placeholder="Card name or ID" value="${esc(st.q)}" maxlength="128">${sortPick(st.sort, [['', 'Card type'], ['played', 'Most played']])}</div><div id="out"></div>`);
+    set(`<h1 class="sub banlist-title">Ban Lists</h1><div class="filters banlist-filters"><div class="seg" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}">${f}</button>`).join('')}</div><input type="search" id="q" aria-label="Search lists" placeholder="Card name or ID" value="${esc(st.q)}" maxlength="128">${sortPick(st.sort, [['', 'Card type'], ['played', 'Most played'], ['drops', 'Biggest drops']])}</div><div id="out"></div>`);
     $('#sort').onchange = e => { st.sort = e.target.value; $('#q').dispatchEvent(new Event('input')); };
     bind(st, () => {
       const out = $('#out'), fmt = st.fmt, source = S.formatLists?.formats?.[fmt];
@@ -447,7 +447,7 @@
         ? `<select class="list-point-picker" aria-label="Jump to point group"><option value="">Jump to points</option>${ordered.map(([val]) => `<option value="${groupId(val)}">${groupLabel(val)}</option>`).join('')}</select>`
         : `<div class="list-jumps list-limit-jumps" role="group" aria-label="Jump to restriction">${ordered.map(([val]) => jumpButton(groupId(val), groupLabel(val))).join('')}</div>`;
       const about = `<details class="list-about"><summary>${source.effective ? esc(date(source.effective)) : 'Date unverified'} · ${count(source.rows.length, 'card')} <span>Sources</span></summary><p class="caption">${esc(effective)} · ${esc(checked)}<br>${links}${fmt === 'Genesys' ? '<br>Positive points only; Links and Pendulums excluded.' : ''}</p></details>${missing ? '<p class="caption">Art unavailable for ' + count(missing, 'card') + '. See sources.</p>' : ''}`;
-      out.innerHTML = about + (st.sort === 'played' ? playedOnList(fmt, [...groups.values()].flat()) : `${ordered.length ? groupNav + ordered.map(([val, ids]) => {
+      out.innerHTML = about + (st.sort === 'played' ? playedOnList(fmt, [...groups.values()].flat()) : st.sort === 'drops' ? droppedOnList(fmt, source.effective, [...groups.values()].flat()) : `${ordered.length ? groupNav + ordered.map(([val, ids]) => {
         const byType = new Map();
         for (const id of ids) {
           const kind = L.listTypeRank(S.byId.get(id)?.type);
@@ -476,13 +476,23 @@
     });
   }
 
+  const percent = share => share > 0 && share < .005 ? '<1%' : Math.round(share * 100) + '%';
+  /** Listed cards decks stopped playing once the list began, biggest fall first. */
+  function droppedOnList(fmt, effective, ids) {
+    const drops = effective && L.listDrops(S.decks, ev, effective, fmt, new Set(ids));
+    if (!drops) return `<p class="caption" role="status">Not enough ${fmt} decks under this list yet.</p>`;
+    return drops.length
+      ? `<section class="banlist-type banlist-played banlist-drops"><p class="caption">${count(drops.length, 'card')} · share of decks 60 days before and after ${date(effective)}</p><div class="ygo-grid">${drops.map(c => item(c.id, fmt, '', `<span class="usage-label" role="img" aria-label="From ${esc(percent(c.before))} to ${esc(percent(c.after))} of decks">${esc(percent(c.before))} → ${esc(percent(c.after))}</span>`)).join('')}</div></section>`
+      : '<p class="caption" role="status">No matching card fell by 5 points.</p>';
+  }
+
   /** Listed cards that recent decks still play, most played first. */
   function playedOnList(fmt, ids) {
     const since = monthStart(), listed = new Set(ids);
     const { total, seen, ranked } = L.mostPlayed(S.decks.filter(d => ev(d).format === fmt && ev(d).date >= since));
     if (total < 10) return `<p class="caption" role="status">Not enough recent ${fmt} decks.</p>`;
     const played = ranked.filter(([id]) => listed.has(id));
-    const share = n => n / total < .005 ? '<1%' : Math.round(n / total * 100) + '%';
+    const share = n => percent(n / total);
     return played.length
       ? `<section class="banlist-type banlist-played"><p class="caption">${count(played.length, 'card')} · share of ${count(total, 'deck')} since ${date(since)}</p><div class="ygo-grid">${played.map(([id]) => item(id, fmt, `<span class="ygo-rank" role="img" aria-label="In ${esc(share(seen.get(id)))} of decks">${esc(share(seen.get(id)))}</span>`)).join('')}</div></section>`
       : `<p class="caption" role="status">No recent ${fmt} decks play a matching card.</p>`;

@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: what the ban list changed
+
+- **Biggest drops** on Ban Lists shows which listed cards decks stopped playing, such as Called by the Grave, 92% → 1%.
+
 ## December 25, 2026: recover daily list cache
 
 - The next daily catalog check restores missing source files needed for Lists without changing published catalog dates.
