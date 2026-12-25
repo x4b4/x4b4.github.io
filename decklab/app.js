@@ -834,7 +834,7 @@
     };
     $('#find').oninput = e => { S.ui.find = e.target.value; draw(); };
     // "See all" carries the search over to the full page.
-    $('#out').onclick = e => { const a = e.target.closest('[data-find]'); if (!a) return; const st = S.ui[a.hash.slice(1)]; st.q = a.dataset.find; st.page = 0; if (a.hash === '#types') { st.fmt = 'All'; st.period = 'all'; st.sort = ''; return; } if (a.hash === '#events') st.period = 'all'; if (a.hash === '#cards') { st.searchIn = 'Name'; st.attribute = st.race = st.scale = ''; st.monsterFiltersOpen = false; st.pointsCap = st.limit = ''; } delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
+    $('#out').onclick = e => { const a = e.target.closest('[data-find]'); if (!a) return; const st = S.ui[a.hash.slice(1)]; st.q = a.dataset.find; st.page = 0; if (a.hash === '#types') { st.fmt = 'All'; st.period = 'all'; st.sort = ''; return; } if (a.hash === '#events') st.period = 'all'; if (a.hash === '#cards') { st.section = 'all'; st.searchIn = 'Name'; st.attribute = st.race = st.scale = ''; st.monsterFiltersOpen = false; st.pointsCap = st.limit = ''; } delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
     draw();
   }
   // Preserve parenthesized names when they are real catalog names; otherwise resolve the printing suffix.
