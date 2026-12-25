@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: similar decks
+
+- A deck type page shows up to four decks that share its key cards. Staples don't count.
+
 ## December 25, 2026: portfolio update
 
 - Signal's card shows a case you solve yourself. The Stride demo opens links in descriptions and checklists.
