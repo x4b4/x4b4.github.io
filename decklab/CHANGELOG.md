@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: portfolio update
+
+- Signal's card shows a file rebuilt from name lookups. Stride's demo adds time needed. Deck Lab's card mentions cards decks dropped.
+
 ## December 25, 2026: find the big tournaments
 
 - **Event** on Tournaments shows only YCS events, championships, regionals or the rest.
