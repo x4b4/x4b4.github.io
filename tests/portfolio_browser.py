@@ -247,6 +247,7 @@ def exercise(browser, options, base):
     assert len(cases) == len(set(cases)) == 7, cases
     assert any(c.endswith("#example=prompts") for c in cases), cases
     assert any(c.endswith("#example=github") for c in cases), cases
+    assert any(c.endswith("#example=router") for c in cases), cases
     assert all(c.startswith("https://x4b4.github.io/signal-log-investigator/#example=") for c in cases), cases
     assert cases[0].endswith("#example=ransomware"), cases
     # The card explains Signal's replay. Its picture is decoded with the other enlargeable ones below.
