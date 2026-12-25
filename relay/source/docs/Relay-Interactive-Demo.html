@@ -338,9 +338,9 @@ dialog::backdrop { background: #000b; }
   <dialog id="removeDialog" aria-labelledby="removeHeading" aria-describedby="removeWarning"><div class="dialog-head"><h2 id="removeHeading">Remove ticket?</h2></div><p id="removeWarning">This removes the ticket, its plan, notes and reply from this session. Saved files are unchanged.</p><div class="workspace-actions"><button id="cancelRemove" class="btn" autofocus>Keep ticket</button><button id="confirmRemove" class="btn subtle">Remove ticket</button></div></dialog>
   <dialog id="replacePlanDialog" aria-labelledby="replacePlanHeading" aria-describedby="replacePlanWarning"><div class="dialog-head"><h2 id="replacePlanHeading">Get a new plan?</h2></div><p id="replacePlanWarning">A new plan resets your checked steps, reply and approval. Your notes stay.</p><label class="switch-label" id="keepEditedPlanReplyRow" hidden><input type="checkbox" id="keepEditedPlanReply"> Keep my edited reply (review again)</label><div class="workspace-actions"><button id="keepPlan" class="btn" autofocus>Keep plan</button><button id="confirmReplacePlan" class="btn subtle">Replace plan</button></div></dialog>
   <dialog id="replaceReplyDialog" aria-labelledby="replaceReplyHeading" aria-describedby="replaceReplyWarning"><div class="dialog-head"><h2 id="replaceReplyHeading">Replace your reply?</h2></div><p id="replaceReplyWarning">Your current draft will be replaced. You'll need to approve the new one.</p><div class="workspace-actions"><button id="keepReply" class="btn" autofocus>Keep reply</button><button id="confirmReplaceReply" class="btn subtle">Replace reply</button></div></dialog>
-  <dialog id="kbDialog"><div class="dialog-head"><div><h2>Guides</h2><p class="quiet">Every guide Relay can pick from</p></div><button class="btn icon" id="closeKb" aria-label="Close knowledge base">×</button></div><p class="quiet">You can read these any time, even without a ticket.</p><label class="sr" for="kbSearch">Search guides</label><input type="search" id="kbSearch" placeholder="Search, like printer or password"><div id="kbArticles"></div></dialog>
-  <dialog id="evalDialog"><div class="dialog-head"><div><h2>Test results</h2><p class="quiet">How I check that Relay picks the right guide</p></div><button class="btn icon" id="closeEval" aria-label="Close evaluation">×</button></div><p id="evalScope" class="quiet">Running the practice tickets…</p><div id="evalMetrics" class="eval-metrics"></div><label class="sr" for="evalSearch">Search test tickets</label><input type="search" id="evalSearch" placeholder="Search tickets or guides…"><div class="eval-toolbar"><span id="evalCount" class="quiet" role="status"></span><label class="switch-label"><input id="evalFailed" type="checkbox"> Show issues only</label><button id="evalRerun" class="btn subtle">Run again</button></div><div id="evalCases" class="eval-cases"></div></dialog>
-  <dialog id="workspaceDialog"><div class="dialog-head"><div><h2>Save or open your work</h2><p class="quiet">Keep your tickets for next time</p></div><button class="btn icon" id="closeWorkspace" aria-label="Close workspace">×</button></div><p class="quiet">Relay doesn't save anything by itself, so closing the page clears your work. Download a file to keep your tickets, notes and replies. When you open it again, get a new plan for each ticket.</p><div class="workspace-actions"><button id="saveWorkspace" class="btn primary">Download my work</button><button id="saveTicketWorkspace" class="btn" hidden>Download this ticket</button><button id="saveMatchingWorkspace" class="btn" hidden>Download matches</button><button id="importWorkspaceButton" class="btn">Open a saved file</button><input id="workspaceFile" type="file" accept=".json,application/json" hidden aria-label="Import workspace JSON"><span id="workspaceCount" class="quiet"></span></div><p id="workspaceStatus" role="status" class="quiet"></p></dialog>
+  <dialog id="kbDialog" aria-labelledby="kbHeading"><div class="dialog-head"><div><h2 id="kbHeading">Guides</h2><p class="quiet">Every guide Relay can pick from</p></div><button class="btn icon" id="closeKb" aria-label="Close knowledge base">×</button></div><p class="quiet">You can read these any time, even without a ticket.</p><label class="sr" for="kbSearch">Search guides</label><input type="search" id="kbSearch" placeholder="Search, like printer or password"><div id="kbArticles"></div></dialog>
+  <dialog id="evalDialog" aria-labelledby="evalHeading"><div class="dialog-head"><div><h2 id="evalHeading">Test results</h2><p class="quiet">How I check that Relay picks the right guide</p></div><button class="btn icon" id="closeEval" aria-label="Close evaluation">×</button></div><p id="evalScope" class="quiet">Running the practice tickets…</p><div id="evalMetrics" class="eval-metrics"></div><label class="sr" for="evalSearch">Search test tickets</label><input type="search" id="evalSearch" placeholder="Search tickets or guides…"><div class="eval-toolbar"><span id="evalCount" class="quiet" role="status"></span><label class="switch-label"><input id="evalFailed" type="checkbox"> Show issues only</label><button id="evalRerun" class="btn subtle">Run again</button></div><div id="evalCases" class="eval-cases"></div></dialog>
+  <dialog id="workspaceDialog" aria-labelledby="workspaceHeading"><div class="dialog-head"><div><h2 id="workspaceHeading">Save or open your work</h2><p class="quiet">Keep your tickets for next time</p></div><button class="btn icon" id="closeWorkspace" aria-label="Close workspace">×</button></div><p class="quiet">Relay doesn't save anything by itself, so closing the page clears your work. Download a file to keep your tickets, notes and replies. When you open it again, get a new plan for each ticket.</p><div class="workspace-actions"><button id="saveWorkspace" class="btn primary">Download my work</button><button id="saveTicketWorkspace" class="btn" hidden>Download this ticket</button><button id="saveMatchingWorkspace" class="btn" hidden>Download matches</button><button id="importWorkspaceButton" class="btn">Open a saved file</button><input id="workspaceFile" type="file" accept=".json,application/json" hidden aria-label="Import workspace JSON"><span id="workspaceCount" class="quiet"></span></div><p id="workspaceStatus" role="status" class="quiet"></p></dialog>
 <script>/* Pure browser-side deterministic planner. Config comes from Python's runbooks
    and safety patterns; tests enforce parity across both runtimes. No network,
    persistent storage, tool execution or third-party model calls. */
@@ -665,14 +665,15 @@ function queue(resetScroll = false) {
     button.setAttribute('aria-keyshortcuts', 'ArrowDown ArrowUp Home End');
     button.dataset.ticketId = t.id;
     if (focusedId === t.id) replacement = button;
-    const dot = el('span', 'ticket-dot' + (c.reviewed ? ' reviewed' : isUrgent(c) ? ' urgent' : ''));
+    // Approval is not a completed handoff; keep urgent handoffs visible.
+    const dot = el('span', 'ticket-dot' + (isUrgent(c) && needsHandoff(c) ? ' urgent' : c.reviewed ? ' reviewed' : isUrgent(c) ? ' urgent' : ''));
     dot.setAttribute('aria-hidden', 'true');
     const copy = el('span', 'ticket-copy');
     const top = el('small');
     let status = c.reviewed ? 'Reviewed' : c.busy ? 'Analyzing' : needsReview(c) ? 'To review' : t.age;
     if (c.analysis && !c.busy) {
       if (c.solvedBy) status += ' · Fixed';
-      else if (stuck(c) || (c.analysis.decision === 'escalate' && !c.checkedSteps.size)) status += ' · Pass on';
+      else if (needsHandoff(c)) status += ' · Pass on';
       else if (c.checkedSteps.size) status += ' · ' + c.checkedSteps.size + '/' + c.analysis.steps.length;
     }
     add(top, el('span', 'ticket-ref', t.id), el('span', '', status));
@@ -1702,6 +1703,15 @@ async function init() {
     $('kbCount').textContent = state.kb.length; choose(state.cases.values().next().value);
   } catch { showError('Could not load Relay. Start the local app with python launch.py.'); }
 }
+// The phone menu collapses when a tool opens, so its trigger is hidden.
+// Restore focus only on dismissal, not when a tool starts ticket work.
+function dismissToolDialog(dialogId, triggerId) {
+  const dialog = $(dialogId);
+  if (!dialog.open) return;
+  dialog.close();
+  const collapsed = compactLayout() && $('toolsMenu').dataset.collapsed === 'true';
+  $(collapsed ? 'toolsToggle' : triggerId).focus({preventScroll:true});
+}
 function toolsExpanded(expanded){$('toolsMenu').dataset.collapsed=String(!expanded);$('toolsToggle').setAttribute('aria-expanded',String(expanded));}
 $('toolsToggle').addEventListener('click',()=>toolsExpanded($('toolsMenu').dataset.collapsed==='true'));
 toolsExpanded(!compactLayout());
@@ -1741,17 +1751,20 @@ $('cancelAnalysis').addEventListener('click',stopWaiting);
 $('backToQueue').addEventListener('click', returnToQueue);
 $('backToTicket').addEventListener('click',()=>focusPanel('ticketHeading'));
 $('workspaceButton').addEventListener('click',openWorkspace);
-$('closeWorkspace').addEventListener('click',()=>$('workspaceDialog').close());
+$('closeWorkspace').addEventListener('click', () => dismissToolDialog('workspaceDialog', 'workspaceButton'));
+$('workspaceDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToolDialog('workspaceDialog', 'workspaceButton'); });
 $('saveWorkspace').addEventListener('click',saveWorkspace);
 $('saveTicketWorkspace').addEventListener('click',saveTicketWorkspace);
 $('saveMatchingWorkspace').addEventListener('click',saveMatchingWorkspace);
 $('importWorkspaceButton').addEventListener('click',()=>$('workspaceFile').click());
 $('workspaceFile').addEventListener('change',importWorkspace);
 $('kbButton').addEventListener('click', knowledge);
-$('closeKb').addEventListener('click', () => $('kbDialog').close());
+$('closeKb').addEventListener('click', () => dismissToolDialog('kbDialog', 'kbButton'));
+$('kbDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToolDialog('kbDialog', 'kbButton'); });
 $('kbSearch').addEventListener('input',renderKnowledge);
 $('evalButton').addEventListener('click', evaluation);
-$('closeEval').addEventListener('click', () => $('evalDialog').close());
+$('closeEval').addEventListener('click', () => dismissToolDialog('evalDialog', 'evalButton'));
+$('evalDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToolDialog('evalDialog', 'evalButton'); });
 $('evalSearch').addEventListener('input',renderEvaluation);
 $('evalFailed').addEventListener('change',renderEvaluation);$('evalRerun').addEventListener('click',runEvaluation);
 document.addEventListener?.('keydown', e => {

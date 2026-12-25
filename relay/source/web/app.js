@@ -110,14 +110,15 @@ function queue(resetScroll = false) {
     button.setAttribute('aria-keyshortcuts', 'ArrowDown ArrowUp Home End');
     button.dataset.ticketId = t.id;
     if (focusedId === t.id) replacement = button;
-    const dot = el('span', 'ticket-dot' + (c.reviewed ? ' reviewed' : isUrgent(c) ? ' urgent' : ''));
+    // Approval is not a completed handoff; keep urgent handoffs visible.
+    const dot = el('span', 'ticket-dot' + (isUrgent(c) && needsHandoff(c) ? ' urgent' : c.reviewed ? ' reviewed' : isUrgent(c) ? ' urgent' : ''));
     dot.setAttribute('aria-hidden', 'true');
     const copy = el('span', 'ticket-copy');
     const top = el('small');
     let status = c.reviewed ? 'Reviewed' : c.busy ? 'Analyzing' : needsReview(c) ? 'To review' : t.age;
     if (c.analysis && !c.busy) {
       if (c.solvedBy) status += ' · Fixed';
-      else if (stuck(c) || (c.analysis.decision === 'escalate' && !c.checkedSteps.size)) status += ' · Pass on';
+      else if (needsHandoff(c)) status += ' · Pass on';
       else if (c.checkedSteps.size) status += ' · ' + c.checkedSteps.size + '/' + c.analysis.steps.length;
     }
     add(top, el('span', 'ticket-ref', t.id), el('span', '', status));
@@ -1147,6 +1148,15 @@ async function init() {
     $('kbCount').textContent = state.kb.length; choose(state.cases.values().next().value);
   } catch { showError('Could not load Relay. Start the local app with python launch.py.'); }
 }
+// The phone menu collapses when a tool opens, so its trigger is hidden.
+// Restore focus only on dismissal, not when a tool starts ticket work.
+function dismissToolDialog(dialogId, triggerId) {
+  const dialog = $(dialogId);
+  if (!dialog.open) return;
+  dialog.close();
+  const collapsed = compactLayout() && $('toolsMenu').dataset.collapsed === 'true';
+  $(collapsed ? 'toolsToggle' : triggerId).focus({preventScroll:true});
+}
 function toolsExpanded(expanded){$('toolsMenu').dataset.collapsed=String(!expanded);$('toolsToggle').setAttribute('aria-expanded',String(expanded));}
 $('toolsToggle').addEventListener('click',()=>toolsExpanded($('toolsMenu').dataset.collapsed==='true'));
 toolsExpanded(!compactLayout());
@@ -1186,17 +1196,20 @@ $('cancelAnalysis').addEventListener('click',stopWaiting);
 $('backToQueue').addEventListener('click', returnToQueue);
 $('backToTicket').addEventListener('click',()=>focusPanel('ticketHeading'));
 $('workspaceButton').addEventListener('click',openWorkspace);
-$('closeWorkspace').addEventListener('click',()=>$('workspaceDialog').close());
+$('closeWorkspace').addEventListener('click', () => dismissToolDialog('workspaceDialog', 'workspaceButton'));
+$('workspaceDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToolDialog('workspaceDialog', 'workspaceButton'); });
 $('saveWorkspace').addEventListener('click',saveWorkspace);
 $('saveTicketWorkspace').addEventListener('click',saveTicketWorkspace);
 $('saveMatchingWorkspace').addEventListener('click',saveMatchingWorkspace);
 $('importWorkspaceButton').addEventListener('click',()=>$('workspaceFile').click());
 $('workspaceFile').addEventListener('change',importWorkspace);
 $('kbButton').addEventListener('click', knowledge);
-$('closeKb').addEventListener('click', () => $('kbDialog').close());
+$('closeKb').addEventListener('click', () => dismissToolDialog('kbDialog', 'kbButton'));
+$('kbDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToolDialog('kbDialog', 'kbButton'); });
 $('kbSearch').addEventListener('input',renderKnowledge);
 $('evalButton').addEventListener('click', evaluation);
-$('closeEval').addEventListener('click', () => $('evalDialog').close());
+$('closeEval').addEventListener('click', () => dismissToolDialog('evalDialog', 'evalButton'));
+$('evalDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToolDialog('evalDialog', 'evalButton'); });
 $('evalSearch').addEventListener('input',renderEvaluation);
 $('evalFailed').addEventListener('change',renderEvaluation);$('evalRerun').addEventListener('click',runEvaluation);
 document.addEventListener?.('keydown', e => {

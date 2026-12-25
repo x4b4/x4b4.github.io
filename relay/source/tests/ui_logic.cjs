@@ -1080,6 +1080,22 @@ async function run(){
      needsHandoff(make('escalate',[],false,'',true)),needsHandoff({analysis:null})].join(',');
  })()`,context);
  assert.equal(handoffMatches,'false,true,true,false,false,false');
+ {
+ const handoff=createHarness();await new Promise(r=>setImmediate(r));
+ const he=handoff.elements,hd=handoff.document,hc=handoff.context;
+ const row=()=>he.tickets.children.find(n=>n.dataset.ticketId==='HD-2402');
+ await row().click();await he.analyze.click();hc.changeFilter('handoff');
+ const first=descendants(he.result).find(n=>n.attrs['aria-label']==='Step 1 done');
+ first.checked=true;await first.fire('change');
+ assert.ok(row().textContent.includes('To review · Pass on'));
+ assert.equal(row().children[0].className,'ticket-dot urgent');
+ hd.getElementById('reviewCheck').checked=true;await hd.getElementById('reviewCheck').fire('change');
+ await hd.getElementById('markReview').click();
+ assert.ok(row().textContent.includes('Reviewed · Pass on'));
+ assert.equal(row().children[0].className,'ticket-dot urgent');
+ assert.equal(hd.getElementById('copyReply').disabled,false);
+ }
+
  // Save exactly the touched subset of the queue, not the hidden selected case.
  {
  const filtered=createHarness();await new Promise(r=>setImmediate(r));

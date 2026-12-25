@@ -4,6 +4,10 @@
 
 - A misspelled or incomplete name on Home, Card Search or Deck Types offers the closest ones, such as "ash blosom" or "blue eyes dragon".
 
+## December 25, 2026: Signal card
+
+- Signal's card adds home servers and a finished case about one. Its log list is shorter.
+
 ## December 25, 2026: top decks by format
 
 - Deck Types shows what TCG, OCG and Genesys play most, side by side, when the format is **All**.
