@@ -47,7 +47,7 @@ def moving(page):
         """initial => window.__bubbles.B.some((b, i) =>
            Math.hypot(b.x - initial[i][0], b.y - initial[i][1]) > 2)""",
         arg=initial,
-        timeout=4000,
+        timeout=10000,  # a busy runner can take a few seconds after decoding every picture
     )
 
 
