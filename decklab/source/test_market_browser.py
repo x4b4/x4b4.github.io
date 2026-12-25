@@ -1452,7 +1452,10 @@ def check_deck_trends(page, url, mobile=False):
                     assert row.locator("a").get_attribute("href").startswith(f"#type/{fmt}/")
         fits(page, f"{fmt} deck trends")
     page.locator('[data-fmt="All"]').click()
-    panel.get_by_text("Choose one format to compare.", exact=True).wait_for()
+    # All formats side by side replace the trends, which compare one format with itself.
+    page.locator(".format-tops").wait_for()
+    assert panel.is_hidden()
+    assert page.locator(".format-tops h3").count() == len({e[2] for e in DECK_DATA["events"]})
     assert panel.locator(".trend-periods").count() == 0
     page.locator('[data-fmt="TCG"]').click()
     panel.locator(".trend-periods").wait_for()
@@ -2747,6 +2750,45 @@ def check_home_overview(page, url, mobile=False):
     print(f"Verified fresh unfiltered Home overview links and retained normal-tab filters ({'phone' if mobile else 'desktop'})")
 
 
+def check_did_you_mean(page, url, mobile=False):
+    """A misspelled name offers the closest ones. A real name hidden by a filter doesn't."""
+    ash = next(row for row in CATALOG if row[1] == "Ash Blossom & Joyous Spring")[0]
+    page.goto(url + "#home")
+    find = page.locator("#find")
+    find.wait_for()
+    find.fill("ash blosom")
+    assert page.locator("#out h2").first.inner_text() == "Did you mean"
+    assert page.locator("#out .ygo-item").first.get_attribute("href") == f"#card/{ash}"
+    find.fill("angelchy")
+    assert page.locator("#out a.tile.type").first.inner_text().startswith("Angelechy")
+    fits(page, "Home suggestions")
+    find.fill("zzzzzz")
+    assert page.locator("#out").inner_text() == "No matches. Try another search."
+    find.fill("ash blossom")
+    assert "Did you mean" not in page.locator("#out").inner_text()
+    find.fill("")
+    page.goto(url + "#cards")
+    search = page.locator("#q")
+    search.wait_for()
+    search.fill("ash blosom")
+    assert page.locator("#out [role=status]").inner_text() == "Did you mean"
+    assert page.locator("#out .ygo-item").first.get_attribute("href") == f"#card/{ash}"
+    page.locator("#kind").select_option("Spells")
+    assert not page.locator(f'#out [data-card="{ash}"]').count()
+    search.fill("ash blossom & joyous spring")
+    assert "No TCG matches" in page.locator("#out").inner_text()
+    page.locator("#kind").select_option("All cards")
+    search.fill("")
+    page.goto(url + "#types")
+    page.locator("#type-period").wait_for()
+    page.locator("#q").fill("angelchy")
+    assert page.locator("#out [role=status]").inner_text() == "Did you mean"
+    assert page.locator("#out a.tile.type").first.inner_text().startswith("Angelechy")
+    fits(page, "Deck Types suggestions")
+    page.locator("#q").fill("")
+    print(f"Verified suggestions for misspelled names ({'phone' if mobile else 'desktop'})")
+
+
 def check_removed_builder(page, url, mobile=False):
     # Seed fictional prior data before the app runs; monitor access, not just writes.
     # The test's raw getters deliberately bypass the instrumentation.
@@ -3079,6 +3121,7 @@ def main():
                 check_compare_types(research_page, url, mobile)
                 check_home_deck_type_search(research_page, url, mobile)
                 check_home_overview(research_page, url, mobile)
+                check_did_you_mean(research_page, url, mobile)
                 check_removed_builder(research_page, url, mobile)
                 research_context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)

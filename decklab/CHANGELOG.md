@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: did you mean
+
+- A misspelled or incomplete name on Home, Card Search or Deck Types offers the closest ones, such as "ash blosom" or "blue eyes dragon".
+
 ## December 25, 2026: Relay card
 
 - Relay’s card now shows 21 guides and mentions browser certificate warnings.

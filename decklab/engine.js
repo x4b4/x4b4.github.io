@@ -17,6 +17,52 @@
       : null;
     return c => !!c && (id === null ? c.norm.includes(q) : c.id === id);
   };
+  /** Edits (a letter added, dropped, changed or swapped with its neighbor) between two words, or `most + 1` once it's past `most`. */
+  function wordDistance(a, b, most) {
+    if (Math.abs(a.length - b.length) > most) return most + 1;
+    let before = [], last = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const row = [i];
+      for (let j = 1; j <= b.length; j++) {
+        row[j] = Math.min(last[j] + 1, row[j - 1] + 1, last[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], before[j - 2] + 1);
+      }
+      if (Math.min(...row) > most) return most + 1;
+      [before, last] = [last, row];
+    }
+    return last[b.length];
+  }
+  /**
+   * Names a misspelled or incomplete search probably meant, best first. Every word typed must be close to a word in the name,
+   * in any order. Short words and numbers get no typos. `weight` breaks ties, so popular cards come first.
+   */
+  function closestNames(value, rows, nameOf, weight = () => 0, limit = 8) {
+    const words = normalize(value).split(' ').filter(Boolean), joined = words.join('');
+    if (joined.length < 3) return [];
+    const typos = w => /\d/.test(w) || w.length < 4 ? 0 : w.length < 7 ? 1 : 2;
+    const memo = words.map(() => new Map());
+    const cost = (i, name) => {
+      if (memo[i].has(name)) return memo[i].get(name);
+      const w = words[i], most = typos(w), whole = wordDistance(w, name, most);
+      // Someone still typing has only the start of a word.
+      const start = name.length > w.length && w.length > 1 ? wordDistance(w, name.slice(0, w.length), most) : most + 1;
+      const best = Math.min(whole > most ? Infinity : whole, start > most ? Infinity : start + .25);
+      memo[i].set(name, best);
+      return best;
+    };
+    const most = typos(joined), found = [];
+    for (const row of rows) {
+      const name = normalize(nameOf(row)), parts = name.split(' ');
+      let score = 0;
+      for (let i = 0; i < words.length && score < Infinity; i++) score += Math.min(...parts.map(part => cost(i, part)));
+      // The whole name, or "blueeyes" for "Blue-Eyes".
+      const run = name.replace(/ /g, ''), whole = wordDistance(joined, run, most);
+      if (whole <= most) score = Math.min(score, whole - .5);
+      else if (run.includes(joined)) score = Math.min(score, .5);
+      if (score < Infinity) found.push({ row, score, weight: weight(row), size: name.length });
+    }
+    return found.sort((a, b) => a.score - b.score || b.weight - a.weight || a.size - b.size).slice(0, limit).map(f => f.row);
+  }
   /** Find a recorded list by its normalized text or a known card in any section. */
   function deckSearchMatcher(value, cards, aliases = {}) {
     const q = normalize(value);
@@ -729,5 +775,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { cardSearchLink, readCardSearch, keyCards, similarDecks, compareTypes, topByMonth, topByFormat, cardTrends, listDrops, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { closestNames, cardSearchLink, readCardSearch, keyCards, similarDecks, compareTypes, topByMonth, topByFormat, cardTrends, listDrops, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });

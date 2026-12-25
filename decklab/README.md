@@ -12,6 +12,8 @@ Research recorded tournament results, deck types, card search and TCGplayer sale
 
 ## Card Search
 
+A name that matches nothing offers the closest ones. Test it with `node decklab/source/test_closest_names.cjs`.
+
 **Played in** ranks cards by how many recorded decks play them in the Main Deck or the Side Deck, and leaves out the rest. Test it with `node decklab/source/test_most_played.cjs`.
 
 **Most deck types** sorts cards by how many different decks play them, so staples come before cards from one popular deck.
