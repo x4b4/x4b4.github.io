@@ -489,6 +489,30 @@ def check_banlists(page, url, mobile=False):
     page.wait_for_timeout(150)
     assert abs(page.evaluate("scrollY") - previous_scroll) < 5, (page.evaluate("scrollY"), previous_scroll)
     assert page.locator('[data-fmt="TCG"]').get_attribute("aria-pressed") == "true"
+    # Most played ranks only listed cards by their share of recent decks, and survives opening one.
+    page.locator("#sort").select_option("played")
+    tiles = page.locator(".banlist-played .ygo-item")
+    for fmt in ("OCG", "Genesys", "TCG"):
+        page.locator(f'[data-fmt="{fmt}"]').click()
+        tiles.first.wait_for()
+        ids = tiles.evaluate_all("ts => ts.map(t => Number(t.dataset.card))")
+        assert len(ids) == len(set(ids)) and set(ids) <= set(FORMAT_VALUES[fmt])
+        shares = [0 if s == "<1%" else int(s[:-1]) for s in tiles.locator(".ygo-rank").all_inner_texts()]
+        assert shares == sorted(shares, reverse=True) and 0 < shares[0] <= 100
+        assert page.locator(".list-jump, .list-point-picker").count() == 0
+        fits(page, f"{fmt} most played listed cards")
+    first = tiles.first
+    assert first.get_attribute("title") == first.locator(".ygo-name").inner_text()
+    first.click()
+    page.locator(".card-page").wait_for()
+    page.go_back()
+    tiles.first.wait_for()
+    assert page.locator("#sort").input_value() == "played"
+    page.locator("#q").fill("no such card")
+    assert "No recent TCG decks" in page.locator("#out [role=status]").inner_text()
+    page.locator("#q").fill("")
+    page.locator("#sort").select_option("")
+    page.locator(".banlist-group").first.wait_for()
     # Exercise a listed card with an older/missing catalog field where available.
     for fmt, index in (("Genesys", 11), ("TCG", 9)):
         page.goto(url + "#banlist")

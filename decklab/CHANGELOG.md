@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: most played ban list cards
+
+- **Most played** on Ban Lists shows which listed cards decks used in the last 30 days, with each one's share.
+
 ## December 25, 2026: portfolio update
 
 - Signal's card links to a hacked Cisco router, and Deck Lab's mentions comparing two deck types.
