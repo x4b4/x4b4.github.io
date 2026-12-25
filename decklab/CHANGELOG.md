@@ -4,6 +4,10 @@
 
 - Deck Types opens with the five most played decks and how their share moved over six months.
 
+## December 25, 2026: portfolio update
+
+- The Stride demo and its card show tasks without a date above the calendar. Signal's card mentions stopping an attack next time, and ECHO.EXE's mentions saving a run as a picture.
+
 ## December 24, 2026: tournament lists by period
 
 - A deck type’s Tournament decks list now filters to the latest 30 or 90 days, or all recorded dates. Search, sort and Back retain the selected period.
