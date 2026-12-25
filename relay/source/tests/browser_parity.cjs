@@ -54,7 +54,19 @@ cases += [
  ("auth-repeat-1","My authenticator keeps asking me to confirm a login","normal"),
  ("auth-repeat-2","I keep getting sign-in approvals","normal"),
  ("auth-repeat-3","The phone shows repeated sign-in requests to approve","normal"),
- ("auth-repeat-4","I keep getting sign-in prompts while trying to access the portal","normal")
+ ("auth-repeat-4","I keep getting sign-in prompts while trying to access the portal","normal"),
+ ("cert-1","Chrome says your connection is not private on our reports site","normal"),
+ ("cert-2","NET::ERR_CERT_DATE_INVALID","normal"),
+ ("cert-3","Safari says it cannot verify the identity of the website","normal"),
+ ("cert-4","Firefox says SEC_ERROR_UNKNOWN_ISSUER","normal"),
+ ("cert-5","The browser says the site's certificate expired","urgent"),
+ ("cert-6","Everyone cannot reach reports due to certificate expired","normal"),
+ ("cert-7","I clicked a suspicious email link and got a certificate warning","normal"),
+ ("cert-8","I got authentication requests that I didn't start and got a certificate warning","normal"),
+ ("cert-9","Error invalid verification code","normal"),
+ ("cert-10","Browser cannot load pages at all","normal"),
+ ("cert-11","Unknown Something weird occurred on a Tuesday.","normal"),
+ ("cert-12","Please renew my training certificate","normal")
 ]
 print(json.dumps({"config":browser_config(),"cases":[{"id":i,"text":t,"urgency":u,"expected":generate(t,urgency=u)} for i,t,u in cases],"picked":[{"text":t,"guide":g,"expected":generate(t,guide=g)} for g in [d["id"] for d in KB if d["id"]!="KB-112"] for t in ("Hi, can you call me back?","Printer offline and VPN down","Battery is swollen","I got authentication requests that I didn’t start")],"eval_cases":evaluation,"eval_expected":evaluate()}))
 `;

@@ -21,11 +21,15 @@ function createBrowserEngine(config) {
     }
     return [text, count];
   }
-  const docs = kb.filter(d => d.id !== 'KB-112');
-  const docTerms = docs.map(d => new Set(terms(d.title + ' ' + d.summary + ' ' + d.tags.join(' '))));
-  const df = new Map();
-  for (const ts of docTerms) for (const term of ts) df.set(term, (df.get(term) || 0) + 1);
-  const docTags = docs.map(d => new Set(terms(d.tags.join(' '))));
+  function corpus(docs) {
+    const docTerms = docs.map(d => new Set(terms(d.title + ' ' + d.summary + ' ' + d.tags.join(' '))));
+    const df = new Map();
+    for (const ts of docTerms) for (const term of ts) df.set(term, (df.get(term) || 0) + 1);
+    const docTags = docs.map(d => new Set(terms(d.tags.join(' '))));
+    return {docs, docTerms, df, docTags};
+  }
+  const guides = kb.filter(d => d.id !== 'KB-112');
+  const allGuides = corpus(guides), ordinaryGuides = corpus(guides.filter(d => d.id !== 'KB-121'));
   const everyday = Object.fromEntries(Object.entries(config.everyday).map(([id, list]) => [id, list.map(p => new RegExp('\\b(?:' + p + ')\\b'))]));
   const plainWords = text => (text.toLowerCase().replace(/['\u2019]/g, '').match(/[a-z0-9]+/g) || []).join(' ');
   const said = (id, plain) => everyday[id].map(p => plain.match(p)).filter(Boolean).map(m => m[0].trim());
@@ -33,6 +37,8 @@ function createBrowserEngine(config) {
     const normalized = terms(text).join(' ');
     const query = new Set(terms(text));
     const plain = plainWords(text);
+    // Only include the certificate guide when a specific warning is present.
+    const {docs, docTerms, df, docTags} = said('KB-121', plain).length ? allGuides : ordinaryGuides;
     const found = docs.map((doc, i) => {
       const overlaps = [...query].filter(t => docTerms[i].has(t)).sort();
       const phrases = doc.tags.filter(t => terms(t).length > 1 && (' ' + normalized + ' ').includes(' ' + terms(t).join(' ') + ' '));
@@ -46,6 +52,7 @@ function createBrowserEngine(config) {
   function replyFor(id, decision, security, hazard) {
     if (hazard && id === 'KB-119') return config.special_replies.hazard;
     if (security && id === 'KB-103') return config.special_replies.security_mfa;
+    if (decision === 'escalate' && id === 'KB-121') return config.special_replies.certificate_urgent;
     if (decision === 'escalate' && id === 'KB-112') return config.special_replies.manual;
     if (decision === 'escalate' && !['KB-105', 'KB-103', 'KB-111'].includes(id)) return config.special_replies.urgent;
     return config.replies[id];

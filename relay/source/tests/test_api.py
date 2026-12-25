@@ -28,7 +28,7 @@ class API(unittest.TestCase):
     def test_tickets(self):
         body,_=self.get("/api/tickets");self.assertEqual(len(json.loads(body)["tickets"]),20)
     def test_kb(self):
-        body,_=self.get("/api/kb");self.assertEqual(len(json.loads(body)["articles"]),20)
+        body,_=self.get("/api/kb");self.assertEqual(len(json.loads(body)["articles"]),21)
     def test_analysis(self):
         code,body=self.post({"text":"Printer queue stuck","mode":"offline"},self.base)
         self.assertEqual(code,200);self.assertEqual(body["sources"][0]["id"],"KB-106")
