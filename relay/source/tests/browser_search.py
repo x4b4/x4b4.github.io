@@ -172,6 +172,30 @@ def exercise(page, url):
     expect(matches.first).not_to_contain_text('spooler-failure-123')
     page.locator('[data-filter="reviewed"]').click()
     expect(matches).to_have_count(1)
+    # The same reset stays available for successful combined filters. It sits
+    # with the filter pills, not below the scrollable ticket list.
+    expect(reset).to_be_visible()
+    assert reset.evaluate("node => node.parentElement.id === 'filters'")
+    assert reset.get_attribute('aria-pressed') is None
+    if page.evaluate('navigator.maxTouchPoints > 0'):
+        reset.tap()
+    else:
+        reset.focus()
+        page.keyboard.press('Enter')
+    expect(search).to_be_focused()
+    expect(search).to_have_value('')
+    expect(page.locator('[data-filter="all"]')).to_have_attribute('aria-pressed','true')
+    expect(matches).to_have_count(20)
+    expect(reset).to_be_hidden()
+    expect(page.locator('#ticketId')).to_have_text('HD-2406')
+    expect(first_step).to_be_checked()
+    expect(page.locator('#stepProgress')).to_have_text(progress)
+    expect(page.locator('#draft')).to_have_value(reply)
+    expect(page.locator('#copyReply')).to_be_enabled()
+    expect(page.locator('#analystNotes')).to_have_value('Fictional observation: spooler-failure-123')
+    search.fill('OPERATIONS   SPOOLER-FAILURE-123')
+    page.locator('[data-filter="reviewed"]').click()
+    expect(matches).to_have_count(1)
     notes.fill('Updated fictional observation')
     assert 'Updated fictional observation' in page.locator('#handoffText').input_value()
     expect(matches).to_have_count(0)
