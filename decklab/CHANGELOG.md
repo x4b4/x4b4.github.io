@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: enlarged screenshots when a phone turns
+
+- An enlarged project screenshot shrinks to fit even if the browser is slow to report its new size.
+
 ## December 25, 2026: portfolio update
 
 - The Stride demo and its card show tasks without a date above the calendar. Signal's card mentions stopping an attack next time, and ECHO.EXE's mentions saving a run as a picture.

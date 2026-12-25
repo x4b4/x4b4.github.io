@@ -299,16 +299,16 @@
     --lb-edge: max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
     --lb-vertical: max(12px, var(--safe-top), var(--safe-bottom));
     border: 0; background: transparent; color: #fff;
-    max-width: min(1200px, calc(100vw - var(--lb-edge) - var(--lb-edge)));
-    max-height: calc(100vh - var(--lb-vertical) - var(--lb-vertical));
-    max-height: calc(100dvh - var(--lb-vertical) - var(--lb-vertical));
+    /* Percentages keep the picture on screen even if vw or dvh lag behind when a phone turns. */
+    max-width: min(1200px, calc(100% - var(--lb-edge) - var(--lb-edge)));
+    max-height: calc(100% - var(--lb-vertical) - var(--lb-vertical));
     margin: auto; padding: 0;
   }
   dialog.lb:not([open]) { display: none; }
   dialog.lb[open] { display: flex; flex-direction: column; align-items: center; gap: 8px; }
   dialog.lb::backdrop { background: rgba(4,2,16,.9); }
   dialog.lb img {
-    width: auto; height: auto; max-width: 100%; flex: 0 0 auto;
+    width: auto; height: auto; max-width: 100%; flex: 0 1 auto; min-height: 0;
     max-height: calc(100vh - var(--lb-vertical) - var(--lb-vertical) - 52px);
     max-height: calc(100dvh - var(--lb-vertical) - var(--lb-vertical) - 52px);
     object-fit: contain; border-radius: 14px; image-rendering: pixelated;
