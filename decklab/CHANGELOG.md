@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: Relay card
+
+- Relay’s card now shows 21 guides and mentions browser certificate warnings.
+
 ## December 25, 2026: shorter cards
 
 - Signal's and Stride's cards say less. Signal's adds the files opened after a break-in, and Stride's adds who has the most to do.
