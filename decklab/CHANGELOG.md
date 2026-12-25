@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: Home overview links
+
+- **All tournaments** and **All deck types** start a fresh view across all recorded formats instead of carrying old filters.
+
 ## December 25, 2026: portfolio update
 
 - Deck Lab's card shows its top decks month by month, and mentions OCG-only cards.
