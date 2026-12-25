@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: top decks by month
+
+- Deck Types opens with the five most played decks and how their share moved over six months.
+
 ## December 24, 2026: tournament lists by period
 
 - A deck type’s Tournament decks list now filters to the latest 30 or 90 days, or all recorded dates. Search, sort and Back retain the selected period.
