@@ -341,6 +341,8 @@ def exercise(browser, options, base):
         closed_overlays(page)
     relay = page.get_by_role("button", name="Open Relay")
     relay.focus()
+    # Focus scrolls there smoothly. Opening before it arrives leaves the bubbles off screen, where they rest.
+    page.wait_for_function("scrollY < document.querySelector('.play').offsetHeight")
     relay.press("Enter")
     page.wait_for_selector(".sheet.open .inner .relay")
     assert page.locator("#sheet").evaluate("el => getComputedStyle(el).display") == "grid"
