@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: since the ban list
+
+- **Period** on Deck Types, deck type and card pages can start at the current TCG or OCG ban list.
+
 ## December 25, 2026: portfolio update
 
 - Signal's card links to an antivirus case and mentions Cisco firewalls. Deck Lab's says a deck can be checked for legality.

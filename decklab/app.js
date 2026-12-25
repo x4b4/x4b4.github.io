@@ -282,7 +282,7 @@
     const plays = d => d.main.has(c.id) || d.extra.has(c.id) || d.side.has(c.id), using = S.decks.filter(plays);
     const preferred = FORMATS.reduce((best, f) => (popular(f).seen.get(c.id) || 0) > (popular(best).seen.get(c.id) || 0) ? f : best);
     const state = cardUsage.get(c.id) || { fmt: preferred, page: 0, section: 'all', period: 'all', lists: { page: 0, open: false } };
-    const periods = [['all', 'All recorded'], ['30', '30 days'], ['90', '90 days']];
+    const periods = [['all', 'All recorded'], ['30', '30 days'], ['90', '90 days'], SINCE_LIST];
     const first = S.decks.reduce((m, d) => ev(d).date < m ? ev(d).date : m, S.latest);
     if (using.length) cardUsage.set(c.id, state);
     const returnHash = history.state?.decklabCardReturn;
@@ -322,7 +322,8 @@
       state.lists.open = listPanel.open; drawLists();
     };
     const drawUsage = () => {
-      const fmt = state.fmt, since = state.period === 'all' ? first : daysBeforeLatest(+state.period);
+      syncListPeriod($('#usage-period'), state, 'all');
+      const fmt = state.fmt, since = periodStart(state.period, fmt, first);
       const ds = S.decks.filter(d => ev(d).format === fmt && ev(d).date >= since);
       const range = $('#usage-window');
       if (range) range.textContent = `${date(since)} – ${date(S.latest)}`;
@@ -496,6 +497,17 @@
   const deckPrice = d => d.price === undefined ? d.price = L.deckPrice(d, S.byId) : d.price;
   const lowest = ds => ds.reduce((least, d) => Math.min(least, deckPrice(d) ?? Infinity), Infinity);
   const dollars = n => '$' + Math.round(n).toLocaleString('en-US');
+  const SINCE_LIST = ['list', 'Since the ban list'];
+  /** The day a format's current list began, or null when no decks are recorded under it yet. */
+  const listStart = fmt => { const day = S.formatLists?.formats?.[fmt]?.effective; return day && S.decks.some(d => ev(d).format === fmt && ev(d).date >= day) ? day : null; };
+  const periodStart = (period, fmt, first) => period === 'all' ? first : period === 'list' ? listStart(fmt) : daysBeforeLatest(+period);
+  /** Offer "Since the ban list" only where it means something, and leave it when it doesn't. */
+  function syncListPeriod(select, state, otherwise) {
+    const option = select?.querySelector('[value="list"]'); if (!option) return;
+    option.hidden = option.disabled = !listStart(state.fmt);
+    if (option.disabled && state.period === 'list') state.period = otherwise;
+    select.value = state.period;
+  }
   const daysBeforeLatest = days => new Date(new Date(S.latest + 'T12:00:00Z') - days * 864e5).toISOString().slice(0, 10);
   const monthStart = () => daysBeforeLatest(30);
   const sortPick = (sort, choices) => `<label class="sort-pick">Sort by<select id="sort">${choices.map(([value, label]) => `<option value="${value}"${sort === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
@@ -507,7 +519,7 @@
     return `<table class="top-months"><caption>Top decks by month</caption><thead><tr><th scope="col">Share of ${fmt} decks</th>${rows[0].months.map(m => `<th scope="col">${monthName(m)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><th scope="row"><a href="${typeHref(r.archetype, fmt)}">${esc(r.archetype)}</a></th>${r.months.map(m => `<td style="--heat:${((m.share || 0) / top).toFixed(2)}" title="${m.share == null ? 'Too few decks' : `${m.used} of ${count(m.total, 'deck')}`}">${m.used || m.share == null ? esc(monthShare(m)) : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   }
   function types() {
-    const st = S.ui.types, periods = [['30', '30 days'], ['90', '90 days'], ['all', 'All recorded']];
+    const st = S.ui.types, periods = [['30', '30 days'], ['90', '90 days'], SINCE_LIST, ['all', 'All recorded']];
     if (!periods.some(([key]) => key === st.period)) st.period = '30';
     const first = S.decks.reduce((m, d) => ev(d).date < m ? ev(d).date : m, S.latest);
     set(filters(st, 'Archetype', 'Search decks', true));
@@ -534,10 +546,11 @@
     trends.addEventListener('toggle', renderTrends);
     bind(st, function draw() {
       renderTrends();
+      syncListPeriod($('#type-period'), st, '30');
       if (tableFormat !== st.fmt) months.innerHTML = topTable(tableFormat = st.fmt);
       months.hidden = !!st.q.trim();
       const q = L.normalize(st.q), out = $('#out'), recent = st.period === '30';
-      const since = st.period === 'all' ? first : daysBeforeLatest(+st.period);
+      const since = periodStart(st.period, st.fmt, first);
       $('#type-window').textContent = `${date(since)} – ${date(S.latest)}${recent ? ' · Estimated prices' : ''}`;
       // Only the recent window advertises prices; older lists may no longer be legal.
       const sort = $('#sort'), option = sort.querySelector('[value="price"]');
@@ -637,7 +650,7 @@
     const cap = id => { const c = S.byId.get(id), n = statusValue(c, fmt); if (fmt === 'Genesys') return !c || n == null || /Link|Pendulum|Token/.test(c.type) ? 0 : 3; return n ?? 3; };
     const s = L.sampleDeck(ds, cap, nameOf), title = esc(name) + (fmt === 'TCG' ? '' : ' · ' + fmt), state = typeState.get(arg) || { page: 0, sort: S.ui.types.sort, q: '', period: 'all', legal: false };
     const illegal = new Set(ds.filter(d => today(d)?.problems.length)), canHide = illegal.size && illegal.size < ds.length;
-    const periods = [['all', 'All recorded'], ['30', '30 days'], ['90', '90 days']];
+    const periods = [['all', 'All recorded'], ['30', '30 days'], ['90', '90 days'], ...(listStart(fmt) ? [SINCE_LIST] : [])];
     if (!periods.some(([key]) => state.period === key)) state.period = 'all';
     const first = ev(ds[ds.length - 1]).date;
     typeState.set(arg, state);
@@ -651,7 +664,7 @@
     set(`<div class="type-top"><a class="btn back" href="#types">← Decks</a><span>${other ? `<a class="btn" href="${compareHref(fmt, name, other)}">Compare</a> ` : ''}<button class="btn" id="follow" aria-live="polite"></button></span></div>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div><div class="sample-bar"><p class="caption">${use ? `% of ${s.lists} recorded lists that play each card` : `Common cards across ${count(s.lists, 'recorded list')}`}</p></div>${sec('Main Deck', s.main, 'main')}${sec('Extra Deck', s.extra, 'extra')}${more('Also played', use?.others)}${more('Side Deck picks', use?.side)}</section>` : `<h2 class="sub">${title}</h2>`}${cardMoves(ds)}${monthBars(fmt, d => d.archetype === name)}${similarTiles(fmt, name)}<h3 class="sub">Tournament decks</h3><div class="list-head type-range-head"><p class="caption" id="type-result-window" role="status"></p><div class="type-range-controls"><label class="sort-pick">Period<select id="type-result-period">${periods.map(([key, label]) => `<option value="${key}"${key === state.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${ds.length > 1 ? sortPick(state.sort, [['', 'Newest'], ['wins', 'Best finish'], ...(cheap.length ? [['price', 'Lowest price']] : [])]) : ''}</div></div>${ds.length > 1 ? `<label class="field event-find"><input type="search" id="type-find" aria-label="Find a tournament deck" placeholder="Player, event or card" value="${esc(state.q)}" maxlength="128" autocomplete="off"></label><p class="caption" id="type-matches" role="status"></p>` : ''}${canHide ? `<label class="legal-pick"><input type="checkbox" id="type-legal"${state.legal ? ' checked' : ''}> Hide decks illegal today</label>` : ''}<div id="out"></div>`);
     followButton(arg, ds);
     const draw = () => {
-      const since = state.period === 'all' ? first : daysBeforeLatest(+state.period);
+      const since = periodStart(state.period, fmt, first);
       const byPrice = cheap.length && state.sort === 'price';
       const base = (byPrice ? cheap : state.sort === 'wins' ? best : ds).filter(d => ev(d).date >= since && !(state.legal && illegal.has(d)));
       const from = byPrice && priceSince > since ? priceSince : since;
