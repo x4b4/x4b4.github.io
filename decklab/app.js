@@ -769,9 +769,21 @@
     $('#print').onclick = () => print();
     const costs = L.priciestCards(d, S.byId);
     if (costs.length > 1) $('.deck-header').insertAdjacentHTML('afterend', `<details class="data-details deck-costs"><summary>Most expensive cards</summary><ol class="event-types">${costs.map(r => `<li><a href="#card/${r.id}" data-card="${r.id}" data-img="${r.id}"><span>${r.copies}× ${esc(nameOf(r.id))}</span><i style="--n:${r.cost / costs[0].cost}"></i><b>${money(r.cost)}</b></a></li>`).join('')}</ol><p class="caption">${Math.round(costs.reduce((sum, r) => sum + r.share, 0) * 100)}% of the estimate</p></details>`);
+    const closest = document.createElement('details');
+    closest.className = 'data-details closest-lists';
+    closest.innerHTML = '<summary>Closest lists</summary><div></div>';
+    if (L.size(d.main) >= 40) $('.deck-header').after(closest);
+    closest.ontoggle = () => {
+      const box = closest.lastElementChild; if (!closest.open || box.childElementCount) return;
+      const group = (title, diff, side) => { const rows = diff.flatMap(part => [...part[side]].map(([id, n]) => ({ id, n, section: part.section }))); return `<div class="compare-group"><h3>${title}</h3>${rows.length ? `<ul>${rows.map(r => `<li><a href="#card/${r.id}" data-card="${r.id}" data-img="${r.id}">${esc(nameOf(r.id))}<small>${sectionName(r.section)} Deck</small></a><span>${r.n}×</span></li>`).join('')}</ul>` : '<p class="caption">Nothing</p>'}</div>`; };
+      box.innerHTML = L.closestLists(d, S.decks, ev).map(({ deck: x, diff, changed }) => {
+        const who = x.player || 'Unknown player', where = [x.archetype === d.archetype ? '' : x.archetype, x.placement, ev(x).name, date(ev(x).date)].filter(Boolean).join(' · ');
+        return `<details><summary><span><b>${esc(who)}</b><small>${esc(where)}</small></span><i>${changed ? `${changed} changed` : 'Same list'}</i></summary>${changed ? `<div class="compare-grid">${group('Only in this deck', diff, 'mine')}${group('Only in the other', diff, 'theirs')}</div>` : ''}<a class="btn" href="#deck/${x.id}">Open list</a></details>`;
+      }).join('') || '<p class="caption">No other lists in this format.</p>';
+    };
     const compare = document.createElement('details');
     compare.className = 'data-details deck-compare';
-    compare.innerHTML = '<summary>Compare similar decks</summary><div id="peer-compare"></div>';
+    compare.innerHTML = '<summary>Compare with its deck type</summary><div id="peer-compare"></div>';
     $('.deck-header').after(compare);
     if (ydk.text) $('.deck-header').after(handPanel(d.main, e.format, d.images));
     compare.addEventListener('toggle', () => {
@@ -782,7 +794,7 @@
       if (result.reason) { box.innerHTML = '<p class="caption">' + esc(result.reason) + '</p>'; return; }
       const sectionLabel = {main: 'Main', extra: 'Extra', side: 'Side'};
       const rows = (title, items, empty, own) => `<div class="compare-group"><h3>${title}</h3>${items.length ? '<ul>' + items.map(r => `<li><a href="#card/${r.id}" data-card="${r.id}" data-img="${r.id}">${esc(nameOf(r.id))}<small>${sectionLabel[r.section]}${own ? ' · ' + r.copies + (r.copies === 1 ? ' copy' : ' copies') + ' here' : ''}</small></a><span><b>${r.lists}/${result.count} · ${Math.round(r.lists * 100 / result.count)}%</b>${r.typical ? '<small>Typical: ' + r.typical + '</small>' : ''}</span></li>`).join('') + '</ul>' : '<p class="caption">' + empty + '</p>'}</div>`;
-      box.innerHTML = `<p class="caption peer-cohort">${result.count} other ${esc(e.format)} decks · ${date(result.first)} – ${date(result.last)}<br>Same archetype, prior 90 days through this event · 40–60 main, up to 15 extra/side, verified IDs.</p><div class="compare-grid">${rows('Common cards absent (≥60%)', result.missing, 'No common cards absent.', false)}${rows('Uncommon picks (≤20%)', result.uncommon, 'No uncommon picks.', true)}</div><p class="caption">Up to 6 per group, compared by section. Typical = most frequent copy count among peers using the card. Historical comparison, not advice or legality.</p>`;
+      box.innerHTML = `<p class="caption peer-cohort">${result.count} other ${esc(e.format)} decks · ${date(result.first)} – ${date(result.last)}<br>Same archetype, prior 90 days through this event · 40–60 main, up to 15 extra/side, verified IDs.</p><div class="compare-grid">${rows('Common cards absent (≥60%)', result.missing, 'No common cards absent.', false)}${rows('Uncommon picks (≤20%)', result.uncommon, 'No uncommon picks.', true)}</div><p class="caption">Up to 6 per group, compared by section. Typical = most frequent copy count.</p>`;
     });
     const parts = [['Main Deck', d.main], ['Extra Deck', d.extra], ['Side Deck', d.side]], list = parts.filter(p => p[1].size).map(([label, m]) => `${label} (${L.size(m)})\n` + [...m].map(([i, n]) => `${n} ${nameOf(i)}`).join('\n')).join('\n\n');
     $('#copy').onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(list); b.textContent = 'Copied'; } catch (_) { b.textContent = 'Copy failed'; } setTimeout(() => { b.textContent = 'Copy decklist'; }, 2000); };

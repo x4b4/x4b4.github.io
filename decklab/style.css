@@ -199,10 +199,18 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 }
 
 /* Optional historical comparison; collapsed by default to keep deck pages compact. */
-.deck-compare,.test-hand,.deck-costs{margin:0 0 18px;padding:0 10px 4px;background:#14243a;border:1px solid #355473;border-radius:10px}
-.deck-compare summary,.test-hand summary,.deck-costs summary{font-size:.9rem;padding:9px 2px}
+.deck-compare,.closest-lists,.test-hand,.deck-costs{margin:0 0 18px;padding:0 10px 4px;background:#14243a;border:1px solid #355473;border-radius:10px}
+.deck-compare summary,.closest-lists summary,.test-hand summary,.deck-costs summary{font-size:.9rem;padding:9px 2px}
 .deck-costs .event-types{margin:0 0 6px}.deck-costs .event-types a{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 4.6em}
 .deck-compare .peer-cohort{margin-bottom:5px}
+.closest-lists details{border-top:1px solid #355473;padding:0}
+.closest-lists details[open]{padding-bottom:12px}
+.closest-lists details summary{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#e5f0fc;list-style:none}
+.closest-lists details summary::-webkit-details-marker{display:none}
+.closest-lists details summary:hover b{color:#93c5fd;text-decoration:underline}
+.closest-lists summary span{min-width:0;overflow-wrap:anywhere}
+.closest-lists summary small{display:block;font-size:.76rem;line-height:1.4;color:#a7b8cc;font-weight:400}
+.closest-lists summary i{flex:none;font-style:normal;font-size:.82rem;color:#b6dcff}
 .compare-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 8px}
 .compare-group{min-width:0}
 .compare-group h3,.compare-group h4{font:700 .93rem/1.4 Outfit,sans-serif;margin:5px 0}
