@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: portfolio update
+
+- The Stride demo and its card show the calendar's week view. Signal's card links to a bad email attachment, ECHO.EXE's mentions goals and Deck Lab's mentions staples.
+
 ## December 25, 2026: find staples
 
 - Sort Card Search by **Most deck types** to see the cards that fit in the most different decks.
