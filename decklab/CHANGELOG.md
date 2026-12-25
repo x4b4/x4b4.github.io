@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: daily card news
+
+- Refreshed six card-news previews with one new December 24 item; catalog version and market report unchanged.
+
 ## December 25, 2026: legal today
 
 - A tournament deck says if it's still legal and names the cards that aren't. Deck type pages can hide the illegal ones.
