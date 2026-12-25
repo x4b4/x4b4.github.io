@@ -2031,6 +2031,19 @@ def check_closest_lists(page, url, mobile=False):
     page.wait_for_function("hash => location.hash === hash", arg=target)
     page.locator(".back").click()
     page.wait_for_function("location.hash === '#deck/2254'")
+    # Actual recorded lists with unverified IDs cannot become comparison evidence.
+    page.goto(url + "#deck/4650")
+    panel.locator("> summary").click()
+    rows.first.wait_for()
+    assert rows.count() == 5
+    assert panel.locator('a[href="#deck/4642"]').count() == 0
+    fits(page, "Verified closest lists")
+    page.goto(url + "#deck/2040")
+    assert page.locator("#ydk").is_disabled()
+    panel.locator("> summary").click()
+    panel.get_by_text("A complete, verified list is needed.", exact=True).wait_for()
+    assert panel.locator("details").count() == 0
+    fits(page, "Unverified closest list")
     print(f"Verified the closest lists to a deck ({'phone' if mobile else 'desktop'})")
 
 

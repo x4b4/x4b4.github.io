@@ -246,11 +246,14 @@
     const suffix = Number.isSafeInteger(id) && id > 0 ? '-' + id : '';
     return 'deck-' + (slug || 'list') + suffix + '.ydk';
   }
+  // A recorded comparison requires complete sections and verified source IDs/quantities,
+  // not legality under the current ban or point list.
+  const completeRecordedDeck = (d, verified) => size(d.main) >= 40 && size(d.main) <= 60 &&
+    size(d.extra) <= 15 && size(d.side) <= 15 && verified(d);
   /** Compare recorded sections with prior 90-day peers, not current legality or advice. */
   function compareDecks(target, decks, eventOf, verified, nameOf = String) {
     const day = d => Date.parse(d + 'T00:00:00Z');
-    const complete = d => size(d.main) >= 40 && size(d.main) <= 60 &&
-      size(d.extra) <= 15 && size(d.side) <= 15 && verified(d);
+    const complete = d => completeRecordedDeck(d, verified);
     const event = eventOf(target), selected = day(event.date);
     if (!target.archetype || target.archetype === 'Unknown' || !Number.isFinite(selected) || !complete(target))
       return { reason: 'A complete, verified deck and archetype are needed.' };
@@ -783,13 +786,13 @@
     for (const r of rows) total += r.cost;
     return rows.sort((a, b) => b.cost - a.cost || a.id - b.id).slice(0, limit).map(r => ({ ...r, share: r.cost / total }));
   }
-  /** The full lists in the same format that swap the fewest cards with this one. Newest first when tied. */
-  function closestLists(target, decks, eventOf, limit = 5) {
-    const { format } = eventOf(target), full = d => size(d.main) >= 40, sum = (diff, side) => diff.reduce((n, part) => n + size(part[side]), 0);
+  /** Verified full lists in the same format that swap the fewest cards. Newest first when tied. */
+  function closestLists(target, decks, eventOf, verified, limit = 5) {
+    const { format } = eventOf(target), full = d => completeRecordedDeck(d, verified), sum = (diff, side) => diff.reduce((n, part) => n + size(part[side]), 0);
     if (!full(target)) return [];
     return decks.filter(d => d.id !== target.id && full(d) && eventOf(d).format === format)
       .map(deck => { const diff = sectionDiff(target, deck); return { deck, diff, changed: Math.max(sum(diff, 'mine'), sum(diff, 'theirs')) }; })
       .sort((a, b) => a.changed - b.changed || eventOf(b.deck).date.localeCompare(eventOf(a.deck).date) || b.deck.id - a.deck.id).slice(0, limit);
   }
-  return { closestLists, priciestCards, closestNames, cardSearchLink, readCardSearch, keyCards, similarDecks, compareTypes, topByMonth, topByFormat, cardTrends, listDrops, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { closestLists, completeRecordedDeck, priciestCards, closestNames, cardSearchLink, readCardSearch, keyCards, similarDecks, compareTypes, topByMonth, topByFormat, cardTrends, listDrops, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
