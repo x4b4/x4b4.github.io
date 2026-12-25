@@ -682,6 +682,9 @@
     for (const [id, copies] of section) { const t = cards.get(id)?.type; if (t) n[/Spell/.test(t) ? 'spell' : /Trap/.test(t) ? 'trap' : 'monster'] += copies; }
     return Object.entries(n).filter(kind => kind[1]);
   }
+  const EVENT_KINDS = [['ycs', 'YCS'], ['championship', 'Championships'], ['regional', 'Regionals'], ['other', 'Other']];
+  /** What kind of tournament a recorded name describes. YCSJ is Japan's YCS. Side events at a national count as other. */
+  const eventKind = name => /\bYCSJ?\b/.test(name) ? 'ycs' : /\bRegional\b/i.test(name) ? 'regional' : /\bWCQ|\bchampionships?\b/i.test(name) ? 'championship' : 'other';
   /** Where a recorded deck finished: 1 for a winner, the largest place it could be for "Top 8", 9999 when unknown. */
   const placing = p => /^(winner|champion|1st place)$/i.test(p) ? 1 : /^(runner-up|finalist)$/i.test(p) ? 2 : +(String(p).match(/\d+/)?.[0] ?? 9999);
   const wins = ds => ds.filter(d => placing(d.placement) === 1).length;
@@ -692,5 +695,5 @@
     for (const part of [d.main, d.extra, d.side]) for (const [id, n] of part) { const p = cards.get(id)?.price; if (!p) return null; total += p * n; }
     return total;
   }
-  return { keyCards, similarDecks, compareTypes, topByMonth, cardTrends, listDrops, cardChanges, cardNameMatcher, deckSearchMatcher, placing, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { keyCards, similarDecks, compareTypes, topByMonth, cardTrends, listDrops, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
