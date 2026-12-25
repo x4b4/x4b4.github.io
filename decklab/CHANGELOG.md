@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: tournament placement filter
+
+- Narrow a tournament’s recorded lists to its top finishes, combine with player or card search, and return to the same results with Back.
+
 ## December 25, 2026: similar decks
 
 - A deck type page shows up to four decks that share its key cards. Staples don't count.

@@ -689,31 +689,42 @@
       out.innerHTML = list.length ? `<div class="tiles">${list.slice(st.page * 24, st.page * 24 + 24).map(([i, all, n]) => eventTile(i, all, n, q ? st.q : '')).join('')}</div>` + pager(st, list.length, 24) : '<p class="caption">No tournaments match your filters.</p>'; step(out, st, draw);
     });
   }
-  const eventQueries = new Map();
+  const eventQueries = new Map(), eventPlacements = new Map();
   // Carry only the query of a deliberately opened matching event, not other events' searches.
   view.addEventListener('click', e => {
     const a = e.target.closest?.('a[data-event-query]');
-    if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && e.button === 0)
-      eventQueries.set(+a.hash.slice('#event/'.length), a.dataset.eventQuery);
+    if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && e.button === 0) {
+      const id = +a.hash.slice('#event/'.length);
+      eventQueries.set(id, a.dataset.eventQuery);
+      eventPlacements.delete(id);
+    }
   });
   function eventPage(i) {
     const e = S.events[+i]; if (!e) return missing('Tournament not found', 'events', 'Tournaments');
-    const ds = S.decks.filter(d => d.event === +i).sort((a, b) => rank(a.placement) - rank(b.placement) || (a.player || '').localeCompare(b.player || '')), groups = new Map();
-    for (const d of ds) { const n = [4, 8, 16, 32, 64, 128].find(n => rank(d.placement) <= n), k = n ? `Top ${n}` : 'Other results'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
-    const place = p => rank(p) === 1 ? 'Winner' : rank(p) === 2 ? 'Runner-Up' : /^(\d+(st|nd|rd|th) place)$/i.test(p) ? p : '';
+    // Top N is a recorded cutoff, not an inferred exact finishing place. Unrecognised labels stay in Other results.
+    const recordedRank = p => /^(winner|champion|runner-up|finalist|top [1-9]\d*|standing [1-9]\d*|[1-9]\d*(st|nd|rd|th) place)$/i.test(p || '') ? rank(p) : Infinity;
+    const ds = S.decks.filter(d => d.event === +i).sort((a, b) => recordedRank(a.placement) - recordedRank(b.placement) || (a.player || '').localeCompare(b.player || '')), groups = new Map();
+    const cuts = [4, 8, 16, 32, 64, 128];
+    for (const d of ds) { const n = cuts.find(n => recordedRank(d.placement) <= n), k = n ? `Top ${n}` : 'Other results'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
+    // Only offer cutoffs that narrow the recorded lists; All includes other and unknown finishes.
+    const options = cuts.filter(n => groups.has(`Top ${n}`) && ds.some(d => recordedRank(d.placement) > n));
+    let cutoff = eventPlacements.get(+i) || 0;
+    if (!options.includes(cutoff)) cutoff = 0;
+    const place = p => recordedRank(p) === 1 ? 'Winner' : recordedRank(p) === 2 ? 'Runner-Up' : /^(\d+(st|nd|rd|th) place)$/i.test(p) ? p : '';
     const row = d => `<a class="tile row" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${place(d.placement) ? place(d.placement) + ' · ' : ''}${esc(d.player || 'Unknown player')}</b>${esc(d.archetype)}</span></a>`;
-    set(`<a class="btn back" href="#events">← Events</a><div class="event-heading"><h2>${esc(e.name)}</h2><div>${date(e.date)} · ${e.format}</div>${ds.length > 1 ? `<p class="spread" aria-label="Deck types here">${grouped(ds).map(g => `<a href="${typeHref(g[0].archetype, e.format)}">${esc(g[0].archetype)}${g.length > 1 ? ` <b>${g.length}</b>` : ''}</a>`).join('')}</p>` : ''}</div>${ds.length > 1 ? `<label class="field event-find"><input type="search" id="event-find" aria-label="Find a player, deck or card" placeholder="Player, deck or card" value="${esc(eventQueries.get(+i) || '')}" maxlength="128" autocomplete="off"></label><p class="caption" id="event-matches" role="status"></p>` : ''}<div id="event-results"></div>`);
-    const box = $('#event-find');
+    set(`<a class="btn back" href="#events">← Events</a><div class="event-heading"><h2>${esc(e.name)}</h2><div>${date(e.date)} · ${e.format}</div>${ds.length > 1 ? `<p class="spread" aria-label="Deck types here">${grouped(ds).map(g => `<a href="${typeHref(g[0].archetype, e.format)}">${esc(g[0].archetype)}${g.length > 1 ? ` <b>${g.length}</b>` : ''}</a>`).join('')}</p>` : ''}</div>${ds.length > 1 ? `<div class="event-result-filters"><label class="field event-find"><input type="search" id="event-find" aria-label="Find a player, deck or card" placeholder="Player, deck or card" value="${esc(eventQueries.get(+i) || '')}" maxlength="128" autocomplete="off"></label>${options.length ? `<label class="field event-placement"><select id="event-placement" aria-label="Placement"><option value="0">All finishes</option>${options.map(n => `<option value="${n}"${n === cutoff ? ' selected' : ''}>Top ${n}</option>`).join('')}</select></label>` : ''}</div><p class="caption" id="event-matches" role="status"></p>` : ''}<div id="event-results"></div>`);
+    const box = $('#event-find'), placement = $('#event-placement');
     const draw = () => {
       const q = L.normalize(box?.value || ''), matches = L.deckSearchMatcher(box?.value || '', S.byId, S.aliases); let matched = 0;
       $('#event-results').innerHTML = [...groups].map(([k, g]) => {
-        const results = g.filter(matches);
+        const results = g.filter(d => (!cutoff || recordedRank(d.placement) <= cutoff) && matches(d));
         matched += results.length;
         return results.length ? `<h3 class="tournament-placement-group">${k}</h3>${results.map(row).join('')}` : '';
       }).join('');
-      if (box) $('#event-matches').textContent = q ? matched ? `${matched} of ${ds.length} decks` : 'No matching decks.' : '';
+      if (box) $('#event-matches').textContent = q || cutoff ? matched ? `${matched} of ${ds.length} decks` : 'No matching decks.' : '';
     };
     if (box) box.oninput = () => { if (box.value) eventQueries.set(+i, box.value); else eventQueries.delete(+i); draw(); };
+    if (placement) placement.onchange = () => { cutoff = +placement.value; if (cutoff) eventPlacements.set(+i, cutoff); else eventPlacements.delete(+i); draw(); };
     draw();
   }
 
