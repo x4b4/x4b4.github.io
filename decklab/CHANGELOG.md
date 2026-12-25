@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: portfolio update
+
+- Signal's card links to a hacked Cisco router, and Deck Lab's mentions comparing two deck types.
+
 ## December 25, 2026: compare deck types
 
 - **Compare** on a deck type page shows two deck types side by side: results, price, share by month and key cards.
