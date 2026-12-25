@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: rising cards on Home
+
+- **Rising cards** on Home shows the eight cards gaining the most play, such as 4% → 30%. The link opens the full list.
+
 ## December 25, 2026: portfolio update
 
 - Stride's demo adds up each day's work in the week view, and its pictures show it.
