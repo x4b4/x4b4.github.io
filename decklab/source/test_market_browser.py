@@ -1995,6 +1995,7 @@ def check_closest_lists(page, url, mobile=False):
     panel = page.locator(".closest-lists")
     panel.locator("> summary").click()
     rows = panel.locator("details")
+    rows.first.wait_for()  # the list is worked out when the panel opens
     assert rows.count() == 5
     changed = [0 if text == "Same list" else int(text.split()[0]) for text in rows.locator("summary i").all_inner_texts()]
     assert changed == sorted(changed), changed
