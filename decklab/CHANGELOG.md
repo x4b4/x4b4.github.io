@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: top decks by month
+
+- Deck Types opens with the five most played decks and how their share moved over six months.
+
 ## December 25, 2026: enlarged screenshots when a phone turns
 
 - An enlarged project screenshot shrinks to fit even if the browser is slow to report its new size.

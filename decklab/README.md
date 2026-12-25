@@ -46,6 +46,8 @@ Choose **Period** on Deck Types to rank archetypes by the last 30 days, last 90 
 
 A deck type page shows a typical list and the share of recorded 40–60 card lists that play each card, once there are five. Search its tournament decks by player, event or included card across Main, Extra and Side Deck. Back keeps the search and sort. Test it with `node decklab/source/test_card_shares.cjs`.
 
+**Top decks by month** on Deck Types shows the five most played decks of the last six months and their share of each. A month with fewer than 10 decks shows a dash. Test it with `node decklab/source/test_top_by_month.cjs`.
+
 **What’s changing** lists cards whose share moved by 20 points or more between the newest lists and the same number before them (10 to 20 each). Test it with `node decklab/source/test_card_changes.cjs`.
 
 Deck type and card pages show the share of recorded decks for each of the last six months. On a card, choose TCG, OCG or Genesys to see only that format’s usage, related cards and deck types. Section counts distinguish Main, Extra and Side Deck use; select a section to filter related cards, deck types and monthly usage. A deck with the card in two sections counts once in All. The copy distribution shows the recorded counts and proportions among matching lists, summing across sections in All and using only the selected section otherwise. It does not imply current legality. Open **Tournament lists** for the actual matching decklists, newest first, with recorded copies by section. The selected format, section and page remain when returning from a deck. A month with fewer than 10 decks shows a dash. Test it with `node decklab/source/test_use_by_month.cjs`.

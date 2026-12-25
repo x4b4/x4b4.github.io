@@ -156,13 +156,13 @@
     if (!popularity.has(key)) popularity.set(key, L.mostPlayed(S.decks.filter(d => ev(d).format === fmt), section));
     return popularity.get(key);
   }
+  const monthShare = r => r.share == null ? '–' : r.used && r.share < .005 ? '<1%' : Math.round(r.share * 100) + '%';
+  const monthName = r => new Date(r.month + '-15T12:00:00').toLocaleDateString('en-US', { month: 'short' });
   /** Bars for how often recorded decks matched each month. Nothing when there's too little to compare. */
   function monthBars(fmt, matches, decks = S.decks, since = '') {
     const rows = L.useByMonth(decks, ev, S.latest, fmt, matches).filter(r => !since || r.month >= since.slice(0, 7)), top = Math.max(...rows.map(r => r.share || 0));
     if (!top || rows.filter(r => r.share != null).length < 3) return '';
-    const label = r => r.share == null ? '–' : r.used && r.share < .005 ? '<1%' : Math.round(r.share * 100) + '%';
-    const name = r => new Date(r.month + '-15T12:00:00').toLocaleDateString('en-US', { month: 'short' });
-    return `<figure class="by-month"><figcaption class="caption">Share of recorded ${fmt} decks by month</figcaption><ol>${rows.map(r => `<li title="${r.share == null ? 'Too few decks' : `${r.used} of ${count(r.total, 'deck')}`}"><b>${esc(label(r))}</b><i style="height:${Math.round((r.share || 0) / top * 72)}px"></i><span>${name(r)}</span></li>`).join('')}</ol></figure>`;
+    return `<figure class="by-month"><figcaption class="caption">Share of recorded ${fmt} decks by month</figcaption><ol>${rows.map(r => `<li title="${r.share == null ? 'Too few decks' : `${r.used} of ${count(r.total, 'deck')}`}"><b>${esc(monthShare(r))}</b><i style="height:${Math.round((r.share || 0) / top * 72)}px"></i><span>${monthName(r)}</span></li>`).join('')}</ol></figure>`;
   }
   const inPool = (c, fmt) => statusValue(c, fmt) != null;
   const EXTRA = /Fusion|Synchro|XYZ|Link/i, KINDS = { Monsters: c => /Monster/.test(c.type) && !EXTRA.test(c.type), 'Extra Deck': c => /Monster/.test(c.type) && EXTRA.test(c.type), Spells: c => /Spell/.test(c.type), Traps: c => /Trap/.test(c.type) };
@@ -465,6 +465,12 @@
   const monthStart = () => daysBeforeLatest(30);
   const sortPick = (sort, choices) => `<label class="sort-pick">Sort by<select id="sort">${choices.map(([value, label]) => `<option value="${value}"${sort === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
   const typeTiles = (gs, stats, prices = stats) => `<div class="tiles">${gs.map(ds => { const f = ev(ds[0]).format, won = stats ? L.wins(ds) : 0, pic = ds.find(d => d.tileArt); return `<a class="tile type" href="${typeHref(ds[0].archetype, f)}"${art(pic?.tileArt)}><span><b>${esc(ds[0].archetype)}</b>${f === 'TCG' ? '' : f + ' · '}${count(ds.length, 'deck')}${prices && lowest(ds) < Infinity ? ` · <span class="nowrap">from ${dollars(lowest(ds))}</span>` : ''}${won ? `<i class="won">${count(won, 'win')}</i>` : ''}</span></a>`; }).join('')}</div>`;
+  /** The most played deck types and how their share moved, darker to brighter. */
+  function topTable(fmt) {
+    const rows = L.topByMonth(S.decks, ev, S.latest, fmt), top = Math.max(...rows.flatMap(r => r.months.map(m => m.share || 0)));
+    if (!rows.length) return '';
+    return `<table class="top-months"><caption>Top decks by month</caption><thead><tr><th scope="col">Share of ${fmt} decks</th>${rows[0].months.map(m => `<th scope="col">${monthName(m)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><th scope="row"><a href="${typeHref(r.archetype, fmt)}">${esc(r.archetype)}</a></th>${r.months.map(m => `<td style="--heat:${((m.share || 0) / top).toFixed(2)}" title="${m.share == null ? 'Too few decks' : `${m.used} of ${count(m.total, 'deck')}`}">${m.used || m.share == null ? esc(monthShare(m)) : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }
   function types() {
     const st = S.ui.types, periods = [['30', '30 days'], ['90', '90 days'], ['all', 'All recorded']];
     if (!periods.some(([key]) => key === st.period)) st.period = '30';
@@ -474,6 +480,9 @@
     trends.className = 'data-details deck-compare deck-trends';
     trends.innerHTML = '<summary>Deck trends</summary><div id="deck-trends"></div>';
     $('.filters').after(trends);
+    const months = document.createElement('div');
+    trends.before(months);
+    let tableFormat = null;
     $('#out').insertAdjacentHTML('beforebegin', `<div class="list-head type-range-head"><p class="caption" id="type-window"></p><div class="type-range-controls"><label class="sort-pick">Period<select id="type-period">${periods.map(([key, label]) => `<option value="${key}"${key === st.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${sortPick(st.sort, [['', 'Most played'], ['wins', 'Most wins'], ['price', 'Lowest price']])}</div></div>`);
     let shownFormat = null;
     const renderTrends = () => {
@@ -490,6 +499,8 @@
     trends.addEventListener('toggle', renderTrends);
     bind(st, function draw() {
       renderTrends();
+      if (tableFormat !== st.fmt) months.innerHTML = topTable(tableFormat = st.fmt);
+      months.hidden = !!st.q.trim();
       const q = L.normalize(st.q), out = $('#out'), recent = st.period === '30';
       const since = st.period === 'all' ? first : daysBeforeLatest(+st.period);
       $('#type-window').textContent = `${date(since)} – ${date(S.latest)}${recent ? ' · Estimated prices' : ''}`;
