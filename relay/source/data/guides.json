@@ -524,5 +524,31 @@
         "fixed": "restarting the computer"
       }
     }
+  },
+  "KB-121": {
+    "summary": "The browser can't verify the site's identity. Don't continue past the warning.",
+    "steps": {
+      "stop": {
+        "title": "Stop at the warning",
+        "how": "Don't click through the warning, install a certificate or enter a password. If a message sent you here, close the tab.",
+        "means": "This doesn't prove an attack, but the connection isn't verified."
+      },
+      "address": {
+        "title": "Check the site address",
+        "how": "Open the intended site from an approved bookmark or a known IT-provided address, not the link that caused the warning. Continue only if the known site opens without a warning.",
+        "means": "An incorrect address may explain the warning. If the known site still warns, stop.",
+        "fixed": "opening the intended site from its approved bookmark without a warning"
+      },
+      "clock": {
+        "title": "Check the date and time",
+        "how": "Windows: Settings, Time & language, Date & time. Mac: System Settings, General, Date & Time. Compare the date, time and time zone with a trusted clock. Ask IT to correct them if they're wrong; don't change the clock to bypass a warning.",
+        "means": "A wrong clock can make a valid certificate look expired or not yet valid."
+      },
+      "scope": {
+        "title": "Record the error and pass it on",
+        "how": "Write down the site hostname, error code, browser and time. Check whether a known safe site has the same issue, or ask another managed-device user about the approved site. Don't enter credentials or bypass a warning.",
+        "means": "One device may have a local problem; several devices may need help from the site or network team."
+      }
+    }
   }
 }

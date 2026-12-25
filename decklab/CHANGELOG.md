@@ -4,6 +4,10 @@
 
 - A misspelled or incomplete name on Home, Card Search or Deck Types offers the closest ones, such as "ash blosom" or "blue eyes dragon".
 
+## December 25, 2026: shorter cards
+
+- Signal's and Stride's cards say less. Signal's adds the files opened after a break-in, and Stride's adds who has the most to do.
+
 ## December 25, 2026: Signal card
 
 - Signal's card adds home servers and a finished case about one. Its log list is shorter.

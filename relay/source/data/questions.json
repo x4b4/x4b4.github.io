@@ -447,5 +447,29 @@
         "bluetooth"
       ]
     }
+  ],
+  "KB-121": [
+    {
+      "id": "KB-121:q1",
+      "text": "What is the exact browser warning or error code, and which site hostname is affected?",
+      "signals": [
+        "error code",
+        "err cert",
+        "sec error",
+        "hostname",
+        "site"
+      ]
+    },
+    {
+      "id": "KB-121:q2",
+      "text": "Does the same warning appear on other known sites or managed devices?",
+      "signals": [
+        "other sites",
+        "other devices",
+        "only one site",
+        "every site",
+        "other users"
+      ]
+    }
   ]
 }
