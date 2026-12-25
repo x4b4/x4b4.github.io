@@ -789,10 +789,22 @@ async function run(){
  retry.context.fetch=(url,opts)=>url==='/api/analyze'?new Promise(resolve=>{resumeRetry=async()=>resolve(await rf(url,opts));}):rf(url,opts);
  await re.analyze.click();const replacement=re.confirmReplacePlan.click();
  assert.equal(re.analysisStatus.textContent,'ANALYZING');assert.equal(rdoc.getElementById('copyReply'),null);
+ assert.equal(rdoc.getElementById('analystNotes').value,priorNotes);
  await re.cancelAnalysis.click();await resumeRetry();await replacement;
  assert.equal(re.analysisStatus.textContent,'REVIEWED');assert.equal(rdoc.getElementById('draft').value,priorDraft);
  assert.equal(rdoc.getElementById('stepProgress').textContent,'1 of 4 done');
  assert.ok(re.error.textContent.includes('Previous plan kept'));
+ // An edited note while waiting must also revoke the recovered approval.
+ await re.analyze.click();const notedReplacement=re.confirmReplacePlan.click();
+ const waitingNote=rdoc.getElementById('analystNotes');
+ waitingNote.value='Fictional new note while waiting';await waitingNote.fire('input');
+ await re.cancelAnalysis.click();await resumeRetry();await notedReplacement;
+ assert.equal(re.analysisStatus.textContent,'REVIEW NEEDED');
+ assert.equal(rdoc.getElementById('draft').value,priorDraft);
+ assert.equal(rdoc.getElementById('analystNotes').value,'Fictional new note while waiting');
+ assert.equal(rdoc.getElementById('copyReply').disabled,true);
+ assert.equal(rdoc.getElementById('stepProgress').textContent,'1 of 4 done');
+ rdoc.getElementById('analystNotes').value=priorNotes;await rdoc.getElementById('analystNotes').fire('input');
  // A successful retry still resets progress and approvals, but retains notes.
  retry.context.fetch=rf;await re.analyze.click();
  assert.equal(re.keepEditedPlanReplyRow.hidden,false);
