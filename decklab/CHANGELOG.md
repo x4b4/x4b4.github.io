@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: verified closest lists
+
+- Closest lists excludes incomplete decks and unverified card IDs.
+
 ## December 25, 2026: return to deck prices
 
 - Back from a card keeps the tournament deck’s **Most expensive cards** panel open.

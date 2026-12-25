@@ -784,11 +784,15 @@
     if (L.size(d.main) >= 40) $('.deck-header').after(closest);
     closest.ontoggle = () => {
       const box = closest.lastElementChild; if (!closest.open || box.childElementCount) return;
+      const verified = x => x === d ? !!ydk.text : !!L.formatYdk(x.rawParts, S.byId, S.aliases).text;
+      if (!L.completeRecordedDeck(d, verified)) {
+        box.innerHTML = '<p class="caption">A complete, verified list is needed.</p>'; return;
+      }
       const group = (title, diff, side) => { const rows = diff.flatMap(part => [...part[side]].map(([id, n]) => ({ id, n, section: part.section }))); return `<div class="compare-group"><h3>${title}</h3>${rows.length ? `<ul>${rows.map(r => `<li><a href="#card/${r.id}" data-card="${r.id}" data-img="${r.id}">${esc(nameOf(r.id))}<small>${sectionName(r.section)} Deck</small></a><span>${r.n}×</span></li>`).join('')}</ul>` : '<p class="caption">Nothing</p>'}</div>`; };
-      box.innerHTML = L.closestLists(d, S.decks, ev).map(({ deck: x, diff, changed }) => {
+      box.innerHTML = L.closestLists(d, S.decks, ev, verified).map(({ deck: x, diff, changed }) => {
         const who = x.player || 'Unknown player', where = [x.archetype === d.archetype ? '' : x.archetype, x.placement, ev(x).name, date(ev(x).date)].filter(Boolean).join(' · ');
         return `<details><summary><span><b>${esc(who)}</b><small>${esc(where)}</small></span><i>${changed ? `${changed} changed` : 'Same list'}</i></summary>${changed ? `<div class="compare-grid">${group('Only in this deck', diff, 'mine')}${group('Only in the other', diff, 'theirs')}</div>` : ''}<a class="btn" href="#deck/${x.id}">Open list</a></details>`;
-      }).join('') || '<p class="caption">No other lists in this format.</p>';
+      }).join('') || '<p class="caption">No other verified lists in this format.</p>';
     };
     const compare = document.createElement('details');
     compare.className = 'data-details deck-compare';

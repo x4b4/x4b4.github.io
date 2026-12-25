@@ -68,7 +68,7 @@ Deck prices add up the catalog price of every card, Side Deck included. A list w
 
 Wins count recorded first places in the dates shown. Test them with `node decklab/source/test_deck_wins.cjs`.
 
-**Closest lists** on a deck finds the five full lists in its format that swap the fewest cards, counting every section. Test it with `node decklab/source/test_closest_lists.cjs`.
+**Closest lists** on a deck finds the five verified full lists in its format that differ by the fewest copies, counting every section. Incomplete or unverified lists are excluded, regardless of current legality. Test it with `node decklab/source/test_closest_lists.cjs`.
 
 **Print list** on a deck prints names and counts on plain paper. Test it with `node decklab/source/test_paper_list.cjs`.
 
