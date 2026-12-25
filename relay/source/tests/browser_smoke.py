@@ -619,6 +619,12 @@ def main():
             scoped_review_flow(preview)
             plan_reading_flow(page)
             plan_reading_flow(preview)
+            from browser_report import exercise as report_flow
+            page.set_viewport_size({"width":1440,"height":1060})
+            report_flow(page, url, False)
+            preview.set_viewport_size({"width":390,"height":844})
+            preview.emulate_media(reduced_motion="reduce")
+            report_flow(preview, (ROOT.parent/"index.html").as_uri(), False)
             assert not errors,errors
             browser.close()
             print("PASS UI: desktop, mobile, retrieval, citations, filtering, review gate, clipboard, export, model fallback, KB modal, no JS errors")

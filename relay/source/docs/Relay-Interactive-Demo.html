@@ -1022,9 +1022,18 @@ function reportFor(c) {
 
 function reportMarkdown(report) {
   const {analysis:a}=report;
+  const done = a.steps.filter(step => report.checked_step_ids.includes(step.id));
+  const fix = done.find(step => step.id === report.solved_by_step_id);
+  const outcome = done.length+' of '+a.steps.length+' steps marked done. '+
+    (fix ? 'Marked fixed: '+fix.title+'.' : 'No fix recorded.');
   const lines=['# Ticket '+report.ticket_id,'','Reviewed: '+report.reviewed_at,'',
-    'Team: '+a.route+' | Priority: '+a.priority,'','## What happened',a.ticket_text,'','## Plan',a.headline,'',a.reason||'',''];
-  for (const step of a.steps) lines.push('- ['+(report.checked_step_ids.includes(step.id)?'x':' ')+'] '+step.title+' ('+step.source+')'+(report.solved_by_step_id===step.id?' **This fixed it.**':''));
+    'Team: '+a.route+' | Priority: '+a.priority, 'Recorded outcome: '+outcome,'','## What happened',a.ticket_text,''];
+  // Keep the same safety context as the reviewed plan, without claiming
+  // that Relay verified the fix or carried out a handoff.
+  const warnings = [...a.flags, ...(a.warning ? [a.warning] : [])];
+  if (warnings.length) lines.push('## Watch out', ...warnings.map(text => '- '+text), '');
+  lines.push('## Plan',a.headline,'',a.reason||'','');
+  for (const step of a.steps) lines.push('- ['+(report.checked_step_ids.includes(step.id)?'x':' ')+'] '+step.title+' ('+step.source+')'+(fix?.id===step.id?' **This fixed it.**':''));
   lines.push('','## Question to ask',a.question?.text||'None.','','## When to hand it off',a.escalation,'','## Guides used',...a.sources.map(s=>'- '+s.id+': '+s.title),'','## Notes',report.analyst_notes||'None.','','## Reply',report.reviewed_reply,'','Relay did not send or change anything.');
   return lines.join('\n');
 }
