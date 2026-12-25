@@ -182,7 +182,16 @@
   const TREND = { Rising: 1, Falling: -1 };
   const SORTS = { 'Most played': null, [MOST_TYPES]: null, Rising: null, Falling: null, 'Name A–Z': (a, b) => a.name.localeCompare(b.name), 'Price: high to low': (a, b) => (b.price ?? -1) - (a.price ?? -1), 'Price: low to high': (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9) };
   function cards() {
-    const st = S.ui.cards; set(filters(st, 'Search cards', 'Card name or ID'));
+    const st = S.ui.cards, linked = location.hash.match(/^#cards\/(.+)/)?.[1];
+    if (linked) {
+      const values = pick => [...new Set(S.cards.filter(c => /Monster/.test(c.type)).map(pick).filter(Boolean))];
+      const search = L.readCardSearch(linked, { fmt: FORMATS, searchIn: ['Name', 'Card text'], kind: Object.keys(KINDS), sort: Object.keys(SORTS), section: Object.keys(SECTIONS),
+        limit: ['0', '1', '2', '3', 'ocg'], pointsCap: ['0', '5', '10', '15', '20', '25', '30', '50', '100'], attribute: values(c => c.attribute), race: values(c => c.race), scale: values(L.monsterScale) });
+      if (search) Object.assign(st, search, { page: 0, monsterFiltersOpen: !!(search.attribute || search.race || search.scale) });
+      // From here it's an ordinary search, so Back and later changes work as usual.
+      history.replaceState(history.state, '', '#cards');
+    }
+    set(filters(st, 'Search cards', 'Card name or ID'));
     const pick = (id, label, all, now) => `<label class="field">${label}<select id="${id}">${all.map(k => `<option${k === now ? ' selected' : ''}>${k}</option>`).join('')}</select></label>`;
     const search = $('.filters > label'), searchWrap = document.createElement('div');
     searchWrap.className = 'card-search';
@@ -203,7 +212,7 @@
     $('.refine').insertAdjacentHTML('beforeend', `<label class="field format-search-filter" id="card-limit-field" hidden>Restriction<select id="card-limit"><option value="">Any</option>${limits.map((label, n) => `<option value="${n}"${st.limit === String(n) ? ' selected' : ''}>${label}</option>`).join('')}</select></label><label class="field format-search-filter" id="genesys-point-field" hidden>Max points per copy<select id="genesys-points"><option value="">Any</option>${pointsCaps.map(n => `<option value="${n}"${st.pointsCap === String(n) ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`);
     $('.refine').insertAdjacentHTML('afterend', `<details class="data-details monster-filters"${st.monsterFiltersOpen ? ' open' : ''}><summary>Monster filters<span id="monster-filter-count"></span></summary><div class="refine monster-filter-fields">${monsterPick('attribute', 'Attribute', unique(monsters.map(c => c.attribute)))}${monsterPick('race', 'Monster type', unique(monsters.map(c => c.race)))}${monsterPick('scale', 'Level / Rank / Link', unique(monsters.map(L.monsterScale)))}<button class="btn" id="monster-clear" type="button">Reset monsters</button></div></details>`);
     const monsterPanel = $('.monster-filters');
-    monsterPanel.insertAdjacentHTML('afterend', '<div class="card-reset" hidden><button class="btn" id="card-clear" type="button">Clear filters</button></div>');
+    monsterPanel.insertAdjacentHTML('afterend', '<div class="card-reset" hidden><button class="btn" id="card-link" type="button" aria-live="polite">Copy link</button><button class="btn" id="card-clear" type="button">Clear filters</button></div>');
     const clear = $('#card-clear'), resetRow = $('.card-reset');
     const updateMonsterControls = () => {
       const unavailable = st.kind === 'Spells' || st.kind === 'Traps';
@@ -271,6 +280,11 @@
         section: st.section, 'card-limit': '', 'genesys-points': ''})) $('#' + id).value = value;
       for (const key of monsterKeys) $('#monster-' + key).value = '';
       monsterPanel.open = false; failed = false; syncSearch(); hidePeek(); draw(); $('#q').focus({preventScroll: true});
+    };
+    $('#card-link').onclick = async e => {
+      const b = e.currentTarget;
+      try { await navigator.clipboard.writeText(`${location.href.split('#')[0]}#cards/${L.cardSearchLink(st)}`); b.textContent = 'Copied'; } catch (_) { b.textContent = 'Copy failed'; }
+      setTimeout(() => { b.textContent = 'Copy link'; }, 2000);
     };
     $('#monster-clear').onclick = () => {
       for (const k of monsterKeys) { st[k] = ''; $('#monster-' + k).value = ''; }
