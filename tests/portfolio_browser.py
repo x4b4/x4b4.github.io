@@ -239,7 +239,7 @@ def exercise(browser, options, base):
     assert page.locator("[data-open='card-stride']").count() == 1
     assert page.locator("#card-stride a[href='/stride/']").count() == 1
     stride_proof = page.locator("#card-stride .proof").inner_text().lower()
-    assert all(feature in stride_proof for feature in ("calendar", "wait on another", "paste a list", "trello", "one line", "several tasks", "one undo", "repeat tasks", "how long they take", "who has the most to do", "save filters", "print your tasks", "as a link", "spreadsheet")), stride_proof
+    assert all(feature in stride_proof for feature in ("calendar", "wait on another", "paste a list", "trello", "one line", "several tasks", "one undo", "every friday", "how long they take", "who has the most to do", "save filters", "print your tasks", "as a link", "spreadsheet")), stride_proof
     assert page.locator("#card-stride .nums b").first.inner_text() == "500+"
     assert "Say how much time you have" in page.locator("#card-stride figcaption").nth(1).inner_text()
     # Each case link must name a different Signal example, on the card and in its pop-up copy.
