@@ -157,6 +157,8 @@
     if (!popularity.has(key)) popularity.set(key, L.mostPlayed(S.decks.filter(d => ev(d).format === fmt), section));
     return popularity.get(key);
   }
+  const closeCards = (text, from, fmt) => L.closestNames(text, from, c => c.name, c => popular(fmt).seen.get(c.id) || 0);
+  const closeTypes = (text, ds) => L.closestNames(text, grouped(ds), g => g[0].archetype, g => g.length);
   const spreads = new Map();
   /** How many deck types play each card in a format. */
   function typeCounts(fmt, section) {
@@ -263,9 +265,13 @@
       const played = (a, b) => (pop.seen.get(b.id) || 0) - (pop.seen.get(a.id) || 0) || a.name.localeCompare(b.name);
       const trends = way && cardTrends(st.fmt, st.section), moved = c => way * (trends.get(c.id)?.change || 0);
       if (way && !trends) { out.innerHTML = `<p class="caption" role="status">Not enough recent ${st.fmt} decks.</p>`; return; }
-      const f = S.cards.filter(c => (!where || pop.seen.has(c.id)) && (!way || moved(c) > 0) && (!spread || spread.has(c.id)) && (!q || (byText ? effectIndex.get(c.id)?.includes(q) : matchName(c))) && inPool(c, st.fmt) && (cap == null || L.matchesGenesysPoints(c, statusValue(c, st.fmt), cap)) && (limit == null || L.matchesCardLimit(statusValue(c, st.fmt), limit)) && (!onlyOcg || ocgOnly(c)) && (!kind || kind(c)) && L.matchesMonsterFilters(c, st)).sort((a, b) => way ? moved(b) - moved(a) || played(a, b) : spread ? spread.get(b.id) - spread.get(a.id) || played(a, b) : sort ? sort(a, b) || played(a, b) : q && !byText ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
+      const fits = c => (!where || pop.seen.has(c.id)) && (!way || moved(c) > 0) && (!spread || spread.has(c.id)) && inPool(c, st.fmt) && (cap == null || L.matchesGenesysPoints(c, statusValue(c, st.fmt), cap)) && (limit == null || L.matchesCardLimit(statusValue(c, st.fmt), limit)) && (!onlyOcg || ocgOnly(c)) && (!kind || kind(c)) && L.matchesMonsterFilters(c, st);
+      let f = S.cards.filter(c => (!q || (byText ? effectIndex.get(c.id)?.includes(q) : matchName(c))) && fits(c)).sort((a, b) => way ? moved(b) - moved(a) || played(a, b) : spread ? spread.get(b.id) - spread.get(a.id) || played(a, b) : sort ? sort(a, b) || played(a, b) : q && !byText ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
+      // Only a name no card has gets suggestions. If the filters hid it, say so instead.
+      const near = q && !byText && !f.length && !S.cards.some(matchName) ? closeCards(st.q, S.cards.filter(fits), st.fmt) : [];
+      if (near.length) f = near;
       const price = c => spread ? `<span class="usage-label">${count(spread.get(c.id), 'deck type')}</span>` : way ? trendLabel(trends.get(c.id)) : /^Price/.test(st.sort) ? `<span class="usage-label">${c.price != null ? money(c.price) : 'No price'}</span>` : mark(c.id);
-      out.innerHTML = `<p class="caption" role="status" style="margin-bottom:14px">${f.length > shown ? `Showing ${shown} of ${f.length.toLocaleString('en-US')} cards` : f.length ? count(f.length, 'card') : `No ${st.fmt} matches. Try another search or filter.`}${/^Price/.test(st.sort) ? ' · Catalog estimates in USD' : way && f.length ? ` · Share of${where || ' decks'}, 30 days before → latest 30 days` : ''}</p><div class="ygo-grid">${f.slice(0, shown).map(c => item(c.id, st.fmt, '', price(c))).join('')}</div>${f.length > shown ? '<div class="pager"><button class="btn" id="more">More cards</button></div>' : ''}`;
+      out.innerHTML = `<p class="caption" role="status" style="margin-bottom:14px">${f.length > shown ? `Showing ${shown} of ${f.length.toLocaleString('en-US')} cards` : near.length ? 'Did you mean' : f.length ? count(f.length, 'card') : `No ${st.fmt} matches. Try another search or filter.`}${/^Price/.test(st.sort) ? ' · Catalog estimates in USD' : way && f.length ? ` · Share of${where || ' decks'}, 30 days before → latest 30 days` : ''}</p><div class="ygo-grid">${f.slice(0, shown).map(c => item(c.id, st.fmt, '', price(c))).join('')}</div>${f.length > shown ? '<div class="pager"><button class="btn" id="more">More cards</button></div>' : ''}`;
       if ($('#more')) $('#more').onclick = () => { st.page = (st.page || 0) + 1; draw(); view.querySelectorAll('#out .ygo-item')[shown]?.focus({ preventScroll: true }); };
     };
     $('#card-limit').onchange = e => { st.limit = e.target.value; st.page = 0; draw(); };
@@ -585,13 +591,16 @@
       option.hidden = option.disabled = !recent;
       if (!recent && st.sort === 'price') st.sort = '';
       sort.value = st.sort;
-      const gs = grouped(S.decks.filter(d => ev(d).date >= since && (st.fmt === 'All' || ev(d).format === st.fmt) && L.normalize(d.archetype).includes(q)));
+      const ds = S.decks.filter(d => ev(d).date >= since && (st.fmt === 'All' || ev(d).format === st.fmt)), named = d => L.normalize(d.archetype).includes(q);
+      let gs = grouped(ds.filter(named));
+      const near = q && !gs.length && !S.decks.some(named) ? closeTypes(st.q, ds) : [];
+      if (near.length) gs = near;
       if (st.sort === 'wins') gs.sort((a, b) => L.wins(b) - L.wins(a)); // ties stay in most played order
       if (st.sort === 'price') gs.sort((a, b) => (lowest(a) === lowest(b) ? 0 : lowest(a) - lowest(b)));
       sort.onchange = e => { st.sort = e.target.value; st.page = 0; draw(); };
       $('#type-period').onchange = e => { st.period = e.target.value; st.page = 0; draw(); };
       st.page = Math.min(st.page, Math.max(0, Math.ceil(gs.length / 24) - 1));
-      out.innerHTML = (gs.length ? typeTiles(gs.slice(st.page * 24, st.page * 24 + 24), true, recent) + pager(st, gs.length, 24) : '<p class="caption">No deck types match your filters.</p>'); step(out, st, draw);
+      out.innerHTML = (near.length ? '<p class="caption" role="status">Did you mean</p>' : '') + (gs.length ? typeTiles(gs.slice(st.page * 24, st.page * 24 + 24), true, recent) + pager(st, gs.length, 24) : '<p class="caption">No deck types match your filters.</p>'); step(out, st, draw);
     });
   }
   /** Monsters, spells and traps in a Main Deck, as a bar. */
@@ -866,6 +875,11 @@
   const newsTiles = list => `<div class="news-grid">${list.map(([title, url, summary, image, day]) => `<a class="news-tile" href="${esc(url)}" target="_blank" rel="noopener"><div class="news-art">${image ? `<img src="${esc(image)}" alt="" loading="lazy" decoding="async">` : ''}</div><div class="news-copy"><span class="news-meta">YGOrganization${day ? ' · ' + date(day) : ''}</span><h3>${esc(title)}</h3><p>${esc(summary)}</p><span class="news-read">Read ↗</span></div></a>`).join('')}</div>`;
   const heading = (title, route, more, q) => `<div class="home-head"><h2>${title}</h2><a href="#${route}"${q == null ? '' : ` data-find="${esc(q)}"`}>${more} →</a></div>`;
   const byEvent = ds => { const m = new Map(); for (const d of ds) { if (!m.has(d.event)) m.set(d.event, []); m.get(d.event).push(d); } return [...m].sort((a, b) => S.events[b[0]].date.localeCompare(S.events[a[0]].date) || b[1].length - a[1].length || S.events[b[0]].name.localeCompare(S.events[a[0]].name)); };
+  /** Cards and deck types with names close to a search that found nothing. */
+  function didYouMean(text) {
+    const cs = closeCards(text, S.cards, 'TCG'), ts = closeTypes(text, S.decks).slice(0, 4);
+    return cs.length || ts.length ? '<div class="home-head" role="status"><h2>Did you mean</h2></div>' + (cs.length ? `<div class="ygo-grid">${cs.map(c => item(c.id, 'TCG', '')).join('')}</div>` : '') + (ts.length ? typeTiles(ts) : '') : '';
+  }
   function findAll(text) {
     const q = L.normalize(text), matchName = L.cardNameMatcher(text, S.byId, S.aliases), seen = popular('TCG').seen;
     const cs = S.cards.filter(matchName).sort((a, b) => (b.norm === q) - (a.norm === q) || (seen.get(b.id) || 0) - (seen.get(a.id) || 0) || a.name.localeCompare(b.name));
@@ -873,7 +887,7 @@
     return (cs.length ? heading('Cards', 'cards', 'All matches', text) + `<div class="ygo-grid">${cs.slice(0, 8).map(c => item(c.id, 'TCG', '')).join('')}</div>` : '')
       + (ts.length ? (ts.length > 4 ? heading('Deck types', 'types', `See ${count(ts.length, 'deck type')}`, text) : '<div class="home-head"><h2>Deck types</h2></div>') + typeTiles(ts.slice(0, 4)) : '')
       + (es.length ? heading('Tournaments', 'events', `See ${count(es.length, 'tournament')}`, text) + `<div class="tiles">${es.slice(0, 4).map(([i, ds, n]) => eventTile(i, ds, n, text)).join('')}</div>` : '')
-      || '<p class="caption">No matches. Try another search.</p>';
+      || didYouMean(text) || '<p class="caption">No matches. Try another search.</p>';
   }
   /** The same cards, in the same order, as Card Search sorted by Rising. */
   function risingCards() {
