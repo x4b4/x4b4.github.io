@@ -224,6 +224,8 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 /* Ban lists: jump navigation, actual category sections, and compact card art. */
 .banlist-title{margin:0 0 8px}
 .banlist-filters{margin-bottom:5px;gap:8px}
+@media(min-width:751px){.banlist-filters{grid-template-columns:auto minmax(0,1fr) auto}}
+.banlist-filters .sort-pick{flex-direction:row;align-items:center}.banlist-filters .sort-pick select{flex:1;min-width:0}
 .banlist-filters .seg{margin-top:0;height:46px}
 .banlist-filters input,.list-point-picker{width:100%;min-width:0;min-height:44px;padding:8px 12px;background:#16263b;border:1px solid #334962;border-radius:9px}
 .banlist-filters input::placeholder{color:#8fa6c1}

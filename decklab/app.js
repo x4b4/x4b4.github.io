@@ -9,7 +9,7 @@
   const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const FORMATS = ['TCG', 'OCG', 'Genesys'], IMG = 'https://images.ygoprodeck.com/images/';
   const S = { cards: [], byId: new Map(), aliases: {}, decks: [], events: [], latest: '',
-    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', section: 'all', attribute: '', race: '', scale: '', monsterFiltersOpen: false, pointsCap: '', limit: '' }, banlist: { fmt: 'TCG', q: '', page: 0 }, types: { fmt: 'TCG', q: '', page: 0, sort: '', period: '30' }, events: { fmt: 'TCG', q: '', page: 0, period: 'all' }, band: 0, marketQuery: '' } };
+    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', section: 'all', attribute: '', race: '', scale: '', monsterFiltersOpen: false, pointsCap: '', limit: '' }, banlist: { fmt: 'TCG', q: '', page: 0, sort: '' }, types: { fmt: 'TCG', q: '', page: 0, sort: '', period: '30' }, events: { fmt: 'TCG', q: '', page: 0, period: 'all' }, band: 0, marketQuery: '' } };
   const version = new URL(document.currentScript.src).search; // set by source/stamp.py
   const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
   let textJob; const texts = () => textJob ||= json('data/text.json').then(base => { if (!base || typeof base !== 'object' || Array.isArray(base)) throw Error('Invalid card text'); return {...base, ...(S.catalogDelta?.texts || {})}; }).catch(e => { textJob = null; throw e; });
@@ -412,7 +412,8 @@
   };
   function banlist() {
     const st = S.ui.banlist;
-    set(`<h1 class="sub banlist-title">Ban Lists</h1><div class="filters banlist-filters"><div class="seg" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}">${f}</button>`).join('')}</div><input type="search" id="q" aria-label="Search lists" placeholder="Card name or ID" value="${esc(st.q)}" maxlength="128"></div><div id="out"></div>`);
+    set(`<h1 class="sub banlist-title">Ban Lists</h1><div class="filters banlist-filters"><div class="seg" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}">${f}</button>`).join('')}</div><input type="search" id="q" aria-label="Search lists" placeholder="Card name or ID" value="${esc(st.q)}" maxlength="128">${sortPick(st.sort, [['', 'Card type'], ['played', 'Most played']])}</div><div id="out"></div>`);
+    $('#sort').onchange = e => { st.sort = e.target.value; $('#q').dispatchEvent(new Event('input')); };
     bind(st, () => {
       const out = $('#out'), fmt = st.fmt, source = S.formatLists?.formats?.[fmt];
       const [official, feed] = FORMAT_SOURCES[fmt];
@@ -444,7 +445,8 @@
       const groupNav = fmt === 'Genesys'
         ? `<select class="list-point-picker" aria-label="Jump to point group"><option value="">Jump to points</option>${ordered.map(([val]) => `<option value="${groupId(val)}">${groupLabel(val)}</option>`).join('')}</select>`
         : `<div class="list-jumps list-limit-jumps" role="group" aria-label="Jump to restriction">${ordered.map(([val]) => jumpButton(groupId(val), groupLabel(val))).join('')}</div>`;
-      out.innerHTML = `<details class="list-about"><summary>${source.effective ? esc(date(source.effective)) : 'Date unverified'} · ${count(source.rows.length, 'card')} <span>Sources</span></summary><p class="caption">${esc(effective)} · ${esc(checked)}<br>${links}${fmt === 'Genesys' ? '<br>Positive points only; Links and Pendulums excluded.' : ''}</p></details>${missing ? '<p class="caption">Art unavailable for ' + count(missing, 'card') + '. See sources.</p>' : ''}${ordered.length ? groupNav + ordered.map(([val, ids]) => {
+      const about = `<details class="list-about"><summary>${source.effective ? esc(date(source.effective)) : 'Date unverified'} · ${count(source.rows.length, 'card')} <span>Sources</span></summary><p class="caption">${esc(effective)} · ${esc(checked)}<br>${links}${fmt === 'Genesys' ? '<br>Positive points only; Links and Pendulums excluded.' : ''}</p></details>${missing ? '<p class="caption">Art unavailable for ' + count(missing, 'card') + '. See sources.</p>' : ''}`;
+      out.innerHTML = about + (st.sort === 'played' ? playedOnList(fmt, [...groups.values()].flat()) : `${ordered.length ? groupNav + ordered.map(([val, ids]) => {
         const byType = new Map();
         for (const id of ids) {
           const kind = L.listTypeRank(S.byId.get(id)?.type);
@@ -456,7 +458,7 @@
           const cards = byType.get(kind).sort((a,b) => nameOf(a).localeCompare(nameOf(b), 'en', {sensitivity:'base'}) || a-b);
           return `<section class="banlist-type" data-kind="${kind}" aria-labelledby="${typeId(val, kind)}"><h3 class="list-target" id="${typeId(val, kind)}" tabindex="-1">${typeLabels[kind]} <small>${cards.length}</small></h3><div class="ygo-grid">${cards.map(id => item(id, fmt, '')).join('')}</div></section>`;
         }).join('')}</section>`;
-      }).join('') : '<p class="caption" role="status">No matching cards.</p>'}`;
+      }).join('') : '<p class="caption" role="status">No matching cards.</p>'}`);
       const jump = target => {
         const heading = document.getElementById(target);
         if (!heading || !out.contains(heading)) return;
@@ -471,6 +473,18 @@
       if (picker) picker.onchange = () => { if (picker.value) jump(picker.value); picker.value = ''; };
       out.querySelectorAll('.ygo-item').forEach(a => a.title = nameOf(+a.dataset.card));
     });
+  }
+
+  /** Listed cards that recent decks still play, most played first. */
+  function playedOnList(fmt, ids) {
+    const since = monthStart(), listed = new Set(ids);
+    const { total, seen, ranked } = L.mostPlayed(S.decks.filter(d => ev(d).format === fmt && ev(d).date >= since));
+    if (total < 10) return `<p class="caption" role="status">Not enough recent ${fmt} decks.</p>`;
+    const played = ranked.filter(([id]) => listed.has(id));
+    const share = n => n / total < .005 ? '<1%' : Math.round(n / total * 100) + '%';
+    return played.length
+      ? `<section class="banlist-type banlist-played"><p class="caption">${count(played.length, 'card')} · share of ${count(total, 'deck')} since ${date(since)}</p><div class="ygo-grid">${played.map(([id]) => item(id, fmt, `<span class="ygo-rank" role="img" aria-label="In ${esc(share(seen.get(id)))} of decks">${esc(share(seen.get(id)))}</span>`)).join('')}</div></section>`
+      : `<p class="caption" role="status">No recent ${fmt} decks play a matching card.</p>`;
   }
 
   /* ---- deck types ---- */
