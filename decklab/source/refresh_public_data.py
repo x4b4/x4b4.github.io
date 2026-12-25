@@ -362,13 +362,16 @@ def news_rows(raw):
     return out
 
 
-def fetch_cached(cache, key, endpoint, cap):
+def fetch_cached(cache, key, endpoint, cap, validate):
     path = cache / key
     if path.exists():
-        return path.read_bytes()
+        return validate(path.read_bytes())
     raw, _ = request(endpoint, cap)
+    result = validate(raw)
+    # Never leave a newly rejected response in the cache. Its missing file
+    # can be recovered at the next eligible daily check, not this one.
     write_bytes(path, raw)
-    return raw
+    return result
 
 
 def refresh(data, cache, now):
@@ -382,7 +385,16 @@ def refresh(data, cache, now):
         if now - last < timedelta(hours=24):
             print("Already checked within 24h; no repeat requests")
             return
+    prior_verified = state.get("catalog_verified_at")
+    prior_verified = (isinstance(prior_verified, str) and bool(prior_verified)
+                      and prior_verified == state.get("last_attempt")
+                      and state.get("catalog_observed_version") == state.get("catalog_version"))
     state["last_attempt"] = now.isoformat()
+    # Persist this before any request. A failed or interrupted check must not
+    # let the Lists operator label older raw files as verified today.
+    state["catalog_verified_at"] = None
+    state.pop("catalog_observed_version", None)
+    state.pop("catalog_observed_update", None)
     write_json(state_path, state)
     old = read_json(data / "catalog_delta.json", EMPTY)
     cards = read_json(data / "cards.json")
@@ -394,34 +406,70 @@ def refresh(data, cache, now):
         write_json(data / "catalog_delta.json", EMPTY)  # initial generated no-data overlay
     try:
         version, source_date = validated_version(request(API + "checkDBVer.php", MAX_RSS)[0])
-        state["catalog_provider_update"] = source_date
+        state["catalog_observed_version"] = version
+        state["catalog_observed_update"] = source_date
         write_json(state_path, state)
-        last_version = state.get("catalog_version")
-        if not last_version:
-            last_version = old["sources"].get("catalog_version")
+        cached_version = state.get("catalog_version")
+        published_version = old["sources"].get("catalog_version")
+        last_version = cached_version or published_version
         # A generated-but-unpublished overlay must be rebuilt from cached source data.
         actual_sha = hashlib.sha256((data / "catalog_delta.json").read_bytes()).hexdigest()
         state_sha = state.get("catalog_overlay_sha256")
-        if version != last_version or (state_sha and state_sha != actual_sha):
-            full = card_records(fetch_cached(cache, "cards-" + version + ".json", API + "cardinfo.php?misc=yes", MAX_CARDS))
+        needs_overlay = version != last_version or (state_sha and state_sha != actual_sha)
+        if published_version == version and cached_version != version:
+            # Published content already reflects this source version; stale or
+            # missing local state is only a cache recovery, not a new overlay.
+            needs_overlay = False
+        # A cloud restart may lose the raw provider files while the published
+        # version stays the same. The Lists operator needs those exact files
+        # for Konami-ID mapping and Genesys points. Restore missing files only
+        # on this eligible daily check; fetch_cached reuses any file still here.
+        needs_cache = not prior_verified or cached_version != version or any(
+            not (cache / f"{kind}-{version}.json").is_file() for kind in ("cards", "genesys"))
+        if needs_overlay or needs_cache:
+            def validate_catalog(raw):
+                records = card_records(raw)
+                # Apply the same canonical-ID and coverage checks before a
+                # newly downloaded response becomes a reusable source file.
+                catalog_overlay(cards, texts, old, records, None, version, source_date, now.date().isoformat())
+                return records
+
+            full = fetch_cached(cache, "cards-" + version + ".json",
+                                API + "cardinfo.php?misc=yes", MAX_CARDS, validate_catalog)
             genesys = None
             try:
-                genesys = card_records(fetch_cached(cache, "genesys-" + version + ".json",
-                                                     API + "cardinfo.php?format=genesys&misc=yes", MAX_CARDS))
                 inherited = sum(r[11] is not None for r in effective(cards, texts, old)[0].values())
-                genres_points(genesys, inherited)
+
+                def validate_genesys(raw):
+                    records = card_records(raw)
+                    genres_points(records, inherited)
+                    return records
+
+                genesys = fetch_cached(cache, "genesys-" + version + ".json",
+                                       API + "cardinfo.php?format=genesys&misc=yes", MAX_CARDS, validate_genesys)
             except (OSError, ValueError, TypeError, KeyError) as err:
                 print("Genesys check unavailable, old points retained:", err)
                 genesys = None
             candidate, changed_catalog, changed_format = catalog_overlay(cards, texts, old, full, genesys, version, source_date, now.date().isoformat())
-            if candidate != old:
+            if needs_overlay and candidate != old:
                 write_json(data / "catalog_delta.json", candidate)
-            # Generated overlay remains recoverable from raw cache if publication fails.
+            # Verify coverage even for cache-only recovery, but never republish
+            # an unchanged source version just because local files disappeared.
+            # Generated overlays remain recoverable if publication fails.
             state["catalog_version"] = version
+            state["catalog_provider_update"] = source_date
             state["catalog_overlay_sha256"] = hashlib.sha256((data / "catalog_delta.json").read_bytes()).hexdigest()
-            print("Catalog", version, "changed", changed_catalog, "format changed", changed_format,
-                  "overlay rows", len(candidate["cards"]), "text changes", len(candidate["texts"]))
+            if genesys is not None:
+                state["catalog_verified_at"] = now.isoformat()
+            if needs_overlay:
+                print("Catalog", version, "changed", changed_catalog, "format changed", changed_format,
+                      "overlay rows", len(candidate["cards"]), "text changes", len(candidate["texts"]))
+            else:
+                print("Catalog source unchanged; published overlay retained;",
+                      "raw cache available" if genesys is not None else "Genesys cache unavailable")
         else:
+            state["catalog_provider_update"] = source_date
+            state["catalog_verified_at"] = now.isoformat()
             print("Catalog source version unchanged; no full catalog downloads")
     except (OSError, ValueError, TypeError, KeyError) as err:
         print("Catalog unavailable, previous catalog retained:", err)
