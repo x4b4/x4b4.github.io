@@ -1148,6 +1148,15 @@ async function init() {
     $('kbCount').textContent = state.kb.length; choose(state.cases.values().next().value);
   } catch { showError('Could not load Relay. Start the local app with python launch.py.'); }
 }
+// The phone menu collapses when a tool opens, so its trigger is hidden.
+// Restore focus only on dismissal, not when a tool starts ticket work.
+function dismissToolDialog(dialogId, triggerId) {
+  const dialog = $(dialogId);
+  if (!dialog.open) return;
+  dialog.close();
+  const collapsed = compactLayout() && $('toolsMenu').dataset.collapsed === 'true';
+  $(collapsed ? 'toolsToggle' : triggerId).focus({preventScroll:true});
+}
 function toolsExpanded(expanded){$('toolsMenu').dataset.collapsed=String(!expanded);$('toolsToggle').setAttribute('aria-expanded',String(expanded));}
 $('toolsToggle').addEventListener('click',()=>toolsExpanded($('toolsMenu').dataset.collapsed==='true'));
 toolsExpanded(!compactLayout());
@@ -1187,17 +1196,20 @@ $('cancelAnalysis').addEventListener('click',stopWaiting);
 $('backToQueue').addEventListener('click', returnToQueue);
 $('backToTicket').addEventListener('click',()=>focusPanel('ticketHeading'));
 $('workspaceButton').addEventListener('click',openWorkspace);
-$('closeWorkspace').addEventListener('click',()=>$('workspaceDialog').close());
+$('closeWorkspace').addEventListener('click', () => dismissToolDialog('workspaceDialog', 'workspaceButton'));
+$('workspaceDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToolDialog('workspaceDialog', 'workspaceButton'); });
 $('saveWorkspace').addEventListener('click',saveWorkspace);
 $('saveTicketWorkspace').addEventListener('click',saveTicketWorkspace);
 $('saveMatchingWorkspace').addEventListener('click',saveMatchingWorkspace);
 $('importWorkspaceButton').addEventListener('click',()=>$('workspaceFile').click());
 $('workspaceFile').addEventListener('change',importWorkspace);
 $('kbButton').addEventListener('click', knowledge);
-$('closeKb').addEventListener('click', () => $('kbDialog').close());
+$('closeKb').addEventListener('click', () => dismissToolDialog('kbDialog', 'kbButton'));
+$('kbDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToolDialog('kbDialog', 'kbButton'); });
 $('kbSearch').addEventListener('input',renderKnowledge);
 $('evalButton').addEventListener('click', evaluation);
-$('closeEval').addEventListener('click', () => $('evalDialog').close());
+$('closeEval').addEventListener('click', () => dismissToolDialog('evalDialog', 'evalButton'));
+$('evalDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToolDialog('evalDialog', 'evalButton'); });
 $('evalSearch').addEventListener('input',renderEvaluation);
 $('evalFailed').addEventListener('change',renderEvaluation);$('evalRerun').addEventListener('click',runEvaluation);
 document.addEventListener?.('keydown', e => {
