@@ -665,14 +665,15 @@ function queue(resetScroll = false) {
     button.setAttribute('aria-keyshortcuts', 'ArrowDown ArrowUp Home End');
     button.dataset.ticketId = t.id;
     if (focusedId === t.id) replacement = button;
-    const dot = el('span', 'ticket-dot' + (c.reviewed ? ' reviewed' : isUrgent(c) ? ' urgent' : ''));
+    // Approval is not a completed handoff; keep urgent handoffs visible.
+    const dot = el('span', 'ticket-dot' + (isUrgent(c) && needsHandoff(c) ? ' urgent' : c.reviewed ? ' reviewed' : isUrgent(c) ? ' urgent' : ''));
     dot.setAttribute('aria-hidden', 'true');
     const copy = el('span', 'ticket-copy');
     const top = el('small');
     let status = c.reviewed ? 'Reviewed' : c.busy ? 'Analyzing' : needsReview(c) ? 'To review' : t.age;
     if (c.analysis && !c.busy) {
       if (c.solvedBy) status += ' · Fixed';
-      else if (stuck(c) || (c.analysis.decision === 'escalate' && !c.checkedSteps.size)) status += ' · Pass on';
+      else if (needsHandoff(c)) status += ' · Pass on';
       else if (c.checkedSteps.size) status += ' · ' + c.checkedSteps.size + '/' + c.analysis.steps.length;
     }
     add(top, el('span', 'ticket-ref', t.id), el('span', '', status));
