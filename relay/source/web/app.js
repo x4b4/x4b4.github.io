@@ -186,7 +186,9 @@ function renderPlan(c) {
   showError(c.error);
   if (c.busy) {
     $('analysisStatus').textContent = 'ANALYZING';
-    $('result').replaceChildren(el('div', 'loading', c.mode === 'ollama' && !c.guide ? 'The AI is reading the ticket. The first one can take a little longer…' : 'Finding the right guide…'));
+    const notes = notesPanel(c);
+    notes.open = c.readyNotesOpen;
+    $('result').replaceChildren(el('div', 'loading', c.mode === 'ollama' && !c.guide ? 'The AI is reading the ticket. The first one can take a little longer…' : 'Finding the right guide…'), notes);
   } else if (c.analysis) {
     showResult(c);
   } else {
@@ -207,7 +209,7 @@ function rememberPlanPanels(c) {
     ).map(source => source.id));
     planPanels.set(c.analysis, {notes: notes.open, handoff: handoff.open,
       explanation: $('planExplanation')?.open, steps, sources});
-  } else if (c && !c.busy && notes) {
+  } else if (c && notes) {
     c.readyNotesOpen = notes.open;
   }
 }
@@ -556,7 +558,12 @@ function notesPanel(c) {
     if (!active(c) || $('analystNotes') !== notes) return;
     c.notes = notes.value;
     if (c.analysis) { invalidateReview(c); renderProgress(c); }
-    else queue(); // Notes alone do not start a plan or permit review.
+    else {
+      // A canceled or failed replacement may restore its old plan, but
+      // a note edit during the wait must not restore its stale approval.
+      if (c.previousPlan) { c.previousPlan.reviewed = false; c.previousPlan.reviewedAt = null; }
+      queue(); // Notes alone do not start a plan or permit review.
+    }
   });
   return add(el('details', 'notes-details'), el('summary', '', 'Your notes'), notes);
 }
@@ -746,10 +753,13 @@ function restorePreviousPlan(c) {
   c.previousPlan = null;
   if (!previous) return false;
   Object.assign(c, previous);
+  const panels = planPanels.get(c.analysis);
+  planPanels.set(c.analysis, {...panels, notes: c.readyNotesOpen});
   return true;
 }
 function stopWaiting(){
   const c=current();if(!c?.busy)return;
+  rememberPlanPanels(c);
   c.revision++;c.controller?.abort();c.controller=null;c.busy=false;
   c.error='Stopped waiting. ' + (restorePreviousPlan(c) ? 'Previous plan kept. ' : '') + 'A discarded local model request may still finish in the background.';
   renderPlan(c);queue(); focusPanel('error');
@@ -760,7 +770,7 @@ let planReplacement = null;
 async function runRequestedPlan(c, guide, fromLibrary, retainedDraft = '') {
   const revision = c.revision;
   await analyze(guide, retainedDraft);
-  if (fromLibrary && active(c) && c.revision === revision + 1 && c.analysis && !c.error && !stackedLayout()) focusPanel('planHeading');
+  if (fromLibrary && active(c) && c.revision === revision + 1 && c.analysis && !c.error && !stackedLayout() && document.activeElement !== $('analystNotes')) focusPanel('planHeading');
 }
 function requestPlan(guide = '', fromLibrary = false) {
   const c = current();
@@ -800,6 +810,7 @@ async function analyze(guide = '', retainedDraft = '') {
   if (!c || c.busy) return;
   if (!c.description.trim()) { c.error = 'Describe the problem first, then get a plan.'; showError(c.error); return; }
   rememberPlanPanels(c);
+  if (c.analysis) c.readyNotesOpen = Boolean(planPanels.get(c.analysis)?.notes);
   c.previousPlan = c.analysis ? { analysis: c.analysis, guide: c.guide, reply: c.reply, restoredDraft: c.restoredDraft, editedReply: c.editedReply, reviewed: c.reviewed, reviewedAt: c.reviewedAt, checkedSteps: c.checkedSteps, solvedBy: c.solvedBy } : null;
   c.guide = guide;
   const text = [c.title.trim(), c.description.trim()].filter(Boolean).join('\n');
@@ -813,21 +824,32 @@ async function analyze(guide = '', retainedDraft = '') {
     const data = await response.json();
     if (revision !== c.revision) return;
     if (!response.ok) throw Error(data.error || 'Analysis failed.');
-    if (!c.previousPlan && c.readyNotesOpen) planPanels.set(data, {notes: true});
+    if (active(c)) rememberPlanPanels(c);
+    planPanels.set(data, {notes: c.readyNotesOpen});
     c.readyNotesOpen = false;
     c.previousPlan = null;
     const draft = c.pendingReply || retainedDraft;
     c.analysis = data; c.restoredDraft=Boolean(draft); c.editedReply=c.restoredDraft; c.reply = draft || data.reply; c.pendingReply='';
   } catch (err) {
     if (revision !== c.revision) return;
+    if (active(c)) rememberPlanPanels(c);
     c.error = (err.message || 'The local server is unavailable.') + (restorePreviousPlan(c) ? ' Previous plan kept.' : '');
   } finally {
     if (revision === c.revision) {
       c.busy = false;c.controller=null;
       if (active(c)) {
+        // If a plan arrives while the analyst is typing, do not jump away.
+        const notes = $('analystNotes');
+        const resumeTyping = notes && document.activeElement === notes;
+        const selection = resumeTyping ? [notes.selectionStart, notes.selectionEnd, notes.selectionDirection] : null;
         renderPlan(c);
         if (c.error) focusPanel('error');
-        else if (stackedLayout() && c.analysis) focusPanel('planHeading');
+        else if (resumeTyping) {
+          const nextNotes = $('analystNotes');
+          nextNotes.focus({preventScroll:true});
+          nextNotes.setSelectionRange?.(...selection);
+          nextNotes.scrollIntoView({block:'nearest'});
+        } else if (stackedLayout() && c.analysis) focusPanel('planHeading');
       }
       queue();
     }
