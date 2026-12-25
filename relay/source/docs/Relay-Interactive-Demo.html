@@ -742,7 +742,14 @@ const planPanels = new WeakMap();
 function rememberPlanPanels(c) {
   const notes = $('analystNotes')?.parentNode, handoff = $('handoff');
   if (c?.analysis && notes && handoff) {
-    planPanels.set(c.analysis, {notes: notes.open, handoff: handoff.open});
+    const steps = new Set(c.analysis.steps.filter((step, i) =>
+      c.checkedSteps.has(step.id) && $('step-instructions-' + (i + 1))?.hidden === false
+    ).map(step => step.id));
+    const sources = new Set(c.analysis.sources.filter(source =>
+      $('source-' + source.id)?.open
+    ).map(source => source.id));
+    planPanels.set(c.analysis, {notes: notes.open, handoff: handoff.open,
+      explanation: $('planExplanation')?.open, steps, sources});
   } else if (c && !c.busy && notes) {
     c.readyNotesOpen = notes.open;
   }
@@ -1104,7 +1111,7 @@ function guidePicker(c) {
     el('p', 'quiet', unsure ? "If you already know what's wrong, you can go straight to the steps." : 'Relay can get this wrong. Picking another guide starts the steps over.'), add(el('div', 'picker-row'), select, go));
 }
 function showResult(c) {
-  const data = c.analysis;
+  const data = c.analysis, panels = planPanels.get(data);
   $('analysisStatus').textContent = c.reviewed ? 'REVIEWED' : 'REVIEW NEEDED';
   const root = $('result'); root.replaceChildren();
   let previousReturn;
@@ -1150,7 +1157,7 @@ function showResult(c) {
     const check = el('p', 'tiny', comparison); check.id = 'practiceComparison';
     root.append(check);
   }
-  const explanation=add(el('details','explanation'),el('summary','','Why did it pick this?'),el('p','quiet',data.reason||data.summary));if(data.related_note)explanation.append(el('p','quiet',data.related_note));root.append(explanation);
+  const explanation=add(el('details','explanation'),el('summary','','Why did it pick this?'),el('p','quiet',data.reason||data.summary));if(data.related_note)explanation.append(el('p','quiet',data.related_note));explanation.id='planExplanation';explanation.open=Boolean(panels?.explanation);root.append(explanation);
   if(data.picked_by!=='safety')root.append(guidePicker(c));
   if(data.question){
     const block=el('section','question-block');const title=el('div','question-top');
@@ -1223,7 +1230,7 @@ function showResult(c) {
       const focus = el('span', 'focus-badge', 'AI focus'); focus.title = 'Selected by the local model; runbook order preserved'; title.append(focus);
     }
     const checkbox=el('input','step-check');checkbox.type='checkbox';checkbox.checked=c.checkedSteps.has(step.id);
-    const row = {index: i, step, checkbox, instructions, detailsToggle, expanded: false};
+    const row = {index: i, step, checkbox, instructions, detailsToggle, expanded: Boolean(panels?.steps?.has(step.id))};
     detailsToggle.addEventListener('click', () => { row.expanded = !row.expanded; syncDetails(row); });
     checkbox.setAttribute('aria-label','Step '+(i+1)+' done');
     checkbox.addEventListener('change',()=>{
@@ -1250,9 +1257,12 @@ function showResult(c) {
   });
   const outcome = el('div', 'outcome'); outcome.id = 'outcome'; outcome.setAttribute('role', 'status');
   add(root, steps, outcome, notesPanel(c), handoffPanel(c), makeReview(c), el('h3', '', data.sources.length > 1 ? 'Guides that matched' : 'The guide it used'));
-  for (const source of data.sources) root.append(evidence(source, state.kb.find(d => d.id === source.id), data.picked_by));
+  for (const source of data.sources) {
+    const article = evidence(source, state.kb.find(d => d.id === source.id), data.picked_by);
+    article.open = Boolean(panels?.sources?.has(source.id));
+    root.append(article);
+  }
   sync();
-  const panels = planPanels.get(data);
   if (panels) {
     $('analystNotes').parentNode.open = panels.notes;
     // Keep urgent handoffs and exhausted plans visible on return.

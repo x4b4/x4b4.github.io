@@ -119,6 +119,63 @@ def scoped_review_flow(page, touch=False):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
+def plan_reading_flow(page, touch=False):
+    # Folded steps and evidence belong to the exact plan, not a ticket ID.
+    page.reload()
+    expect(page.locator("#queueCount")).to_have_text("20")
+    def activate(node):
+        if touch:
+            node.tap()
+        else:
+            node.focus();page.keyboard.press("Enter")
+    def select(ticket):
+        if page.locator("#queueBody").get_attribute("data-collapsed") == "true":
+            page.locator("#queueToggle").click()
+        activate(page.locator(f'[data-ticket-id="{ticket}"]'))
+        expect(page.locator("#ticketId")).to_have_text(ticket)
+    select("HD-2401")
+    page.locator("#analyze").click()
+    expect(page.locator("#analysisStatus")).to_have_text("REVIEW NEEDED")
+    activate(page.locator("#planExplanation summary"))
+    page.get_by_role("checkbox",name="Step 1 done").check()
+    activate(page.get_by_role("button",name="Show step 1 details"))
+    activate(page.get_by_role("button",name="Open guide KB-101").first)
+    expect(page.locator("#return-KB-101")).to_be_visible()
+    select("HD-2402")
+    page.locator("#analyze").click()
+    expect(page.locator("#analysisStatus")).to_have_text("REVIEW NEEDED")
+    assert page.locator("#planExplanation").get_attribute("open") is None
+    select("HD-2401")
+    assert page.locator("#planExplanation").get_attribute("open") is not None
+    assert page.locator("#source-KB-101").get_attribute("open") is not None
+    expect(page.locator("#return-KB-101")).to_be_hidden()
+    expect(page.locator("#step-instructions-1")).to_be_visible()
+    expect(page.get_by_role("checkbox",name="Step 1 done")).to_be_checked()
+    expect(page.locator("#copyReply")).to_be_disabled()
+    activate(page.locator("#planExplanation summary"))
+    activate(page.locator("#source-KB-101 summary"))
+    activate(page.get_by_role("button",name="Hide step 1 details"))
+    select("HD-2402");select("HD-2401")
+    assert page.locator("#planExplanation").get_attribute("open") is None
+    assert page.locator("#source-KB-101").get_attribute("open") is None
+    expect(page.locator("#step-instructions-1")).to_be_hidden()
+    # Replacing the plan, even with the same guide, starts fresh.
+    activate(page.locator("#planExplanation summary"))
+    activate(page.get_by_role("button",name="Show step 1 details"))
+    activate(page.get_by_role("button",name="Open guide KB-101").first)
+    page.locator("#analyze").click()
+    expect(page.locator("#replacePlanDialog")).to_be_visible()
+    page.locator("#confirmReplacePlan").click()
+    expect(page.locator("#analysisStatus")).to_have_text("REVIEW NEEDED")
+    assert page.locator("#planExplanation").get_attribute("open") is None
+    assert page.locator("#source-KB-101").get_attribute("open") is None
+    expect(page.locator("#return-KB-101")).to_be_hidden()
+    expect(page.get_by_role("checkbox",name="Step 1 done")).not_to_be_checked()
+    expect(page.locator("#step-instructions-1")).to_be_visible()
+    expect(page.locator("#copyReply")).to_be_disabled()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
 def main():
     server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
@@ -547,6 +604,8 @@ def main():
             next_plan_flow(preview)
             scoped_review_flow(page)
             scoped_review_flow(preview)
+            plan_reading_flow(page)
+            plan_reading_flow(preview)
             assert not errors,errors
             browser.close()
             print("PASS UI: desktop, mobile, retrieval, citations, filtering, review gate, clipboard, export, model fallback, KB modal, no JS errors")

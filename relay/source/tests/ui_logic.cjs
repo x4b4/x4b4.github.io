@@ -227,10 +227,21 @@ async function run(){
  e.search.value='';await e.search.fire('input');context.changeFilter('all');
  document.getElementById('analystNotes').parentNode.open=true;
  document.getElementById('handoff').open=true;
+ document.getElementById('planExplanation').open=true;
+ await descendants(e.result).find(n=>n.attrs['aria-controls']==='step-instructions-1').click();
+ await descendants(e.result).find(n=>n.attrs['aria-label']==='Open guide KB-101').click();
  await e.tickets.children.find(n=>n.textContent.includes('HD-2402')).click();
  await e.tickets.children.find(n=>n.textContent.includes('HD-2401')).click();
  assert.equal(document.getElementById('analystNotes').parentNode.open,true);
  assert.equal(document.getElementById('handoff').open,true);
+ assert.equal(document.getElementById('planExplanation').open,true);
+ assert.equal(document.getElementById('step-instructions-1').hidden,false);
+ assert.equal(document.getElementById('source-KB-101').open,true);
+ assert.equal(document.getElementById('return-KB-101').hidden,true,'no stale return link');
+ // Explicitly closed panels also stay closed on the same plan.
+ document.getElementById('planExplanation').open=false;
+ document.getElementById('source-KB-101').open=false;
+ await descendants(e.result).find(n=>n.attrs['aria-controls']==='step-instructions-1').click();
  assert.equal(document.getElementById('draft').value,'Edited');
  assert.equal(document.getElementById('analystNotes').value,'Fictional note');
  assert.equal(document.getElementById('nextStep').hidden,false);
@@ -253,6 +264,9 @@ async function run(){
  await e.tickets.children.find(n=>n.textContent.includes('HD-2401')).click();
  assert.equal(document.getElementById('analystNotes').parentNode.open,false);
  assert.equal(document.getElementById('handoff').open,false);
+ assert.equal(document.getElementById('planExplanation').open,false);
+ assert.equal(document.getElementById('source-KB-101').open,false);
+ assert.equal(document.getElementById('step-instructions-1').hidden,true);
  await second.click();
  await e.kbButton.click();assert.equal(e.kbDialog.open,true);
  assert.equal(e.kbArticles.children.length,20);
