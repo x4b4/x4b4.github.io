@@ -9,7 +9,7 @@
   const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const FORMATS = ['TCG', 'OCG', 'Genesys'], IMG = 'https://images.ygoprodeck.com/images/';
   const S = { cards: [], byId: new Map(), aliases: {}, decks: [], events: [], latest: '',
-    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', section: 'all', attribute: '', race: '', scale: '', monsterFiltersOpen: false, pointsCap: '', limit: '' }, banlist: { fmt: 'TCG', q: '', page: 0, sort: '' }, types: { fmt: 'TCG', q: '', page: 0, sort: '', period: '30' }, events: { fmt: 'TCG', q: '', page: 0, period: 'all' }, band: 0, marketQuery: '' } };
+    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', section: 'all', attribute: '', race: '', scale: '', monsterFiltersOpen: false, pointsCap: '', limit: '' }, banlist: { fmt: 'TCG', q: '', page: 0, sort: '' }, types: { fmt: 'TCG', q: '', page: 0, sort: '', period: '30' }, events: { fmt: 'TCG', q: '', page: 0, period: 'all', kind: '' }, band: 0, marketQuery: '' } };
   const version = new URL(document.currentScript.src).search; // set by source/stamp.py
   const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
   let textJob; const texts = () => textJob ||= json('data/text.json').then(base => { if (!base || typeof base !== 'object' || Array.isArray(base)) throw Error('Invalid card text'); return {...base, ...(S.catalogDelta?.texts || {})}; }).catch(e => { textJob = null; throw e; });
@@ -756,13 +756,14 @@
     if (!periods.some(([key]) => key === st.period)) st.period = 'all';
     const first = S.decks.reduce((m, d) => ev(d).date < m ? ev(d).date : m, S.latest);
     set(filters(st, 'Search events', 'Player, deck, event or card', true));
-    $('#out').insertAdjacentHTML('beforebegin', `<div class="list-head"><p class="caption" id="event-window" role="status"></p><label class="sort-pick">Period<select id="event-period">${periods.map(([key, label]) => `<option value="${key}"${key === st.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div>`);
+    $('#out').insertAdjacentHTML('beforebegin', `<div class="list-head type-range-head"><p class="caption" id="event-window" role="status"></p><div class="type-range-controls"><label class="sort-pick">Event<select id="event-kind"><option value="">All events</option>${L.EVENT_KINDS.map(([key, label]) => `<option value="${key}"${key === st.kind ? ' selected' : ''}>${label}</option>`).join('')}</select></label><label class="sort-pick">Period<select id="event-period">${periods.map(([key, label]) => `<option value="${key}"${key === st.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div></div>`);
     bind(st, function draw() {
       // The archive date, not today, anchors these historical windows.
       const since = st.period === 'all' ? first : daysBeforeLatest(+st.period);
-      const q = L.normalize(st.q), out = $('#out'), ds = S.decks.filter(d => ev(d).date >= since && (st.fmt === 'All' || ev(d).format === st.fmt));
+      const q = L.normalize(st.q), out = $('#out'), ds = S.decks.filter(d => ev(d).date >= since && (st.fmt === 'All' || ev(d).format === st.fmt) && (!st.kind || L.eventKind(ev(d).name) === st.kind));
       const list = matchingEvents(ds, st.q);
       $('#event-window').textContent = `${count(list.length, 'tournament')} · ${date(since)} – ${date(S.latest)}`;
+      $('#event-kind').onchange = e => { st.kind = e.target.value; st.page = 0; draw(); };
       $('#event-period').onchange = e => { st.period = e.target.value; st.page = 0; draw(); };
       st.page = Math.min(st.page, Math.max(0, Math.ceil(list.length / 24) - 1));
       out.innerHTML = list.length ? `<div class="tiles">${list.slice(st.page * 24, st.page * 24 + 24).map(([i, all, n]) => eventTile(i, all, n, q ? st.q : '')).join('')}</div>` + pager(st, list.length, 24) : '<p class="caption">No tournaments match your filters.</p>'; step(out, st, draw);

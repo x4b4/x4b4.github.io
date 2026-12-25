@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: find the big tournaments
+
+- **Event** on Tournaments shows only YCS events, championships, regionals or the rest.
+
 ## December 25, 2026: Home card search
 
 - **All matches** clears the previous Main or Side Deck filter, so the new search includes every matching card.
