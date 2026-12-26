@@ -339,7 +339,7 @@ dialog::backdrop { background: #000b; }
   <dialog id="replacePlanDialog" aria-labelledby="replacePlanHeading" aria-describedby="replacePlanWarning"><div class="dialog-head"><h2 id="replacePlanHeading">Get a new plan?</h2></div><p id="replacePlanWarning">A new plan resets your checked steps, reply and approval. Your notes stay.</p><label class="switch-label" id="keepEditedPlanReplyRow" hidden><input type="checkbox" id="keepEditedPlanReply"> Keep my edited reply (review again)</label><div class="workspace-actions"><button id="keepPlan" class="btn" autofocus>Keep plan</button><button id="confirmReplacePlan" class="btn subtle">Replace plan</button></div></dialog>
   <dialog id="replaceReplyDialog" aria-labelledby="replaceReplyHeading" aria-describedby="replaceReplyWarning"><div class="dialog-head"><h2 id="replaceReplyHeading">Replace your reply?</h2></div><p id="replaceReplyWarning">Your current draft will be replaced. You'll need to approve the new one.</p><div class="workspace-actions"><button id="keepReply" class="btn" autofocus>Keep reply</button><button id="confirmReplaceReply" class="btn subtle">Replace reply</button></div></dialog>
   <dialog id="kbDialog" aria-labelledby="kbHeading"><div class="dialog-head"><div><h2 id="kbHeading">Guides</h2><p class="quiet">Every guide Relay can pick from</p></div><button class="btn icon" id="closeKb" aria-label="Close knowledge base">×</button></div><p class="quiet">You can read these any time, even without a ticket.</p><label class="sr" for="kbSearch">Search guides</label><input type="search" id="kbSearch" placeholder="Search, like printer or password"><div id="kbArticles"></div></dialog>
-  <dialog id="evalDialog" aria-labelledby="evalHeading"><div class="dialog-head"><div><h2 id="evalHeading">Test results</h2><p class="quiet">How I check that Relay picks the right guide</p></div><button class="btn icon" id="closeEval" aria-label="Close evaluation">×</button></div><p id="evalScope" class="quiet">Running the practice tickets…</p><div id="evalMetrics" class="eval-metrics"></div><label class="sr" for="evalSearch">Search test tickets</label><input type="search" id="evalSearch" placeholder="Search tickets or guides…"><div class="eval-toolbar"><span id="evalCount" class="quiet" role="status"></span><label class="switch-label"><input id="evalFailed" type="checkbox"> Show issues only</label><button id="evalRerun" class="btn subtle">Run again</button></div><div id="evalCases" class="eval-cases"></div></dialog>
+  <dialog id="evalDialog" aria-labelledby="evalHeading"><div class="dialog-head"><div><h2 id="evalHeading">Test results</h2><p class="quiet">How I check that Relay picks the right guide</p></div><button class="btn icon" id="closeEval" aria-label="Close evaluation">×</button></div><p id="evalScope" class="quiet">Running the practice tickets…</p><div id="evalMetrics" class="eval-metrics"></div><label class="sr" for="evalSearch">Search test tickets</label><input type="search" id="evalSearch" placeholder="Search tickets or guides…"><div class="eval-toolbar"><span id="evalCount" class="quiet" role="status"></span><label class="switch-label"><input id="evalFailed" type="checkbox"> Show issues only</label><button id="evalRerun" class="btn subtle">Run again</button><button id="evalSave" class="btn subtle" type="button" title="Download all test results as JSON" disabled>Save results</button></div><div id="evalCases" class="eval-cases"></div></dialog>
   <dialog id="workspaceDialog" aria-labelledby="workspaceHeading"><div class="dialog-head"><div><h2 id="workspaceHeading">Save or open your work</h2><p class="quiet">Keep your tickets for next time</p></div><button class="btn icon" id="closeWorkspace" aria-label="Close workspace">×</button></div><p class="quiet">Relay doesn't save anything by itself, so closing the page clears your work. Download a file to keep your tickets, notes and replies. When you open it again, get a new plan for each ticket.</p><div class="workspace-actions"><button id="saveWorkspace" class="btn primary">Download my work</button><button id="saveTicketWorkspace" class="btn" hidden>Download this ticket</button><button id="saveMatchingWorkspace" class="btn" hidden>Download matches</button><button id="importWorkspaceButton" class="btn">Open a saved file</button><input id="workspaceFile" type="file" accept=".json,application/json" hidden aria-label="Import workspace JSON"><span id="workspaceCount" class="quiet"></span></div><p id="workspaceStatus" role="status" class="quiet"></p></dialog>
 <script>/* Pure browser-side deterministic planner. Config comes from Python's runbooks
    and safety patterns; tests enforce parity across both runtimes. No network,
@@ -1687,15 +1687,20 @@ function renderEvaluation() {
   if (!rows.length) $('evalCases').append(el('p', 'quiet', words.length
     ? 'No test tickets match these filters.' : 'No issues. Relay got all of these right.'));
 }
+function saveEvaluation() {
+  // Only the authored offline benchmark, never a live workspace or a filtered subset.
+  if (!$('evalDialog').open || state.evaluating || !state.evaluationData) return;
+  download(JSON.stringify(state.evaluationData, null, 2), 'application/json', 'relay-test-results.json');
+}
 async function runEvaluation(){
-  if(state.evaluating)return;rememberEvaluationCases();state.evaluating=true;state.evaluationData=null;$('evalRerun').disabled=true;$('evalScope').textContent='Running the practice tickets…';$('evalMetrics').replaceChildren();$('evalCases').replaceChildren();$('evalCount').textContent='';
+  if(state.evaluating)return;rememberEvaluationCases();state.evaluating=true;state.evaluationData=null;$('evalRerun').disabled=$('evalSave').disabled=true;$('evalScope').textContent='Running the practice tickets…';$('evalMetrics').replaceChildren();$('evalCases').replaceChildren();$('evalCount').textContent='';
   try{
     const response=await fetch('/api/evaluation');if(!response.ok)throw Error('Evaluation unavailable');
     const data=await response.json();state.evaluationData=data;$('evalScope').textContent='I wrote '+data.total+' practice tickets and the answer I expect for each one. This runs Relay on all of them. It shows that my changes didn\'t break anything, not how it would do on real tickets.';
     const names=[['top1','Right guide'],['top3','In the top three'],['decision_pass','Right next move'],['citations_valid','Steps from a guide']];
     for(const [key,label] of names)$('evalMetrics').append(add(el('div','eval-stat'),el('span','label',label),el('strong','',data.metrics[key]+'/'+data.total)));
     renderEvaluation();
-  }catch(err){state.evaluationData=null;$('evalScope').textContent=err.message;}finally{state.evaluating=false;$('evalRerun').disabled=false;}
+  }catch(err){state.evaluationData=null;$('evalScope').textContent=err.message;}finally{state.evaluating=false;$('evalRerun').disabled=false;$('evalSave').disabled=!state.evaluationData;}
 }
 async function evaluation() {
   const resume = resumeEvaluationId && state.evaluationData;
@@ -1789,6 +1794,7 @@ $('closeEval').addEventListener('click', () => dismissToolDialog('evalDialog', '
 $('evalDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToolDialog('evalDialog', 'evalButton'); });
 $('evalSearch').addEventListener('input',renderEvaluation);
 $('evalFailed').addEventListener('change',renderEvaluation);$('evalRerun').addEventListener('click',runEvaluation);
+$('evalSave').addEventListener('click',saveEvaluation);
 document.addEventListener?.('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !document.querySelector?.('dialog[open]')) {
     e.preventDefault(); requestPlan();

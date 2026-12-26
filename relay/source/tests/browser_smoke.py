@@ -642,7 +642,7 @@ def main():
             from browser_evaluation import exercise as evaluation_flow
             for eval_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),390,844)):
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
-                        has_touch=width < 500, is_mobile=width < 500) as eval_context:
+                        has_touch=width < 500, is_mobile=width < 500, accept_downloads=True) as eval_context:
                     evaluation_flow(eval_context.new_page(), eval_url)
             from browser_notes_while_waiting import exercise as waiting_notes_flow
             for waiting_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),390,844)):

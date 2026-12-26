@@ -33,17 +33,17 @@ function createHarness(){
  elements.urgency.value='normal';elements.mode.value='offline';
  elements.filters.append(...['all','custom','urgent','unplanned','pending','resume','handoff','reviewed'].map(filter=>{const b=new Element('button');b.dataset.filter=filter;return b;}));
  const document={body,createElement:tag=>new Element(tag),getElementById:id=>elements[id]??descendants(body).find(n=>n.id===id)??null};
- let clipboard='',files=0;
- const context={document,TextEncoder,navigator:{clipboard:{writeText:async t=>{clipboard=t;}}},setTimeout:()=>0,Blob:class{},URL:{createObjectURL:()=>{files++;return 'blob:demo';},revokeObjectURL:()=>{}},console};
+ let clipboard='',files=0,lastBlob=null;
+ const context={document,TextEncoder,navigator:{clipboard:{writeText:async t=>{clipboard=t;}}},setTimeout:()=>0,Blob:class{constructor(parts,options){this.parts=parts;this.type=options.type;}},URL:{createObjectURL:blob=>{lastBlob=blob;files++;return 'blob:demo';},revokeObjectURL:()=>{}},console};
  context.window=context;
  vm.createContext(context);
  const script=html.match(/<script>([\s\S]+)<\/script>/)[1];
  vm.runInContext(script,context,{filename:'Relay-Interactive-Demo.html'});
- return {context,elements,document,clipboard:()=>clipboard,files:()=>files};
+ return {context,elements,document,clipboard:()=>clipboard,files:()=>files,lastBlob:()=>lastBlob};
 }
 function find(parent,tag,text){const node=descendants(parent).find(x=>x.tagName===tag&&x.textContent===text);assert.ok(node,'Missing '+tag+' '+text);return node;}
 async function run(){
- const {context,elements:e,document,clipboard,files}=createHarness();
+ const {context,elements:e,document,clipboard,files,lastBlob}=createHarness();
  // Allow the app's Promise.all and init() to complete.
  await new Promise(r=>setImmediate(r));
  // Reports retain exact plan warnings, cited steps, and only recorded outcomes.
@@ -354,7 +354,9 @@ async function run(){
  e.kbSearch.value='  ';await e.kbSearch.fire('input');assert.equal(e.kbArticles.children.length,21);
  assert.equal(e.kbArticles.children.find(n=>n.dataset.guideId==='KB-103').open,false);
  await e.closeKb.click();assert.equal(e.kbDialog.open,false);
+ const beforeEvalSave=files();await e.evalSave.click();assert.equal(files(),beforeEvalSave);
  await e.evalButton.click();assert.equal(e.evalDialog.open,true);
+ assert.equal(e.evalSave.disabled,false);
  assert.equal(e.evalMetrics.children.length,4);
  assert.equal(e.evalCases.children.length,52);
  assert.ok(e.evalCases.children[0].textContent.includes('Guide: '));
@@ -371,6 +373,13 @@ async function run(){
  e.evalSearch.value='EV-06 impossibleword';await e.evalSearch.fire('input');
  assert.equal(e.evalCount.textContent,'0 of 52 tickets');
  assert.ok(e.evalCases.textContent.includes('No test tickets match'));
+ await e.evalSave.click();assert.equal(files(),beforeEvalSave+1);
+ assert.equal(lastBlob().type,'application/json');
+ const downloaded=JSON.parse(lastBlob().parts.join(''));
+ assert.deepEqual(downloaded,JSON.parse(vm.runInContext('JSON.stringify(state.evaluationData)',context)));
+ assert.equal(downloaded.total,52);assert.equal(downloaded.cases.length,52);
+ assert.match(downloaded.scope,/Synthetic.*browser deterministic engine only.*Not independent or production validation/);
+ assert.equal(e.evalCount.textContent,'0 of 52 tickets');
  e.evalSearch.value='  ';await e.evalSearch.fire('input');
  assert.equal(e.evalCases.children.length,52);
  assert.equal(e.evalCases.children[0].open,true);
@@ -385,12 +394,23 @@ async function run(){
  e.evalSearch.value='EV-06';await e.evalSearch.fire('input');
  assert.equal(e.evalCount.textContent,'0 of 52 tickets');
  assert.ok(e.evalCases.textContent.includes('No test tickets match'));
- await e.evalRerun.click();
+ const originalEvalFetch=context.fetch;
+ let finishEval;
+ context.fetch=(url,opts)=>url==='/api/evaluation'?new Promise(resolve=>{finishEval=async()=>resolve(await originalEvalFetch(url,opts));}):originalEvalFetch(url,opts);
+ const rerun=e.evalRerun.click();assert.equal(e.evalSave.disabled,true);
+ await e.evalSave.click();context.saveEvaluation();assert.equal(files(),beforeEvalSave+1);
+ await finishEval();await rerun;assert.equal(e.evalSave.disabled,false);
+ context.fetch=(url,opts)=>url==='/api/evaluation'?Promise.reject(Error('Fictional evaluation outage')):originalEvalFetch(url,opts);
+ await e.evalRerun.click();assert.equal(e.evalSave.disabled,true);
+ await e.evalSave.click();context.saveEvaluation();assert.equal(files(),beforeEvalSave+1);
+ assert.match(e.evalScope.textContent,/Fictional evaluation outage/);
+ context.fetch=originalEvalFetch;await e.evalRerun.click();assert.equal(e.evalSave.disabled,false);
  assert.equal(e.evalSearch.value,'EV-06');
  assert.equal(e.evalCount.textContent,'0 of 52 tickets');
  e.evalFailed.checked=false;await e.evalFailed.fire('change');
  assert.equal(e.evalCount.textContent,'1 of 52 tickets');
  await e.closeEval.click();assert.equal(e.evalDialog.open,false);
+ await e.evalSave.click();context.saveEvaluation();assert.equal(files(),beforeEvalSave+1);
  await e.evalButton.click();
  assert.equal(e.evalSearch.value,'');
  assert.equal(e.evalCases.children.length,52);
