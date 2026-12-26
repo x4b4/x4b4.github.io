@@ -239,6 +239,20 @@
       .sort((a, b) => Math.abs(b.after - b.before) - Math.abs(a.after - a.before) || cmp(nameOf(a.id), nameOf(b.id)) || a.id - b.id);
     return { lists, more: rows.filter(r => r.after > r.before).slice(0, limit), less: rows.filter(r => r.after < r.before).slice(0, limit) };
   }
+  /**
+   * Main Deck cards few of a deck type's lists play, two or three copies at a time, in a list that made the Top 4.
+   * Takes lists newest first. Each card comes once, with its best finish. Empty when there are too few lists to call a card rare.
+   */
+  function rarePicks(decks, nameOf, { least = 20, share = .05, top = 4, copies = 2, limit = 5 } = {}) {
+    if (decks.length < least) return [];
+    const seen = new Map(), best = new Map();
+    for (const d of decks) for (const id of new Set([d.main, d.extra, d.side].flatMap(m => [...m.keys()]))) seen.set(id, (seen.get(id) || 0) + 1);
+    for (const deck of decks) {
+      const place = recordedPlace(deck.placement); if (place > top) continue;
+      for (const [id, n] of deck.main) if (n >= copies && seen.get(id) / decks.length <= share && !(best.get(id)?.place <= place)) best.set(id, { id, copies: n, place, lists: seen.get(id), deck });
+    }
+    return [...best.values()].sort((a, b) => a.place - b.place || decks.indexOf(a.deck) - decks.indexOf(b.deck) || cmp(nameOf(a.id), nameOf(b.id)) || a.id - b.id).slice(0, limit);
+  }
   // Keep each original exported ID, including catalog-verified artwork aliases.
   // YDK stores one numeric code per copy under #main, #extra and !side.
   // https://github.com/edo9300/edopro/blob/master/gframe/deck_manager.cpp
@@ -979,5 +993,5 @@
     const inDeck = new Set(ids);
     return [...inDeck].map(id => ({ id, adds: finder.canAdd(id).map(r => r.id).filter(x => x !== id && inDeck.has(x)) })).filter(r => r.adds.length);
   }
-  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, recordedPlace, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, keyCards, cardSets, similarDecks, compareTypes, topByMonth, topByFormat, cardTrends, listDrops, listMoves, listSampleCounts, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, recordedPlace, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, keyCards, cardSets, similarDecks, compareTypes, topByMonth, topByFormat, cardTrends, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });

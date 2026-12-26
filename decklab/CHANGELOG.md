@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: rare picks
+
+- A deck type page shows unusual Main Deck cards that made the Top 4, with the list that played each one.
+
 ## December 26, 2026: portfolio update
 
 - Stride's demo says when a task you're adding is on the board already. Signal's card adds fail2ban.
