@@ -2066,7 +2066,7 @@ def check_legal_today(page, url, mobile=False):
 
 
 def check_closest_legal(page, url, mobile=False):
-    """The legal list offered for an illegal deck, and that its changes really lead there."""
+    """Read-only comparison with the closest legal recorded list and its exact section differences."""
     aliases, events = CARD_DATA["aliases"], DECK_DATA["events"]
 
     def part(row):
@@ -2089,10 +2089,20 @@ def check_closest_legal(page, url, mobile=False):
     deck = next(d for d in decks.values() if not legal(d) and 40 <= sum(part(d[8]).values()) <= 60)
     page.goto(url + f"#deck/{deck[0]}")
     panel = page.locator(".legal-list")
-    panel.locator("summary").click()
-    link = panel.locator("a.btn")
+    summary = panel.locator("summary")
+    assert summary.inner_text() == "Closest legal recorded list"
+    summary.click()
+    assert panel.locator(".compare-group h3").all_inner_texts() == ["Only in this list", "Only in recorded alternative"]
+    assert not re.search(r"\b(take out|put in|replace|add card|remove card|fix deck)\b", panel.inner_text(), re.I)
+    assert panel.locator("button, input, select, textarea, [contenteditable=true]").count() == 0
+    link = panel.get_by_role("link", name="Open recorded list", exact=True)
     target = decks[int(link.get_attribute("href").rsplit("/", 1)[1])]
     assert legal(target)
+    assert target[0] != deck[0] and target[3] == deck[3] and events[target[1]][2] == events[deck[1]][2]
+    assert 40 <= sum(part(target[8]).values()) <= 60 and all(sum(part(row).values()) <= 15 for row in target[9:11])
+    assert all(FORMAT_VALUES["TCG"].get(i, CARD_BY_ID[i][9]) is not None for row in target[8:11] for i in part(row)), "Unknown limits in recorded alternative"
+    provenance = panel.locator("p.caption").first.inner_text()
+    assert (target[2] or "Unknown player") in provenance and events[target[1]][0] in provenance
     result = {name: part(deck[8 + at]) for at, name in enumerate(("Main", "Extra", "Side"))}
     for group, sign in zip(panel.locator(".compare-group").all(), (-1, 1)):
         for card, section, copies in group.locator("li").evaluate_all(
@@ -2109,8 +2119,10 @@ def check_closest_legal(page, url, mobile=False):
     # A legal list needs no other.
     link.click()
     page.locator(".deck-legal.yes").wait_for()
+    if target[5]:
+        assert page.locator(".deck-header").get_by_role("link", name="YGOPRODeck ↗").get_attribute("href") == target[5]
     assert panel.count() == 0
-    print(f"Verified the closest legal list ({'phone' if mobile else 'desktop'})")
+    print(f"Verified the read-only closest legal recorded list ({'phone' if mobile else 'desktop'})")
 
 
 def check_peer_compare(page, url, mobile=False):
