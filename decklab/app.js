@@ -15,6 +15,8 @@
   let textJob; const texts = () => textJob ||= json('data/text.json').then(base => { if (!base || typeof base !== 'object' || Array.isArray(base)) throw Error('Invalid card text'); return {...base, ...(S.catalogDelta?.texts || {})}; }).catch(e => { textJob = null; throw e; });
   let effectIndex, effectJob;
   const effects = () => effectJob ||= texts().then(text => effectIndex = L.cardTextIndex(text)).catch(e => { effectJob = null; throw e; });
+  let finderJob; const finder = () => finderJob ||= texts().then(text => L.cardFinder(S.cards, text)).catch(e => { finderJob = null; throw e; });
+  const findsShown = new Map(); // how far each card's lists were opened, for Back
   let homeJob; const home = () => homeJob ||= json('data/home.json').then(h => S.home = h).catch(e => { homeJob = null; throw e; });
   // Market prices are a daily server-generated TCGCSV snapshot, never fetched from TCGCSV by the browser.
   let pricesJob;
@@ -316,7 +318,7 @@
     set(`<a class="btn back" href="${esc(knownReturn ? returnHash : '#cards')}">← ${knownReturn ? backLabels[returnRoute] : 'Cards'}</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614"><div class="detail-price">${priceLabel('Catalog estimate (USD)', c.price != null ? money(c.price) : 'Unavailable')}</div></div>
       <div><h1>${esc(c.name)}</h1><p class="caption">${esc(facts)}</p><p class="card-text" id="t">Loading card text…</p>
       <div class="card-statuses">${FORMATS.map(f => `<div class="card-status">${f} ${badge(c, f, true) || 'Not available'}</div>`).join('')}</div></div></div>
-      <section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><section class="card-usage"><h2 class="sub">Tournament usage</h2>${using.length ? `<div class="seg usage-formats" role="group" aria-label="Usage format">${FORMATS.map(f => `<button data-usage-fmt="${f}" aria-pressed="${f === state.fmt}">${f}</button>`).join('')}</div><div class="list-head"><p id="usage-window" class="caption"></p><label class="sort-pick">Period<select id="usage-period">${periods.map(([key, label]) => `<option value="${key}"${key === state.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div>` : ''}<p id="usage-stat" class="caption" role="status"></p><div id="usage-sections"></div><div id="usage-copies" hidden></div><details class="data-details card-tournament-lists" id="usage-list-panel" hidden${state.lists.open ? ' open' : ''}><summary>Tournament lists</summary><div id="usage-lists" class="list-target"></div></details><div id="partners"></div><div id="usage-trend"></div><h3 class="sub" id="usage-decks" hidden>Played in</h3><div id="out"></div></section>`);
+      <section id="finds" hidden></section><section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><section class="card-usage"><h2 class="sub">Tournament usage</h2>${using.length ? `<div class="seg usage-formats" role="group" aria-label="Usage format">${FORMATS.map(f => `<button data-usage-fmt="${f}" aria-pressed="${f === state.fmt}">${f}</button>`).join('')}</div><div class="list-head"><p id="usage-window" class="caption"></p><label class="sort-pick">Period<select id="usage-period">${periods.map(([key, label]) => `<option value="${key}"${key === state.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div>` : ''}<p id="usage-stat" class="caption" role="status"></p><div id="usage-sections"></div><div id="usage-copies" hidden></div><details class="data-details card-tournament-lists" id="usage-list-panel" hidden${state.lists.open ? ' open' : ''}><summary>Tournament lists</summary><div id="usage-lists" class="list-target"></div></details><div id="partners"></div><div id="usage-trend"></div><h3 class="sub" id="usage-decks" hidden>Played in</h3><div id="out"></div></section>`);
     const drawGroups = groups => {
       const out = $('#out');
       $('#usage-decks').hidden = !groups.length;
@@ -426,7 +428,25 @@
       salesBox.hidden = false;
     }).catch(() => {}); // Catalog details remain usable if rankings are unavailable.
     const t = $('#t'); try { t.textContent = (await texts())[c.id] || 'No card text recorded.'; } catch (_) { t.textContent = 'Card text could not be loaded.'; }
-    await Promise.allSettled([marketReady, salesReady]);
+    const findsBox = $('#finds');
+    const findsReady = finder().then(f => {
+      if (!findsBox.isConnected) return;
+      const played = id => FORMATS.reduce((n, fmt) => n + (popular(fmt).seen.get(id) || 0), 0);
+      for (const [key, title, note, rows] of [['by', 'Searched by', 'Cards that can add this one from your Deck to your hand.', f.addedBy(c.id)], ['can', 'Can search', 'Cards this can add from your Deck to your hand.', f.canAdd(c.id)]]) {
+        if (!rows.length) continue;
+        const limits = findsBox.childElementCount ? '' : ' Read from card text, so some may be missing.', at = `${c.id} ${key}`, box = document.createElement('div');
+        const sorted = rows.map(r => ({ ...r, played: played(r.id) })).sort((a, b) => b.how - a.how || b.played - a.played || a.id - b.id);
+        const draw = () => {
+          const shown = findsShown.get(at) || 8, left = sorted.length - shown;
+          box.innerHTML = `<h2 class="sub">${title}</h2><p class="caption usage-summary">${note}${limits}</p><div class="ygo-grid">${sorted.slice(0, shown).map(r => item(r.id, state.fmt, '')).join('')}</div>${left > 0 ? `<button class="btn" data-more>Show ${left > 40 ? `40 of ${left.toLocaleString('en-US')} more` : `${left} more`}</button>` : ''}`;
+          const more = box.querySelector('[data-more]');
+          if (more) more.onclick = () => { findsShown.set(at, shown + 40); draw(); box.querySelectorAll('.ygo-item')[shown]?.focus({ preventScroll: true }); };
+        };
+        draw(); findsBox.append(box);
+      }
+      findsBox.hidden = !findsBox.childElementCount;
+    }).catch(() => {}); // The rest of the page works without it.
+    await Promise.allSettled([marketReady, salesReady, findsReady]);
   }
 
   /* ---- restriction and point lists ---- */

@@ -2828,6 +2828,30 @@ def check_card_tournament_lists(page, url, mobile=False):
     print(f"Verified exact card tournament lists, sections, copy counts, pagination and Back ({'phone' if mobile else 'desktop'})")
 
 
+def check_card_finds(page, url, mobile=False):
+    # Cards that search this one: named first, more on request, and kept open after Back.
+    other = page.context.new_page()
+    try:
+        magician = next(c for c in CATALOG if c[1] == "Dark Magician")[0]
+        other.goto(f"{url}#card/{magician}")
+        found = other.locator("#finds .ygo-item")
+        found.first.wait_for()
+        assert other.locator("#finds h2").all_inner_texts() == ["Searched by"]
+        assert found.count() == 8 and "Illusion of Chaos" in found.all_inner_texts()
+        other.locator("#finds [data-more]").focus()
+        other.keyboard.press("Enter")
+        total = found.count()
+        assert total > 8 and other.evaluate("document.activeElement === document.querySelectorAll('#finds .ygo-item')[8]")
+        other.keyboard.press("Enter")
+        other.wait_for_function("document.querySelector('h1')?.textContent !== 'Dark Magician'")
+        other.go_back()
+        other.wait_for_function("n => document.querySelector('h1')?.textContent === 'Dark Magician' && document.querySelectorAll('#finds .ygo-item').length === n", arg=total)
+        assert other.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        print(f"Verified cards that search a card, show more and Back ({'phone' if mobile else 'desktop'})")
+    finally:
+        other.close()
+
+
 def check_card_chain_back(page, url, mobile=False):
     # Follow a related card and return to the exact previous card, then search.
     other = page.context.new_page()
@@ -3396,6 +3420,7 @@ def main():
                 check_follow(page, url, mobile)
                 check_card_usage_format(page, url, mobile)
                 check_card_tournament_lists(page, url, mobile)
+                check_card_finds(page, url, mobile)
                 check_card_chain_back(page, url, mobile)
                 context.close()
                 # Exercise the period selector in a separate clean context, then seed retired storage.

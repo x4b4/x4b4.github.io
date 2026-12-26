@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: what searches a card
+
+- A card page shows the cards that can add it from the Deck (**Searched by**) and the ones it can add (**Can search**).
+
 ## December 26, 2026: portfolio update
 
 - Signal's card shows how it explains an attacker's commands.
