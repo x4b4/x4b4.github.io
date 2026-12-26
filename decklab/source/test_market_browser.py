@@ -1871,6 +1871,28 @@ def check_copy_split(page, url, mobile):
     assert page.locator(".sample-deck .ygo-item").count() == names
 
 
+def check_deck_searches(page, url, mobile=False):
+    """Searches on a deck type page: only the deck's own cards, and Back keeps the view and the place."""
+    page.goto(url + "#type/TCG/Angelechy")
+    deck = set(page.locator(".sample-deck .ygo-item").evaluate_all("els => els.map(e => e.dataset.card)"))
+    page.locator(".sample-view").get_by_role("button", name="Searches").click()
+    rows = page.locator(".search-rows > li")
+    rows.first.wait_for()
+    found = rows.evaluate_all("els => els.map(e => [...e.querySelectorAll('.ygo-item')].map(a => a.dataset.card))")
+    assert len(found) >= 3 and all(len(r) >= 2 and len(set(r)) == len(r) and set(r) <= deck for r in found), found
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    last = rows.last.locator(".ygo-grid .ygo-item").last
+    last.scroll_into_view_if_needed()
+    last.click()
+    page.wait_for_url("**/#card/**")
+    page.go_back()
+    rows.first.wait_for()
+    page.wait_for_function("scrollY > 0")
+    page.locator(".sample-view").get_by_role("button", name="Cards").click()
+    assert set(page.locator(".sample-deck .ygo-item").evaluate_all("els => els.map(e => e.dataset.card)")) == deck
+    print(f"Verified a deck's searches and Back ({'phone' if mobile else 'desktop'})")
+
+
 def check_finishes(page, url, mobile=False):
     """Finish counts on a deck type page add up, filter its lists, follow the period and survive Back."""
     route = "#type/TCG/Angelechy"
@@ -3460,6 +3482,7 @@ def main():
                 check_type_result_search(page, url, mobile)
                 check_type_result_period(page, url, mobile)
                 check_copy_split(page, url, mobile)
+                check_deck_searches(page, url, mobile)
                 check_finishes(page, url, mobile)
                 check_legal_today(page, url, mobile)
                 check_peer_compare(page, url, mobile)

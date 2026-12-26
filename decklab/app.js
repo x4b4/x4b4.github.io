@@ -735,16 +735,25 @@
       // Narrow parts keep their color but no text.
       return `<li><a href="#card/${id}" data-card="${id}" data-img="${id}">${esc(nameOf(id))}</a><span class="copy-bar" role="img" aria-label="${esc(words.join(', '))}">${shown.map(([n, share], i) => `<span class="c${n}${share < .17 ? ' tight' : share < .4 ? ' snug' : ''}" style="--w:${share}" title="${esc(words[i])}">${esc(words[i])}</span>`).join('')}</span></li>`;
     }).join('')}</ul></div>` : '';
+    /** Each card that adds others in this deck from the Deck to the hand. Card text loads the first time. */
+    const showSearches = () => finder().then(f => {
+      const ids = [...s.main.keys(), ...s.extra.keys(), ...use.others.map(c => c.id)], place = new Map(ids.map((id, i) => [id, i]));
+      return L.deckSearches(f, ids).map(r => ({ ...r, adds: r.adds.sort((a, b) => place.get(a) - place.get(b)) }));
+    }).then(rows => rows.length ? `<ul class="search-rows">${rows.map(r => `<li>${item(r.id, fmt, '')}<div class="ygo-grid" role="group" aria-label="${esc(nameOf(r.id))} can add">${r.adds.map(id => item(id, fmt, '')).join('')}</div></li>`).join('')}</ul>` : '<p class="caption" role="status">No searches found in this deck’s card text.</p>', () => '<p class="caption" role="status">Card text could not be loaded.</p>')
+      .then(html => { const box = $('#searches'); if (box && location.hash === shownAt) box.innerHTML = html; });
+    const shownAt = location.hash;
     const listView = () => {
+      if (use && state.view === 'searches') return '<div class="sample-bar"><p class="caption">What each card can add from the Deck to your hand. Some may be missing.</p></div><div id="searches"><p class="caption" role="status">Loading…</p></div>';
       if (!use || state.view !== 'copies') return `<div class="sample-bar"><p class="caption">${use ? `% of ${s.lists} recorded lists that play each card` : `Common cards across ${count(s.lists, 'recorded list')}`}</p></div>${sec('Main Deck', s.main, 'main')}${sec('Extra Deck', s.extra, 'extra')}${more('Also played', use?.others)}${more('Side Deck picks', use?.side)}`;
       const rows = (ids, ...keys) => ids.map(id => [id, use.copies[keys.find(k => use.copies[k].has(id))].get(id)]);
       return `<div class="sample-bar"><p class="caption">Copies in ${s.lists} recorded lists</p></div>${split('Main Deck', rows([...s.main.keys()], 'main'))}${split('Extra Deck', rows([...s.extra.keys()], 'extra'))}${split('Also played', rows(use.others.map(c => c.id), 'main', 'extra'))}${split('Side Deck picks', rows(use.side.map(c => c.id), 'side'))}`;
     };
-    set(`<div class="type-top"><a class="btn back" href="#types">← Decks</a><span>${other ? `<a class="btn" href="${compareHref(fmt, name, other)}">Compare</a> ` : ''}<button class="btn" id="follow" aria-live="polite"></button></span></div>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div>${use ? `<div class="seg sample-view" role="group" aria-label="Show">${[['cards', 'Cards'], ['copies', 'Copies']].map(([key, label]) => `<button data-view="${key}" aria-pressed="${key === state.view}">${label}</button>`).join('')}</div>` : ''}<div id="sample-list">${listView()}</div></section>` : `<h2 class="sub">${title}</h2>`}${cardSets(ds, cap)}${cardMoves(ds)}${monthBars(fmt, d => d.archetype === name)}${similarTiles(fmt, name)}<h3 class="sub">Tournament decks</h3><div class="list-head type-range-head"><p class="caption" id="type-result-window" role="status"></p><div class="type-range-controls"><label class="sort-pick">Period<select id="type-result-period">${periods.map(([key, label]) => `<option value="${key}"${key === state.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${ds.length > 1 ? sortPick(state.sort, [['', 'Newest'], ['wins', 'Best finish'], ...(cheap.length ? [['price', 'Lowest price']] : [])]) : ''}</div></div><div class="finishes" id="type-finishes" role="group" aria-label="Finish"></div>${ds.length > 1 ? `<label class="field event-find"><input type="search" id="type-find" aria-label="Find a tournament deck" placeholder="Player, event or card" value="${esc(state.q)}" maxlength="128" autocomplete="off"></label><p class="caption" id="type-matches" role="status"></p>` : ''}${canHide ? `<label class="legal-pick"><input type="checkbox" id="type-legal"${state.legal ? ' checked' : ''}> Hide decks illegal today</label>` : ''}<div id="out"></div>`);
+    set(`<div class="type-top"><a class="btn back" href="#types">← Decks</a><span>${other ? `<a class="btn" href="${compareHref(fmt, name, other)}">Compare</a> ` : ''}<button class="btn" id="follow" aria-live="polite"></button></span></div>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div>${use ? `<div class="seg sample-view" role="group" aria-label="Show">${[['cards', 'Cards'], ['copies', 'Copies'], ['searches', 'Searches']].map(([key, label]) => `<button data-view="${key}" aria-pressed="${key === state.view}">${label}</button>`).join('')}</div>` : ''}<div id="sample-list">${listView()}</div></section>` : `<h2 class="sub">${title}</h2>`}${cardSets(ds, cap)}${cardMoves(ds)}${monthBars(fmt, d => d.archetype === name)}${similarTiles(fmt, name)}<h3 class="sub">Tournament decks</h3><div class="list-head type-range-head"><p class="caption" id="type-result-window" role="status"></p><div class="type-range-controls"><label class="sort-pick">Period<select id="type-result-period">${periods.map(([key, label]) => `<option value="${key}"${key === state.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${ds.length > 1 ? sortPick(state.sort, [['', 'Newest'], ['wins', 'Best finish'], ...(cheap.length ? [['price', 'Lowest price']] : [])]) : ''}</div></div><div class="finishes" id="type-finishes" role="group" aria-label="Finish"></div>${ds.length > 1 ? `<label class="field event-find"><input type="search" id="type-find" aria-label="Find a tournament deck" placeholder="Player, event or card" value="${esc(state.q)}" maxlength="128" autocomplete="off"></label><p class="caption" id="type-matches" role="status"></p>` : ''}${canHide ? `<label class="legal-pick"><input type="checkbox" id="type-legal"${state.legal ? ' checked' : ''}> Hide decks illegal today</label>` : ''}<div id="out"></div>`);
     followButton(arg, ds);
     for (const b of document.querySelectorAll('.sample-view button')) b.onclick = () => {
       state.view = b.dataset.view; hidePeek(); $('#sample-list').innerHTML = listView();
       for (const x of document.querySelectorAll('.sample-view button')) x.setAttribute('aria-pressed', x === b);
+      if (state.view === 'searches') showSearches();
     };
     const draw = () => {
       const since = periodStart(state.period, fmt, first);
@@ -772,6 +781,7 @@
     if ($('#type-legal')) $('#type-legal').onchange = e => { state.legal = e.target.checked; state.page = 0; draw(); };
     if ($('#type-find')) $('#type-find').oninput = e => { state.q = e.target.value; state.page = 0; hidePeek(); draw(); };
     draw();
+    if (use && state.view === 'searches') return showSearches();
   }
   function downloadText(text, filename, type = 'application/octet-stream') {
     // Safari can append .txt to text/plain downloads despite the .ydk filename.
@@ -1092,10 +1102,10 @@
     const hash = location.hash, offset = clicked ? 0 : scrolls.get(hash) || 0;
     if (moved) {
       view.focus({ preventScroll: true }); scrollTo(0, offset);
-      // Text and price sections can change a card page's height after the
+      // Text, prices and searches can change a page's height after the
       // first scroll (especially on phones). Restore again after they settle,
       // unless the person has already interacted or gone somewhere else.
-      if (name === 'card' && !clicked && offset > 0) {
+      if ((name === 'card' || name === 'type') && !clicked && offset > 0) {
         const controller = restoreController = new AbortController();
         for (const event of ['pointerdown', 'touchstart', 'wheel', 'keydown']) addEventListener(event, () => controller.abort(), { once: true, passive: true, signal: controller.signal });
         Promise.resolve(rendered).then(() => {
