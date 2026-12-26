@@ -14,7 +14,7 @@ Research recorded tournament results, deck types, card search and TCGplayer sale
 
 A name that matches nothing offers the closest ones. Test it with `node decklab/source/test_closest_names.cjs`.
 
-**Played in** ranks cards by how many recorded decks play them in the Main Deck or the Side Deck, and leaves out the rest. Test it with `node decklab/source/test_most_played.cjs`.
+**Played in** ranks cards by how many recorded decks play them in the Main, Extra or Side Deck, and leaves out the rest. Test it with `node decklab/source/test_most_played.cjs`.
 
 **Card type** narrows to one kind, such as Tuners or Counter Traps. Test it with `node decklab/source/test_monster_filters.cjs`.
 
