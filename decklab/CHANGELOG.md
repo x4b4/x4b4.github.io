@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: closest-list navigation
+
+- Back reopens the same **Closest lists** comparisons after viewing a card or tournament list. Fresh deck visits stay folded.
+
 ## December 25, 2026: rising decks
 
 - Sort Deck Types by **Rising** or **Falling** to see how each one's share moved, such as 5% → 9%. This replaces the **Deck trends** panel.
