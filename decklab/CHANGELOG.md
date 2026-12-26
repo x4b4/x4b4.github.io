@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: portfolio update
+
+- Stride's demo warns you when the browser can't save, and its card is easier to scan.
+
 ## December 26, 2026: easier to compare
 
 - **Compare** shows both decks' months in one small table, like Deck Types. On phones the numbers no longer run into each other.
