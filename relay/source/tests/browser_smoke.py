@@ -684,6 +684,11 @@ def main():
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
                         has_touch=width < 500, is_mobile=width < 500, accept_downloads=True) as redact_context:
                     quoted_redaction_flow(redact_context.new_page(), redact_url, width < 500)
+            from browser_short_ticket import exercise as short_ticket_flow
+            for short_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),320,650)):
+                with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
+                        has_touch=width < 500, is_mobile=width < 500, accept_downloads=True) as short_context:
+                    short_ticket_flow(short_context.new_page(), short_url, width < 500)
             assert not errors,errors
             browser.close()
             print("PASS UI: desktop, mobile, retrieval, citations, filtering, review gate, clipboard, export, model fallback, KB modal, no JS errors")
