@@ -523,12 +523,15 @@
   const percent = share => share > 0 && share < .005 ? '<1%' : Math.round(share * 100) + '%';
   /** What a list changed: the deck types that fell or rose, then its cards that decks stopped playing. A search shows only cards. */
   function droppedOnList(fmt, effective, ids, withTypes) {
-    const drops = effective && L.listDrops(S.decks, ev, effective, fmt, new Set(ids));
-    if (!drops) return `<p class="caption" role="status">Not enough ${fmt} decks under this list yet.</p>`;
+    const samples = effective && L.listSampleCounts(S.decks, ev, effective, fmt);
+    if (!samples) return '<p class="caption" role="status">Effective date unverified.</p>';
+    const caption = `<p class="caption list-samples">Recorded deck share · 60 days before and after ${date(effective)}<br>${count(samples.before, 'deck')} before · ${count(samples.after, 'deck')} after${Math.min(samples.before, samples.after) >= 10 ? ' · Not proof of cause.' : ''}</p>`;
+    const drops = L.listDrops(S.decks, ev, effective, fmt, new Set(ids));
+    if (!drops) return caption + `<p class="caption" role="status">Not enough ${fmt} decks under this list yet.</p>`;
     const { less, more } = withTypes ? L.listMoves(S.decks, ev, effective, fmt) : { less: [], more: [] };
     const group = (title, rows) => rows.length ? `<div class="compare-group"><h4>${title}</h4><ul>${rows.map(r => `<li><a href="${typeHref(r.archetype, fmt)}">${esc(r.archetype)}</a><span>${percent(r.before)} → <b>${percent(r.after)}</b></span></li>`).join('')}</ul></div>` : '';
     const types = less.length || more.length ? `<section class="card-moves list-moves"><h2 class="sub">Decks</h2><div class="compare-grid">${group('Played less', less)}${group('Played more', more)}</div></section><h2 class="sub">Cards played less</h2>` : '';
-    return `<p class="caption">Share of decks 60 days before and after ${date(effective)}</p>${types}` + (drops.length
+    return caption + types + (drops.length
       ? `<section class="banlist-type banlist-played banlist-drops"><div class="ygo-grid">${drops.map(c => item(c.id, fmt, '', `<span class="usage-label" role="img" aria-label="From ${esc(percent(c.before))} to ${esc(percent(c.after))} of decks">${esc(percent(c.before))} → ${esc(percent(c.after))}</span>`)).join('')}</div></section>`
       : '<p class="caption" role="status">No matching card fell by 5 points.</p>');
   }
