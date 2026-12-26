@@ -261,6 +261,9 @@ def exercise(browser, options, base):
     assert "names the files opened" in page.locator("#card-signal .proof").inner_text().lower()
     assert "att&ck navigator" in page.locator("#card-signal .proof").inner_text().lower()
     assert "select event details to find matches" in page.locator("#card-signal .proof").inner_text().lower()
+    # Live tools show their numbers right after the introduction, like the featured cards.
+    for card in ("relay", "stride", "signal"):
+        assert page.locator(f"#card-{card} .project-lead + .nums").count() == 1, card
     # The three numbers on a card stay on one row, on phones too.
     # Neither column of cards may end far above the other on a wide screen.
     ends = page.locator(".stack").evaluate_all("els => els.map(e => e.lastElementChild.getBoundingClientRect().bottom)")
