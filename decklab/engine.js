@@ -823,6 +823,14 @@
     for (const r of rows) total += r.cost;
     return rows.sort((a, b) => b.cost - a.cost || a.id - b.id).slice(0, limit).map(r => ({ ...r, share: r.cost / total }));
   }
+  /** What a typical list costs to put together: its priciest cards, then all the others as one sum. */
+  function typicalCost(sections, cards, limit = 8) {
+    const d = { main: sections.main || new Map(), extra: sections.extra || new Map(), side: sections.side || new Map() }, parts = [d.main, d.extra, d.side];
+    const total = parts.reduce((sum, part) => sum + [...part].reduce((n, [id, copies]) => n + (cards.get(id)?.price || 0) * copies, 0), 0);
+    const copies = parts.reduce((sum, part) => sum + size(part), 0), top = priciestCards(d, cards, limit);
+    const unpriced = parts.reduce((sum, part) => sum + [...part].reduce((n, [id, k]) => n + (cards.get(id)?.price ? 0 : k), 0), 0);
+    return { total, top, unpriced, rest: { copies: copies - unpriced - top.reduce((n, r) => n + r.copies, 0), cost: Math.max(0, total - top.reduce((n, r) => n + r.cost, 0)) } };
+  }
   /** Verified full lists in the same format that swap the fewest cards. Newest first when tied. */
   function closestLists(target, decks, eventOf, verified, limit = 5) {
     const { format } = eventOf(target), full = d => completeRecordedDeck(d, verified), sum = (diff, side) => diff.reduce((n, part) => n + size(part[side]), 0);
@@ -936,5 +944,5 @@
     const inDeck = new Set(ids);
     return [...inDeck].map(id => ({ id, adds: finder.canAdd(id).map(r => r.id).filter(x => x !== id && inDeck.has(x)) })).filter(r => r.adds.length);
   }
-  return { cardAdds, cardFinder, deckSearches, newTypes, recordedPlace, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, closestNames, cardSearchLink, readCardSearch, keyCards, cardSets, similarDecks, compareTypes, topByMonth, topByFormat, cardTrends, listDrops, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { cardAdds, cardFinder, deckSearches, newTypes, recordedPlace, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, keyCards, cardSets, similarDecks, compareTypes, topByMonth, topByFormat, cardTrends, listDrops, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
