@@ -545,7 +545,9 @@
   const daysBeforeLatest = days => new Date(new Date(S.latest + 'T12:00:00Z') - days * 864e5).toISOString().slice(0, 10);
   const monthStart = () => daysBeforeLatest(30);
   const sortPick = (sort, choices) => `<label class="sort-pick">Sort by<select id="sort">${choices.map(([value, label]) => `<option value="${value}"${sort === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
-  const typeTiles = (gs, stats, prices = stats) => `<div class="tiles">${gs.map(ds => { const f = ev(ds[0]).format, won = stats ? L.wins(ds) : 0, pic = ds.find(d => d.tileArt); return `<a class="tile type" href="${typeHref(ds[0].archetype, f)}"${art(pic?.tileArt)}><span><b>${esc(ds[0].archetype)}</b>${f === 'TCG' ? '' : f + ' · '}${count(ds.length, 'deck')}${prices && lowest(ds) < Infinity ? ` · <span class="nowrap">from ${dollars(lowest(ds))}</span>` : ''}${won ? `<i class="won">${count(won, 'win')}</i>` : ''}</span></a>`; }).join('')}</div>`;
+  let debuts; // Deck types first recorded in the last 30 days
+  const isNew = ds => (debuts ??= L.newTypes(S.decks, ev, monthStart())).has(`${ev(ds[0]).format}/${ds[0].archetype}`);
+  const typeTiles = (gs, stats, prices = stats) => `<div class="tiles">${gs.map(ds => { const f = ev(ds[0]).format, won = stats ? L.wins(ds) : 0, pic = ds.find(d => d.tileArt); return `<a class="tile type" href="${typeHref(ds[0].archetype, f)}"${art(pic?.tileArt)}><span>${isNew(ds) ? '<i class="debut" title="First recorded in the last 30 days">New</i>' : ''}<b>${esc(ds[0].archetype)}</b>${f === 'TCG' ? '' : f + ' · '}${count(ds.length, 'deck')}${prices && lowest(ds) < Infinity ? ` · <span class="nowrap">from ${dollars(lowest(ds))}</span>` : ''}${won ? `<i class="won">${count(won, 'win')}</i>` : ''}</span></a>`; }).join('')}</div>`;
   /** The most played deck types and how their share moved, darker to brighter. */
   function topTable(fmt) {
     const rows = L.topByMonth(S.decks, ev, S.latest, fmt), top = Math.max(...rows.flatMap(r => r.months.map(m => m.share || 0)));
@@ -570,7 +572,7 @@
     const months = document.createElement('div');
     trends.before(months);
     let tableFormat = null;
-    $('#out').insertAdjacentHTML('beforebegin', `<div class="list-head type-range-head"><p class="caption" id="type-window"></p><div class="type-range-controls"><label class="sort-pick">Period<select id="type-period">${periods.map(([key, label]) => `<option value="${key}"${key === st.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${sortPick(st.sort, [['', 'Most played'], ['wins', 'Most wins'], ['price', 'Lowest price']])}</div></div>`);
+    $('#out').insertAdjacentHTML('beforebegin', `<div class="list-head type-range-head"><p class="caption" id="type-window"></p><div class="type-range-controls"><label class="sort-pick">Period<select id="type-period">${periods.map(([key, label]) => `<option value="${key}"${key === st.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${sortPick(st.sort, [['', 'Most played'], ['new', 'New first'], ['wins', 'Most wins'], ['price', 'Lowest price']])}</div></div>`);
     let shownFormat = null;
     const renderTrends = () => {
       if (!trends.open || shownFormat === st.fmt) return;
@@ -604,6 +606,7 @@
       let gs = grouped(ds.filter(named));
       const near = q && !gs.length && !S.decks.some(named) ? closeTypes(st.q, ds) : [];
       if (near.length) gs = near;
+      if (st.sort === 'new') gs.sort((a, b) => isNew(b) - isNew(a));
       if (st.sort === 'wins') gs.sort((a, b) => L.wins(b) - L.wins(a)); // ties stay in most played order
       if (st.sort === 'price') gs.sort((a, b) => (lowest(a) === lowest(b) ? 0 : lowest(a) - lowest(b)));
       sort.onchange = e => { st.sort = e.target.value; st.page = 0; draw(); };
@@ -699,7 +702,7 @@
     const ds = decksOf(arg);
     if (!ds.length) return missing('Deck type not found', 'types', 'Deck Types');
     const cap = id => { const c = S.byId.get(id), n = statusValue(c, fmt); if (fmt === 'Genesys') return !c || n == null || /Link|Pendulum|Token/.test(c.type) ? 0 : 3; return n ?? 3; };
-    const s = L.sampleDeck(ds, cap, nameOf), title = esc(name) + (fmt === 'TCG' ? '' : ' · ' + fmt), state = typeState.get(arg) || { page: 0, sort: S.ui.types.sort, q: '', period: 'all', legal: false, view: 'cards', finish: '' };
+    const s = L.sampleDeck(ds, cap, nameOf), title = esc(name) + (fmt === 'TCG' ? '' : ' · ' + fmt), state = typeState.get(arg) || { page: 0, sort: S.ui.types.sort === 'new' ? '' : S.ui.types.sort, q: '', period: 'all', legal: false, view: 'cards', finish: '' };
     const illegal = new Set(ds.filter(d => today(d)?.problems.length)), canHide = illegal.size && illegal.size < ds.length;
     const periods = [['all', 'All recorded'], ['30', '30 days'], ['90', '90 days'], ...(listStart(fmt) ? [SINCE_LIST] : [])];
     if (!periods.some(([key]) => state.period === key)) state.period = 'all';

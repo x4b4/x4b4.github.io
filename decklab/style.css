@@ -390,7 +390,7 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 .market-search{max-width:420px;margin:12px 0}.bands[hidden]{display:none}.market-band-heading{margin-top:16px}
 /* Deck types you follow. */
 .type-top{display:flex;align-items:start;justify-content:space-between;gap:12px}#follow.on{border-color:#e9c46a;color:#f8df8b}
-.tile .fresh{display:table;margin-bottom:6px;padding:2px 9px;border-radius:99px;background:#e9c46a;color:#16202e;font-style:normal;font-weight:700;font-size:.78rem;text-shadow:none}
+.tile .fresh,.tile .debut{display:table;margin-bottom:6px;padding:2px 9px;border-radius:99px;background:#e9c46a;color:#16202e;font-style:normal;font-weight:700;font-size:.78rem;text-shadow:none}
 
 .format-search-filter[hidden]{display:none}
 @media(max-width:650px){[data-route="cards"] .refine:has(.format-search-filter){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
