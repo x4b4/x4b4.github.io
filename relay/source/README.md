@@ -48,7 +48,7 @@ Use `--browser` to use the default browser instead. See [PyWebView's installatio
 2. Pull a local model, for example `ollama pull qwen3:8b` (about 5 GB).
 3. Start Ollama, launch Relay, open **Advanced: use local AI**, choose **Ollama**, and select an installed model.
 
-Relay discovers models at loopback only and filters explicit cloud or remote listings. For defense in depth, [disable Ollama cloud features](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features) when starting Ollama. The default model can be selected through `RELAY_MODEL` (e.g. `RELAY_MODEL=qwen3:8b python launch.py` on macOS/Linux; PowerShell: `$env:RELAY_MODEL="qwen3:8b"; python launch.py`).
+Model refresh keeps your selected model, plan and review. If an explicit model is no longer listed, choose another one or keep it and use the existing safe fallback on the next plan. The default option follows the server recommendation. Relay discovers models at loopback only and filters explicit cloud or remote listings. For defense in depth, [disable Ollama cloud features](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features) when starting Ollama. The default model can be selected through `RELAY_MODEL` (e.g. `RELAY_MODEL=qwen3:8b python launch.py` on macOS/Linux; PowerShell: `$env:RELAY_MODEL="qwen3:8b"; python launch.py`).
 
 With the AI on, it reads the ticket and picks one guide from Relay's list, or says that none of them fit. That helps a lot when a ticket doesn't use the usual words. I wrote 47 tickets in everyday language and tried both ways on my Mac:
 
