@@ -117,7 +117,7 @@ The lightweight version check avoids full catalog requests when unchanged and th
 
 ## Refresh ban and point lists
 
-**Most played** on Ban Lists ranks listed cards by the share of decks recorded in the last 30 days that play them. **Biggest drops** compares the 60 days before and after the list began, for cards that fell by 5 points or more. Test it with `node decklab/source/test_list_drops.cjs`.
+**Most played** on Ban Lists ranks listed cards by the share of decks recorded in the last 30 days that play them. **What changed** compares the 60 days before and after the list began: deck types that moved by 2 points or more, then listed cards that fell by 5. Test it with `node decklab/source/test_list_drops.cjs` and `test_list_moves.cjs`.
 
 The new Lists page uses a generated `format_lists.json` snapshot of explicit restrictions and positive point entries. TCG and OCG use [YAML Yugi's published JSON API](https://github.com/DawnbrandBots/yaml-yugi-limit-regulation), while Genesys uses the already-cached documented YGOPRODeck feed. All 256 TCG, 202 OCG and 803 Genesys entries in the initial snapshot were independently checked against Konami's effective lists and December 21 Genesys changes. No official HTML or pipeline source code is copied.
 

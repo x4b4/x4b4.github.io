@@ -457,7 +457,7 @@
   };
   function banlist() {
     const st = S.ui.banlist;
-    set(`<h1 class="sub banlist-title">Ban Lists</h1><div class="filters banlist-filters"><div class="seg" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}">${f}</button>`).join('')}</div><input type="search" id="q" aria-label="Search lists" placeholder="Card name or ID" value="${esc(st.q)}" maxlength="128">${sortPick(st.sort, [['', 'Card type'], ['played', 'Most played'], ['drops', 'Biggest drops']])}</div><div id="out"></div>`);
+    set(`<h1 class="sub banlist-title">Ban Lists</h1><div class="filters banlist-filters"><div class="seg" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}">${f}</button>`).join('')}</div><input type="search" id="q" aria-label="Search lists" placeholder="Card name or ID" value="${esc(st.q)}" maxlength="128">${sortPick(st.sort, [['', 'Card type'], ['played', 'Most played'], ['drops', 'What changed']])}</div><div id="out"></div>`);
     $('#sort').onchange = e => { st.sort = e.target.value; $('#q').dispatchEvent(new Event('input')); };
     bind(st, () => {
       const out = $('#out'), fmt = st.fmt, source = S.formatLists?.formats?.[fmt];
@@ -491,7 +491,7 @@
         ? `<select class="list-point-picker" aria-label="Jump to point group"><option value="">Jump to points</option>${ordered.map(([val]) => `<option value="${groupId(val)}">${groupLabel(val)}</option>`).join('')}</select>`
         : `<div class="list-jumps list-limit-jumps" role="group" aria-label="Jump to restriction">${ordered.map(([val]) => jumpButton(groupId(val), groupLabel(val))).join('')}</div>`;
       const about = `<details class="list-about"><summary>${source.effective ? esc(date(source.effective)) : 'Date unverified'} · ${count(source.rows.length, 'card')} <span>Sources</span></summary><p class="caption">${esc(effective)} · ${esc(checked)}<br>${links}${fmt === 'Genesys' ? '<br>Positive points only; Links and Pendulums excluded.' : ''}</p></details>${missing ? '<p class="caption">Art unavailable for ' + count(missing, 'card') + '. See sources.</p>' : ''}`;
-      out.innerHTML = about + (st.sort === 'played' ? playedOnList(fmt, [...groups.values()].flat()) : st.sort === 'drops' ? droppedOnList(fmt, source.effective, [...groups.values()].flat()) : `${ordered.length ? groupNav + ordered.map(([val, ids]) => {
+      out.innerHTML = about + (st.sort === 'played' ? playedOnList(fmt, [...groups.values()].flat()) : st.sort === 'drops' ? droppedOnList(fmt, source.effective, [...groups.values()].flat(), !st.q.trim()) : `${ordered.length ? groupNav + ordered.map(([val, ids]) => {
         const byType = new Map();
         for (const id of ids) {
           const kind = L.listTypeRank(S.byId.get(id)?.type);
@@ -521,13 +521,16 @@
   }
 
   const percent = share => share > 0 && share < .005 ? '<1%' : Math.round(share * 100) + '%';
-  /** Listed cards decks stopped playing once the list began, biggest fall first. */
-  function droppedOnList(fmt, effective, ids) {
+  /** What a list changed: the deck types that fell or rose, then its cards that decks stopped playing. A search shows only cards. */
+  function droppedOnList(fmt, effective, ids, withTypes) {
     const drops = effective && L.listDrops(S.decks, ev, effective, fmt, new Set(ids));
     if (!drops) return `<p class="caption" role="status">Not enough ${fmt} decks under this list yet.</p>`;
-    return drops.length
-      ? `<section class="banlist-type banlist-played banlist-drops"><p class="caption">${count(drops.length, 'card')} · share of decks 60 days before and after ${date(effective)}</p><div class="ygo-grid">${drops.map(c => item(c.id, fmt, '', `<span class="usage-label" role="img" aria-label="From ${esc(percent(c.before))} to ${esc(percent(c.after))} of decks">${esc(percent(c.before))} → ${esc(percent(c.after))}</span>`)).join('')}</div></section>`
-      : '<p class="caption" role="status">No matching card fell by 5 points.</p>';
+    const { less, more } = withTypes ? L.listMoves(S.decks, ev, effective, fmt) : { less: [], more: [] };
+    const group = (title, rows) => rows.length ? `<div class="compare-group"><h4>${title}</h4><ul>${rows.map(r => `<li><a href="${typeHref(r.archetype, fmt)}">${esc(r.archetype)}</a><span>${percent(r.before)} → <b>${percent(r.after)}</b></span></li>`).join('')}</ul></div>` : '';
+    const types = less.length || more.length ? `<section class="card-moves list-moves"><h2 class="sub">Decks</h2><div class="compare-grid">${group('Played less', less)}${group('Played more', more)}</div></section><h2 class="sub">Cards played less</h2>` : '';
+    return `<p class="caption">Share of decks 60 days before and after ${date(effective)}</p>${types}` + (drops.length
+      ? `<section class="banlist-type banlist-played banlist-drops"><div class="ygo-grid">${drops.map(c => item(c.id, fmt, '', `<span class="usage-label" role="img" aria-label="From ${esc(percent(c.before))} to ${esc(percent(c.after))} of decks">${esc(percent(c.before))} → ${esc(percent(c.after))}</span>`)).join('')}</div></section>`
+      : '<p class="caption" role="status">No matching card fell by 5 points.</p>');
   }
 
   /** Listed cards that recent decks still play, most played first. */
