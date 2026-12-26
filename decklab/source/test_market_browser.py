@@ -1997,6 +1997,27 @@ def check_peer_compare(page, url, mobile=False):
     print(f"Verified historical peer comparison ({'phone' if mobile else 'desktop'})")
 
 
+def check_card_sets(page, url, mobile):
+    """Cards played as a set: compact, linked, and absent when a deck type has none."""
+    page.goto(url + "#type/TCG/Radiant%20Typhoon")
+    sets = page.locator(".card-moves", has=page.get_by_role("heading", name="Played as a set"))
+    sets.wait_for()
+    assert sets.locator(".compare-group h4").count() >= 1
+    for group in sets.locator(".compare-group").all():
+        assert re.fullmatch(r"\d+% of lists", group.locator("h4").inner_text())
+        assert group.locator("li").count() >= 3
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    first = sets.locator("li a").first
+    name = first.inner_text()
+    first.click()
+    page.get_by_role("heading", name=name).first.wait_for()
+    page.go_back()
+    sets.wait_for()
+    page.goto(url + "#type/TCG/Sky%20Striker")
+    page.get_by_role("heading", name="Tournament decks").wait_for()
+    assert sets.count() == 0
+
+
 def check_deck_costs(page, url, mobile=False):
     """The cards that cost a deck the most, every copy counted, and how much of the price they are."""
     aliases, price = CARD_DATA["aliases"], {row[0]: row[8] or 0 for row in CARD_DATA["cards"]}
@@ -3247,6 +3268,7 @@ def main():
                 check_home_deck_type_search(research_page, url, mobile)
                 check_home_overview(research_page, url, mobile)
                 check_did_you_mean(research_page, url, mobile)
+                check_card_sets(research_page, url, mobile)
                 check_deck_costs(research_page, url, mobile)
                 check_closest_lists(research_page, url, mobile)
                 check_removed_builder(research_page, url, mobile)
