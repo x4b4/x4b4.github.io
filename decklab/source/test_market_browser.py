@@ -514,9 +514,17 @@ def check_banlists(page, url, mobile=False):
             if deck_fmt == fmt and -60 <= age < 60:
                 sides[age >= 0].append({CARD_DATA["aliases"].get(str(cid), cid) for part in deck[8:11] for cid in part[::2]})
                 types[age >= 0][deck[3]] += 1
+        sample_caption = page.locator(".list-samples")
+        before_count, after_count = map(len, sides)
+        expected_samples = f"{before_count:,} deck{'s' if before_count != 1 else ''} before · {after_count:,} deck{'s' if after_count != 1 else ''} after"
+        assert expected_samples in sample_caption.inner_text(), (fmt, sample_caption.inner_text())
+        assert "Recorded deck share" in sample_caption.inner_text()
+        fits(page, f"{fmt} sample counts")
         if min(map(len, sides)) < 10:
             assert "Not enough" in page.locator("#out [role=status]").inner_text()
+            assert "Not proof of cause" not in sample_caption.inner_text()
             continue
+        assert "Not proof of cause" in sample_caption.inner_text()
         checked += 1
         tiles.first.wait_for()
         for title, way in (("Played less", -1), ("Played more", 1)):
@@ -548,6 +556,7 @@ def check_banlists(page, url, mobile=False):
     assert checked
     page.locator("#q").fill(CARD_BY_ID[ids[0]][1])
     page.locator(".list-moves").wait_for(state="detached")
+    assert expected_samples in page.locator(".list-samples").inner_text(), "Card search changed the comparison denominator"
     assert tiles.count() >= 1
     page.locator("#q").fill("")
     page.locator(".list-moves a").first.click()

@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: ban list sample sizes
+
+- **What changed** shows how many recorded decks were compared before and after the list, including when there are too few. Changes in share are not proof of cause.
+
 ## December 26, 2026: more card types
 
 - **Card type** in Card Search now includes kinds such as Xyz, Tuner, Quick-Play and Counter Trap. Cards also sort by ATK and DEF.
