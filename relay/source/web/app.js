@@ -1122,15 +1122,20 @@ function renderEvaluation() {
   if (!rows.length) $('evalCases').append(el('p', 'quiet', words.length
     ? 'No test tickets match these filters.' : 'No issues. Relay got all of these right.'));
 }
+function saveEvaluation() {
+  // Only the authored offline benchmark, never a live workspace or a filtered subset.
+  if (!$('evalDialog').open || state.evaluating || !state.evaluationData) return;
+  download(JSON.stringify(state.evaluationData, null, 2), 'application/json', 'relay-test-results.json');
+}
 async function runEvaluation(){
-  if(state.evaluating)return;rememberEvaluationCases();state.evaluating=true;state.evaluationData=null;$('evalRerun').disabled=true;$('evalScope').textContent='Running the practice tickets…';$('evalMetrics').replaceChildren();$('evalCases').replaceChildren();$('evalCount').textContent='';
+  if(state.evaluating)return;rememberEvaluationCases();state.evaluating=true;state.evaluationData=null;$('evalRerun').disabled=$('evalSave').disabled=true;$('evalScope').textContent='Running the practice tickets…';$('evalMetrics').replaceChildren();$('evalCases').replaceChildren();$('evalCount').textContent='';
   try{
     const response=await fetch('/api/evaluation');if(!response.ok)throw Error('Evaluation unavailable');
     const data=await response.json();state.evaluationData=data;$('evalScope').textContent='I wrote '+data.total+' practice tickets and the answer I expect for each one. This runs Relay on all of them. It shows that my changes didn\'t break anything, not how it would do on real tickets.';
     const names=[['top1','Right guide'],['top3','In the top three'],['decision_pass','Right next move'],['citations_valid','Steps from a guide']];
     for(const [key,label] of names)$('evalMetrics').append(add(el('div','eval-stat'),el('span','label',label),el('strong','',data.metrics[key]+'/'+data.total)));
     renderEvaluation();
-  }catch(err){state.evaluationData=null;$('evalScope').textContent=err.message;}finally{state.evaluating=false;$('evalRerun').disabled=false;}
+  }catch(err){state.evaluationData=null;$('evalScope').textContent=err.message;}finally{state.evaluating=false;$('evalRerun').disabled=false;$('evalSave').disabled=!state.evaluationData;}
 }
 async function evaluation() {
   const resume = resumeEvaluationId && state.evaluationData;
@@ -1224,6 +1229,7 @@ $('closeEval').addEventListener('click', () => dismissToolDialog('evalDialog', '
 $('evalDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToolDialog('evalDialog', 'evalButton'); });
 $('evalSearch').addEventListener('input',renderEvaluation);
 $('evalFailed').addEventListener('change',renderEvaluation);$('evalRerun').addEventListener('click',runEvaluation);
+$('evalSave').addEventListener('click',saveEvaluation);
 document.addEventListener?.('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !document.querySelector?.('dialog[open]')) {
     e.preventDefault(); requestPlan();

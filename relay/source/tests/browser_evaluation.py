@@ -1,4 +1,5 @@
 """Check expanded synthetic evaluation results in local and public builds."""
+import json
 import os
 import sys
 import threading
@@ -9,6 +10,7 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from server import Handler
+from relay.evaluate import evaluate
 
 
 def exercise(page, url):
@@ -59,6 +61,26 @@ def exercise(page, url):
     search.fill('not-a-test-ticket-123')
     expect(page.locator('#evalCount')).to_have_text('0 of 52 tickets')
     expect(page.locator('#evalCases')).to_contain_text('No test tickets match')
+    # Download the complete benchmark despite a zero-match filter. The report
+    # must not contain the independent reviewed draft or any workspace data.
+    save = page.locator('#evalSave')
+    expect(save).to_be_enabled()
+    with page.expect_download() as event:
+        if page.evaluate('navigator.maxTouchPoints > 0'):
+            save.tap()
+        else:
+            save.focus()
+            page.keyboard.press('Enter')
+    result = event.value
+    assert result.suggested_filename == 'relay-test-results.json'
+    raw = result.path().read_text(encoding='utf-8')
+    actual = json.loads(raw)
+    expected = evaluate()
+    if url.startswith('file:'):
+        expected['scope'] = expected['scope'].replace('offline deterministic', 'browser deterministic')
+    assert actual == expected, 'Export must match the complete benchmark, including scope'
+    assert draft not in raw
+    expect(page.locator('#evalCount')).to_have_text('0 of 52 tickets')
     search.fill('')
     expect(page.locator('#evalCases .source')).to_have_count(52)
     expect(page.locator('[data-case-id="EV-01"]')).to_have_attribute('open', '')
@@ -208,9 +230,10 @@ def main():
                 browser = getattr(p, engine).launch(**options)
                 try:
                     for url in urls:
-                        for width, height in ((1440, 1060), (390, 844)):
+                        for width, height in ((1440, 1060), (320, 740)):
                             with browser.new_context(viewport={'width': width, 'height': height},
-                                reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500) as context:
+                                reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500,
+                                accept_downloads=True, color_scheme='light' if width > 500 else 'dark') as context:
                                 exercise(context.new_page(), url)
                 finally:
                     browser.close()
