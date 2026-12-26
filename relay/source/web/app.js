@@ -897,13 +897,15 @@ async function analyze(guide = '', retainedDraft = '') {
         const resumeTyping = notes && document.activeElement === notes;
         const selection = resumeTyping ? [notes.selectionStart, notes.selectionEnd, notes.selectionDirection] : null;
         renderPlan(c);
-        if (c.error) focusPanel('error');
-        else if (resumeTyping) {
+        // The visible error is already a live alert. Keep the analyst's
+        // cursor if they are writing notes, including on a failed request.
+        if (resumeTyping) {
           const nextNotes = $('analystNotes');
           nextNotes.focus({preventScroll:true});
           nextNotes.setSelectionRange?.(...selection);
           nextNotes.scrollIntoView({block:'nearest'});
-        } else if (stackedLayout() && c.analysis) focusPanel('planHeading');
+        } else if (c.error) focusPanel('error');
+        else if (stackedLayout() && c.analysis) focusPanel('planHeading');
       }
       queue();
     }

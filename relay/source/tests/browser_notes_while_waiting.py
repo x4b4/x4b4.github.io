@@ -114,14 +114,37 @@ def exercise(page, url, touch=False):
     approve()
     replace()
     notes.fill('Fictional new note on failed replacement')
+    notes.focus()
+    notes.evaluate('e => e.setSelectionRange(10, 13)')
     page.evaluate('window.releaseWaiting(true)')
     expect(page.locator('#error')).to_contain_text('Previous plan kept.')
     expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')
     expect(notes).to_have_value('Fictional new note on failed replacement')
+    expect(notes).to_be_focused()
+    assert notes.evaluate('e => [e.selectionStart, e.selectionEnd]') == [10,13]
+    page.keyboard.type('changed')
+    expect(notes).to_have_value('Fictional changed note on failed replacement')
+    expect(page.locator('#handoffText')).to_have_value(re.compile('Fictional changed note on failed replacement'))
     expect(page.locator('#copyReply')).to_be_disabled()
     expect(page.locator('#exportJson')).to_be_disabled()
     expect(page.locator('#stepProgress')).to_have_text('1 of 4 done')
-    assert all('Fictional note' not in payload and 'Fictional new note' not in payload
+
+    # A first plan failure also leaves notes focused; the alert is still visible.
+    choose('HD-2402')
+    use(page.locator('.notes-details summary'))
+    notes.fill('Fictional first attempt note')
+    use(page.locator('#analyze'))
+    expect(page.locator('#analysisStatus')).to_have_text('ANALYZING')
+    notes.focus()
+    notes.evaluate('e => e.setSelectionRange(10, 15)')
+    page.evaluate('window.releaseWaiting(true)')
+    expect(page.locator('#error')).to_have_text('Fictional service error')
+    expect(page.locator('#analysisStatus')).to_have_text('READY')
+    expect(notes).to_have_value('Fictional first attempt note')
+    expect(notes).to_be_focused()
+    assert notes.evaluate('e => [e.selectionStart, e.selectionEnd]') == [10,15]
+    expect(page.locator('#copyReply')).to_have_count(0)
+    assert all('Fictional note' not in payload and 'Fictional new note' not in payload and 'Fictional first attempt note' not in payload
                for payload in page.evaluate('window.waitingPayloads'))
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors, errors
