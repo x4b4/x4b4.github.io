@@ -771,10 +771,18 @@
     const returnRoute = typeof returnHash === 'string' ? returnHash.slice(1).split('/')[0] : '';
     const backLabels = { home: 'Home', types: 'Decks', type: 'Deck type', events: 'Events', event: 'Tournament', deck: 'Previous deck', card: 'Card' };
     const knownReturn = typeof returnHash === 'string' && returnHash.startsWith('#') && Object.hasOwn(backLabels, returnRoute);
-    set(`<a class="btn back" href="${esc(knownReturn ? returnHash : '#event/' + d.event)}">← ${knownReturn ? backLabels[returnRoute] : 'Tournament'}</a><div class="deck-header"${art(d.headArt)}><h2>${esc(d.player || 'Unknown player')} — ${esc(d.archetype)} · ${e.format}</h2>
+    const field = eventDecks(d.event), at = field.indexOf(d);
+    const step = (way, sign, label) => { const x = field[at + way]; return `<button class="btn" data-step="${way}" aria-label="${label} deck${x ? `: ${esc([x.placement, x.player || 'Unknown player', x.archetype].filter(Boolean).join(', '))}` : ''}"${x ? '' : ' disabled'}>${sign}</button>`; };
+    set(`<div class="type-top"><a class="btn back" href="${esc(knownReturn ? returnHash : '#event/' + d.event)}">← ${knownReturn ? backLabels[returnRoute] : 'Tournament'}</a>${field.length > 1 ? `<div class="deck-steps" role="group" aria-label="Decks at this event">${step(-1, '←', 'Previous')}<span>${at + 1} of ${field.length}<i> at this event</i></span>${step(1, '→', 'Next')}</div>` : ''}</div><div class="deck-header"${art(d.headArt)}><h2>${esc(d.player || 'Unknown player')} — ${esc(d.archetype)} · ${e.format}</h2>
       <div class="deck-meta">${pill('Event', e.name)}${pill('Date', date(e.date))}${pill('Placement', d.placement)}${e.format === 'Genesys' ? pill('Genesys points', points + (partial ? ' (partial)' : '')) : ''}${pill('Catalog estimate (USD)', priced ? money(total) + (priced < copies ? ' (partial)' : '') : 'Unavailable')}</div>${legalLine(d)}
       <div class="links"><a class="btn" href="${typeHref(d.archetype, e.format)}">Similar decks</a>${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">YGOPRODeck ↗</a>` : ''}<button class="btn" id="copy">Copy decklist</button><button class="btn" id="ydk"${ydk.text ? '' : ' disabled aria-describedby="ydk-note"'}>Download .ydk</button><button class="btn" id="print">Print list</button></div>${ydk.text ? '' : '<p class="caption" id="ydk-note">Download unavailable: ' + esc(ydk.reason) + '.</p>'}</div>${sec('Main Deck', d.main)}${sec('Extra Deck', d.extra)}${sec('Side Deck', d.side)}`);
     if (knownReturn) $('.back').onclick = event => { event.preventDefault(); history.back(); };
+    for (const b of document.querySelectorAll('.deck-steps button')) b.onclick = () => {
+      // Takes this deck's place in the history, so Back still leaves the tournament's decks in one press.
+      const { decklabCostsOpen, decklabClosest, ...kept } = history.state || {}, hash = '#deck/' + field[at + +b.dataset.step].id;
+      history.replaceState(kept, '', hash); scrolls.delete(hash); route(true);
+      ($(`.deck-steps [data-step="${b.dataset.step}"]:not(:disabled)`) || $('.deck-steps button:not(:disabled)')).focus({ preventScroll: true });
+    };
     paper = { deck: d, title: d.archetype === 'Unknown' ? d.player || 'Deck list' : d.archetype, details: [d.player, d.placement, e.name, date(e.date), e.format].filter(Boolean).join(' · ') };
     $('#print').onclick = () => print();
     const costs = L.priciestCards(d, S.byId);
@@ -892,10 +900,12 @@
     const rest = all.slice(top.length);
     return `<section aria-label="Deck types here"><ol class="event-types">${top.map(g => `<li><a href="${href(g)}"><span>${esc(g[0].archetype)}</span><i style="--n:${g.length / top[0].length}"></i><b>${g.length}</b></a></li>`).join('')}</ol>${rest.length ? `<details class="data-details"><summary>${count(rest.length, 'more deck type')}</summary>${chips(rest)}</details>` : ''}</section>`;
   }
+  /** A tournament's decks, best finish first. */
+  const eventDecks = i => S.decks.filter(d => d.event === i).sort((a, b) => L.recordedPlace(a.placement) - L.recordedPlace(b.placement) || (a.player || '').localeCompare(b.player || ''));
   function eventPage(i) {
     const e = S.events[+i]; if (!e) return missing('Tournament not found', 'events', 'Tournaments');
     const recordedRank = L.recordedPlace;
-    const ds = S.decks.filter(d => d.event === +i).sort((a, b) => recordedRank(a.placement) - recordedRank(b.placement) || (a.player || '').localeCompare(b.player || '')), groups = new Map();
+    const ds = eventDecks(+i), groups = new Map();
     const cuts = [4, 8, 16, 32, 64, 128];
     for (const d of ds) { const n = cuts.find(n => recordedRank(d.placement) <= n), k = n ? `Top ${n}` : 'Other results'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
     // Only offer cutoffs that narrow the recorded lists; All includes other and unknown finishes.

@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: step through a tournament
+
+- Arrows on a tournament deck open the next or previous finish, without going back to the list.
+
 ## December 26, 2026: portfolio update
 
 - Stride's card and demo add dragging tasks in List view. Signal's card adds who logged in, MySQL and a 36th practice case.
