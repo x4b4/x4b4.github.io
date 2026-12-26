@@ -501,23 +501,33 @@ def check_banlists(page, url, mobile=False):
         assert shares == sorted(shares, reverse=True) and 0 < shares[0] <= 100
         assert page.locator(".list-jump, .list-point-picker").count() == 0
         fits(page, f"{fmt} most played listed cards")
-    # Biggest drops counts the same decks on its own, 60 days each side of the list.
+    # What changed counts the same decks on its own, 60 days each side of the list.
     page.locator("#sort").select_option("drops")
     checked = 0
     for fmt in ("OCG", "Genesys", "TCG"):
         page.locator(f'[data-fmt="{fmt}"]').click()
         begins = datetime.fromisoformat(FORMAT_LISTS[fmt]["effective"])
-        sides = ([], [])
+        sides, types = ([], []), (Counter(), Counter())
         for deck in DECK_DATA["decks"]:
             _name, day, deck_fmt = DECK_DATA["events"][deck[1]]
             age = (datetime.fromisoformat(day) - begins).days
             if deck_fmt == fmt and -60 <= age < 60:
                 sides[age >= 0].append({CARD_DATA["aliases"].get(str(cid), cid) for part in deck[8:11] for cid in part[::2]})
+                types[age >= 0][deck[3]] += 1
         if min(map(len, sides)) < 10:
             assert "Not enough" in page.locator("#out [role=status]").inner_text()
             continue
         checked += 1
         tiles.first.wait_for()
+        for title, way in (("Played less", -1), ("Played more", 1)):
+            moves = {}
+            for name in (types[0] | types[1]).keys() - {"Unknown"}:
+                before, after = (seen[name] / len(side) for seen, side in zip(types, sides))
+                if way * (after - before) >= .02 and types[0][name] + types[1][name] >= 3:
+                    moves[name] = way * (after - before)
+            names = page.locator(".list-moves .compare-group").filter(has_text=title).locator("a").all_inner_texts()
+            assert len(names) == min(5, len(moves)) and set(names) <= set(moves), (fmt, title, names)
+            assert [round(moves[n], 9) for n in names] == [round(x, 9) for x in sorted(moves.values(), reverse=True)[:5]], (fmt, title)
         falls = {}
         for cid in FORMAT_VALUES[fmt]:
             before, after = (sum(cid in deck for deck in side) / len(side) for side in sides)
@@ -534,8 +544,16 @@ def check_banlists(page, url, mobile=False):
         assert page.locator(".banlist-drops .usage-label").evaluate_all("""ls => ls.every(l => {
             const a = l.getBoundingClientRect(), b = l.closest('.ygo-name').getBoundingClientRect();
             return a.height > 0 && a.bottom <= b.bottom + 1 && l.scrollWidth <= l.clientWidth + 1; })"""), "numbers cut off"
-        fits(page, f"{fmt} biggest drops")
+        fits(page, f"{fmt} what changed")
     assert checked
+    page.locator("#q").fill(CARD_BY_ID[ids[0]][1])
+    page.locator(".list-moves").wait_for(state="detached")
+    assert tiles.count() >= 1
+    page.locator("#q").fill("")
+    page.locator(".list-moves a").first.click()
+    page.locator(".type-top").wait_for()
+    page.go_back()
+    page.locator(".list-moves").wait_for()
     page.locator("#sort").select_option("played")
     tiles.first.wait_for()
     first = tiles.first
