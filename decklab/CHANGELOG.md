@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: new decks
+
+- Deck types first recorded in the last 30 days are marked **New**. Sort Deck Types by **New first** to see them together.
+
 ## December 25, 2026: portfolio update
 
 - Stride's card and demo add the task map. Signal's card says it times a break-in.
