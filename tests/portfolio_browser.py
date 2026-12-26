@@ -260,6 +260,7 @@ def exercise(browser, options, base):
     assert "fortigate" in page.locator("#card-signal .proof").inner_text().lower()
     signal_proof = page.locator("#card-signal .proof").inner_text().lower()
     assert "names the files opened" in signal_proof and "lists who logged in" in signal_proof, signal_proof
+    assert "explains the commands used" in signal_proof, signal_proof
     assert "att&ck navigator" in page.locator("#card-signal .proof").inner_text().lower()
     assert "select event details to find matches" in page.locator("#card-signal .proof").inner_text().lower()
     # Live tools show their numbers right after the introduction, like the featured cards.
