@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: portfolio update
+
+- Stride's demo and card add a week by person. Signal's card adds AWS network logs.
+
 ## December 26, 2026: closest legal recorded list
 
 - A recorded tournament deck that fails the saved restrictions can show differences against the most similar verified list that passes them. The comparison is read-only.
