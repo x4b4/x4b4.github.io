@@ -4,6 +4,10 @@
 
 - Back reopens the same **Closest lists** comparisons after viewing a card or tournament list. Fresh deck visits stay folded.
 
+## December 25, 2026: rising decks
+
+- Sort Deck Types by **Rising** or **Falling** to see how each one's share moved, such as 5% → 9%. This replaces the **Deck trends** panel.
+
 ## December 25, 2026: numbers first
 
 - Relay, Stride and Signal show their numbers near the top of their cards. Their technical details are split into short parts. Stride’s demo marks tasks stuck waiting on each other.
