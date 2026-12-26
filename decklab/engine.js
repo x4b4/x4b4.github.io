@@ -303,7 +303,7 @@
       uncommon: uncommon.sort((a, b) => a.lists - b.lists || ties(a, b)).slice(0, 6) };
   }
   /** Historical share of recorded tournament decklists, by format and 30-day window. */
-  function deckTrends(decks, eventOf, latest, format) {
+  function deckTrends(decks, eventOf, latest, format, limit = 5) {
     const end = Date.parse(latest + 'T00:00:00Z'), DAY = 86400000;
     if (!['TCG', 'OCG', 'Genesys'].includes(format)) return { reason: 'Choose one format to compare.' };
     if (!Number.isFinite(end)) return { reason: 'No recorded tournament dates.' };
@@ -331,8 +331,8 @@
     });
     const ties = (a, b) => cmp(a.archetype, b.archetype);
     return { recent, prior,
-      rising: rows.filter(r => r.change > 1e-9).sort((a,b) => b.change - a.change || ties(a,b)).slice(0,5),
-      falling: rows.filter(r => r.change < -1e-9).sort((a,b) => a.change - b.change || ties(a,b)).slice(0,5) };
+      rising: rows.filter(r => r.change > 1e-9).sort((a,b) => b.change - a.change || ties(a,b)).slice(0,limit),
+      falling: rows.filter(r => r.change < -1e-9).sort((a,b) => a.change - b.change || ties(a,b)).slice(0,limit) };
   }
   /** Each card's share of a format's decks over the last 30 days and the 30 before. Null when either has too few. */
   function cardTrends(decks, eventOf, latest, format, section = 'all') {

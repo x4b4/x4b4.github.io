@@ -54,6 +54,8 @@ A deck type page shows a typical list and the share of recorded 40–60 card lis
 
 A deck type page counts how its lists finished, best first. Each list counts once, under its recorded finish. Choose one to filter them. Test it with `node decklab/source/test_finishes.cjs`.
 
+**Rising** and **Falling** sort deck types whose share of recorded decks moved by a point or more between the last 30 days and the 30 before. Test it with `node decklab/source/test_deck_trends.cjs`.
+
 **New** marks a deck type first recorded in the last 30 days, and **New first** sorts by it. Test it with `node decklab/source/test_new_types.cjs`.
 
 **Top decks by month** on Deck Types shows the five most played decks of the last six months and their share of each. A month with fewer than 10 decks shows a dash. Test it with `node decklab/source/test_top_by_month.cjs`.

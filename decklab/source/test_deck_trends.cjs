@@ -32,6 +32,11 @@ const many = deckTrends([...Array.from({length:7},(_,i)=>rows('Old'+i,3,'2026-11
 assert.equal(many.rising.length,5); assert.equal(many.falling.length,5);
 assert.equal(many.rising[0].archetype,'New0');
 assert.equal(many.falling[0].archetype,'Old0');
+const every = deckTrends(decks.concat(rows('Low',3,'2026-11-20')),e,latest,'TCG',1);
+assert.equal(every.falling.length,1);
+const seven = deckTrends([...Array.from({length:7},(_,i)=>rows('Old'+i,3,'2026-11-20')).flat(),
+                           ...Array.from({length:7},(_,i)=>rows('New'+i,3,'2026-12-20')).flat()],e,latest,'TCG',Infinity);
+assert.equal(seven.rising.length,7); assert.equal(seven.falling.length,7);
 
 const data = JSON.parse(fs.readFileSync(path.join(__dirname,'../data/decks.json'),'utf8'));
 const realLatest = data.events.map(x=>x[1]).sort().at(-1);
