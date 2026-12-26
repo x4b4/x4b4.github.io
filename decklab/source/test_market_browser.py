@@ -2065,6 +2065,54 @@ def check_legal_today(page, url, mobile=False):
     print(f"Verified which recorded decks are legal today, and hiding the rest ({'phone' if mobile else 'desktop'})")
 
 
+def check_closest_legal(page, url, mobile=False):
+    """The legal list offered for an illegal deck, and that its changes really lead there."""
+    aliases, events = CARD_DATA["aliases"], DECK_DATA["events"]
+
+    def part(row):
+        out = {}
+        for i, n in zip(row[::2], row[1::2]):
+            i = aliases.get(str(i), i)
+            out[i] = out.get(i, 0) + n
+        return out
+
+    def legal(deck):
+        total = {}
+        for section in deck[8:]:
+            for i, n in part(section).items():
+                total[i] = total.get(i, 0) + n
+        caps = {i: FORMAT_VALUES["TCG"].get(i, CARD_BY_ID[i][9]) for i in total}
+        return all(n <= (3 if caps[i] is None else caps[i]) for i, n in total.items())
+
+    kind = "Sky Striker"
+    decks = {d[0]: d for d in DECK_DATA["decks"] if d[3] == kind and events[d[1]][2] == "TCG"}
+    deck = next(d for d in decks.values() if not legal(d) and 40 <= sum(part(d[8]).values()) <= 60)
+    page.goto(url + f"#deck/{deck[0]}")
+    panel = page.locator(".legal-list")
+    panel.locator("summary").click()
+    link = panel.locator("a.btn")
+    target = decks[int(link.get_attribute("href").rsplit("/", 1)[1])]
+    assert legal(target)
+    result = {name: part(deck[8 + at]) for at, name in enumerate(("Main", "Extra", "Side"))}
+    for group, sign in zip(panel.locator(".compare-group").all(), (-1, 1)):
+        for card, section, copies in group.locator("li").evaluate_all(
+            "els => els.map(e => [+e.querySelector('a').dataset.card, e.querySelector('small').textContent.split(' ')[0], parseInt(e.querySelector('span').textContent)])"
+        ):
+            result[section][card] = result[section].get(card, 0) + sign * copies
+    assert [{i: n for i, n in result[name].items() if n} for name in ("Main", "Extra", "Side")] == [part(x) for x in target[8:]]
+    fits(page, "closest legal list")
+    # Back from a card keeps the panel open.
+    panel.locator(".compare-group a").first.click()
+    page.locator(".card-page").wait_for()
+    page.locator(".back").click()
+    link.wait_for()
+    # A legal list needs no other.
+    link.click()
+    page.locator(".deck-legal.yes").wait_for()
+    assert panel.count() == 0
+    print(f"Verified the closest legal list ({'phone' if mobile else 'desktop'})")
+
+
 def check_peer_compare(page, url, mobile=False):
     decks, events = DECK_DATA["decks"], DECK_DATA["events"]
     aliases = CARD_DATA["aliases"]
@@ -3616,6 +3664,7 @@ def main():
                 check_deck_searches(page, url, mobile)
                 check_finishes(page, url, mobile)
                 check_legal_today(page, url, mobile)
+                check_closest_legal(page, url, mobile)
                 check_peer_compare(page, url, mobile)
                 check_ydk(page, url, mobile)
                 check_paper_list(page, url, mobile)

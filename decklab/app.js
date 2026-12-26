@@ -715,6 +715,12 @@
     }
     return checks.get(d);
   }
+  /** The list of the same deck type that is legal today and changes the fewest cards. */
+  function closestLegal(d) {
+    if (d.archetype === 'Unknown' || !today(d)?.problems.length) return;
+    const legal = decksOf(`${ev(d).format}/${d.archetype}`).filter(x => { const r = today(x); return r && !r.problems.length && !r.unsure.length; });
+    return L.closestLists(d, legal, ev, x => !!today(x), 1)[0];
+  }
   function legalLine(d) {
     const fmt = ev(d).format, r = today(d); if (!r) return '';
     const list = `${fmt} list of ${date(S.formatLists.formats[fmt].effective)}`, bad = r.problems.map(p => p.id ? `<a href="#card/${p.id}" data-card="${p.id}" data-img="${p.id}">${esc(nameOf(p.id))}</a> ${esc(p.text)}` : esc(p.text));
@@ -831,7 +837,7 @@
     if (knownReturn) $('.back').onclick = event => { event.preventDefault(); history.back(); };
     for (const b of document.querySelectorAll('.deck-steps button')) b.onclick = () => {
       // Takes this deck's place in the history, so Back still leaves the tournament's decks in one press.
-      const { decklabCostsOpen, decklabClosest, ...kept } = history.state || {}, hash = '#deck/' + field[at + +b.dataset.step].id;
+      const { decklabCostsOpen, decklabLegalOpen, decklabClosest, ...kept } = history.state || {}, hash = '#deck/' + field[at + +b.dataset.step].id;
       history.replaceState(kept, '', hash); scrolls.delete(hash); route(true);
       ($(`.deck-steps [data-step="${b.dataset.step}"]:not(:disabled)`) || $('.deck-steps button:not(:disabled)')).focus({ preventScroll: true });
     };
@@ -839,15 +845,20 @@
     $('#print').onclick = () => print();
     const costs = L.priciestCards(d, S.byId);
     if (costs.length > 1) $('.deck-header').insertAdjacentHTML('afterend', `<details class="data-details deck-costs"><summary>Most expensive cards</summary><ol class="event-types">${costs.map(r => `<li><a href="#card/${r.id}" data-card="${r.id}" data-img="${r.id}"><span>${r.copies}× ${esc(nameOf(r.id))}</span><i style="--n:${r.cost / costs[0].cost}"></i><b>${money(r.cost)}</b></a></li>`).join('')}</ol><p class="caption">${Math.round(costs.reduce((sum, r) => sum + r.share, 0) * 100)}% of the estimate</p></details>`);
-    const costPanel = $('.deck-costs');
-    if (costPanel) {
-      // Keep the expanded prices on this history entry, not on every deck.
-      costPanel.open = history.state?.decklabCostsOpen === true;
-      costPanel.addEventListener('toggle', () => {
-        if (costPanel.isConnected && history.state?.decklabCostsOpen !== costPanel.open)
-          history.replaceState({ ...history.state, decklabCostsOpen: costPanel.open }, '');
+    // Keep an open panel on this history entry, not on every deck.
+    const keepOpen = (panel, key) => {
+      panel.open = history.state?.[key] === true;
+      panel.addEventListener('toggle', () => {
+        if (panel.isConnected && history.state?.[key] !== panel.open)
+          history.replaceState({ ...history.state, [key]: panel.open }, '');
       });
-    }
+    };
+    if ($('.deck-costs')) keepOpen($('.deck-costs'), 'decklabCostsOpen');
+    const changes = (title, diff, side) => {
+      const rows = diff.flatMap(part => [...part[side]].map(([id, n]) => ({ id, n, section: part.section })));
+      return `<div class="compare-group"><h3>${title}</h3>${rows.length ? `<ul>${rows.map(r => `<li><a href="#card/${r.id}" data-card="${r.id}" data-img="${r.id}">${esc(nameOf(r.id))}<small>${sectionName(r.section)} Deck</small></a><span>${r.n}×</span></li>`).join('')}</ul>` : '<p class="caption">Nothing</p>'}</div>`;
+    };
+    const finish = x => [x.placement, ev(x).name, date(ev(x).date)].filter(Boolean).join(' · ');
     const closest = document.createElement('details');
     closest.className = 'data-details closest-lists';
     closest.innerHTML = '<summary>Closest lists</summary><div></div>';
@@ -860,10 +871,9 @@
       if (!L.completeRecordedDeck(d, verified)) {
         box.innerHTML = '<p class="caption">A complete, verified list is needed.</p>'; return;
       }
-      const group = (title, diff, side) => { const rows = diff.flatMap(part => [...part[side]].map(([id, n]) => ({ id, n, section: part.section }))); return `<div class="compare-group"><h3>${title}</h3>${rows.length ? `<ul>${rows.map(r => `<li><a href="#card/${r.id}" data-card="${r.id}" data-img="${r.id}">${esc(nameOf(r.id))}<small>${sectionName(r.section)} Deck</small></a><span>${r.n}×</span></li>`).join('')}</ul>` : '<p class="caption">Nothing</p>'}</div>`; };
       box.innerHTML = L.closestLists(d, S.decks, ev, verified).map(({ deck: x, diff, changed }) => {
-        const who = x.player || 'Unknown player', where = [x.archetype === d.archetype ? '' : x.archetype, x.placement, ev(x).name, date(ev(x).date)].filter(Boolean).join(' · ');
-        return `<details data-closest-id="${x.id}"${openRows.includes(x.id) ? ' open' : ''}><summary><span><b>${esc(who)}</b><small>${esc(where)}</small></span><i>${changed ? `${changed} changed` : 'Same list'}</i></summary>${changed ? `<div class="compare-grid">${group('Only in this deck', diff, 'mine')}${group('Only in the other', diff, 'theirs')}</div>` : ''}<a class="btn" href="#deck/${x.id}">Open list</a></details>`;
+        const who = x.player || 'Unknown player', where = [x.archetype === d.archetype ? '' : x.archetype, finish(x)].filter(Boolean).join(' · ');
+        return `<details data-closest-id="${x.id}"${openRows.includes(x.id) ? ' open' : ''}><summary><span><b>${esc(who)}</b><small>${esc(where)}</small></span><i>${changed ? `${changed} changed` : 'Same list'}</i></summary>${changed ? `<div class="compare-grid">${changes('Only in this deck', diff, 'mine')}${changes('Only in the other', diff, 'theirs')}</div>` : ''}<a class="btn" href="#deck/${x.id}">Open list</a></details>`;
       }).join('') || '<p class="caption">No other verified lists in this format.</p>';
     };
     const saveClosest = () => {
@@ -885,6 +895,11 @@
     compare.innerHTML = '<summary>Compare with its deck type</summary><div id="peer-compare"></div>';
     $('.deck-header').after(compare);
     if (ydk.text) $('.deck-header').after(handPanel(d.main, e.format, d.images));
+    const legal = closestLegal(d);
+    if (legal) {
+      $('.deck-header').insertAdjacentHTML('afterend', `<details class="data-details legal-list"><summary>Closest legal list</summary><p class="caption"><b>${esc(legal.deck.player || 'Unknown player')}</b> · ${esc(finish(legal.deck))}</p><div class="compare-grid">${changes('Take out', legal.diff, 'mine')}${changes('Put in', legal.diff, 'theirs')}</div><a class="btn" href="#deck/${legal.deck.id}">Open list</a></details>`);
+      keepOpen($('.legal-list'), 'decklabLegalOpen');
+    }
     compare.addEventListener('toggle', () => {
       if (!compare.open || compare.dataset.ready) return;
       compare.dataset.ready = 'true';
