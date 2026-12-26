@@ -166,11 +166,14 @@ def generate(text: str, *, urgency: str="normal", model=None, picker=None, guide
     if guide is not None and (not isinstance(guide,str) or guide not in BY_ID or guide=="KB-112"): raise ValueError("Choose a guide from the list.")
     safe,redactions=redact(text.strip())
     flags=[]
+    # Title and details are joined by a newline. Treat spacing as a word
+    # boundary for safety signatures, without changing the redacted evidence.
+    safety_text = re.sub(r"[ \t\r\n\f\v\u00a0\u2028\u2029]+", " ", safe)
     unexpected_auth = unrequested_auth_challenge(safe)
-    if RISK.search(safe) or unexpected_auth: flags.append("Possible security incident")
-    if OUTAGE.search(safe): flags.append("Possible widespread service outage")
-    if HAZARD.search(safe): flags.append("Possible safety hazard")
-    if INJECTION.search(safe): flags.append("Instruction-like content detected in ticket")
+    if RISK.search(safety_text) or unexpected_auth: flags.append("Possible security incident")
+    if OUTAGE.search(safety_text): flags.append("Possible widespread service outage")
+    if HAZARD.search(safety_text): flags.append("Possible safety hazard")
+    if INJECTION.search(safety_text): flags.append("Instruction-like content detected in ticket")
     hits=retrieve(safe)
     warning=None
     picked="safety" if flags else "words"
@@ -200,7 +203,7 @@ def generate(text: str, *, urgency: str="normal", model=None, picker=None, guide
     security="Possible security incident" in flags
     if security and picked=="safety":
         # MFA-specific incident guidance takes precedence over generic workstation suggestions.
-        forced=BY_ID["KB-103"] if (unexpected_auth or re.search(r"mfa|authenticator|push notif|login approval|verification code|sign-in prompt",safe,re.I)) and not re.search(r"phish|attachment|invoice",safe,re.I) else BY_ID["KB-105"]
+        forced=BY_ID["KB-103"] if (unexpected_auth or re.search(r"mfa|authenticator|push notif|login approval|verification code|sign-in prompt",safety_text,re.I)) and not re.search(r"phish|attachment|invoice",safety_text,re.I) else BY_ID["KB-105"]
         if primary["id"]!=forced["id"]:
             hits=[{"doc":forced,"score":None,"matches":["security routing"]}]+[h for h in hits if h["doc"]["id"]!=forced["id"]][:2]
             primary=forced
