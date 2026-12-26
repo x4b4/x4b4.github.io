@@ -619,7 +619,7 @@
               <figure><button type="button" class="zoom" aria-label="Enlarge: Stride's task map: six tasks for a launch, with lines from each one to the tasks waiting on it"><img src="assets/stride/map.jpg" width="1200" height="750" loading="lazy" decoding="async" alt="Stride's task map: six tasks for a launch, with lines from each one to the tasks waiting on it"></button><figcaption>See which tasks wait on which.</figcaption></figure>
             </div>
             <ul class="proof">
-              <li><b>Three views:</b> Board, list and calendar, by mouse, touch or keyboard. Checked against WCAG AA accessibility rules.</li>
+              <li><b>Three views:</b> Drag tasks on the board, list or calendar, or use the keyboard. Checked against WCAG AA accessibility rules.</li>
               <li><b>Work faster:</b> Paste a list, drop in a spreadsheet or Trello file, or type a task in one line, even “every Friday”. Edit several tasks with one Undo, or make one wait on another. See how long they take and who has the most to do.</li>
               <li><b>Find and share:</b> Save filters, print your tasks, or send them as a link, status update, spreadsheet or calendar file.</li>
               <li><b>Backend:</b> Supabase with Row Level Security. Changes show instantly and roll back if saving fails. The demo saves to your browser.</li>
@@ -636,7 +636,7 @@
             <h3>Signal <small>LIVE DEMO</small></h3>
             <div class="project-links"><a href="https://x4b4.github.io/signal-log-investigator/">Try Signal</a><a href="https://x4b4.github.io/signal-log-investigator/#example=lateral">See a finished case</a><a href="https://x4b4.github.io/signal-log-investigator/#example=breach&amp;replay">Watch a replay</a><a href="https://github.com/x4b4/signal-log-investigator">View source</a></div>
             <p class="project-lead">I built Signal to review security logs. Paste some in, and it tells you in plain English if it looks like someone broke in, what they did and what to do first.</p>
-            <div class="nums"><div><b>70</b><span>checks for attacks</span></div><div><b>35</b><span>practice cases</span></div><div><b>200+</b><span>automated tests</span></div></div>
+            <div class="nums"><div><b>70</b><span>checks for attacks</span></div><div><b>36</b><span>practice cases</span></div><div><b>200+</b><span>automated tests</span></div></div>
             <div class="peeks">
               <figure class="wide"><button type="button" class="zoom" aria-label="Enlarge: Signal's replay on step 6 of 9: at 08:13 the password guessing worked, with the log lines that prove it"><img src="assets/signal/replay.jpg" width="1400" height="875" loading="lazy" decoding="async" alt="Signal's replay on step 6 of 9: at 08:13 the password guessing worked, with the log lines that prove it"></button><figcaption><b>Replay it</b> plays the attack back step by step, next to the log lines that prove it.</figcaption></figure>
               <figure><button type="button" class="zoom" aria-label="Enlarge: A Signal finding that puts back together a customer list one computer hid inside website name lookups"><img src="assets/signal/lookups.jpg" width="1200" height="750" loading="lazy" decoding="async" alt="A Signal finding that puts back together a customer list one computer hid inside website name lookups"></button><figcaption>Read a file someone hid in name lookups.</figcaption></figure>
@@ -644,13 +644,13 @@
             </div>
             <div class="cases"><p>More finished cases:</p><ul aria-label="More finished cases"><li><a href="https://x4b4.github.io/signal-log-investigator/#example=ransomware">Ransomware on Windows</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=router">Hacked Cisco router</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=mailbox">Stolen mailbox</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=dns">Data hidden in lookups</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=github">Stolen GitHub token</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=homeserver">Hacked home server</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=camera">Hacked security camera</a></li><li><a href="https://x4b4.github.io/signal-log-investigator/#example=benign">Break-in or mistake?</a></li></ul></div>
             <ul class="proof">
-              <li><b>What it does:</b> Finds stolen passwords, planted SSH keys and hijacked email. Times the break-in, names the files opened, gives you commands to respond, and checks if the attacker came back.</li>
+              <li><b>What it does:</b> Finds stolen passwords, planted SSH keys and hijacked email. Times the break-in, lists who logged in, names the files opened, gives you commands to respond, and checks if the attacker came back.</li>
               <li><b>You can check it:</b> Every finding shows its exact log lines. Select event details to find matches.</li>
               <li><b>Your own logs:</b> Drop in files from Linux, Windows, web, email and home servers, firewalls like FortiGate, or the cloud, even in a <code>.zip</code>. It works offline, and logs stay in your browser unless you turn on the optional AI review.</li>
               <li><b>Share it:</b> Save the attack as a picture or a report, or export it to ATT&amp;CK Navigator.</li>
             </ul>
             <details class="technical"><summary>More technical details</summary>
-            <p><b>Also reads:</b> Windows <code>.evtx</code>, Cisco, Docker, AWS, Google Cloud, GitHub, Microsoft 365, IIS, CloudFront, Pi-hole, Suricata, Snort, Defender, Sysmon, Okta, Entra, Kubernetes, auditd, WordPress, PostgreSQL, Home Assistant, Nextcloud, Jellyfin, Vaultwarden, Synology and Proxmox logs.</p>
+            <p><b>Also reads:</b> Windows <code>.evtx</code>, Cisco, Docker, AWS, Google Cloud, GitHub, Microsoft 365, IIS, CloudFront, Pi-hole, Suricata, Snort, Defender, Sysmon, Okta, Entra, Kubernetes, auditd, WordPress, PostgreSQL, MySQL, Home Assistant, Nextcloud, Jellyfin, Vaultwarden, Synology and Proxmox logs.</p>
             <p><b>Expert view:</b> MITRE ATT&amp;CK mapping, custom rules, Sigma imports and exports, guided threat hunts and a lab for testing rules. It can link activity from different IPs and compare it with a normal day.</p>
             <p><b>AI review:</b> Signal hides private details before asking Claude, then checks the reply against the logs.</p>
             </details>
