@@ -3479,7 +3479,7 @@ def check_card_section(page, url, mobile=False):
         decks = [d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == fmt]
         seen, copies = Counter(), Counter()
         for d in decks:
-            rows = d[{"main": 8, "side": 10}[part]]
+            rows = d[{"main": 8, "extra": 9, "side": 10}[part]]
             pairs = Counter()
             for card, n in zip(rows[::2], rows[1::2]):
                 pairs[CARD_DATA["aliases"].get(str(card), card)] += n
@@ -3490,15 +3490,48 @@ def check_card_section(page, url, mobile=False):
     def ids():
         return page.locator("#out .ygo-item").evaluate_all("els => els.map(e => Number(e.dataset.card))")
 
-    for fmt in ("TCG", "Genesys"):
+    for fmt in ("TCG", "OCG", "Genesys"):
         page.locator(f'[data-fmt="{fmt}"]').click()
-        for part, label in (("main", "Main Deck"), ("side", "Side Deck")):
+        for part, label in (("main", "Main Deck"), ("extra", "Extra Deck"), ("side", "Side Deck")):
             section.select_option(part)
             ranked, seen, total = expected(fmt, part)
             assert ids() == ranked[:32], (fmt, part)
             assert page.locator("#out h2").inner_text() == f"Most played · {fmt} {label}s"
             first = page.locator("#out .usage-label").first.inner_text()
             assert first == f"{seen[ranked[0]]:,} decks · {int(seen[ranked[0]] / total * 100 + .5)}%", first
+    # Extra Deck combines with each subtype, change in share, and a real copied search.
+    page.locator('[data-fmt="TCG"]').click()
+    section.select_option("extra")
+    _, extra_seen, _ = expected("TCG", "extra")
+    for kind in ("Fusion", "Synchro", "Xyz", "Link"):
+        page.locator("#kind").select_option(kind)
+        page.locator("#sort").select_option("Name A–Z")
+        assert ids() and all(i in extra_seen and kind.lower() in CARD_BY_ID[i][2].lower() for i in ids()), kind
+    page.locator("#kind").select_option("All cards")
+    for sort in ("Rising", "Falling", "Most deck types", "New in decks"):
+        page.locator("#sort").select_option(sort)
+        assert ids() and all(i in extra_seen for i in ids()), sort
+        if sort in ("Rising", "Falling"):
+            assert "Share of Extra Decks" in page.locator("#out .caption").first.inner_text()
+    before = ids()
+    page.locator("#out .ygo-item").first.click()
+    page.locator(".card-page").wait_for()
+    page.locator(".back").click()
+    page.wait_for_url("**#cards")
+    section.wait_for()
+    assert section.input_value() == "extra" and ids() == before
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: async text => { window.__extraCopied = text; }}})")
+    page.locator("#card-link").click()
+    page.locator("#card-link", has_text="Copied").wait_for()
+    copied = page.evaluate("window.__extraCopied")
+    assert "section=extra" in copied
+    page.locator("#card-clear").click()
+    page.goto(url + "#home")
+    page.goto(copied)
+    section.wait_for()
+    assert section.input_value() == "extra" and page.locator("#sort").input_value() == "New in decks" and ids() == before
+    fits(page, "Extra Deck search")
+    section.select_option("side")
     # Other filters and sorts keep to the section, and Back restores it.
     page.locator('[data-fmt="TCG"]').click()
     _, seen, _ = expected("TCG", "side")

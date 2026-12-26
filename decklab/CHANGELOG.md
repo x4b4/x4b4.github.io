@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: Extra Deck search
+
+- **Played in** on Card Search now filters recorded Extra Deck cards, including trends and shared searches.
+
 ## December 26, 2026: new cards in decks
 
 - **Cards to watch** on Home switches between rising, new and OCG-only cards. New ones first showed up in decks in the last 30 days. Card Search sorts by **New in decks** too.

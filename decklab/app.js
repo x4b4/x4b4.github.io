@@ -183,7 +183,7 @@
   const newFor = new Map();
   const newCards = (fmt, section) => { const key = fmt + ' ' + section; if (!newFor.has(key)) newFor.set(key, L.newCards(S.decks, ev, monthStart(), fmt, section)); return newFor.get(key); };
   const cardTrends = (fmt, section) => { const key = fmt + ' ' + section; if (!trendsFor.has(key)) trendsFor.set(key, L.cardTrends(S.decks, ev, S.latest, fmt, section)); return trendsFor.get(key); };
-  const SECTIONS = { all: 'Any', main: 'Main Deck', side: 'Side Deck' };
+  const SECTIONS = { all: 'Any', main: 'Main Deck', extra: 'Extra Deck', side: 'Side Deck' };
   const MOST_TYPES = 'Most deck types', NEW_CARDS = 'New in decks';
   const TREND = { Rising: 1, Falling: -1 }, STATS = { 'ATK: high to low': 'atk', 'DEF: high to low': 'def' };
   const SORTS = { 'Most played': null, [MOST_TYPES]: null, Rising: null, Falling: null, [NEW_CARDS]: null, 'Name A–Z': (a, b) => a.name.localeCompare(b.name), 'Price: high to low': (a, b) => (b.price ?? -1) - (a.price ?? -1), 'Price: low to high': (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9), ...Object.fromEntries(Object.entries(STATS).map(([name, stat]) => [name, (a, b) => b[stat] - a[stat]])) };

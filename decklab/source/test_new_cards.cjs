@@ -8,6 +8,8 @@ const decks = [deck('2026-11-19', [1], [2]), deck('2026-11-20', [1, 3]), deck('2
 assert.deepEqual(found(decks), { 3: 2, 4: 1 }); // the first day counts, and Main plus Side is one deck
 assert.deepEqual(found(decks, 'TCG', 'side'), { 3: 1, 4: 1 });
 assert.deepEqual(found([...decks, deck('2026-12-03', [2])], 'TCG', 'main'), { 3: 2 }); // once in a Side Deck isn't new to decks
+const extra = (date, ids, main = []) => ({ ...deck(date, main), extra: part(ids) });
+assert.deepEqual(found([extra('2026-11-19', [1], [2]), extra('2026-11-20', [1, 2, 3]), extra('2026-12-01', [3]), deck('2026-12-01', [4])], 'TCG', 'extra'), { 3: 2 });
 assert.equal(found(decks, 'OCG'), null); assert.equal(found([]), null); // nothing older to compare
 
 const { events, decks: rows } = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/decks.json')));
