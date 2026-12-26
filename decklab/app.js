@@ -897,7 +897,7 @@
     if (ydk.text) $('.deck-header').after(handPanel(d.main, e.format, d.images));
     const legal = closestLegal(d);
     if (legal) {
-      $('.deck-header').insertAdjacentHTML('afterend', `<details class="data-details legal-list"><summary>Closest legal list</summary><p class="caption"><b>${esc(legal.deck.player || 'Unknown player')}</b> · ${esc(finish(legal.deck))}</p><div class="compare-grid">${changes('Take out', legal.diff, 'mine')}${changes('Put in', legal.diff, 'theirs')}</div><a class="btn" href="#deck/${legal.deck.id}">Open list</a></details>`);
+      $('.deck-header').insertAdjacentHTML('afterend', `<details class="data-details legal-list"><summary>Closest legal recorded list</summary><p class="caption"><b>${esc(legal.deck.player || 'Unknown player')}</b> · ${esc(finish(legal.deck))}</p><div class="compare-grid">${changes('Only in this list', legal.diff, 'mine')}${changes('Only in recorded alternative', legal.diff, 'theirs')}</div><a class="btn" href="#deck/${legal.deck.id}">Open recorded list</a></details>`);
       keepOpen($('.legal-list'), 'decklabLegalOpen');
     }
     compare.addEventListener('toggle', () => {

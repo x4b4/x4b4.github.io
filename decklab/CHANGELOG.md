@@ -1,8 +1,8 @@
 # Deck Lab and portfolio changes
 
-## December 26, 2026: closest legal list
+## December 26, 2026: closest legal recorded list
 
-- A tournament deck that isn't legal today shows the most similar list that is, with what to take out and put in.
+- A recorded tournament deck that fails the saved restrictions can show differences against the most similar verified list that passes them. The comparison is read-only.
 
 ## December 26, 2026: portfolio update
 
