@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: deck search test
+
+- The browser test waits for the displayed sample cards before checking every search relationship against that exact list.
+
 ## December 26, 2026: a deck's searches
 
 - **Searches** on a deck type page shows which of its cards add which others.

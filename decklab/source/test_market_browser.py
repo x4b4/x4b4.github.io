@@ -1874,7 +1874,11 @@ def check_copy_split(page, url, mobile):
 def check_deck_searches(page, url, mobile=False):
     """Searches on a deck type page: only the deck's own cards, and Back keeps the view and the place."""
     page.goto(url + "#type/TCG/Angelechy")
-    deck = set(page.locator(".sample-deck .ygo-item").evaluate_all("els => els.map(e => e.dataset.card)"))
+    # The sample is rendered after the catalog and deck data load. Wait for
+    # the actual Cards view before capturing its exact card IDs.
+    sample = page.locator(".sample-deck .ygo-item")
+    sample.first.wait_for()
+    deck = set(sample.evaluate_all("els => els.map(e => e.dataset.card)"))
     page.locator(".sample-view").get_by_role("button", name="Searches").click()
     rows = page.locator(".search-rows > li")
     rows.first.wait_for()
