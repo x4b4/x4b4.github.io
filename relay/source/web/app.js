@@ -867,12 +867,19 @@ function replacePlan() {
 async function analyze(guide = '', retainedDraft = '') {
   const c = current();
   if (!c || c.busy) return;
-  if (!c.description.trim()) { c.error = 'Describe the problem first, then get a plan.'; showError(c.error); return; }
+  const text = [c.title.trim(), c.description.trim()].filter(Boolean).join('\n');
+  // A clear short title is enough to start. The planner still asks for
+  // clarification on vague text and prioritizes safety signals.
+  if (!text) {
+    c.error = 'Describe the problem first, then get a plan.';
+    showError(c.error);
+    $('title').focus();
+    return;
+  }
   rememberPlanPanels(c);
   if (c.analysis) c.readyNotesOpen = Boolean(planPanels.get(c.analysis)?.notes);
   c.previousPlan = c.analysis ? { analysis: c.analysis, guide: c.guide, reply: c.reply, restoredDraft: c.restoredDraft, editedReply: c.editedReply, reviewed: c.reviewed, reviewedAt: c.reviewedAt, checkedSteps: c.checkedSteps, solvedBy: c.solvedBy } : null;
   c.guide = guide;
-  const text = [c.title.trim(), c.description.trim()].filter(Boolean).join('\n');
   const revision = ++c.revision;
   c.controller=typeof AbortController==='function'?new AbortController():null;
   c.analysis = null; c.reviewed = false; c.reviewedAt = null; c.checkedSteps = new Set(); c.solvedBy = ''; c.busy = true; c.error = '';
