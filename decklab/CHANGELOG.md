@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: portfolio update
+
+- Stride's card and demo add dragging tasks in List view. Signal's card adds who logged in, MySQL and a 36th practice case.
+
 ## December 26, 2026: closest-list navigation
 
 - Back reopens the same **Closest lists** comparisons after viewing a card or tournament list. Fresh deck visits stay folded.
