@@ -2,11 +2,11 @@
 const assert = require('node:assert/strict');
 const L = require('../engine.js');
 const fresh = { fmt: 'TCG', q: '', searchIn: 'Name', kind: 'All cards', sort: 'Most played', section: 'all', attribute: '', race: '', scale: '', limit: '', pointsCap: '' };
-const choices = { fmt: ['TCG', 'OCG', 'Genesys'], searchIn: ['Name', 'Card text'], kind: ['Monsters'], sort: ['Price: low to high', 'Name A–Z'], section: ['all', 'main', 'extra', 'side'], attribute: ['DARK'], race: ['Dragon'], scale: ['Level 4'], limit: ['1', 'ocg'], pointsCap: ['10'] };
+const choices = { fmt: ['TCG', 'OCG', 'Genesys'], searchIn: ['Name', 'Card text'], kind: ['Monsters'], sort: ['Price: low to high', 'Name A–Z', 'Most played · 30 days'], section: ['all', 'main', 'extra', 'side'], attribute: ['DARK'], race: ['Dragon'], scale: ['Level 4'], limit: ['1', 'ocg'], pointsCap: ['10'] };
 const trip = search => L.readCardSearch(L.cardSearchLink({ ...fresh, ...search }), choices);
 assert.equal(L.cardSearchLink(fresh), '');
 assert.equal(L.cardSearchLink({ fmt: 'OCG', q: '' }), 'fmt=OCG'); // Card type and sort are unset until someone picks one.
-for (const search of [{ q: 'draw 2 & "50%" #1/2 + é', searchIn: 'Card text' }, { kind: 'Monsters', sort: 'Name A–Z', section: 'side', attribute: 'DARK', race: 'Dragon', scale: 'Level 4', limit: '1' }, { fmt: 'Genesys', pointsCap: '10' }, { fmt: 'OCG', section: 'extra', sort: 'Name A–Z' }])
+for (const search of [{ q: 'draw 2 & "50%" #1/2 + é', searchIn: 'Card text' }, { kind: 'Monsters', sort: 'Name A–Z', section: 'side', attribute: 'DARK', race: 'Dragon', scale: 'Level 4', limit: '1' }, { fmt: 'Genesys', pointsCap: '10' }, { fmt: 'OCG', section: 'extra', sort: 'Name A–Z' }, { fmt: 'Genesys', section: 'extra', sort: 'Most played · 30 days', pointsCap: '10' }])
   assert.deepEqual(trip(search), { ...fresh, ...search });
 // A filter left over from another format isn't part of what's on screen.
 assert.deepEqual(trip({ fmt: 'Genesys', limit: '1', pointsCap: '10' }), { ...fresh, fmt: 'Genesys', pointsCap: '10' });

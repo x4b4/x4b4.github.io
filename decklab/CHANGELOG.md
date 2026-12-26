@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: recent card popularity
+
+- **Most played · 30 days** on Card Search ranks cards in each format’s latest recorded month, with the exact date range and deck count.
+
 ## December 26, 2026: portfolio update
 
 - Relay’s card highlights cited guides, human review and the downloadable fictional offline test results.

@@ -3586,6 +3586,112 @@ def check_card_section(page, url, mobile=False):
     assert page.locator("#out h2").inner_text() == "Most played · TCG"
 
 
+def check_recent_card_popularity(page, url, mobile=False):
+    """Independent exact recorded cohorts, all four sections, date boundary, ranking and filters."""
+    page.goto(url + "#cards")
+    page.locator("#sort").wait_for()
+    if page.locator("#card-clear").is_visible():
+        page.locator("#card-clear").click()
+    sort = page.locator("#sort")
+    section = page.locator("#section")
+    sort.select_option("Most played · 30 days")
+    def expected(fmt, part, kind=None, limit=None):
+        ds = [d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == fmt
+              and DECK_DATA["events"][d[1]][1]]
+        end = max(DECK_DATA["events"][d[1]][1] for d in ds)
+        start = (datetime.fromisoformat(end) - timedelta(days=29)).date().isoformat()
+        decks = [d for d in ds if start <= DECK_DATA["events"][d[1]][1] <= end]
+        seen, copies = Counter(), Counter()
+        for d in decks:
+            pairs = Counter()
+            for index in {"all": (8, 9, 10), "main": (8,), "extra": (9,), "side": (10,)}[part]:
+                rows = d[index]
+                for card, n in zip(rows[::2], rows[1::2]):
+                    pairs[CARD_DATA["aliases"].get(str(card), card)] += n
+            seen.update(pairs.keys()); copies.update(pairs)
+        ranked = [i for i in seen if i in CARD_BY_ID and (
+            kind is None or kind.lower() in CARD_BY_ID[i][2].lower()) and (
+            limit is None or FORMAT_VALUES[fmt].get(i, CARD_BY_ID[i][{"TCG":9,"OCG":10,"Genesys":11}[fmt]]) == limit)]
+        ranked.sort(key=lambda i: (-seen[i], -copies[i], i))
+        return ranked, seen, len(decks), start, end
+
+    def ids():
+        return page.locator("#out .ygo-item").evaluate_all("els => els.map(e => Number(e.dataset.card))")
+
+    def check(fmt, part, kind=None, limit=None, shown=80):
+        ranked, seen, total, start, end = expected(fmt, part, kind, limit)
+        assert ids() == ranked[:shown], (fmt, part, kind, limit, ids()[:5], ranked[:5])
+        def label(i):
+            n = seen[i]
+            share = "<1" if n / total < .01 else str(int(n / total * 100 + .5))
+            return f"{n:,} deck{'s' if n != 1 else ''} · {share}%"
+        assert page.locator("#out .usage-label").all_text_contents() == [label(i) for i in ranked[:shown]]
+        a = datetime.fromisoformat(start); b = datetime.fromisoformat(end)
+        start_label = f"{a.strftime('%b')} {a.day}" + (f", {a.year}" if a.year != b.year else "")
+        end_label = f"{b.strftime('%b')} {b.day}, {b.year}"
+        caption = page.locator("#out .caption").inner_text()
+        assert f"{start_label}–{end_label} · {total:,} decks" in caption, caption
+        fits(page, "recent card popularity")
+        return ranked
+
+    for fmt in ("TCG", "OCG", "Genesys"):
+        page.locator(f'[data-fmt="{fmt}"]').click()
+        for part in ("all", "main", "extra", "side"):
+            section.select_option(part)
+            check(fmt, part)
+    # Real current OCG recorded use with missing catalog restriction field must not disappear.
+    page.locator('[data-fmt="OCG"]').click()
+    section.select_option("all")
+    ranked, seen, _, _, _ = expected("OCG", "all")
+    unknown = next(i for i in ranked if FORMAT_VALUES["OCG"].get(i, CARD_BY_ID[i][10]) is None)
+    page.locator("#q").fill(str(unknown))
+    assert ids() == [unknown] and seen[unknown] > 0
+    page.locator("#card-limit").select_option("3")
+    assert not ids(), "unknown format status must not imply unrestricted"
+    page.locator("#card-limit").select_option("")
+    unknown_id = next(i for i in seen if i not in CARD_BY_ID)
+    page.locator("#q").fill(str(unknown_id))
+    assert not ids(), "no catalog card or guessed metadata for an unrecognized recorded ID"
+    page.locator("#q").fill("")
+    # Subtype and explicit status filters, followed by Back and a copied search.
+    page.locator('[data-fmt="TCG"]').click()
+    ranked, seen, total, _, _ = expected("TCG", "all")
+    rare = next(i for i in ranked if seen[i] == 1 and total > 100)
+    page.locator("#q").fill(str(rare))
+    assert ids() == [rare] and page.locator("#out .usage-label").inner_text() == "1 deck · <1%"
+    page.locator("#q").fill("")
+    page.locator("#more").click()
+    check("TCG", "all", shown=160)
+    section.select_option("extra")
+    page.locator("#kind").select_option("Synchro")
+    page.locator("#card-limit").select_option("3")
+    check("TCG", "extra", "Synchro", 3)
+    before = ids()
+    assert before
+    page.locator("#out .ygo-item").first.click()
+    page.locator(".card-page").wait_for()
+    page.locator(".back").click()
+    page.wait_for_url("**#cards")
+    sort.wait_for()
+    assert sort.input_value() == "Most played · 30 days" and ids() == before
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: async text => { window.__recentCopied = text; }}})")
+    page.locator("#card-link").click()
+    page.locator("#card-link", has_text="Copied").wait_for()
+    copied = page.evaluate("window.__recentCopied")
+    page.locator("#card-clear").click()
+    page.goto(url + "#home")
+    page.goto(copied)
+    sort.wait_for()
+    assert sort.input_value() == "Most played · 30 days" and section.input_value() == "extra"
+    assert page.locator("#kind").input_value() == "Synchro" and page.locator("#card-limit").input_value() == "3"
+    assert ids() == before
+    check("TCG", "extra", "Synchro", 3)
+    page.locator("#card-clear").click()
+    assert sort.input_value() == "Most played" and section.input_value() == "all"
+    assert page.locator("#out h2").inner_text() == "Most played · TCG"
+    print(f"Verified exact recent card ranking, date bounds, shares, sections and copied links ({'phone' if mobile else 'desktop'})")
+
+
 def check_card_link(page, url, mobile=False):
     page.goto(url + "#cards")
     page.locator("#q").wait_for()
@@ -3726,6 +3832,7 @@ def main():
                 check_banlists(page, url, mobile)
                 check_monster_filters(page, url, mobile)
                 check_card_section(page, url, mobile)
+                check_recent_card_popularity(page, url, mobile)
                 check_genesys_points(page, url, mobile)
                 check_card_limit(page, url, mobile)
                 check_card_clear(page, url, mobile)

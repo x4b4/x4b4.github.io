@@ -18,6 +18,8 @@ A name that matches nothing offers the closest ones. Test it with `node decklab/
 
 **Card type** narrows to one kind, such as Tuners or Counter Traps. Test it with `node decklab/source/test_monster_filters.cjs`.
 
+**Most played · 30 days** ranks cards in the latest 30 calendar days of recorded decks for the chosen format, with the dates and sample size. It includes catalog cards played in that period and follows the selected deck section. Recorded use never implies a restriction status.
+
 **Most deck types** sorts cards by how many different decks play them, so staples come before cards from one popular deck.
 
 **Rising** and **Falling** sort cards by how much their share of decks moved between the last 30 days and the 30 before. Test it with `node decklab/source/test_card_trends.cjs`. Choose a TCG/OCG restriction or a Genesys maximum points value to narrow card searches. **OCG only** finds cards not released in the TCG. **Copy link** shares a filtered search. Test it with `node decklab/source/test_card_search_link.cjs`. Missing values never qualify; excluded card types do not match a Genesys cap.
