@@ -4,6 +4,22 @@
 
 - Refreshed the six card-news previews, including the December 25 Winter Raven article. Catalog version and other data are unchanged.
 
+## December 26, 2026: easier to compare
+
+- **Compare** shows both decks' months in one small table, like Deck Types. On phones the numbers no longer run into each other.
+
+## December 26, 2026: portfolio update
+
+- Stride's demo and card add a focus timer that stays on top of other apps.
+
+## December 26, 2026: what a ban list did to decks
+
+- **What changed** on Ban Lists shows which decks fell and rose after the list, such as Angelechy, 2% → 17%. It replaces **Biggest drops** and keeps its cards.
+
+## December 26, 2026: portfolio update
+
+- Stride's demo and card add stand-ups. Deck Lab's card adds deck prices.
+
 ## December 26, 2026: what a deck type costs
 
 - **Price** on a deck type page shows what a typical list costs, which cards cost the most, and the cheapest recent list.
