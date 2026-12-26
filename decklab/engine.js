@@ -142,6 +142,23 @@
       side: common(stats.side) };
   }
   /**
+   * Cards a deck type's newest lists play together or not at all: three or more in the Main or Extra Deck, where
+   * every pair shares at least three quarters of its lists. Takes lists newest first. Cards nearly every list
+   * plays are the deck itself, and cards a few play prove little. Null under 10 full lists.
+   */
+  function cardSets(decks, allowed, nameOf, { least = 10, most = 50, min = .15, max = .75, overlap = .75, limit = 4 } = {}) {
+    const full = decks.filter(d => { const n = size(d.main); return n >= 40 && n <= 60; }).slice(0, most), seen = new Map();
+    if (full.length < least) return null;
+    full.forEach((d, i) => { for (const part of [d.main, d.extra]) for (const [id, n] of part) { if (!seen.has(id)) seen.set(id, new Map()); seen.get(id).set(i, (seen.get(id).get(i) || 0) + n); } });
+    const near = (a, b) => { const both = [...a.keys()].filter(i => b.has(i)).length; return both / (a.size + b.size - both) >= overlap; };
+    const cards = [...seen].filter(([id, lists]) => allowed(id) && lists.size >= 4 && lists.size >= full.length * min && lists.size <= full.length * max)
+      .sort((a, b) => b[1].size - a[1].size || cmp(nameOf(a[0]), nameOf(b[0])) || a[0] - b[0]), sets = [];
+    for (const card of cards) { const set = sets.find(s => s.every(c => near(c[1], card[1]))); if (set) set.push(card); else sets.push([card]); }
+    const usual = lists => { const freq = new Map(); for (const n of lists.values()) freq.set(n, (freq.get(n) || 0) + 1); return [...freq].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0]; };
+    return { lists: full.length, sets: sets.filter(s => s.length > 2).map(s => ({ cards: s.map(([id, lists]) => ({ id, typical: usual(lists) })), used: full.filter((_, i) => s.every(c => c[1].has(i))).length }))
+      .sort((a, b) => b.used - a.used || b.cards.length - a.cards.length).slice(0, limit) };
+  }
+  /**
    * The Main and Extra Deck cards at least half of a deck type's lists play. Null under 5 full lists.
    */
   function keyCards(decks) {
@@ -804,5 +821,5 @@
       .map(deck => { const diff = sectionDiff(target, deck); return { deck, diff, changed: Math.max(sum(diff, 'mine'), sum(diff, 'theirs')) }; })
       .sort((a, b) => a.changed - b.changed || eventOf(b.deck).date.localeCompare(eventOf(a.deck).date) || b.deck.id - a.deck.id).slice(0, limit);
   }
-  return { recordedPlace, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, closestNames, cardSearchLink, readCardSearch, keyCards, similarDecks, compareTypes, topByMonth, topByFormat, cardTrends, listDrops, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { recordedPlace, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, closestNames, cardSearchLink, readCardSearch, keyCards, cardSets, similarDecks, compareTypes, topByMonth, topByFormat, cardTrends, listDrops, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });

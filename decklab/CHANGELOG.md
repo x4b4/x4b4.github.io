@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: cards played as a set
+
+- **Played as a set** on a deck type page shows the optional cards its lists add together, such as a small engine.
+
 ## December 25, 2026: portfolio update
 
 - Stride's card and demo add pasting a list anywhere. Signal's card says it saves an attack as a picture.

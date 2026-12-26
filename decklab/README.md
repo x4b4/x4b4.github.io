@@ -58,6 +58,8 @@ A deck type page counts how its lists finished, best first. Each list counts onc
 
 **Top decks by format** shows what TCG, OCG and Genesys play most, side by side, when the format is All. Test it with `node decklab/source/test_top_by_format.cjs`.
 
+**Played as a set** lists groups of three or more optional cards that the newest lists (10 to 50) add together, such as a small engine. Test it with `node decklab/source/test_card_sets.cjs`.
+
 **What’s changing** lists cards whose share moved by 20 points or more between the newest lists and the same number before them (10 to 20 each). Test it with `node decklab/source/test_card_changes.cjs`.
 
 **Similar decks** lists up to four deck types in the same format that share the most key cards, the ones at least half of their lists play. Cards that are key in a fifth of deck types are staples and don’t count. Test it with `node decklab/source/test_similar_decks.cjs`.
