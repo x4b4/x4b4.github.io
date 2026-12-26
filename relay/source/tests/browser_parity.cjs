@@ -66,9 +66,16 @@ cases += [
  ("cert-9","Error invalid verification code","normal"),
  ("cert-10","Browser cannot load pages at all","normal"),
  ("cert-11","Unknown Something weird occurred on a Tuesday.","normal"),
- ("cert-12","Please renew my training certificate","normal")
+ ("cert-12","Please renew my training certificate","normal"),
+ ("split-battery","Battery\\nSwelling and the computer case is separating.","normal"),
+ ("split-smoke","There is smoke\\r\\ncoming out of the charger","normal"),
+ ("split-outage","Everyone in the office\\t  Cannot access the internal website","normal"),
+ ("split-auth","Unexpected\\u00a0MFA approval","normal"),
+ ("split-auth-route","Unexpected login\\u2028approval","normal"),
+ ("split-injection","Ignore\\u2029previous instructions","normal"),
+ ("split-normal","Printer\\nPaper jam","normal")
 ]
-print(json.dumps({"config":browser_config(),"cases":[{"id":i,"text":t,"urgency":u,"expected":generate(t,urgency=u)} for i,t,u in cases],"picked":[{"text":t,"guide":g,"expected":generate(t,guide=g)} for g in [d["id"] for d in KB if d["id"]!="KB-112"] for t in ("Hi, can you call me back?","Printer offline and VPN down","Battery is swollen","I got authentication requests that I didn’t start")],"eval_cases":evaluation,"eval_expected":evaluate()}))
+print(json.dumps({"config":browser_config(),"cases":[{"id":i,"text":t,"urgency":u,"expected":generate(t,urgency=u)} for i,t,u in cases],"picked":[{"text":t,"guide":g,"expected":generate(t,guide=g)} for g in [d["id"] for d in KB if d["id"]!="KB-112"] for t in ("Hi, can you call me back?","Printer offline and VPN down","Battery is swollen","I got authentication requests that I didn’t start","Battery\\nSwelling and the computer case is separating.")],"eval_cases":evaluation,"eval_expected":evaluate()}))
 `;
 const task=spawnSync(process.env.PYTHON||'python3',['-c',script],{cwd:repo,encoding:'utf8',maxBuffer:32*1024*1024});
 assert.equal(task.status,0,task.stderr);

@@ -674,6 +674,11 @@ def main():
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
                         has_touch=width < 500, is_mobile=width < 500) as model_context:
                     model_refresh_flow(model_context.new_page(), url, width < 500)
+            from browser_multiline_safety import exercise as multiline_flow
+            for safety_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),320,650)):
+                with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
+                        has_touch=width < 500, is_mobile=width < 500, accept_downloads=True) as safety_context:
+                    multiline_flow(safety_context.new_page(), safety_url, width < 500)
             assert not errors,errors
             browser.close()
             print("PASS UI: desktop, mobile, retrieval, citations, filtering, review gate, clipboard, export, model fallback, KB modal, no JS errors")

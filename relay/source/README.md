@@ -62,7 +62,7 @@ Word matching has improved since. In the earlier word-matching update, 114 new e
 
 The model still got one wrong: it sent "the letter e does not type anymore" to the network guide. You can see every answer in [ai-check.txt](docs/ai-check.txt), or run it yourself with `python -m relay.ai_check`. I wrote the tickets myself, so this compares the two ways. It doesn't show how either would do on real tickets.
 
-The safety rules always run before the AI. It can't turn off a handoff for a scam, an outage or a swollen battery.
+The safety rules always run before the AI, even when the problem is split across the ticket title and details. It can't turn off a handoff for a scam, an outage or a swollen battery.
 
 The local LLM also ranks existing runbook step IDs and selects one curated clarification question using a [JSON schema](https://docs.ollama.com/capabilities/structured-outputs). Relay validates each step and question ID against the retrieved runbook and preserves the authoritative runbook order. The model cannot invent executable actions, questions, or change security escalations. If a model is unavailable or invalid, Relay visibly falls back to the offline planner. The public browser demo does **not** run an LLM.
 
@@ -104,7 +104,7 @@ node tests/browser_parity.cjs
 node tests/ui_logic.cjs
 ```
 
-There are 67 Python tests, 364 plans that have to match exactly in Python and in the browser, and a test that clicks through the whole workflow. `tests/browser_smoke.py` does the same in a real browser and needs Playwright. They all [run on GitHub](https://github.com/x4b4/x4b4.github.io/actions/workflows/relay-tests.yml) when I change something.
+There are 68 Python tests, 391 plans that have to match exactly in Python and in the browser, and a test that clicks through the whole workflow. `tests/browser_smoke.py` does the same in a real browser and needs Playwright. They all [run on GitHub](https://github.com/x4b4/x4b4.github.io/actions/workflows/relay-tests.yml) when I change something.
 
 Relay gets all 52 practice tickets right, but I wrote those tickets myself. That shows my changes didn't break anything. It doesn't show how it would do on real ones.
 

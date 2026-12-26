@@ -70,10 +70,13 @@ function createBrowserEngine(config) {
     if (guide !== null && (!Object.hasOwn(byId, guide) || guide === 'KB-112')) throw Error('Choose a guide from the list.');
     const [safe, redactions] = redact(text.trim());
     const flags = [];
+    // Safety signatures must survive spacing across title and details.
+    // Preserve the original redacted ticket text for evidence and reports.
+    const safetyText = safe.replace(/[ \t\r\n\f\v\u00a0\u2028\u2029]+/g, ' ');
     const plain = plainWords(safe);
     const received = authReceived.test(plain.replace(authNotReceived, ""));
     const unexpectedAuth = received && authChallenge.every(rule => rule.test(plain));
-    let security = risk.test(safe) || unexpectedAuth, widespread = outage.test(safe), injected = injection.test(safe), hazard = hazardous.test(safe);
+    let security = risk.test(safetyText) || unexpectedAuth, widespread = outage.test(safetyText), injected = injection.test(safetyText), hazard = hazardous.test(safetyText);
     if (security) flags.push('Possible security incident');
     if (widespread) flags.push('Possible widespread service outage');
     if (hazard) flags.push('Possible safety hazard');
@@ -92,7 +95,7 @@ function createBrowserEngine(config) {
     }
     let primary = hits[0].doc;
     if (security && picked === 'safety') {
-      const id = (unexpectedAuth || /mfa|authenticator|push notif|login approval|verification code|sign-in prompt/i.test(safe)) && !/phish|attachment|invoice/i.test(safe) ? 'KB-103' : 'KB-105';
+      const id = (unexpectedAuth || /mfa|authenticator|push notif|login approval|verification code|sign-in prompt/i.test(safetyText)) && !/phish|attachment|invoice/i.test(safetyText) ? 'KB-103' : 'KB-105';
       if (primary.id !== id) {
         primary = byId[id];
         hits = [{ doc: primary, score: null, matches: ['security routing'] }, ...hits.filter(h => h.doc.id !== id).slice(0, 2)];
