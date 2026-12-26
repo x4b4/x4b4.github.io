@@ -9,7 +9,7 @@ const el = (tag, cls, text) => {
 };
 const add = (parent, ...nodes) => { parent.append(...nodes); return parent; };
 const tag = (text, cls = '') => el('span', 'tag ' + cls, text);
-const state = { tickets: [], cases: new Map(), kb: [], selected: null, filter: 'all', nextCustom: 1, models: [], modelStatus: 'Not checked', evaluationData:null, evaluating:false };
+const state = { tickets: [], cases: new Map(), kb: [], selected: null, filter: 'all', nextCustom: 1, models: [], modelDefault: '', modelStatus: 'Not checked', evaluationData:null, evaluating:false };
 
 function makeCase(ticket) {
   return { ticket, title: ticket.title, description: ticket.text, urgency: ticket.severity, mode: 'offline', model: '', revision: 0, guide: '', busy: false, controller:null, previousPlan: null, analysis: null, reply: '', pendingReply: '', restoredDraft: false, editedReply: false, reviewed: false, reviewedAt: null, checkedSteps: new Set(), solvedBy: '', notes: '', readyNotesOpen: false, error: '', custom: ticket.custom || false };
@@ -214,13 +214,18 @@ function updateEngine(c) {
     : 'Built-in matching works without AI, an account or the internet.';
   const select = $('localModel');
   select.replaceChildren();
-  if (!state.models.length) {
-    const option = el('option', '', 'Default (configured)'); option.value = '';
+  // Default is the server's current recommendation, not the first item.
+  const defaultOption = el('option', '', state.modelDefault ? 'Default (' + state.modelDefault + ')' : 'Default (configured)');
+  defaultOption.value = '';
+  select.append(defaultOption);
+  for (const name of state.models) { const option = el('option', '', name); option.value = name; select.append(option); }
+  // An unavailable model must not silently become a different selection.
+  // The server will safely fall back if this explicit model cannot run.
+  if (c.model && !state.models.includes(c.model)) {
+    const option = el('option', '', c.model + ' (not listed)'); option.value = c.model;
     select.append(option);
-  } else {
-    for (const name of state.models) { const option = el('option', '', name); option.value = name; select.append(option); }
   }
-  select.value = state.models.includes(c.model) ? c.model : state.models[0] || '';
+  select.value = c.model;
   $('modelStatus').textContent = state.modelStatus;
 }
 function renderPlan(c) {
@@ -1020,19 +1025,17 @@ function knowledge() {
   renderKnowledge();$('kbDialog').showModal();$('kbSearch').focus();
 }
 async function refreshModels() {
-  const target=current();
   state.modelStatus = 'Checking Ollama at localhost…'; $('refreshModels').disabled = true;
   if (current()) updateEngine(current());
   try {
     const response = await fetch('/api/models'); if (!response.ok) throw Error('Model list unavailable.');
     const data = await response.json(); state.models = data.models || [];
+    state.modelDefault = state.models.includes(data.default) ? data.default : '';
     state.modelStatus = data.available && state.models.length ? state.models.length + ' installed local model(s) available.'
       : data.available ? 'No installed local models. Pull a model in Ollama first.' : 'Ollama is not running. Offline fallback is available.';
-    if (target?.mode === 'ollama' && state.models.length && !state.models.includes(target.model)) {
-      const chosen=state.models.includes(data.default) ? data.default : state.models[0];
-      target.model=chosen; invalidate(target);
-    }
-  } catch { state.models = []; state.modelStatus = 'Local model list unavailable.'; }
+    // Discovery updates the list only. A change of model is a ticket edit
+    // only when the analyst actually selects one.
+  } catch { state.models = []; state.modelDefault = ''; state.modelStatus = 'Local model list unavailable.'; }
   finally { if (current()) updateEngine(current()); $('refreshModels').disabled = false; }
 }
 const evaluationMoves = {triage: 'Try these steps', escalate: 'Hand it off', clarify: 'Ask for more info'};

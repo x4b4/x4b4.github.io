@@ -669,6 +669,11 @@ def main():
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
                         has_touch=width < 500, is_mobile=width < 500) as cert_context:
                     certificate_flow(cert_context.new_page(), cert_url, width < 500)
+            from browser_model_refresh import exercise as model_refresh_flow
+            for width, height in ((1440,1060),(390,844)):
+                with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
+                        has_touch=width < 500, is_mobile=width < 500) as model_context:
+                    model_refresh_flow(model_context.new_page(), url, width < 500)
             assert not errors,errors
             browser.close()
             print("PASS UI: desktop, mobile, retrieval, citations, filtering, review gate, clipboard, export, model fallback, KB modal, no JS errors")
