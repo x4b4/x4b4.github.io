@@ -3254,6 +3254,40 @@ def check_home_deck_type_search(page, url, mobile=False):
     print(f"Verified all {len(expected)} Home deck-type matches, exact cohort, paging and Back ({'phone' if mobile else 'desktop'})")
 
 
+def check_home_cards(page, url, mobile=False):
+    """Each Home card view matches its full Card Search, and Back and a cleared search keep the view."""
+    def cards(area):
+        return page.eval_on_selector_all(f"{area} .ygo-item", "items => items.map(i => i.dataset.card + ' ' + i.textContent)")
+
+    page.goto(url + "#home")
+    for name, sort, fmt, limit in (("Rising", "Rising", "TCG", ""), ("New", "New in decks", "TCG", ""), ("OCG only", "Most played", "OCG", "ocg")):
+        page.locator(f'[data-home-cards="{name}"]').click()
+        assert page.locator('.home-cards [aria-pressed="true"]').inner_text() == name
+        shown = cards(".home-rising")
+        assert 0 < len(shown) <= 8, shown
+        page.locator("#find").fill("dark magician")
+        page.locator("#find").fill("")
+        assert cards(".home-rising") == shown, "clearing a search keeps the view"
+        fits(page, "home cards")
+        page.locator("[data-home-all]").click()
+        page.locator("#sort").wait_for()
+        assert page.locator("#sort").input_value() == sort and page.locator("#card-limit").input_value() == limit
+        assert page.locator(f'[data-fmt="{fmt}"]').get_attribute("aria-pressed") == "true"
+        full = cards("#out")
+        ids = [text.split()[0] for text in shown]
+        assert [text.split()[0] for text in full[:8]] == ids, name
+        if name == "New":
+            assert full[:8] == shown and "First recorded in the last 30 days" in page.locator("#out .caption").inner_text()
+        page.locator('nav a[href="#home"]').click()
+        page.locator(".home-cards").wait_for()
+        assert cards(".home-rising") == shown, "Home remembers the view"
+    # Leave Card Search as later checks expect it.
+    page.goto(url + "#cards")
+    page.locator("#card-clear").click()
+    page.locator('[data-fmt="TCG"]').click()
+    print("Verified Home's rising, new and OCG-only cards" + (" (phone)" if mobile else ""))
+
+
 def check_home_overview(page, url, mobile=False):
     """Home overview is a fresh broad search; ordinary tabs retain filters."""
     def activate(control):
@@ -3703,6 +3737,7 @@ def main():
                 check_compare_types(research_page, url, mobile)
                 check_home_deck_type_search(research_page, url, mobile)
                 check_home_overview(research_page, url, mobile)
+                check_home_cards(research_page, url, mobile)
                 check_quick_search(research_page, url, mobile)
                 check_did_you_mean(research_page, url, mobile)
                 check_card_sets(research_page, url, mobile)

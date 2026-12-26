@@ -445,3 +445,4 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 .quick-all{display:block;padding:14px 8px 6px;color:#93c5fd;font-weight:700;text-decoration:none}.quick-all:hover{text-decoration:underline}
 @media(max-width:850px){#quick-open{flex:0 0 36px;min-width:36px;min-height:0}}
 @media(max-width:420px){#quick-open{flex-basis:30px;min-width:30px}#quick-open svg{width:18px;height:18px}}
+.home-cards{max-width:420px;margin:0 0 14px}
