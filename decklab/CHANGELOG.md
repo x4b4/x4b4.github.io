@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: portfolio update
+
+- Stride's demo and card add board rows. Signal's card adds OpenVPN and a 38th practice case.
+
 ## December 26, 2026: deck search test
 
 - The browser test waits for the displayed sample cards before checking every search relationship against that exact list.
