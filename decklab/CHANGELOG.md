@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: portfolio update
+
+- Stride's demo and card add stand-ups. Deck Lab's card adds deck prices.
+
 ## December 26, 2026: what a deck type costs
 
 - **Price** on a deck type page shows what a typical list costs, which cards cost the most, and the cheapest recent list.
