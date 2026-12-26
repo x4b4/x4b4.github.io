@@ -2080,6 +2080,29 @@ def check_deck_costs(page, url, mobile=False):
     print(f"Verified the most expensive cards in a deck ({'phone' if mobile else 'desktop'})")
 
 
+def check_deck_steps(page, url, mobile=False):
+    page.goto(url + "#events")
+    page.goto(url + "#event/447")
+    rows = page.locator("#event-results a[href^='#deck/']")
+    rows.first.wait_for()
+    order = rows.evaluate_all("links => links.map(a => a.hash)")
+    assert len(order) > 2
+    rows.first.click()
+    back, forward = page.locator('.deck-steps [data-step="-1"]'), page.locator('.deck-steps [data-step="1"]')
+    page.wait_for_function("hash => location.hash === hash", arg=order[0])
+    assert back.is_disabled()
+    fits(page, "Deck steps")
+    for i, hash_ in enumerate(order[1:], 2):
+        forward.tap() if mobile else forward.press("Enter")
+        page.wait_for_function("hash => location.hash === hash", arg=hash_)
+        assert page.locator(".deck-steps").text_content().find(f"{i} of {len(order)}") >= 0
+    assert forward.is_disabled()
+    assert page.evaluate("document.activeElement.dataset.step") == "-1"
+    # Stepping doesn't pile up history: one Back returns to the tournament.
+    page.locator(".back").click()
+    page.wait_for_function("location.hash === '#event/447'")
+
+
 def check_closest_lists(page, url, mobile=False):
     """The most similar recorded lists, what differs, and a way there and back."""
     page.goto(url + "#deck/2254")
@@ -2114,8 +2137,10 @@ def check_closest_lists(page, url, mobile=False):
     fits(page, "Closest lists")
     link = row.locator("a.btn")
     target = link.get_attribute("href")
+    before = page.locator(".deck-header").element_handle()
     activate(link)
-    page.wait_for_function("hash => location.hash === hash", arg=target)
+    # The address changes just before the page does, so wait for the first deck to go.
+    page.wait_for_function("([hash, old]) => location.hash === hash && !old.isConnected", arg=[target, before])
     page.locator(".deck-header").wait_for()
     assert panel.get_attribute("open") is None
     activate(page.locator(".back"))
@@ -3323,6 +3348,7 @@ def main():
                 check_did_you_mean(research_page, url, mobile)
                 check_card_sets(research_page, url, mobile)
                 check_deck_costs(research_page, url, mobile)
+                check_deck_steps(research_page, url, mobile)
                 check_closest_lists(research_page, url, mobile)
                 check_removed_builder(research_page, url, mobile)
                 research_context.close()
