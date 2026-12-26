@@ -70,6 +70,8 @@ A deck type page counts how its lists finished, best first. Each list counts onc
 
 **What’s changing** lists cards whose share moved by 20 points or more between the newest lists and the same number before them (10 to 20 each). Test it with `node decklab/source/test_card_changes.cjs`.
 
+**Rare picks that did well** lists Main Deck cards that 5% of a deck type’s lists or fewer play, in two or three copies, from a Top 4 finish or better. It needs 20 lists. Test it with `node decklab/source/test_rare_picks.cjs`.
+
 **Similar decks** lists up to four deck types in the same format that share the most key cards, the ones at least half of their lists play. Cards that are key in a fifth of deck types are staples and don’t count. Test it with `node decklab/source/test_similar_decks.cjs`.
 
 **Compare** on a deck type page puts two deck types side by side: decks, wins, price, share by month and key cards. It starts with the most similar one. Deck types need five full lists. Test it with `node decklab/source/test_compare_types.cjs`.
