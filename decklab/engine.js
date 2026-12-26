@@ -79,8 +79,8 @@
   /** Card search: keep level, Xyz rank and Link rating distinct. */
   const monsterScale = c => /Monster/.test(c.type) && Number.isInteger(c.level)
     ? (/Link/i.test(c.type) ? 'Link' : /Xyz/i.test(c.type) ? 'Rank' : 'Level') + ' ' + c.level : '';
-  /** What Card Search can narrow to: [group, name, card type, Spell or Trap kind]. The first four are whole groups. */
   const EXTRA_DECK = /Fusion|Synchro|XYZ|Link/i;
+  /** Card search's card types: [group, name, test]. The first four cover a whole group. */
   const CARD_KINDS = [
     ['', 'Monsters', c => /Monster/.test(c.type) && !EXTRA_DECK.test(c.type)], ['', 'Extra Deck', c => /Monster/.test(c.type) && EXTRA_DECK.test(c.type)],
     ['', 'Spells', c => /Spell/.test(c.type)], ['', 'Traps', c => /Trap/.test(c.type)],
