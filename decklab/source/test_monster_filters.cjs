@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { monsterScale, matchesMonsterFilters } = require('../engine.js');
+const { monsterScale, matchesMonsterFilters, CARD_KINDS } = require('../engine.js');
 const effect = {type:'Effect Monster', attribute:'DARK', race:'Dragon', level:4};
 const xyz = {...effect, type:'XYZ Pendulum Effect Monster'};
 const link = {...effect,type:'Link Monster'};
@@ -20,4 +20,20 @@ assert(!matchesMonsterFilters(xyz, {scale:'Level 4'}));
 assert(matchesMonsterFilters(xyz, {scale:'Rank 4'}));
 assert(matchesMonsterFilters(link, {scale:'Link 4'}));
 assert(!matchesMonsterFilters(unknown, {scale:'Level 4'}));
-console.log('monster filters: exact attribute/race/level/rank/link and unknown fields passed');
+// Card type: every kind finds real cards, and only cards from its own group.
+const cards = require('../data/cards.json').cards.map(([id, name, type, race]) => ({ id, name, type, race }));
+const is = Object.fromEntries(CARD_KINDS.map(([, name, test]) => [name, test]));
+const parent = { Spell: is.Spells, Trap: is.Traps, Monster: c => /Monster/.test(c.type), 'Extra Deck': is['Extra Deck'] };
+for (const [group, name, test] of CARD_KINDS) {
+  const found = cards.filter(test);
+  assert(found.length, name);
+  if (group) assert(found.every(parent[group]), name);
+}
+assert.equal(new Set(CARD_KINDS.map(k => k[1])).size, CARD_KINDS.length);
+for (const group of ['Extra Deck', 'Trap'])
+  assert(cards.filter(parent[group]).every(c => CARD_KINDS.some(([g, , test]) => g === group && test(c))), group);
+assert(is.Xyz(xyz) && is.Pendulum(xyz) && is['Extra Deck'](xyz) && !is.Monsters(xyz));
+assert(is.Tuners({type:'Synchro Tuner Monster'}) && !is['Normal Monsters'](effect));
+assert(is['Ritual Spells']({type:'Spell Card',race:'Ritual'}) && !is['Ritual Monsters']({type:'Spell Card',race:'Ritual'}));
+assert(is['Continuous Traps']({type:'Trap Card',race:'Continuous'}) && !is['Continuous Spells']({type:'Trap Card',race:'Continuous'}));
+console.log('monster filters: exact attribute/race/level/rank/link, card kinds and unknown fields passed');
