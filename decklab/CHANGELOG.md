@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: easier to compare
+
+- **Compare** shows both decks' months in one small table, like Deck Types. On phones the numbers no longer run into each other.
+
 ## December 26, 2026: portfolio update
 
 - Stride's demo and card add a focus timer that stays on top of other apps.
