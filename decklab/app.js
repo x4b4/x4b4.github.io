@@ -178,13 +178,13 @@
   }
   const inPool = (c, fmt) => statusValue(c, fmt) != null;
   const ocgOnly = c => L.isOcgOnly(statusValue(c, 'TCG'), statusValue(c, 'OCG'), popular('TCG').seen.get(c.id));
-  const EXTRA = /Fusion|Synchro|XYZ|Link/i, KINDS = { Monsters: c => /Monster/.test(c.type) && !EXTRA.test(c.type), 'Extra Deck': c => /Monster/.test(c.type) && EXTRA.test(c.type), Spells: c => /Spell/.test(c.type), Traps: c => /Trap/.test(c.type) };
+  const KINDS = Object.fromEntries(L.CARD_KINDS.map(([, name, is]) => [name, is]));
   const trendsFor = new Map();
   const cardTrends = (fmt, section) => { const key = fmt + ' ' + section; if (!trendsFor.has(key)) trendsFor.set(key, L.cardTrends(S.decks, ev, S.latest, fmt, section)); return trendsFor.get(key); };
   const SECTIONS = { all: 'Any', main: 'Main Deck', side: 'Side Deck' };
   const MOST_TYPES = 'Most deck types';
-  const TREND = { Rising: 1, Falling: -1 };
-  const SORTS = { 'Most played': null, [MOST_TYPES]: null, Rising: null, Falling: null, 'Name A–Z': (a, b) => a.name.localeCompare(b.name), 'Price: high to low': (a, b) => (b.price ?? -1) - (a.price ?? -1), 'Price: low to high': (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9) };
+  const TREND = { Rising: 1, Falling: -1 }, STATS = { 'ATK: high to low': 'atk', 'DEF: high to low': 'def' };
+  const SORTS = { 'Most played': null, [MOST_TYPES]: null, Rising: null, Falling: null, 'Name A–Z': (a, b) => a.name.localeCompare(b.name), 'Price: high to low': (a, b) => (b.price ?? -1) - (a.price ?? -1), 'Price: low to high': (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9), ...Object.fromEntries(Object.entries(STATS).map(([name, stat]) => [name, (a, b) => b[stat] - a[stat]])) };
   function cards() {
     const st = S.ui.cards, linked = location.hash.match(/^#cards\/(.+)/)?.[1];
     if (linked) {
@@ -203,7 +203,7 @@
     searchWrap.insertAdjacentHTML('beforeend', pick('search-in', 'Search in', ['Name', 'Card text'], st.searchIn));
     const syncSearch = () => { $('#q').placeholder = st.searchIn === 'Card text' ? 'e.g. draw 2 cards' : 'Card name or ID'; };
     syncSearch();
-    $('.filters').insertAdjacentHTML('afterend', `<div class="refine">${pick('kind', 'Card type', ['All cards', ...Object.keys(KINDS)], st.kind)}${pick('sort', 'Sort by', Object.keys(SORTS), st.sort)}<label class="field">Played in<select id="section">${Object.entries(SECTIONS).map(([key, label]) => `<option value="${key}"${key === st.section ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div>`);
+    $('.filters').insertAdjacentHTML('afterend', `<div class="refine"><label class="field">Card type<select id="kind"><option>All cards</option>${[...new Set(L.CARD_KINDS.map(k => k[0]))].map(group => { const options = L.CARD_KINDS.filter(k => k[0] === group).map(([, k]) => `<option${k === st.kind ? ' selected' : ''}>${k}</option>`).join(''); return group ? `<optgroup label="${group}">${options}</optgroup>` : options; }).join('')}</select></label>${pick('sort', 'Sort by', Object.keys(SORTS), st.sort)}<label class="field">Played in<select id="section">${Object.entries(SECTIONS).map(([key, label]) => `<option value="${key}"${key === st.section ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div>`);
     const monsterKeys = ['attribute', 'race', 'scale'];
     const monsters = S.cards.filter(c => /Monster/.test(c.type));
     const unique = values => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
@@ -219,7 +219,7 @@
     monsterPanel.insertAdjacentHTML('afterend', '<div class="card-reset" hidden><button class="btn" id="card-link" type="button" aria-live="polite">Copy link</button><button class="btn" id="card-clear" type="button">Clear filters</button></div>');
     const clear = $('#card-clear'), resetRow = $('.card-reset');
     const updateMonsterControls = () => {
-      const unavailable = st.kind === 'Spells' || st.kind === 'Traps';
+      const unavailable = /(Spells|Traps)$/.test(st.kind);
       if (unavailable) {
         for (const key of monsterKeys) { st[key] = ''; $('#monster-' + key).value = ''; }
         monsterPanel.open = false; st.monsterFiltersOpen = false;
@@ -247,7 +247,7 @@
       // Include remembered filters from the other format so a reset cannot leave a hidden restriction.
       resetRow.hidden = !(st.q || st.searchIn !== 'Name' || (st.kind && st.kind !== 'All cards') ||
         (st.sort && st.sort !== 'Most played') || st.section !== 'all' || active || st.limit !== '' || st.pointsCap !== '');
-      const q = L.normalize(st.q), pop = popular(st.fmt, st.section), out = $('#out'), where = st.section === 'all' ? '' : ` ${SECTIONS[st.section]}s`, kind = KINDS[st.kind], sort = SORTS[st.sort], way = TREND[st.sort], spread = st.sort === MOST_TYPES && typeCounts(st.fmt, st.section), shown = 80 * ((st.page || 0) + 1);
+      const q = L.normalize(st.q), pop = popular(st.fmt, st.section), out = $('#out'), where = st.section === 'all' ? '' : ` ${SECTIONS[st.section]}s`, kind = KINDS[st.kind], sort = SORTS[st.sort], way = TREND[st.sort], statKey = STATS[st.sort], spread = st.sort === MOST_TYPES && typeCounts(st.fmt, st.section), shown = 80 * ((st.page || 0) + 1);
       const byText = st.searchIn === 'Card text', matchName = L.cardNameMatcher(st.q, S.byId, S.aliases);
       if (byText && q && !effectIndex) {
         if (failed) {
@@ -267,12 +267,12 @@
       const played = (a, b) => (pop.seen.get(b.id) || 0) - (pop.seen.get(a.id) || 0) || a.name.localeCompare(b.name);
       const trends = way && cardTrends(st.fmt, st.section), moved = c => way * (trends.get(c.id)?.change || 0);
       if (way && !trends) { out.innerHTML = `<p class="caption" role="status">Not enough recent ${st.fmt} decks.</p>`; return; }
-      const fits = c => (!where || pop.seen.has(c.id)) && (!way || moved(c) > 0) && (!spread || spread.has(c.id)) && inPool(c, st.fmt) && (cap == null || L.matchesGenesysPoints(c, statusValue(c, st.fmt), cap)) && (limit == null || L.matchesCardLimit(statusValue(c, st.fmt), limit)) && (!onlyOcg || ocgOnly(c)) && (!kind || kind(c)) && L.matchesMonsterFilters(c, st);
+      const fits = c => (!where || pop.seen.has(c.id)) && (!way || moved(c) > 0) && (!spread || spread.has(c.id)) && (!statKey || c[statKey] != null) && inPool(c, st.fmt) && (cap == null || L.matchesGenesysPoints(c, statusValue(c, st.fmt), cap)) && (limit == null || L.matchesCardLimit(statusValue(c, st.fmt), limit)) && (!onlyOcg || ocgOnly(c)) && (!kind || kind(c)) && L.matchesMonsterFilters(c, st);
       let f = S.cards.filter(c => (!q || (byText ? effectIndex.get(c.id)?.includes(q) : matchName(c))) && fits(c)).sort((a, b) => way ? moved(b) - moved(a) || played(a, b) : spread ? spread.get(b.id) - spread.get(a.id) || played(a, b) : sort ? sort(a, b) || played(a, b) : q && !byText ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
       // Only a name no card has gets suggestions. If the filters hid it, say so instead.
       const near = q && !byText && !f.length && !S.cards.some(matchName) ? closeCards(st.q, S.cards.filter(fits), st.fmt) : [];
       if (near.length) f = near;
-      const price = c => spread ? `<span class="usage-label">${count(spread.get(c.id), 'deck type')}</span>` : way ? trendLabel(trends.get(c.id)) : /^Price/.test(st.sort) ? `<span class="usage-label">${c.price != null ? money(c.price) : 'No price'}</span>` : mark(c.id);
+      const price = c => spread ? `<span class="usage-label">${count(spread.get(c.id), 'deck type')}</span>` : way ? trendLabel(trends.get(c.id)) : statKey ? `<span class="usage-label">${statKey.toUpperCase()} ${c[statKey] < 0 ? '?' : c[statKey]}</span>` : /^Price/.test(st.sort) ? `<span class="usage-label">${c.price != null ? money(c.price) : 'No price'}</span>` : mark(c.id);
       out.innerHTML = `<p class="caption" role="status" style="margin-bottom:14px">${f.length > shown ? `Showing ${shown} of ${f.length.toLocaleString('en-US')} cards` : near.length ? 'Did you mean' : f.length ? count(f.length, 'card') : `No ${st.fmt} matches. Try another search or filter.`}${/^Price/.test(st.sort) ? ' · Catalog estimates in USD' : way && f.length ? ` · Share of${where || ' decks'}, 30 days before → latest 30 days` : ''}</p><div class="ygo-grid">${f.slice(0, shown).map(c => item(c.id, st.fmt, '', price(c))).join('')}</div>${f.length > shown ? '<div class="pager"><button class="btn" id="more">More cards</button></div>' : ''}`;
       if ($('#more')) $('#more').onclick = () => { st.page = (st.page || 0) + 1; draw(); view.querySelectorAll('#out .ygo-item')[shown]?.focus({ preventScroll: true }); };
     };

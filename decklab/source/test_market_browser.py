@@ -3431,6 +3431,17 @@ def check_card_link(page, url, mobile=False):
     page.locator("#q").wait_for()
     page.locator("#card-clear").click()
     page.locator('[data-fmt="TCG"]').click()
+    # One kind of card, strongest first; spells have no ATK to sort by.
+    page.locator("#kind").select_option("Xyz")
+    page.locator("#sort").select_option("ATK: high to low")
+    stats = [int(t[4:]) for t in page.locator("#out .usage-label").all_text_contents() if t != "ATK ?"]
+    assert len(stats) > 50 and stats == sorted(stats, reverse=True), stats
+    page.locator("#kind").select_option("Quick-Play Spells")
+    page.get_by_text("No TCG matches.", exact=False).wait_for()
+    assert page.locator(".monster-filters").is_hidden()
+    page.locator("#sort").select_option("Most played")
+    assert page.locator("#out .ygo-item").count() == 80
+    page.locator("#card-clear").click()
     print(f"Verified a card search link ({'phone' if mobile else 'desktop'})")
 
 

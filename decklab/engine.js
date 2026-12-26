@@ -79,6 +79,16 @@
   /** Card search: keep level, Xyz rank and Link rating distinct. */
   const monsterScale = c => /Monster/.test(c.type) && Number.isInteger(c.level)
     ? (/Link/i.test(c.type) ? 'Link' : /Xyz/i.test(c.type) ? 'Rank' : 'Level') + ' ' + c.level : '';
+  const EXTRA_DECK = /Fusion|Synchro|XYZ|Link/i;
+  /** Card search's card types: [group, name, test]. The first four cover a whole group. */
+  const CARD_KINDS = [
+    ['', 'Monsters', c => /Monster/.test(c.type) && !EXTRA_DECK.test(c.type)], ['', 'Extra Deck', c => /Monster/.test(c.type) && EXTRA_DECK.test(c.type)],
+    ['', 'Spells', c => /Spell/.test(c.type)], ['', 'Traps', c => /Trap/.test(c.type)],
+    ...[['Normal', 'Normal Monsters'], ['Ritual', 'Ritual Monsters'], ['Tuner', 'Tuners'], 'Pendulum', 'Flip', 'Gemini', 'Spirit', 'Toon', 'Union'].map(k => [k].flat()).map(([k, name = k]) => ['Monster', name, c => /Monster/.test(c.type) && c.type.includes(k)]),
+    ...['Fusion', 'Synchro', 'Xyz', 'Link'].map(k => ['Extra Deck', k, c => /Monster/.test(c.type) && c.type.toLowerCase().includes(k.toLowerCase())]),
+    ...['Normal', 'Quick-Play', 'Continuous', 'Equip', 'Field', 'Ritual'].map(k => ['Spell', `${k} Spells`, c => c.type === 'Spell Card' && c.race === k]),
+    ...['Normal', 'Continuous', 'Counter'].map(k => ['Trap', `${k} Traps`, c => c.type === 'Trap Card' && c.race === k])
+  ];
   const matchesMonsterFilters = (c, f) => {
     if (!f.attribute && !f.race && !f.scale) return true;
     return /Monster/.test(c.type) && (!f.attribute || c.attribute === f.attribute) &&
@@ -963,5 +973,5 @@
     const inDeck = new Set(ids);
     return [...inDeck].map(id => ({ id, adds: finder.canAdd(id).map(r => r.id).filter(x => x !== id && inDeck.has(x)) })).filter(r => r.adds.length);
   }
-  return { cardAdds, cardFinder, deckSearches, newTypes, recordedPlace, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, keyCards, cardSets, similarDecks, compareTypes, topByMonth, topByFormat, cardTrends, listDrops, listMoves, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, recordedPlace, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, keyCards, cardSets, similarDecks, compareTypes, topByMonth, topByFormat, cardTrends, listDrops, listMoves, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });

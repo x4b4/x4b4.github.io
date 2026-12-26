@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: more card types
+
+- **Card type** in Card Search now includes kinds such as Xyz, Tuner, Quick-Play and Counter Trap. Cards also sort by ATK and DEF.
+
 ## December 26, 2026: portfolio update
 
 - Stride's demo warns you when the browser can't save, and its card is easier to scan.
