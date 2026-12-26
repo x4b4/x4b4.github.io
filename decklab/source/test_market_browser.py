@@ -2106,6 +2106,35 @@ def check_deck_costs(page, url, mobile=False):
     print(f"Verified the most expensive cards in a deck ({'phone' if mobile else 'desktop'})")
 
 
+def check_type_price(page, url, mobile=False):
+    """Price on a deck type page: the bars and the rest add up, and the cheapest list opens and comes back."""
+    page.goto(url + "#type/TCG/Angelechy")
+    button = page.locator(".sample-view").get_by_role("button", name="Price")
+    button.click()
+    rows = page.locator(".cost-rows li")
+    assert rows.count() == 8
+    paid = [float(x.strip("$").replace(",", "")) for x in rows.locator("b").all_inner_texts()]
+    assert paid == sorted(paid, reverse=True)
+    rest = float(re.search(r"cards?: \$([\d,.]+)\. ", page.locator("#sample-list .caption").inner_text())[1].replace(",", ""))
+    typical = page.locator(".price-pair p b").inner_text()
+    assert abs(sum(paid) + rest - float(typical.strip("$").replace(",", ""))) < .6, (paid, rest, typical)
+    fits(page, "Deck type price")
+    cheapest = page.locator(".price-pair a")
+    amount = cheapest.locator("b").inner_text()
+    if mobile:
+        cheapest.tap()
+    else:
+        cheapest.focus()
+        page.keyboard.press("Enter")
+    page.locator(".deck-header").wait_for()
+    shown = float(re.search(r"\$([\d,.]+)", page.locator(".deck-meta").inner_text())[1].replace(",", ""))
+    assert amount == f"${round(shown):,}", (amount, shown)
+    page.locator(".back").click()
+    rows.first.wait_for()
+    assert button.get_attribute("aria-pressed") == "true"
+    print(f"Verified a deck type's price ({'phone' if mobile else 'desktop'})")
+
+
 def check_deck_steps(page, url, mobile=False):
     page.goto(url + "#events")
     page.goto(url + "#event/447")
@@ -3518,6 +3547,7 @@ def main():
                 check_did_you_mean(research_page, url, mobile)
                 check_card_sets(research_page, url, mobile)
                 check_deck_costs(research_page, url, mobile)
+                check_type_price(research_page, url, mobile)
                 check_deck_steps(research_page, url, mobile)
                 check_closest_lists(research_page, url, mobile)
                 check_removed_builder(research_page, url, mobile)
