@@ -257,7 +257,7 @@ def exercise(browser, options, base):
     # The card explains Signal's replay. Its picture is decoded with the other enlargeable ones below.
     replay = page.locator("#card-signal .peeks .wide")
     assert "replay it" in replay.inner_text().lower()
-    assert "fortigate" in page.locator("#card-signal .proof").inner_text().lower()
+    assert all(name in page.locator("#card-signal .proof").inner_text().lower() for name in ("pfsense", "fortigate"))
     signal_proof = page.locator("#card-signal .proof").inner_text().lower()
     assert "names the files opened" in signal_proof and "lists who logged in" in signal_proof, signal_proof
     assert "explains the commands used" in signal_proof, signal_proof
@@ -273,7 +273,7 @@ def exercise(browser, options, base):
     rows = page.locator(".card .nums").evaluate_all("els => els.map(e => new Set([...e.children].map(c => c.offsetTop)).size)")
     assert set(rows) == {1}, rows
     assert page.locator("#card-signal .project-links a[href='https://x4b4.github.io/signal-log-investigator/#example=breach&replay']").count() == 1
-    assert page.locator("#card-signal .nums b").last.inner_text() == "200+"
+    assert page.locator("#card-signal .nums b").last.inner_text() == "300+"
     # Live backdrop blur is what made scrolling slow; the frost is a pre-blurred image.
     assert page.evaluate("""() => [...document.querySelectorAll('.glass, .box')].every(el => {
       const s = getComputedStyle(el); return (s.backdropFilter || s.webkitBackdropFilter || 'none') === 'none'; })""")
@@ -531,7 +531,7 @@ def exercise_decklab_links(browser, base):
     page.goto(base, wait_until="domcontentloaded")
     links = page.locator("#card-decklab .cases a").evaluate_all("els => els.map(a => a.href)")
     page.close()
-    ready = ("#type/", ".sample-section"), ("#compare/", "h2:has-text('Compare decks')"), ("#cards/", ".ygo-item")
+    ready = ("#type/", ".sample-section"), ("#compare/", "h2:has-text('Compare decks')"), ("#cards/", ".ygo-item"), ("#card/", "#finds h2:has-text('Searched by')")
     assert len(links) == len(ready), links
     for link, (route, selector) in zip(links, ready):
         assert "/decklab/" + route in link, link

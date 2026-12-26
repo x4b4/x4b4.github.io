@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: portfolio update
+
+- Deck Lab's card links to what searches a card. Signal's card adds pfSense and a 37th practice case.
+
 ## December 26, 2026: compound card names
 
 - Card search relationships recognize printed archetype names inside compound words, such as Geargia, Memento and lswarm, while retaining type, attribute and explicit exclusion checks.

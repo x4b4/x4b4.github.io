@@ -543,11 +543,11 @@
             <div class="project-links"><a href="/decklab/">Try Deck Lab</a><a href="https://github.com/x4b4/x4b4.github.io/tree/main/decklab">View site source</a></div>
             <p class="project-lead">Deck Lab is a browser-based Yu-Gi-Oh! tool I built to follow the competitive scene.</p>
             <div class="nums"><div><b>4,688</b><span>tournament decks</span></div><div><b>845</b><span>events</span></div><div><b>14,900+</b><span>cards</span></div></div>
-            <div class="cases"><p>Look inside:</p><ul aria-label="Look inside Deck Lab"><li><a href="/decklab/#type/TCG/Angelechy">A top deck</a></li><li><a href="/decklab/#compare/TCG/Angelechy%7CArs%20Magna%20Elfnote">Two decks compared</a></li><li><a href="/decklab/#cards/fmt=OCG&amp;limit=ocg">OCG-only cards</a></li></ul></div>
+            <div class="cases"><p>Look inside:</p><ul aria-label="Look inside Deck Lab"><li><a href="/decklab/#type/TCG/Angelechy">A top deck</a></li><li><a href="/decklab/#compare/TCG/Angelechy%7CArs%20Magna%20Elfnote">Two decks compared</a></li><li><a href="/decklab/#cards/fmt=OCG&amp;limit=ocg">OCG-only cards</a></li><li><a href="/decklab/#card/97268402">What searches Effect Veiler</a></li></ul></div>
             <ul class="proof">
               <li><b>Tournaments:</b> Browse YCS events, championships and regionals, see the cards decks played most, and download or find the cheapest lists.</li>
               <li><b>Recorded lists:</b> See if a deck is legal today, test opening-hand odds, and find lists using a card in Main, Extra or Side Deck.</li>
-              <li><b>Cards:</b> Find staples, rising cards, and the ones decks dropped after a ban list.</li>
+              <li><b>Cards:</b> Find staples, rising cards, what searches a card, and what decks dropped after a ban list.</li>
             </ul>
             <div class="tech-tags"><span>JavaScript</span><span>Python</span><span>SQLite</span></div>
             <p class="source-note">Prices and tournament data are saved snapshots.</p>
@@ -636,7 +636,7 @@
             <h3>Signal <small>LIVE DEMO</small></h3>
             <div class="project-links"><a href="https://x4b4.github.io/signal-log-investigator/">Try Signal</a><a href="https://x4b4.github.io/signal-log-investigator/#example=lateral">See a finished case</a><a href="https://x4b4.github.io/signal-log-investigator/#example=breach&amp;replay">Watch a replay</a><a href="https://github.com/x4b4/signal-log-investigator">View source</a></div>
             <p class="project-lead">I built Signal to review security logs. Paste some in, and it tells you in plain English if it looks like someone broke in, what they did and what to do first.</p>
-            <div class="nums"><div><b>70</b><span>checks for attacks</span></div><div><b>36</b><span>practice cases</span></div><div><b>200+</b><span>automated tests</span></div></div>
+            <div class="nums"><div><b>70</b><span>checks for attacks</span></div><div><b>37</b><span>practice cases</span></div><div><b>300+</b><span>automated tests</span></div></div>
             <div class="peeks">
               <figure class="wide"><button type="button" class="zoom" aria-label="Enlarge: Signal's replay on step 6 of 9: at 08:13 the password guessing worked, with the log lines that prove it"><img src="assets/signal/replay.jpg" width="1400" height="875" loading="lazy" decoding="async" alt="Signal's replay on step 6 of 9: at 08:13 the password guessing worked, with the log lines that prove it"></button><figcaption><b>Replay it</b> plays the attack back step by step, next to the log lines that prove it.</figcaption></figure>
               <figure><button type="button" class="zoom" aria-label="Enlarge: Five commands an attacker typed, each with a plain-English line under it saying what it does"><img src="assets/signal/commands.jpg" width="1200" height="750" loading="lazy" decoding="async" alt="Five commands an attacker typed, each with a plain-English line under it saying what it does"></button><figcaption>See what each command does.</figcaption></figure>
@@ -646,11 +646,11 @@
             <ul class="proof">
               <li><b>What it does:</b> Finds stolen passwords, planted SSH keys and hijacked email. Explains the commands used, lists who logged in, names the files opened, tells you how to respond, and checks if the attacker came back.</li>
               <li><b>You can check it:</b> Every finding shows its exact log lines. Select event details to find matches.</li>
-              <li><b>Your own logs:</b> Drop in files from Linux, Windows, web, email and home servers, firewalls like FortiGate, or the cloud, even in a <code>.zip</code>. It works offline, and logs stay in your browser unless you turn on the optional AI review.</li>
+              <li><b>Your own logs:</b> Drop in files from Linux, Windows, web, email and home servers, firewalls like pfSense and FortiGate, or the cloud, even in a <code>.zip</code>. It works offline, and logs stay in your browser unless you turn on the optional AI review.</li>
               <li><b>Share it:</b> Save the attack as a picture or a report, or export it to ATT&amp;CK Navigator.</li>
             </ul>
             <details class="technical"><summary>More technical details</summary>
-            <p><b>Also reads:</b> Windows <code>.evtx</code>, Cisco, Docker, AWS, Google Cloud, GitHub, Microsoft 365, IIS, CloudFront, Pi-hole, Suricata, Snort, Defender, Sysmon, Okta, Entra, Kubernetes, auditd, WordPress, PostgreSQL, MySQL, Home Assistant, Nextcloud, Jellyfin, Vaultwarden, Synology and Proxmox logs.</p>
+            <p><b>Also reads:</b> Windows <code>.evtx</code>, Cisco, OPNsense, Docker, AWS, Google Cloud, GitHub, Microsoft 365, IIS, CloudFront, Pi-hole, Suricata, Snort, Defender, Sysmon, Okta, Entra, Kubernetes, auditd, WordPress, PostgreSQL, MySQL, Home Assistant, Nextcloud, Jellyfin, Vaultwarden, Synology and Proxmox logs.</p>
             <p><b>Expert view:</b> MITRE ATT&amp;CK mapping, custom rules, Sigma imports and exports, guided threat hunts and a lab for testing rules. It can link activity from different IPs and compare it with a normal day.</p>
             <p><b>AI review:</b> Signal hides private details before asking Claude, then checks the reply against the logs.</p>
             </details>
