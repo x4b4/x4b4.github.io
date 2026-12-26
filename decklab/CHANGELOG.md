@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: card news
+
+- Refreshed the six card-news previews, including the December 25 Winter Raven article. Catalog version and other data are unchanged.
+
 ## December 26, 2026: a deck's searches
 
 - **Searches** on a deck type page shows which of its cards add which others.
