@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: filtered tournament decks
+
+- Tournament deck arrows step through the search and placement results you opened, without jumping to unrelated decks. Direct links still browse the full event.
+
 ## December 26, 2026: step through a tournament
 
 - Arrows on a tournament deck open the next or previous finish, without going back to the list.
