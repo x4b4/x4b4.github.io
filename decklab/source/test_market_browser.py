@@ -2831,6 +2831,9 @@ def check_card_tournament_lists(page, url, mobile=False):
 def check_card_finds(page, url, mobile=False):
     # Cards that search this one: named first, more on request, and kept open after Back.
     other = page.context.new_page()
+    errors = []
+    other.on("pageerror", lambda e: errors.append(str(e)))
+    other.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     try:
         magician = next(c for c in CATALOG if c[1] == "Dark Magician")[0]
         other.goto(f"{url}#card/{magician}")
@@ -2848,6 +2851,51 @@ def check_card_finds(page, url, mobile=False):
         other.wait_for_function("n => document.querySelector('h1')?.textContent === 'Dark Magician' && document.querySelectorAll('#finds .ygo-item').length === n", arg=total)
         assert other.evaluate("document.documentElement.scrollWidth <= innerWidth")
         print(f"Verified cards that search a card, show more and Back ({'phone' if mobile else 'desktop'})")
+        # Real printed series can be embedded in words. These sources formerly
+        # showed no Can search section at all, despite their actual card text.
+        ids = {c[1]: c[0] for c in CATALOG}
+        def all_matches(source, heading):
+            other.goto(f"{url}#card/{ids[source]}")
+            group = other.locator("#finds > div").filter(has=other.get_by_role("heading", name=heading, exact=True))
+            group.locator(".ygo-item").first.wait_for()
+            while group.locator("[data-more]").count():
+                more = group.locator("[data-more]")
+                if mobile:
+                    more.tap()
+                else:
+                    more.press("Enter")
+            return group, set(group.locator(".ygo-item").evaluate_all("links => links.map(a => +a.dataset.card)"))
+        for source, targets, excluded in [
+            ("Geargiarmor", ["Geargiaccelerator"], ["Geargiarmor", "Geargiagear"]),
+            ("Infestation Infection", ["Evilswarm Kerykeion", "Steelswarm Moth"], ["Evilswarm Nightmare"]),
+            ("Mementotlan Angwitch", ["Mementotlan Dark Blade"], ["Mementotlan Angwitch", "Mementotlan Bone Back"]),
+            ("Qliphort Scout", ["Qliphort Helix"], ["Qliphort Scout", "Qliphort Genius"]),
+            ("Dragonroid", ["Expressroid"], ["Speedroid Terrortop", "UFOroid Fighter"])
+        ]:
+            group, matched = all_matches(source, "Can search")
+            assert {ids[n] for n in targets} <= matched, (source, matched)
+            assert not ({ids[n] for n in excluded} & matched), (source, matched)
+            fits(other, source + " compound name matches")
+        # Reverse links also recognize the relationship and Back stays on the
+        # expanded original search list, preserving the existing research flow.
+        group, matched = all_matches("Geargiarmor", "Can search")
+        link = group.locator(f'a[data-card="{ids["Geargiaccelerator"]}"]')
+        if mobile:
+            link.tap()
+        else:
+            link.press("Enter")
+        other.locator("h1").wait_for()
+        other.wait_for_function("document.querySelector('h1')?.textContent === 'Geargiaccelerator'")
+        reverse = other.locator("#finds > div").filter(has=other.get_by_role("heading", name="Searched by", exact=True))
+        reverse.locator(".ygo-item").first.wait_for()
+        while reverse.locator("[data-more]").count():
+            reverse.locator("[data-more]").click()
+        assert reverse.locator(f'a[data-card="{ids["Geargiarmor"]}"]').count() == 1
+        other.locator(".back").click()
+        group.locator(".ygo-item").first.wait_for()
+        assert set(group.locator(".ygo-item").evaluate_all("links => links.map(a => +a.dataset.card)")) == matched
+        print(f"Verified compound search relationships and exclusions ({'phone' if mobile else 'desktop'})")
+        assert not errors, errors
     finally:
         other.close()
 

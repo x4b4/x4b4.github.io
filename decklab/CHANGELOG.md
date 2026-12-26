@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: compound card names
+
+- Card search relationships recognize printed archetype names inside compound words, such as Geargia, Memento and lswarm, while retaining type, attribute and explicit exclusion checks.
+
 ## December 26, 2026: what searches a card
 
 - A card page shows the cards that can add it from the Deck (**Searched by**) and the ones it can add (**Can search**).

@@ -39,4 +39,23 @@ assert.ok(by('Dark Magician').includes('Illusion of Chaos') && by('Fallen of Alb
 assert.ok(can("Magician's Rod").includes('Dark Magical Circle') && !can("Magician's Rod").includes('Dark Magician'));
 assert.ok(can('Fire Formation - Tenki').length > 100 && can('Pot of Greed').length === 0);
 assert.ok(!can('Kewl Tune Mix').some(n => real.find(c => c.name === n).level === 2), 'except a Level 2 monster');
+// A series may be printed in the middle of a word, not only as a separate word.
+// Verify real compound targets, reverse relationships, type/attribute constraints,
+// and that named exceptions still take precedence over the broader series match.
+for (const [finder, target, excluded] of [
+  ['Geargiarmor', 'Geargiaccelerator', ['Geargiarmor', 'Geargiagear', 'Geargia Gigant XG']],
+  ['Mementotlan Angwitch', 'Mementotlan Dark Blade', ['Mementotlan Angwitch', 'Mementotlan Bone Back']],
+  ['Infestation Infection', 'Evilswarm Kerykeion', ['Evilswarm Nightmare']],
+  ['Infestation Infection', 'Steelswarm Moth', ['Evilswarm Nightmare']],
+  ['Qliphort Scout', 'Qliphort Helix', ['Qliphort Scout', 'Qliphort Genius']],
+  ['Dragonroid', 'Expressroid', ['Speedroid Terrortop', 'UFOroid Fighter']],
+  ['Megaroid City', 'Dark Jeroid', ['Super Vehicroid - Stealth Union']]
+]) {
+  assert.ok(can(finder).includes(target), `${finder} should find ${target}`);
+  assert.ok(by(target).includes(finder), `${target} should be searched by ${finder}`);
+  for (const wrong of excluded) assert.ok(!can(finder).includes(wrong), `${finder} should not include ${wrong}`);
+}
+// Exact printed case is important; ordinary names containing lowercase "toon"
+// don't become "Toon" cards. Explicit treatment and exceptions are unchanged.
+assert.deepEqual(ids(f.canAdd(1)), [1, 2, 4]);
 console.log('card finder: ok');
