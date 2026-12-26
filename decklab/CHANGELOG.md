@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: portfolio update
+
+- Stride's card and demo add pasting a list anywhere. Signal's card says it saves an attack as a picture.
+
 ## December 25, 2026: how a deck finished
 
 - A deck type page counts its wins, runner-up finishes, Top 4s and so on. Choose one to see only those lists.
