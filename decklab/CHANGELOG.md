@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: portfolio update
+
+- Stride's demo and card add a focus timer that stays on top of other apps.
+
 ## December 26, 2026: what a ban list did to decks
 
 - **What changed** on Ban Lists shows which decks fell and rose after the list, such as Angelechy, 2% → 17%. It replaces **Biggest drops** and keeps its cards.
