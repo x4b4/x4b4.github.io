@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: a deck's searches
+
+- **Searches** on a deck type page shows which of its cards add which others.
+
 ## December 26, 2026: portfolio update
 
 - Deck Lab's card links to what searches a card. Signal's card adds pfSense and a 37th practice case.

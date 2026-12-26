@@ -20,7 +20,7 @@ A name that matches nothing offers the closest ones. Test it with `node decklab/
 
 **Rising** and **Falling** sort cards by how much their share of decks moved between the last 30 days and the 30 before. Home shows the top eight rising in TCG. Test it with `node decklab/source/test_card_trends.cjs`. Choose a TCG/OCG restriction or a Genesys maximum points value to narrow card searches. **OCG only** finds cards not released in the TCG; Home shows the eight most played. **Copy link** shares a filtered search. Test it with `node decklab/source/test_card_search_link.cjs`. Missing values never qualify; excluded card types do not match a Genesys cap.
 
-**Searched by** and **Can search** on a card page come from card text, including compound names like Geargiarmor and Evilswarm. Wording the parser can't fully follow is left out; these are text matches, not rulings. Named cards come first, then the most played. Test it with `node decklab/source/test_card_finder.cjs`.
+**Searched by** and **Can search** on a card page come from card text, including compound names like Geargiarmor and Evilswarm. **Searches** on a deck type page does the same within one deck; test it with `node decklab/source/test_deck_searches.cjs`. Wording the parser can't fully follow is left out; these are text matches, not rulings. Named cards come first, then the most played. Test it with `node decklab/source/test_card_finder.cjs`.
 
 ## Refresh the data
 
