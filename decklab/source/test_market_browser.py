@@ -2553,6 +2553,12 @@ def check_compare_types(page, url, mobile=False):
     assert second.locator("option", has_text=re.compile("^Sky Striker$")).count() == 0
     decks = sum(d[3] == "Sky Striker" and DECK_DATA["events"][d[1]][2] == "TCG" for d in DECK_DATA["decks"])
     assert page.locator(".versus tbody tr").first.locator("td").first.inner_text() == str(decks)
+    # Both decks share one table of months, and no number runs into the next.
+    months = page.locator(".top-months")
+    assert months.locator("tbody th").all_inner_texts() == [first.input_value(), second.input_value()]
+    cells = months.locator("td")
+    assert cells.count() == 12
+    assert cells.evaluate_all("cells => cells.every(c => c.scrollWidth <= c.clientWidth)")
     # A name with a slash survives the address, and the changed picker keeps focus.
     slash = next(o for o in second.locator("option").all_inner_texts() if "/" in o)
     second.focus()
