@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 25, 2026: numbers first
+
+- Relay, Stride and Signal show their numbers near the top of their cards. Their technical details are split into short parts. Stride’s demo marks tasks stuck waiting on each other.
+
 ## December 25, 2026: market snapshot
 
 - Refreshed ranked-printing market prices from the December 25 provider build; unavailable quotes remain unavailable.

@@ -362,7 +362,8 @@
   .card .source-note { margin-top: 12px; font-size: .81rem; color: var(--soft); }
   .technical { margin: 13px 0; color: var(--soft); }
   .technical summary { cursor: pointer; font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; }
-  .technical p { font-size: .86rem; }
+  .technical p { margin-top: 10px; font-size: .86rem; }
+  .technical b { color: #fff; }
   /* Stride: cobalt and volt, from the app's own logo. */
   .bubble.stride-bubble .art { background: radial-gradient(circle at 50% 42%, #2a48b8, #0a1133 75%); }
   .bubble.stride-bubble .stride-logo { width: 75%; height: 75%; filter: drop-shadow(0 0 6px rgba(213,247,74,.3)); }
@@ -587,6 +588,7 @@
             <h3>Relay <small>LIVE DEMO</small></h3>
             <div class="project-links"><a href="/relay/">Try Relay</a><a href="https://github.com/x4b4/x4b4.github.io/tree/main/relay/source">View source</a></div>
             <p class="project-lead">Relay helps you fix IT problems, even if you're new to IT. You give it a support ticket, and it finds the right guide and walks you through it one step at a time.</p>
+            <div class="nums"><div><b>21</b><span>step-by-step guides</span></div><div><b>114</b><span>sample tickets tested</span></div><div><b>60+</b><span>Python tests</span></div></div>
             <div class="peeks">
               <figure><button type="button" class="zoom" aria-label="Enlarge: A finished step in Relay that says how to do it, what the result means, and that it fixed the problem"><img src="assets/relay/step.jpg" width="900" height="563" loading="lazy" decoding="async" alt="A finished step in Relay that says how to do it, what the result means, and that it fixed the problem"></button><figcaption>Each step tells you how to do it and what the result means.</figcaption></figure>
               <figure><button type="button" class="zoom" aria-label="Enlarge: Relay saying every step is done, with a handoff note already written"><img src="assets/relay/handoff.jpg" width="900" height="563" loading="lazy" decoding="async" alt="Relay saying every step is done, with a handoff note already written"></button><figcaption>If nothing works, the handoff note is already written.</figcaption></figure>
@@ -597,9 +599,9 @@
               <li><b>You're in charge:</b> Relay only gives advice. It never changes a computer or sends a reply for you.</li>
             </ul>
             <details class="technical"><summary>More technical details</summary>
-            <p>The web demo matches ticket text to a guide. The optional desktop Ollama model picks from the same guides; safety rules run first. On a separate set of 114 fictional tickets, word matching got 96 right, up from 56. Python and browser plans match in over 300 test cases.</p>
+            <p><b>Matching:</b> The web demo matches ticket text to a guide. The optional desktop Ollama model picks from the same guides; safety rules run first.</p>
+            <p><b>Testing:</b> On a separate set of 114 fictional tickets, word matching got 96 right, up from 56. Python and browser plans match in over 300 test cases.</p>
             </details>
-            <div class="nums"><div><b>21</b><span>step-by-step guides</span></div><div><b>114</b><span>sample tickets tested</span></div><div><b>60+</b><span>Python tests</span></div></div>
             <div class="tech-tags"><span>Python</span><span>JavaScript</span><span>Ollama</span><span>Troubleshooting</span></div>
           </div>
         </article>
@@ -610,6 +612,7 @@
             <h3><img src="assets/stride/mark.svg" width="30" height="30" alt="">Stride <small>LIVE DEMO</small></h3>
             <div class="project-links"><a href="/stride/">Try Stride</a><a href="https://github.com/x4b4/stride-task-board">View source</a></div>
             <p class="project-lead">Stride is a task board I built with React and TypeScript. No account needed, and it works offline.</p>
+            <div class="nums"><div><b>500+</b><span>automated tests</span></div><div><b>2</b><span>storage backends</span></div><div><b>0</b><span>accounts needed</span></div></div>
             <div class="peeks">
               <figure class="wide"><button type="button" class="zoom" aria-label="Enlarge: Stride's calendar showing one week: seven days with their tasks, who has each one and how long the day's work takes"><img src="assets/stride/week.jpg" width="1400" height="875" loading="lazy" decoding="async" alt="Stride's calendar showing one week: seven days with their tasks, who has each one and how long the day's work takes"></button><figcaption>See how full each day is, and let Stride plan the rest.</figcaption></figure>
               <figure><button type="button" class="zoom" aria-label="Enlarge: Stride's What now window: 2 hours chosen, and two tasks that fit in them"><img src="assets/stride/what-now.jpg" width="1200" height="750" loading="lazy" decoding="async" alt="Stride's What now window: 2 hours chosen, and two tasks that fit in them"></button><figcaption>Say how much time you have, and it picks what to do.</figcaption></figure>
@@ -617,11 +620,10 @@
             </div>
             <ul class="proof">
               <li><b>Three views:</b> Board, list and calendar, by mouse, touch or keyboard. Checked against WCAG AA accessibility rules.</li>
-              <li><b>Work faster:</b> Paste a list or drop a spreadsheet or Trello file on the board, or type a task in one line, even “every Friday”. Edit several tasks with one Undo, or make one wait on another. See how long they take and who has the most to do.</li>
+              <li><b>Work faster:</b> Paste a list, drop in a spreadsheet or Trello file, or type a task in one line, even “every Friday”. Edit several tasks with one Undo, or make one wait on another. See how long they take and who has the most to do.</li>
               <li><b>Find and share:</b> Save filters, print your tasks, or send them as a link, status update, spreadsheet or calendar file.</li>
-              <li><b>Backend:</b> Supabase with Row Level Security. Changes show instantly and roll back if saving fails. The live demo saves to your browser instead.</li>
+              <li><b>Backend:</b> Supabase with Row Level Security. Changes show instantly and roll back if saving fails. The demo saves to your browser.</li>
             </ul>
-            <div class="nums"><div><b>500+</b><span>automated tests</span></div><div><b>2</b><span>storage backends</span></div><div><b>0</b><span>accounts needed</span></div></div>
             <div class="tech-tags"><span>React</span><span>TypeScript</span><span>Supabase</span><span>PostgreSQL</span></div>
           </div>
         </article>
@@ -634,6 +636,7 @@
             <h3>Signal <small>LIVE DEMO</small></h3>
             <div class="project-links"><a href="https://x4b4.github.io/signal-log-investigator/">Try Signal</a><a href="https://x4b4.github.io/signal-log-investigator/#example=lateral">See a finished case</a><a href="https://x4b4.github.io/signal-log-investigator/#example=breach&amp;replay">Watch a replay</a><a href="https://github.com/x4b4/signal-log-investigator">View source</a></div>
             <p class="project-lead">I built Signal to review security logs. Paste some in, and it tells you in plain English if it looks like someone broke in, what they did and what to do first.</p>
+            <div class="nums"><div><b>70</b><span>checks for attacks</span></div><div><b>35</b><span>practice cases</span></div><div><b>200+</b><span>automated tests</span></div></div>
             <div class="peeks">
               <figure class="wide"><button type="button" class="zoom" aria-label="Enlarge: Signal's replay on step 6 of 9: at 08:13 the password guessing worked, with the log lines that prove it"><img src="assets/signal/replay.jpg" width="1400" height="875" loading="lazy" decoding="async" alt="Signal's replay on step 6 of 9: at 08:13 the password guessing worked, with the log lines that prove it"></button><figcaption><b>Replay it</b> plays the attack back step by step, next to the log lines that prove it.</figcaption></figure>
               <figure><button type="button" class="zoom" aria-label="Enlarge: A Signal finding that puts back together a customer list one computer hid inside website name lookups"><img src="assets/signal/lookups.jpg" width="1200" height="750" loading="lazy" decoding="async" alt="A Signal finding that puts back together a customer list one computer hid inside website name lookups"></button><figcaption>Read a file someone hid in name lookups.</figcaption></figure>
@@ -647,9 +650,10 @@
               <li><b>Share it:</b> Save the attack as a picture or a report, or export it to ATT&amp;CK Navigator.</li>
             </ul>
             <details class="technical"><summary>More technical details</summary>
-            <p>Signal also reads Windows <code>.evtx</code>, Cisco, Docker, AWS, Google Cloud, GitHub, Microsoft 365, IIS, CloudFront, Pi-hole, Suricata, Snort, Defender, Sysmon, Okta, Entra, Kubernetes, auditd, WordPress, PostgreSQL, Home Assistant, Nextcloud, Jellyfin, Vaultwarden, Synology and Proxmox logs. The Expert view adds MITRE ATT&amp;CK mapping, custom rules, Sigma imports and exports, guided threat hunts and a lab for testing rules. It can link activity from different IPs and compare it with a normal day. If you ask Claude for a second opinion, Signal hides private details first and checks the reply against the logs.</p>
+            <p><b>Also reads:</b> Windows <code>.evtx</code>, Cisco, Docker, AWS, Google Cloud, GitHub, Microsoft 365, IIS, CloudFront, Pi-hole, Suricata, Snort, Defender, Sysmon, Okta, Entra, Kubernetes, auditd, WordPress, PostgreSQL, Home Assistant, Nextcloud, Jellyfin, Vaultwarden, Synology and Proxmox logs.</p>
+            <p><b>Expert view:</b> MITRE ATT&amp;CK mapping, custom rules, Sigma imports and exports, guided threat hunts and a lab for testing rules. It can link activity from different IPs and compare it with a normal day.</p>
+            <p><b>AI review:</b> Signal hides private details before asking Claude, then checks the reply against the logs.</p>
             </details>
-            <div class="nums"><div><b>70</b><span>checks for attacks</span></div><div><b>35</b><span>practice cases</span></div><div><b>200+</b><span>automated tests</span></div></div>
             <div class="tech-tags"><span>JavaScript</span><span>Log analysis</span><span>MITRE ATT&amp;CK</span><span>Claude integration</span></div>
           </div>
         </article>
