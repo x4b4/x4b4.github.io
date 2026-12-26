@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: closest legal list
+
+- A tournament deck that isn't legal today shows the most similar list that is, with what to take out and put in.
+
 ## December 26, 2026: portfolio update
 
 - Stride's demo points out tasks due before what they wait on, and fixes the dates. Signal's card adds Palo Alto.
