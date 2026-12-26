@@ -2078,17 +2078,58 @@ def check_closest_lists(page, url, mobile=False):
     assert rows.count() == 5
     changed = [0 if text == "Same list" else int(text.split()[0]) for text in rows.locator("summary i").all_inner_texts()]
     assert changed == sorted(changed), changed
-    row = rows.nth(next(i for i, n in enumerate(changed) if n))
-    row.locator("summary").click()
+    row_idx = next(i for i, n in enumerate(changed) if n)
+    row = rows.nth(row_idx)
+    def activate(locator):
+        if mobile:
+            locator.tap()
+        else:
+            locator.focus()
+            page.keyboard.press("Enter")
+    activate(row.locator("summary"))
+    other = rows.nth((row_idx + 1) % 5)
+    activate(other.locator("summary"))
+    expanded = rows.locator("summary").all_inner_texts()
+    expected_open = [i for i in range(5) if i in (row_idx, (row_idx + 1) % 5)]
+    def assert_expanded():
+        rows.first.wait_for()
+        assert panel.get_attribute("open") is not None
+        assert rows.locator("summary").all_inner_texts() == expanded
+        assert [i for i in range(5) if rows.nth(i).get_attribute("open") is not None] == expected_open
+    assert_expanded()
     totals = [sum(int(n.rstrip("×")) for n in group.locator("li span").all_inner_texts()) for group in row.locator(".compare-group").all()]
     assert max(totals) == next(n for n in changed if n), totals
     fits(page, "Closest lists")
     link = row.locator("a.btn")
     target = link.get_attribute("href")
-    link.click()
+    activate(link)
     page.wait_for_function("hash => location.hash === hash", arg=target)
-    page.locator(".back").click()
+    page.locator(".deck-header").wait_for()
+    assert panel.get_attribute("open") is None
+    activate(page.locator(".back"))
     page.wait_for_function("location.hash === '#deck/2254'")
+    assert_expanded()
+    card_link = row.locator(".compare-group a").first
+    card_target = card_link.get_attribute("href")
+    activate(card_link)
+    page.locator(".card-page").wait_for()
+    assert page.evaluate("location.hash") == card_target
+    activate(page.locator(".back"))
+    page.wait_for_function("location.hash === '#deck/2254'")
+    assert_expanded()
+    # Browser Forward/Back must preserve this same entry, not all deck visits.
+    page.go_forward()
+    page.locator(".card-page").wait_for()
+    page.go_back()
+    assert_expanded()
+    activate(other.locator("summary"))
+    expected_open = [row_idx]
+    assert_expanded()
+    activate(panel.locator("> summary"))
+    assert panel.get_attribute("open") is None
+    activate(panel.locator("> summary"))
+    assert_expanded()
+    fits(page, "Restored closest lists")
     # Actual recorded lists with unverified IDs cannot become comparison evidence.
     page.goto(url + "#deck/4650")
     panel.locator("> summary").click()

@@ -798,7 +798,9 @@
     closest.className = 'data-details closest-lists';
     closest.innerHTML = '<summary>Closest lists</summary><div></div>';
     if (L.size(d.main) >= 40) $('.deck-header').after(closest);
-    closest.ontoggle = () => {
+    const closestHash = location.hash, savedClosest = history.state?.decklabClosest;
+    const openRows = Array.isArray(savedClosest?.rows) ? savedClosest.rows : [];
+    const drawClosest = () => {
       const box = closest.lastElementChild; if (!closest.open || box.childElementCount) return;
       const verified = x => x === d ? !!ydk.text : !!L.formatYdk(x.rawParts, S.byId, S.aliases).text;
       if (!L.completeRecordedDeck(d, verified)) {
@@ -807,9 +809,23 @@
       const group = (title, diff, side) => { const rows = diff.flatMap(part => [...part[side]].map(([id, n]) => ({ id, n, section: part.section }))); return `<div class="compare-group"><h3>${title}</h3>${rows.length ? `<ul>${rows.map(r => `<li><a href="#card/${r.id}" data-card="${r.id}" data-img="${r.id}">${esc(nameOf(r.id))}<small>${sectionName(r.section)} Deck</small></a><span>${r.n}×</span></li>`).join('')}</ul>` : '<p class="caption">Nothing</p>'}</div>`; };
       box.innerHTML = L.closestLists(d, S.decks, ev, verified).map(({ deck: x, diff, changed }) => {
         const who = x.player || 'Unknown player', where = [x.archetype === d.archetype ? '' : x.archetype, x.placement, ev(x).name, date(ev(x).date)].filter(Boolean).join(' · ');
-        return `<details><summary><span><b>${esc(who)}</b><small>${esc(where)}</small></span><i>${changed ? `${changed} changed` : 'Same list'}</i></summary>${changed ? `<div class="compare-grid">${group('Only in this deck', diff, 'mine')}${group('Only in the other', diff, 'theirs')}</div>` : ''}<a class="btn" href="#deck/${x.id}">Open list</a></details>`;
+        return `<details data-closest-id="${x.id}"${openRows.includes(x.id) ? ' open' : ''}><summary><span><b>${esc(who)}</b><small>${esc(where)}</small></span><i>${changed ? `${changed} changed` : 'Same list'}</i></summary>${changed ? `<div class="compare-grid">${group('Only in this deck', diff, 'mine')}${group('Only in the other', diff, 'theirs')}</div>` : ''}<a class="btn" href="#deck/${x.id}">Open list</a></details>`;
       }).join('') || '<p class="caption">No other verified lists in this format.</p>';
     };
+    const saveClosest = () => {
+      if (!closest.isConnected || location.hash !== closestHash) return;
+      const rows = closest.lastElementChild.childElementCount
+        ? [...closest.querySelectorAll('[data-closest-id][open]')].map(row => +row.dataset.closestId)
+        : openRows;
+      const next = { open: closest.open, rows };
+      if (JSON.stringify(history.state?.decklabClosest) !== JSON.stringify(next))
+        history.replaceState({ ...history.state, decklabClosest: next }, '');
+    };
+    closest.addEventListener('toggle', () => { drawClosest(); saveClosest(); }, true);
+    // Save the actual expanded rows before a link can move to a new history entry.
+    closest.addEventListener('click', event => { if (event.target.closest('a[href^="#"]')) saveClosest(); });
+    closest.open = savedClosest?.open === true;
+    drawClosest(); // Restore height before route() restores scrolling.
     const compare = document.createElement('details');
     compare.className = 'data-details deck-compare';
     compare.innerHTML = '<summary>Compare with its deck type</summary><div id="peer-compare"></div>';
