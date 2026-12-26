@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: portfolio update
+
+- Relay’s card highlights cited guides, human review and the downloadable fictional offline test results.
+
 ## December 26, 2026: Extra Deck search
 
 - **Played in** on Card Search now filters recorded Extra Deck cards, including trends and shared searches.
