@@ -224,7 +224,7 @@ def exercise(browser, options, base):
     assert page.locator("#card-decklab a[href='/decklab/']").count() == 1
     decklab = page.locator("#card-decklab")
     proof = decklab.locator(".proof").inner_text()
-    assert "opening-hand odds" in proof and "Recorded lists" in proof and "legal today" in proof
+    assert "opening-hand odds" in proof and "Recorded lists" in proof and "legal today" in proof and "what a deck costs" in proof
     assert "Main, Extra or Side Deck" in proof
     assert all(term not in decklab.inner_text().lower() for term in
                ("your deck:", "build, fix", "cards can build", "deck checker", "deck checks"))
@@ -239,8 +239,8 @@ def exercise(browser, options, base):
     assert page.locator("[data-open='card-stride']").count() == 1
     assert page.locator("#card-stride a[href='/stride/']").count() == 1
     stride_proof = page.locator("#card-stride .proof").inner_text().lower()
-    assert all(feature in stride_proof for feature in ("calendar", "drag tasks on the board, list", "wait on another", "paste a list", "trello", "one line", "several tasks", "one undo", "every friday", "how long they take", "who has the most to do", "save filters", "print your tasks", "as a link", "spreadsheet")), stride_proof
-    assert page.locator("#card-stride .nums b").first.inner_text() == "500+"
+    assert all(feature in stride_proof for feature in ("calendar", "drag tasks on the board, list", "wait on another", "paste a list", "trello", "one line", "several tasks", "one undo", "every friday", "how long they take", "who has the most to do", "stand-up", "save filters", "print your tasks", "as a link", "spreadsheet")), stride_proof
+    assert page.locator("#card-stride .nums b").first.inner_text() == "700+"
     assert "Say how much time you have" in page.locator("#card-stride figcaption").nth(1).inner_text()
     assert "which tasks wait on which" in page.locator("#card-stride figcaption").nth(2).inner_text()
     # Each case link must name a different Signal example, on the card and in its pop-up copy.
