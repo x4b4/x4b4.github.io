@@ -4,6 +4,14 @@
 
 - Refreshed the six card-news previews, including the December 25 Winter Raven article. Catalog version and other data are unchanged.
 
+## December 26, 2026: what a deck type costs
+
+- **Price** on a deck type page shows what a typical list costs, which cards cost the most, and the cheapest recent list.
+
+## December 26, 2026: portfolio update
+
+- Stride's demo and card add board rows. Signal's card adds OpenVPN and a 38th practice case.
+
 ## December 26, 2026: deck search test
 
 - The browser test waits for the displayed sample cards before checking every search relationship against that exact list.
