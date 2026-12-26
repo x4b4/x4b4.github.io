@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: portfolio update
+
+- Stride's demo fits its header on tablets and sorts **Board options** into groups. Signal's card adds Google Workspace.
+
 ## December 26, 2026: ban list sample sizes
 
 - **What changed** shows how many recorded decks were compared before and after the list, including when there are too few. Changes in share are not proof of cause.
