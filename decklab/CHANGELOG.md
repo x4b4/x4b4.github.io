@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: search from any page
+
+- The magnifier in the menu, or Ctrl K, finds cards, deck types and tournaments without leaving the page.
+
 ## December 26, 2026: portfolio update
 
 - Stride's demo fits its header on tablets and sorts **Board options** into groups. Signal's card adds Google Workspace.

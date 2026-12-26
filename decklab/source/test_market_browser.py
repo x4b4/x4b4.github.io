@@ -690,6 +690,60 @@ def smoke_screens(page, url, mobile=False):
 
 
 
+def check_quick_search(page, url, mobile=False):
+    """The menu's search finds things from a page without its own search, and leaves that page alone when closed."""
+    open_screen(page, url, "#card/97268402", ".card-page")
+    button, dialog, box, rows = page.locator("#quick-open"), page.locator("#quick"), page.locator("#quick-find"), page.locator("#quick-out a.quick-row")
+    if mobile:
+        button.click()
+    else:
+        page.locator("#view").focus()
+        page.keyboard.press("/")
+    assert dialog.is_visible() and page.evaluate("document.activeElement.id") == "quick-find"
+    box.fill("ash blossom joyous")
+    assert rows.count() == 1 and rows.first.get_attribute("href") == "#card/14558127"
+    box.fill("ash blosom")
+    assert page.locator("#quick-out h2").all_text_contents() == ["Did you mean"]
+    box.fill("<b>zzzzqq")
+    assert rows.count() == 0 and page.locator("#quick-out").inner_text() == "No matches."
+    fits(page, "quick search")
+    page.keyboard.press("Escape")
+    assert not dialog.is_visible() and page.url.endswith("#card/97268402")
+    assert page.evaluate("document.activeElement.id") == ("quick-open" if mobile else "view")
+    button.click()
+    box.fill("angelechy")
+    first, second = (rows.nth(i).get_attribute("href") for i in range(2))
+    assert first == "#type/TCG/Angelechy"
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("ArrowDown")
+    assert page.evaluate("document.activeElement.getAttribute('href')") == second
+    page.keyboard.press("ArrowUp")
+    page.keyboard.press("ArrowUp")
+    assert page.evaluate("document.activeElement.id") == "quick-find"
+    page.keyboard.press("Enter")
+    page.wait_for_function("location.hash === '#type/TCG/Angelechy'")
+    assert not dialog.is_visible() and page.evaluate("scrollY") == 0
+    # A player only appears inside tournaments, so the tournament opens on that search.
+    player = max((d[2] for d in DECK_DATA["decks"] if d[2] and " " in d[2]), key=len)
+    button.click()
+    box.fill(player)
+    if rows.count() and rows.first.get_attribute("href").startswith("#event/"):
+        rows.first.click()
+        page.locator(".event-heading").wait_for()
+        field = page.locator("#event-find")
+        assert not field.count() or field.input_value() == player
+        button.click()
+    box.fill("dragon")
+    page.locator(".quick-all").click()
+    page.locator("#find").wait_for()
+    assert page.locator("#find").input_value() == "dragon"
+    # Home already has this search, so the button goes to it.
+    button.click()
+    assert not dialog.is_visible() and page.evaluate("document.activeElement.id") == "find"
+    page.locator("#find").fill("")
+    print(f"Verified search from any page ({'mobile' if mobile else 'desktop'})")
+
+
 def check_event_result_search(page, url, mobile=False):
     def norm(value):
         bare = "".join(c for c in unicodedata.normalize("NFKD", value).lower()
@@ -3588,6 +3642,7 @@ def main():
                 check_compare_types(research_page, url, mobile)
                 check_home_deck_type_search(research_page, url, mobile)
                 check_home_overview(research_page, url, mobile)
+                check_quick_search(research_page, url, mobile)
                 check_did_you_mean(research_page, url, mobile)
                 check_card_sets(research_page, url, mobile)
                 check_deck_costs(research_page, url, mobile)

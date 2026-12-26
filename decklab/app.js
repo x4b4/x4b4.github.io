@@ -998,10 +998,13 @@
     const cs = closeCards(text, S.cards, 'TCG'), ts = closeTypes(text, S.decks).slice(0, 4);
     return cs.length || ts.length ? '<div class="home-head" role="status"><h2>Did you mean</h2></div>' + (cs.length ? `<div class="ygo-grid">${cs.map(c => item(c.id, 'TCG', '')).join('')}</div>` : '') + (ts.length ? typeTiles(ts) : '') : '';
   }
-  function findAll(text) {
+  function findNamed(text) {
     const q = L.normalize(text), matchName = L.cardNameMatcher(text, S.byId, S.aliases), seen = popular('TCG').seen;
-    const cs = S.cards.filter(matchName).sort((a, b) => (b.norm === q) - (a.norm === q) || (seen.get(b.id) || 0) - (seen.get(a.id) || 0) || a.name.localeCompare(b.name));
-    const ts = grouped(S.decks.filter(d => L.normalize(d.archetype).includes(q))), es = matchingEvents(S.decks, text);
+    return { cs: S.cards.filter(matchName).sort((a, b) => (b.norm === q) - (a.norm === q) || (seen.get(b.id) || 0) - (seen.get(a.id) || 0) || a.name.localeCompare(b.name)),
+      ts: grouped(S.decks.filter(d => L.normalize(d.archetype).includes(q))) };
+  }
+  function findAll(text) {
+    const { cs, ts } = findNamed(text), es = matchingEvents(S.decks, text);
     return (cs.length ? heading('Cards', 'cards', 'All matches', text) + `<div class="ygo-grid">${cs.slice(0, 8).map(c => item(c.id, 'TCG', '')).join('')}</div>` : '')
       + (ts.length ? (ts.length > 4 ? heading('Deck types', 'types', `See ${count(ts.length, 'deck type')}`, text) : '<div class="home-head"><h2>Deck types</h2></div>') + typeTiles(ts.slice(0, 4)) : '')
       + (es.length ? heading('Tournaments', 'events', `See ${count(es.length, 'tournament')}`, text) + `<div class="tiles">${es.slice(0, 4).map(([i, ds, n]) => eventTile(i, ds, n, text)).join('')}</div>` : '')
@@ -1128,13 +1131,52 @@
     current = hash; clicked = false;
   }
 
+  /* ---- search from any page ---- */
+  const quick = document.getElementById('quick'), quickBox = document.getElementById('quick-find'), quickOut = document.getElementById('quick-out'), quickOpen = document.getElementById('quick-open');
+  function quickResults(text) {
+    const q = L.normalize(text); if (!q) return '';
+    const row = (href, name, about, pic, query) => `<a class="quick-row" href="${href}"${query ? ` data-event-query="${esc(query)}"` : ''}>${pic ? `<img src="${IMG}cards_small/${+pic}.jpg" alt="" width="34" height="50" decoding="async">` : ''}<span><b>${esc(name)}</b><small>${esc(about)}</small></span></a>`;
+    const group = (title, rows) => rows.length ? `<h2>${title}</h2>${rows.join('')}` : '';
+    const cards = cs => cs.map(c => row(`#card/${c.id}`, c.name, / Card$/.test(c.type) ? `${c.race} ${c.type.replace(' Card', '')}` : [c.type, c.race].filter(Boolean).join(' · '), c.id));
+    const types = ts => ts.map(g => { const f = ev(g[0]).format; return row(typeHref(g[0].archetype, f), g[0].archetype, `${f} · ${count(g.length, 'deck')}`, g.find(d => d.tileArt)?.tileArt); });
+    const { cs, ts } = findNamed(text), named = byEvent(S.decks).filter(([i]) => L.normalize(S.events[i].name).includes(q));
+    // Decks and players also match tournaments. Those only help when nothing has that name.
+    const inside = !named.length && !cs.length && !ts.length;
+    const es = (inside ? matchingEvents(S.decks, text) : named).slice(0, 3).map(([i]) => row(`#event/${i}`, S.events[i].name, `${date(S.events[i].date)} · ${S.events[i].format}`, null, inside && text));
+    if (cs.length || ts.length || es.length) return group('Deck types', types(ts.slice(0, 3))) + group('Cards', cards(cs.slice(0, 5))) + group('Tournaments', es) + '<a class="quick-all" href="#home">All results →</a>';
+    return group('Did you mean', [...cards(closeCards(text, S.cards, 'TCG').slice(0, 4)), ...types(closeTypes(text, S.decks).slice(0, 2))]) || '<p class="caption">No matches.</p>';
+  }
+  function openQuick() {
+    hidePeek();
+    if (view.dataset.route === 'home') { scrollTo(0, 0); $('#find').focus(); $('#find').select(); return; }
+    if (!quick.open) quick.showModal();
+    quickBox.focus(); quickBox.select();
+  }
+  quickBox.oninput = () => { quickOut.innerHTML = quickResults(quickBox.value); quickOut.scrollTop = 0; };
+  quickOpen.onclick = openQuick;
+  document.getElementById('quick-close').onclick = () => quick.close();
+  quick.addEventListener('click', e => {
+    const a = e.target.closest('a');
+    if (a?.matches('.quick-all')) S.ui.find = quickBox.value;
+    if (a?.dataset.eventQuery) { eventQueries.set(+a.hash.slice(7), a.dataset.eventQuery); eventPlacements.delete(+a.hash.slice(7)); }
+    if (a || e.target === quick) quick.close(); // outside the box counts as the dialog itself
+  });
+  quick.addEventListener('keydown', e => {
+    const links = [...quickOut.querySelectorAll('a')], at = links.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); quick.close(); } // the box would only clear itself
+    else if (e.key === 'Enter' && e.target === quickBox) { e.preventDefault(); if (!e.isComposing) links[0]?.click(); }
+    else if (e.key === 'ArrowDown' && links.length) { e.preventDefault(); links[Math.min(at + 1, links.length - 1)].focus(); }
+    else if (e.key === 'ArrowUp' && at >= 0) { e.preventDefault(); (links[at - 1] || quickBox).focus(); }
+  });
+
   /* ---- back to top, and "/" to search ---- */
   const topBtn = document.getElementById('top');
   addEventListener('scroll', () => { topBtn.hidden = scrollY < 900; }, { passive: true });
   topBtn.onclick = () => { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); view.focus({ preventScroll: true }); };
   addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k' && !quickOpen.hidden) { e.preventDefault(); openQuick(); return; }
     if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input,select,textarea')) return;
-    const box = $('input[type=search]'); if (box) { e.preventDefault(); box.focus(); box.select(); }
+    const box = $('input[type=search]'); if (box) { e.preventDefault(); box.focus(); box.select(); } else if (!quickOpen.hidden) { e.preventDefault(); openQuick(); }
   });
 
   (async () => {
@@ -1175,7 +1217,7 @@
       const foot = document.getElementById('snap');
       foot.textContent = `${count(S.cards.length, 'card')} · ${count(S.decks.length, 'deck')} · ${cardDate} · ${formatDate} · Tournaments through ${date(S.latest)}.`;
       foot.title = `Catalog and format content dates, not live availability. ${provenance.catalog_version ? 'YGOPRODeck catalog version ' + provenance.catalog_version + '. ' : ''}${provenance.prior_fields_retained ? 'Some unverified prior fields retained. ' : ''}Tournament dataset remains its separate saved export.`;
-      addEventListener('hashchange', () => route(true)); route();
+      addEventListener('hashchange', () => route(true)); route(); quickOpen.hidden = false;
     } catch (e) { console.error(e); set('<h2 class="sub">Deck Lab couldn\'t load</h2><p class="caption">The card data didn\'t download. Check your connection and reload the page.</p>'); }
   })();
 })();

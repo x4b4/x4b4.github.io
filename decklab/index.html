@@ -8,12 +8,12 @@
 <link rel="icon" type="image/svg+xml" href="../assets/decklab/orbit.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://images.ygoprodeck.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&family=Space+Grotesk:wght@700&family=Sora:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=14ac168476">
+<link rel="stylesheet" href="style.css?v=449d4e48df">
 </head>
 <body>
 <header class="topbar"><div class="wrap">
   <a class="home-title" href="#home"><img src="../assets/decklab/orbit.svg" width="42" height="42" style="flex:none;object-fit:contain" alt="">Yu-Gi-Oh! Deck Lab</a>
-  <nav aria-label="Deck Lab"><a href="#home">Home</a><a href="#cards"><span class="long">Card Search</span><span class="short">Cards</span></a><a href="#types"><span class="long">Deck Types</span><span class="short">Decks</span></a><a href="#events"><span class="long">Tournaments</span><span class="short">Events</span></a><a href="#market">Market</a><a href="#banlist"><span class="long">Ban Lists</span><span class="short">Lists</span></a></nav>
+  <nav aria-label="Deck Lab"><a href="#home">Home</a><a href="#cards"><span class="long">Card Search</span><span class="short">Cards</span></a><a href="#types"><span class="long">Deck Types</span><span class="short">Decks</span></a><a href="#events"><span class="long">Tournaments</span><span class="short">Events</span></a><a href="#market">Market</a><a href="#banlist"><span class="long">Ban Lists</span><span class="short">Lists</span></a><button id="quick-open" type="button" aria-label="Search everything" aria-haspopup="dialog" title="Search (Ctrl K)" hidden><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button></nav>
 </div></header>
 <main class="wrap" id="view" tabindex="-1"><p class="caption" role="status">Loading cards and results…</p></main>
 <footer class="wrap">
@@ -22,9 +22,10 @@
 </footer>
 <button class="to-top" id="top" type="button" aria-label="Back to top" hidden>↑</button>
 <div class="card-peek" id="peek" aria-hidden="true"></div>
+<dialog id="quick" aria-label="Search everything"><div class="quick-bar"><input type="search" id="quick-find" aria-label="Search cards, decks, players and tournaments" placeholder="Card, ID, deck, player, event" maxlength="128" autocomplete="off" enterkeyhint="go"><button type="button" id="quick-close" class="btn">Close</button></div><div id="quick-out"></div></dialog>
 <div id="paper" hidden></div>
 <noscript>Deck Lab needs JavaScript.</noscript>
-<script src="engine.js?v=14ac168476"></script>
-<script src="app.js?v=14ac168476"></script>
+<script src="engine.js?v=449d4e48df"></script>
+<script src="app.js?v=449d4e48df"></script>
 </body>
 </html>
