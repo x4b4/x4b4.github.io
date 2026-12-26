@@ -1,9 +1,9 @@
 // Keeps this version of Stride, so it opens without internet. Online, the page always comes from the network.
 // The build fills in FILES. Boards are never touched here: they live in localStorage.
-const FILES = ["assets/bricolage-grotesque-latin-wght-normal-CSj8YlpE.woff2","assets/demoApi-Di5uIrsH.js","assets/geist-latin-wght-normal-BgDaEnEv.woff2","assets/index-DbJhfxlf.js","assets/index-DyU0K-JE.css","favicon.svg","site.webmanifest"]
+const FILES = ["assets/bricolage-grotesque-latin-wght-normal-CSj8YlpE.woff2","assets/demoApi-ppKtL_AV.js","assets/geist-latin-wght-normal-BgDaEnEv.woff2","assets/index-DoQsJBbg.css","assets/index-G8vErle3.js","favicon.svg","site.webmanifest"]
 const HOME = new URL('./', self.location).href
 const PREFIX = `stride:${HOME}:`
-const CACHE = PREFIX + "ae8008a9b8c7"
+const CACHE = PREFIX + "204adb64a85e"
 const urls = new Set(FILES.map((file) => HOME + file))
 
 self.addEventListener('install', (event) => {
