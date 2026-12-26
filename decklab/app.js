@@ -434,7 +434,7 @@
       const played = id => FORMATS.reduce((n, fmt) => n + (popular(fmt).seen.get(id) || 0), 0);
       for (const [key, title, note, rows] of [['by', 'Searched by', 'Cards that can add this one from your Deck to your hand.', f.addedBy(c.id)], ['can', 'Can search', 'Cards this can add from your Deck to your hand.', f.canAdd(c.id)]]) {
         if (!rows.length) continue;
-        const limits = findsBox.childElementCount ? '' : ' Read from card text, so some may be missing.', at = `${c.id} ${key}`, box = document.createElement('div');
+        const limits = findsBox.childElementCount ? '' : ' Text matches may be incomplete; check card conditions.', at = `${c.id} ${key}`, box = document.createElement('div');
         const sorted = rows.map(r => ({ ...r, played: played(r.id) })).sort((a, b) => b.how - a.how || b.played - a.played || a.id - b.id);
         const draw = () => {
           const shown = findsShown.get(at) || 8, left = sorted.length - shown;

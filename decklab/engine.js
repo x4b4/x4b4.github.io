@@ -895,8 +895,10 @@
     }
     return found;
   }
-  /** "Toon" is in "Toon World" and "Toons", not in "Cartoon". Some cards also say what they are treated as. */
-  const inSeries = (name, series) => { let at = -1; while ((at = name.indexOf(series, at + 1)) >= 0) if (!/[A-Za-z0-9]/.test(name[at - 1] || '') && /^(?:'?s)?(?![A-Za-z0-9])/.test(name.slice(at + series.length))) return true; return false; };
+  /** Match the printed series anywhere in the name: "Geargia" in "Geargiarmor",
+   * "lswarm" in "Evilswarm", and "Toon" in "Toon World" but not lowercase "Cartoon".
+   * Explicit treated-as and not-treated-as text is checked separately. */
+  const inSeries = (name, series) => name.includes(series);
   function cardFinder(cards, texts) {
     const byId = new Map(cards.map(c => [c.id, c])), adds = new Map();
     const treated = (text, not) => [...text.matchAll(not ? /\bnot treated as (?:an? )?("[^"]+")/g : /\b(?:always|also)(?: always)? treated as (?:an? )?("[^"]+"(?:(?:,? and |,? or |, )"[^"]+")*)/g)].flatMap(m => namesIn(m[1]));
