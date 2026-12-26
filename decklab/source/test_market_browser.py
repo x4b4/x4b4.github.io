@@ -2102,6 +2102,76 @@ def check_deck_steps(page, url, mobile=False):
     page.locator(".back").click()
     page.wait_for_function("location.hash === '#event/447'")
 
+    # Filter a real event by deck name and finish. Stepping must stay in the
+    # exact visible results, not the larger tournament field.
+    event, total = Counter(d[1] for d in DECK_DATA["decks"]).most_common(1)[0]
+    decks = [d for d in DECK_DATA["decks"] if d[1] == event]
+    common = Counter(d[3] for d in decks if d[3] and d[3] != "Unknown").most_common(1)[0][0]
+    page.goto(url + f"#event/{event}")
+    box = page.locator("#event-find")
+    box.wait_for()
+    box.fill(common)
+    order = rows.evaluate_all("links => links.map(a => a.hash)")
+    assert 1 < len(order) < total
+    placement = page.locator("#event-placement")
+    cut = None
+    for value in placement.locator("option").evaluate_all("els => els.map(e => e.value)"):
+        if value == "0":
+            continue
+        placement.select_option(value)
+        if 1 < rows.count() < len(order):
+            cut = value
+            break
+    assert cut is not None
+    filtered = rows.evaluate_all("links => links.map(a => a.hash)")
+    assert len(filtered) < len(order)
+    rows.first.tap() if mobile else rows.first.press("Enter")
+    page.wait_for_function("hash => location.hash === hash", arg=filtered[0])
+    steps = page.locator(".deck-steps")
+    assert steps.get_attribute("aria-label") == "Matching decks at this event"
+    assert back.is_disabled()
+    assert f"1 of {len(filtered)} matches" in steps.inner_text()
+    fits(page, "Filtered deck step controls")
+    for i, hash_ in enumerate(filtered[1:], 2):
+        forward.tap() if mobile else forward.press("Enter")
+        page.wait_for_function("hash => location.hash === hash", arg=hash_)
+        assert f"{i} of {len(filtered)} matches" in steps.inner_text()
+    assert forward.is_disabled()
+    # Card details preserve the same filtered cohort on return.
+    card = page.locator(".deck-section a[href^='#card/']").first
+    card.tap() if mobile else card.press("Enter")
+    page.locator(".card-page").wait_for()
+    page.locator(".back").click()
+    page.wait_for_function("hash => location.hash === hash", arg=filtered[-1])
+    assert forward.is_disabled() and f"{len(filtered)} of {len(filtered)} matches" in steps.inner_text()
+    back.tap() if mobile else back.press("Enter")
+    page.wait_for_function("hash => location.hash === hash", arg=filtered[-2])
+    # One Back returns directly to the filtered event. A single result has
+    # no unrelated next/previous arrows.
+    page.locator(".back").click()
+    page.wait_for_function("hash => location.hash === hash", arg=f"#event/{event}")
+    box.wait_for()
+    assert box.input_value() == common and placement.input_value() == cut
+    assert rows.evaluate_all("links => links.map(a => a.hash)") == filtered
+    placement.select_option("0")
+    for player in [d[2] for d in decks if d[2]]:
+        box.fill(player)
+        if rows.count() == 1:
+            break
+    assert rows.count() == 1
+    single = rows.first.get_attribute("href")
+    rows.first.click()
+    page.wait_for_function("hash => location.hash === hash", arg=single)
+    assert steps.count() == 0
+    assert page.get_by_text("1 match", exact=True).is_visible()
+    # A direct link still browses the whole tournament even with prior filters.
+    page.goto(url + "#events")
+    page.goto(url + single)
+    steps.wait_for()
+    assert steps.get_attribute("aria-label") == "Decks at this event"
+    assert f"of {total}" in steps.inner_text()
+    print(f"Verified filtered tournament deck navigation ({'phone' if mobile else 'desktop'})")
+
 
 def check_closest_lists(page, url, mobile=False):
     """The most similar recorded lists, what differs, and a way there and back."""

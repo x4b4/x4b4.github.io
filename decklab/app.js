@@ -771,9 +771,14 @@
     const returnRoute = typeof returnHash === 'string' ? returnHash.slice(1).split('/')[0] : '';
     const backLabels = { home: 'Home', types: 'Decks', type: 'Deck type', events: 'Events', event: 'Tournament', deck: 'Previous deck', card: 'Card' };
     const knownReturn = typeof returnHash === 'string' && returnHash.startsWith('#') && Object.hasOwn(backLabels, returnRoute);
-    const field = eventDecks(d.event), at = field.indexOf(d);
+    const tournament = eventDecks(d.event), selected = history.state?.decklabEventDeckIds;
+    const selectedIds = new Set(Array.isArray(selected) ? selected : []);
+    const matching = tournament.filter(x => selectedIds.has(x.id));
+    // Only the visible result cohort from this history entry can narrow the arrows.
+    const filtered = matching.length < tournament.length && matching.length === selectedIds.size && matching.includes(d);
+    const field = filtered ? matching : tournament, at = field.indexOf(d);
     const step = (way, sign, label) => { const x = field[at + way]; return `<button class="btn" data-step="${way}" aria-label="${label} deck${x ? `: ${esc([x.placement, x.player || 'Unknown player', x.archetype].filter(Boolean).join(', '))}` : ''}"${x ? '' : ' disabled'}>${sign}</button>`; };
-    set(`<div class="type-top"><a class="btn back" href="${esc(knownReturn ? returnHash : '#event/' + d.event)}">← ${knownReturn ? backLabels[returnRoute] : 'Tournament'}</a>${field.length > 1 ? `<div class="deck-steps" role="group" aria-label="Decks at this event">${step(-1, '←', 'Previous')}<span>${at + 1} of ${field.length}<i> at this event</i></span>${step(1, '→', 'Next')}</div>` : ''}</div><div class="deck-header"${art(d.headArt)}><h2>${esc(d.player || 'Unknown player')} — ${esc(d.archetype)} · ${e.format}</h2>
+    set(`<div class="type-top"><a class="btn back" href="${esc(knownReturn ? returnHash : '#event/' + d.event)}">← ${knownReturn ? backLabels[returnRoute] : 'Tournament'}</a>${field.length > 1 ? `<div class="deck-steps" role="group" aria-label="${filtered ? 'Matching decks at this event' : 'Decks at this event'}">${step(-1, '←', 'Previous')}<span>${at + 1} of ${field.length}${filtered ? ' matches' : '<i> at this event</i>'}</span>${step(1, '→', 'Next')}</div>` : filtered ? '<span class="caption">1 match</span>' : ''}</div><div class="deck-header"${art(d.headArt)}><h2>${esc(d.player || 'Unknown player')} — ${esc(d.archetype)} · ${e.format}</h2>
       <div class="deck-meta">${pill('Event', e.name)}${pill('Date', date(e.date))}${pill('Placement', d.placement)}${e.format === 'Genesys' ? pill('Genesys points', points + (partial ? ' (partial)' : '')) : ''}${pill('Catalog estimate (USD)', priced ? money(total) + (priced < copies ? ' (partial)' : '') : 'Unavailable')}</div>${legalLine(d)}
       <div class="links"><a class="btn" href="${typeHref(d.archetype, e.format)}">Similar decks</a>${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">YGOPRODeck ↗</a>` : ''}<button class="btn" id="copy">Copy decklist</button><button class="btn" id="ydk"${ydk.text ? '' : ' disabled aria-describedby="ydk-note"'}>Download .ydk</button><button class="btn" id="print">Print list</button></div>${ydk.text ? '' : '<p class="caption" id="ydk-note">Download unavailable: ' + esc(ydk.reason) + '.</p>'}</div>${sec('Main Deck', d.main)}${sec('Extra Deck', d.extra)}${sec('Side Deck', d.side)}`);
     if (knownReturn) $('.back').onclick = event => { event.preventDefault(); history.back(); };
@@ -1053,7 +1058,14 @@
     if (clicked && current !== null && current !== location.hash) scrolls.set(current, clickedScroll);
     if ((name === 'card' || name === 'deck') && clicked && current !== null && current !== location.hash) {
       const key = name === 'card' ? 'decklabCardReturn' : 'decklabDeckReturn';
-      history.replaceState({ ...history.state, [key]: current || '#home' }, '');
+      const next = { ...history.state, [key]: current || '#home' };
+      // Read the displayed event rows before replacing the view. Keep the exact
+      // filter result set on this deck visit, not on direct links or later visits.
+      if (name === 'deck' && view.dataset.route === 'event') {
+        const ids = [...view.querySelectorAll('#event-results a[href^="#deck/"]')].map(a => +a.hash.slice(6));
+        if (ids.includes(+arg)) next.decklabEventDeckIds = ids;
+      }
+      history.replaceState(next, '');
     }
     current = paper = null; view.dataset.route = name; const rendered = routes[name](arg);
     const heading = titles[name] || (name !== 'home' && $('h1,h2')?.textContent); document.title = (heading ? heading + ' · ' : '') + 'Yu-Gi-Oh! Deck Lab';
