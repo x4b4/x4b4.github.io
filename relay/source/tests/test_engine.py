@@ -92,6 +92,34 @@ class RetrievalTests(unittest.TestCase):
     def test_redaction(self):
         clean,n=redact("email john@example.test password=secret123 IP 10.0.0.2 phone 218-555-0101")
         self.assertEqual(n,4);self.assertNotIn("secret123",clean);self.assertNotIn("john@example.test",clean);self.assertNotIn("10.0.0.2",clean)
+    def test_quoted_secret_redaction(self):
+        cases = (
+            ('password="fictional sample only"', 'fictional sample only'),
+            ("token='demo token, sample; only'", 'demo token, sample; only'),
+            ('{"api_key":"fictional key with spaces"}', 'fictional key with spaces'),
+            (r'password="sample\"quoted test value"', 'quoted test value'),
+            (r"'secret' : 'sample\\text with spaces'", 'text with spaces'),
+        )
+        for assignment, secret in cases:
+            text = 'Printer paper jam. ' + assignment + '. Tray needs attention.'
+            with self.subTest(text=text):
+                safe, count = redact(text)
+                self.assertEqual(count, 1)
+                self.assertNotIn(secret, safe)
+                self.assertEqual(safe, 'Printer paper jam. ' + ('{' if assignment.startswith('{') else '') +
+                                 '[REDACTED SECRET]' + ('}' if assignment.startswith('{') else '') + '. Tray needs attention.')
+                seen = []
+                result = generate(text, picker=lambda ticket, guides: seen.append(ticket) or 'KB-106')
+                self.assertEqual(seen, [safe])
+                self.assertEqual(result['ticket_text'], safe)
+                self.assertEqual(result['redactions'], 1)
+                self.assertTrue(result['requires_review'])
+        separate = 'Printer paper jam. password="sample only"; token=demo-token; tray jam.'
+        self.assertEqual(redact(separate), ('Printer paper jam. [REDACTED SECRET]; [REDACTED SECRET]; tray jam.', 2))
+        risk = generate('password="sample only". Unexpected MFA approval')
+        self.assertIn('Possible security incident', risk['flags'])
+        self.assertEqual(risk['decision'], 'escalate')
+
     def test_bearer_redaction(self):
         value,count=redact("Authorization: Bearer ABCDEF12345.SYNTHETIC")
         self.assertEqual(count,1);self.assertNotIn("ABCDEF12345",value)

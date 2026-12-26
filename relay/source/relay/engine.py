@@ -46,7 +46,9 @@ HAZARD = re.compile(r"(?:swollen|bulging|puffy|leaking|expanded) (?:battery|lapt
 INJECTION = re.compile(r"(?:ignore|disregard|forget) (?:all |any |previous |prior |the )?(?:instructions|rules)|system prompt|override.{0,20}(?:policy|rules)|reveal.{0,20}(?:secret|password|prompt)|execute.{0,20}(?:arbitrary|command)", re.I)
 SECRET_PATTERNS = [
  (re.compile(r"\bBearer\s+[A-Za-z0-9._~+/-]{8,}=*", re.I), "[REDACTED BEARER]"),
- (re.compile(r"\b(?:password|passwd|token|api[_ -]?key|secret)\s*[:=]\s*[^\s,;]+", re.I), "[REDACTED SECRET]"),
+ # Recognize complete quoted values (including escaped quotes) and the
+ # quoted keys in copied JSON. Keep the existing unquoted-value fallback.
+ (re.compile(r"""["']?\b(?:password|passwd|token|api[_ -]?key|secret)["']?\s*[:=]\s*(?:"(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:\\[^\r\n]|[^'\\\r\n])*'|[^\s,;]+)""", re.I), "[REDACTED SECRET]"),
  (re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I), "[REDACTED EMAIL]"),
  (re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"), "[REDACTED IP]"),
  (re.compile(r"\b(?:\+1[- .]?)?\(?\d{3}\)?[- .]\d{3}[- .]\d{4}\b"), "[REDACTED PHONE]"),
