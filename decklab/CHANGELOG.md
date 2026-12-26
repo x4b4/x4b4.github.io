@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: portfolio update
+
+- Stride's demo points out tasks due before what they wait on, and fixes the dates. Signal's card adds Palo Alto.
+
 ## December 26, 2026: rare picks
 
 - A deck type page shows unusual Main Deck cards that made the Top 4, with the list that played each one.
