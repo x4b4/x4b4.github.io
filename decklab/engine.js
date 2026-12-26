@@ -831,5 +831,103 @@
       .map(deck => { const diff = sectionDiff(target, deck); return { deck, diff, changed: Math.max(sum(diff, 'mine'), sum(diff, 'theirs')) }; })
       .sort((a, b) => a.changed - b.changed || eventOf(b.deck).date.localeCompare(eventOf(a.deck).date) || b.deck.id - a.deck.id).slice(0, limit);
   }
-  return { newTypes, recordedPlace, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, closestNames, cardSearchLink, readCardSearch, keyCards, cardSets, similarDecks, compareTypes, topByMonth, topByFormat, cardTrends, listDrops, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  /* ---- which cards add which from the Deck, read from their text ---- */
+  const QUOTED = String.raw`"[^"]+"`, RACES = 'Beast-Warrior|Winged Beast|Sea Serpent|Divine-Beast|Spellcaster|Illusion|Dinosaur|Warrior|Machine|Dragon|Fairy|Fiend|Beast|Cyberse|Aqua|Insect|Zombie|Rock|Plant|Psychic|Reptile|Pyro|Thunder|Fish|Wyrm';
+  const oneOf = part => `(?:${part})(?:(?:, or |, | or )(?:${part}))*(?![\\w-])`, namesIn = text => [...text.matchAll(/"([^"]+)"/g)].map(m => m[1]);
+  const token = (pattern, read) => [new RegExp(`^${pattern}\\s*`), read];
+  const ADD_TOKENS = [
+    token(`non-(${RACES}|DARK|LIGHT|EARTH|WATER|FIRE|WIND)(?![\\w-])`, (w, m) => { w.not = m[1]; }),
+    token(`(${oneOf('DARK|LIGHT|EARTH|WATER|FIRE|WIND|DIVINE')})`, (w, m) => { w.attributes = m[1].split(/, or |, | or /); }),
+    token(`(${oneOf(RACES)})`, (w, m) => { w.races = m[1].split(/, or |, | or /); }),
+    token('Level (\\d+) or (lower|higher)', (w, m) => { w.level = m[2] === 'lower' ? [0, +m[1]] : [+m[1], 99]; }),
+    token('Level (\\d+)(?! or \\d)(?!,)', (w, m) => { w.level = [+m[1], +m[1]]; }),
+    token(`(${oneOf(QUOTED)})`, (w, m) => { w.names = namesIn(m[1]); }),
+    token('(Ritual|Pendulum|Tuner|Gemini|Spirit|Union|Toon|Flip) [Mm]onsters?(?: Cards?)?', (w, m) => { w.kind = 'monster'; w.type = m[1]; }),
+    token('Tuners?(?= |$)', w => { w.kind = 'monster'; w.type = 'Tuner'; }),
+    token('Normal Monsters?', w => { w.kind = 'monster'; w.type = 'Normal'; }),
+    token('(Ritual|Field|Equip|Quick-Play|Continuous|Normal|Counter)(?: or (Ritual|Field|Equip|Quick-Play|Continuous|Normal|Counter))? (Spell|Trap)s?(?:/(?:Spell|Trap)s?)?(?: Cards?)?(?!\\w)', (w, m) => { w.kind = /\//.test(m[0]) ? 'spell/trap' : m[3].toLowerCase(); w.icons = [m[1], m[2]].filter(Boolean); }),
+    token('(?:Spells?/Traps?|Spell or Trap|Spell/Trap)(?: Cards?)?(?!\\w)', w => { w.kind = 'spell/trap'; }),
+    token('(Spell|Trap|[Mm]onster|[Cc]ard)s?(?: Cards?)?(?!\\w)', (w, m) => { w.kind = m[1].toLowerCase(); })
+  ];
+  const ADD_ENDINGS = [
+    token(`that (?:specifically )?(?:mentions?|lists?) (?:the card )?(${oneOf(QUOTED)}|it(?!\\w))(?: in (?:its|their) texts?)?`, (w, m) => { w.mentions = m[1] === 'it' ? 'it' : namesIn(m[1]); }),
+    token('with (\\d+)(?: or (less|more))? (ATK|DEF)(?! and)', (w, m) => { w[m[3].toLowerCase()] = m[2] === 'less' ? [0, +m[1]] : m[2] ? [+m[1], 1e6] : [+m[1], +m[1]]; }),
+    token('with (?:a )?different (?:card )?(?:names?|Attributes?|Types?|Levels?)(?: from each other)?', () => {}),
+    token(`,? ?\\(?except (${oneOf(QUOTED)}|this card)\\)?,?`, (w, m) => { w.except = m[1] === 'this card' ? ['this card'] : namesIn(m[1]); })
+  ];
+  /** One way of naming cards, such as `Level 4 or lower "Toon" monster`. Null unless every word is understood. */
+  function readWanted(text) {
+    const wanted = {}; let rest = text.trim();
+    const eat = list => { for (const [re, read] of list) { const m = rest.match(re); if (m) { read(wanted, m); rest = rest.slice(m[0].length); return true; } } return false; };
+    while (rest && !wanted.kind && eat(ADD_TOKENS)) { /* description, then what it is */ }
+    while (rest && eat(ADD_ENDINGS)) { /* conditions after it */ }
+    if (rest.replace(/^,$/, '')) return null;
+    if (!wanted.kind && (!wanted.names || Object.keys(wanted).some(k => k !== 'names' && k !== 'except'))) return null;
+    // "1 monster" or "1 Spell/Trap" alone nearly always leans on words elsewhere in the text.
+    return Object.keys(wanted).some(k => k !== 'kind' && k !== 'except') ? wanted : null;
+  }
+  const ADDS = [
+    /\badd (?:up to )?(?:\d+|any number of) ([^.;●\n]+?) from your (?:Deck|(?:Deck|GY|banishment)(?:(?:,|,? (?:or|and\/or)) (?:Deck|GY|banishment))+),? to (?:your|the) hand([^.;●\n]{0,200})/gi,
+    /\btake (?:up to )?(?:\d+|any number of) ([^.;●\n]+?) from your Deck,? and (?:either )?add (?:it|them) to your hand([^.;●\n]{0,120})/gi
+  ];
+  const ADD_MENTIONS = new RegExp(`^,? (that (?:specifically )?(?:mentions?|lists?) (?:the card )?${oneOf(QUOTED)}(?: in (?:its|their) texts?)?)`), ADD_EXCEPT = new RegExp(`^,? \\(?except (?:(${oneOf(QUOTED)}|this card)|an? ([^,.;]+?)(?=,|$))`);
+  /** Every kind of card this text says it can add from the Deck to the hand. Wording it can't fully follow is left out. */
+  function cardAdds(text) {
+    const found = [];
+    for (const re of ADDS) for (const [match, first, last] of String(text ?? '').replace(/-Type\b/g, '').matchAll(re)) {
+      if (!/\bDeck\b/.test(match)) continue; // "from your GY or banishment"
+      // A condition can follow the hand: "to your hand that mentions …".
+      const names = last.match(ADD_MENTIONS), wants = names ? `${first} ${names[1]}` : first, tail = names ? last.slice(names[0].length) : last;
+      // Limits set by another card, such as "ATK less than that monster", leave every match possible.
+      if (/^,? \(?(?:with|that|whose|which|of|from|but not)\b/.test(tail) && !/^,? (?:with a different name\b|that has ATK less than or equal to that\b)/.test(tail)) continue;
+      const except = tail.match(ADD_EXCEPT), unlike = except?.[2] ? readWanted(except[2]) : null;
+      if (!except && /^,? \(?except\b/.test(tail) || except?.[2] && !unlike) continue;
+      let named = [];
+      for (const part of wants.split(/,? (?:and\/or|or|and) (?=\d+ )|(?<=(?:Spell|Trap|monster|card)s?),? or (?=")/)) {
+        const wanted = readWanted(part.replace(/^\d+ /, ''));
+        if (!wanted) { named = namesIn(part); continue; }
+        if (wanted.mentions === 'it') { if (named.length !== 1) continue; wanted.mentions = named; }
+        if (wanted.names) named = wanted.names;
+        if (unlike) wanted.unlike = unlike;
+        else if (except) wanted.except = [...(wanted.except || []), ...(except[1] === 'this card' ? ['this card'] : namesIn(except[1]))];
+        found.push(wanted);
+      }
+    }
+    return found;
+  }
+  /** "Toon" is in "Toon World" and "Toons", not in "Cartoon". Some cards also say what they are treated as. */
+  const inSeries = (name, series) => { let at = -1; while ((at = name.indexOf(series, at + 1)) >= 0) if (!/[A-Za-z0-9]/.test(name[at - 1] || '') && /^(?:'?s)?(?![A-Za-z0-9])/.test(name.slice(at + series.length))) return true; return false; };
+  function cardFinder(cards, texts) {
+    const byId = new Map(cards.map(c => [c.id, c])), adds = new Map();
+    const treated = (text, not) => [...text.matchAll(not ? /\bnot treated as (?:an? )?("[^"]+")/g : /\b(?:always|also)(?: always)? treated as (?:an? )?("[^"]+"(?:(?:,? and |,? or |, )"[^"]+")*)/g)].flatMap(m => namesIn(m[1]));
+    for (const c of cards) { const text = texts[c.id]; if (text && /\b(?:add|take)\b/i.test(text)) { const wants = cardAdds(text); if (wants.length) adds.set(c.id, wants); } }
+    const between = (value, range) => !range || Number.isFinite(value) && value >= range[0] && value <= range[1];
+    /** How closely a card is asked for: 3 by name, 2 by series, 1 by its stats, 0 not at all. */
+    function fits(target, wanted, finder) {
+      const { type, race } = target, text = texts[target.id] || '', spell = type === 'Spell Card', trap = type === 'Trap Card';
+      if (EXTRA_TYPE.test(type) || /Token|Skill/.test(type)) return 0; // never in the Main Deck
+      if ((wanted.except || []).some(name => name === 'this card' ? target.id === finder.id : name === target.name)) return 0;
+      if (wanted.unlike && fits(target, wanted.unlike, finder)) return 0;
+      const { kind } = wanted, monster = !spell && !trap;
+      if (kind === 'monster' && !monster || kind === 'spell' && !spell || kind === 'trap' && !trap || kind === 'spell/trap' && monster) return 0;
+      if (wanted.icons && !wanted.icons.includes(race) || wanted.type && !type.includes(wanted.type)) return 0;
+      if ((wanted.races || wanted.attributes || wanted.level || wanted.not || wanted.atk || wanted.def) && !monster) return 0;
+      if (wanted.races && !wanted.races.includes(race) || wanted.attributes && !wanted.attributes.includes(target.attribute) || wanted.not && [race, target.attribute].includes(wanted.not)) return 0;
+      if (!between(target.level, wanted.level) || !between(target.atk, wanted.atk) || !between(target.def, wanted.def)) return 0;
+      if (wanted.mentions && (wanted.mentions.includes(target.name) || !wanted.mentions.some(name => text.includes(`"${name}"`)))) return 0;
+      if (!wanted.names) return wanted.mentions ? 3 : 1;
+      if (!kind) return wanted.names.includes(target.name) ? 3 : 0;
+      const as = treated(text), not = treated(text, true);
+      return wanted.names.some(name => !not.includes(name) && (inSeries(target.name, name) || as.includes(name))) ? 2 : 0;
+    }
+    const best = (target, finder) => Math.max(0, ...(adds.get(finder.id) || []).map(wanted => fits(target, wanted, finder)));
+    const rows = (list, score) => list.map(c => ({ id: c.id, how: score(c) })).filter(r => r.how);
+    return {
+      /** Cards that can add this one, closest first. */
+      addedBy: id => { const target = byId.get(id); return target ? rows([...adds.keys()].map(k => byId.get(k)), finder => best(target, finder)).sort((a, b) => b.how - a.how || a.id - b.id) : []; },
+      /** Cards this one can add. */
+      canAdd: id => { const finder = byId.get(id); return finder && adds.has(id) ? rows(cards, target => best(target, finder)).sort((a, b) => b.how - a.how || a.id - b.id) : []; }
+    };
+  }
+  return { cardAdds, cardFinder, newTypes, recordedPlace, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, closestNames, cardSearchLink, readCardSearch, keyCards, cardSets, similarDecks, compareTypes, topByMonth, topByFormat, cardTrends, listDrops, cardChanges, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
