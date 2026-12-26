@@ -222,14 +222,11 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 .compare-group li span{flex:none;text-align:right;font-size:.8rem;color:#b6dcff}
 @media(max-width:650px){.deck-compare{margin-bottom:13px}.deck-compare summary{min-height:44px;padding:11px 2px}.compare-grid{grid-template-columns:1fr;gap:9px}}
 
-/* Optional historical deck trends reuse the compact comparison panel. */
-.trend-periods{display:flex;flex-wrap:wrap;gap:3px 16px;margin:0 0 5px}
-.trend-periods span{display:block}
-.trend-periods b{font-weight:650;color:#b6d1eb}
+/* Share of decks, before → after. */
+.tile .usage-label{display:inline;font-size:inherit}
+.tile .usage-label b{display:inline;margin:0;font-size:inherit}
 .usage-label .up{color:#a0e3bd}
 .usage-label .down{color:#f4b0b8}
-.compare-group li .trend-up{color:#a0e3bd}
-.compare-group li .trend-down{color:#f4b0b8}
 
 /* Ban lists: jump navigation, actual category sections, and compact card art. */
 .banlist-title{margin:0 0 8px}
@@ -267,6 +264,7 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 @media(max-width:650px){.banlist-type .ygo-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(max-width:480px){.banlist-type .ygo-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.banlist-type .ygo-name{font-size:.68rem}.list-type-jumps .list-jump{padding-inline:8px}}
 /* The numbers sit under the name, so the name is never cut short. */
+.sort-pick[hidden]{display:none}
 .banlist-drops .ygo-name{display:block;overflow:visible}.banlist-drops .usage-label{white-space:nowrap}
 @media(max-width:480px){.banlist-drops .ygo-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:350px){.banlist-type .ygo-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.banlist-type .ygo-art{max-width:64px;margin-inline:auto}}

@@ -75,7 +75,7 @@
   }
   const item = (id, fmt, mark, label = '', image = id) => `<a class="ygo-item" href="#card/${id}" data-card="${id}" data-img="${image}"><span class="ygo-art"><img src="${IMG}cards_small/${image}.jpg" alt="" width="168" height="246" loading="lazy" decoding="async">${badge(S.byId.get(id), fmt)}${mark}</span><span class="ygo-name">${esc(nameOf(id))}${label}</span></a>`;
   const shareLabel = share => share == null ? '' : `<span class="usage-label">${share < 1 ? Math.min(99, Math.round(share * 100)) : 100}%</span>`;
-  const trendLabel = ({ before, after, change }) => { const part = share => share ? `${Math.max(1, Math.round(share * 100))}%` : '0%'; return `<span class="usage-label">${part(before)} → <b class="${change > 0 ? 'up' : 'down'}">${part(after)}</b></span>`; };
+  const trendLabel = ({ before, after, change }, part = share => share ? `${Math.max(1, Math.round(share * 100))}%` : '0%') => `<span class="usage-label">${part(before)} → <b class="${change > 0 ? 'up' : 'down'}">${part(after)}</b></span>`;
   const deckGrid = (m, fmt, images, shares) => `<div class="ygo-grid">${[...m].map(([id, n]) => item(id, fmt, `<span class="ygo-qty">${n}x</span>`, shareLabel(shares?.get(id)), images?.get(id))).join('')}</div>`;
 
   const sectionName = section => section[0].toUpperCase() + section.slice(1);
@@ -547,7 +547,7 @@
   const sortPick = (sort, choices) => `<label class="sort-pick">Sort by<select id="sort">${choices.map(([value, label]) => `<option value="${value}"${sort === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
   let debuts; // Deck types first recorded in the last 30 days
   const isNew = ds => (debuts ??= L.newTypes(S.decks, ev, monthStart())).has(`${ev(ds[0]).format}/${ds[0].archetype}`);
-  const typeTiles = (gs, stats, prices = stats) => `<div class="tiles">${gs.map(ds => { const f = ev(ds[0]).format, won = stats ? L.wins(ds) : 0, pic = ds.find(d => d.tileArt); return `<a class="tile type" href="${typeHref(ds[0].archetype, f)}"${art(pic?.tileArt)}><span>${isNew(ds) ? '<i class="debut" title="First recorded in the last 30 days">New</i>' : ''}<b>${esc(ds[0].archetype)}</b>${f === 'TCG' ? '' : f + ' · '}${count(ds.length, 'deck')}${prices && lowest(ds) < Infinity ? ` · <span class="nowrap">from ${dollars(lowest(ds))}</span>` : ''}${won ? `<i class="won">${count(won, 'win')}</i>` : ''}</span></a>`; }).join('')}</div>`;
+  const typeTiles = (gs, stats, prices = stats, instead = null) => `<div class="tiles">${gs.map(ds => { const f = ev(ds[0]).format, won = stats ? L.wins(ds) : 0, pic = ds.find(d => d.tileArt); return `<a class="tile type" href="${typeHref(ds[0].archetype, f)}"${art(pic?.tileArt)}><span>${isNew(ds) ? '<i class="debut" title="First recorded in the last 30 days">New</i>' : ''}<b>${esc(ds[0].archetype)}</b>${f === 'TCG' ? '' : f + ' · '}${instead ? instead(ds) : count(ds.length, 'deck')}${prices && lowest(ds) < Infinity ? ` · <span class="nowrap">from ${dollars(lowest(ds))}</span>` : ''}${won ? `<i class="won">${count(won, 'win')}</i>` : ''}</span></a>`; }).join('')}</div>`;
   /** The most played deck types and how their share moved, darker to brighter. */
   function topTable(fmt) {
     const rows = L.topByMonth(S.decks, ev, S.latest, fmt), top = Math.max(...rows.flatMap(r => r.months.map(m => m.share || 0)));
@@ -560,59 +560,53 @@
     const most = Math.max(...all.map(f => f.top[0].share));
     return `<section class="format-tops" aria-labelledby="format-tops"><h2 class="sub" id="format-tops">Top decks by format</h2><div>${all.map(f => `<section><h3>${f.format}<small>${count(f.total, 'deck')}</small></h3><ol>${f.top.map(t => `<li><a href="${typeHref(t.archetype, f.format)}" style="--share:${(t.share / most * 100).toFixed(1)}%" title="${t.used} of ${count(f.total, 'deck')}"><span>${esc(t.archetype)}</span><b>${esc(percent(t.share))}</b></a></li>`).join('')}</ol></section>`).join('')}</div></section>`;
   }
+  /** Most deck types have a few percent, where a move needs a decimal to show. */
+  const fineShare = share => `${+(share * 100).toFixed(share < .1 ? 1 : 0)}%`;
+  /** Deck types whose share of their format rose, or fell, by a point or more over 30 days. */
+  function typeMoves(fmt, way) {
+    const formats = fmt === 'All' ? FORMATS : [fmt];
+    return new Map(formats.flatMap(f => (L.deckTrends(S.decks, ev, S.latest, f, Infinity)[way] || []).filter(r => Math.abs(r.change) >= 1)
+      .map(r => [`${f}/${r.archetype}`, { before: r.beforeShare / 100, after: r.afterShare / 100, change: r.change }])));
+  }
   function types() {
     const st = S.ui.types, periods = [['30', '30 days'], ['90', '90 days'], SINCE_LIST, ['all', 'All recorded']];
     if (!periods.some(([key]) => key === st.period)) st.period = '30';
     const first = S.decks.reduce((m, d) => ev(d).date < m ? ev(d).date : m, S.latest);
     set(filters(st, 'Archetype', 'Search decks', true));
-    const trends = document.createElement('details');
-    trends.className = 'data-details deck-compare deck-trends';
-    trends.innerHTML = '<summary>Deck trends</summary><div id="deck-trends"></div>';
-    $('.filters').after(trends);
     const months = document.createElement('div');
-    trends.before(months);
+    $('.filters').after(months);
     let tableFormat = null;
-    $('#out').insertAdjacentHTML('beforebegin', `<div class="list-head type-range-head"><p class="caption" id="type-window"></p><div class="type-range-controls"><label class="sort-pick">Period<select id="type-period">${periods.map(([key, label]) => `<option value="${key}"${key === st.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${sortPick(st.sort, [['', 'Most played'], ['new', 'New first'], ['wins', 'Most wins'], ['price', 'Lowest price']])}</div></div>`);
-    let shownFormat = null;
-    const renderTrends = () => {
-      if (!trends.open || shownFormat === st.fmt) return;
-      shownFormat = st.fmt;
-      const result = L.deckTrends(S.decks, ev, S.latest, st.fmt), box = trends.querySelector('#deck-trends');
-      const period = (label, p) => `<span><b>${label}</b> ${date(p.start)} – ${date(p.end)} · ${count(p.total, 'deck')}</span>`;
-      const dates = result.recent ? `<p class="caption trend-periods">${period('Prior:', result.prior)}${period('Recent:', result.recent)}</p>` : '';
-      if (result.reason) { box.innerHTML = dates + '<p class="caption">' + esc(result.reason) + '</p>'; return; }
-      const signed = n => Math.abs(n) < .05 ? (n > 0 ? '+&lt;0.1' : '−&lt;0.1') : (n > 0 ? '+' : '−') + Math.abs(n).toFixed(1);
-      const rows = (title, list, kind) => `<div class="compare-group"><h3>${title}</h3>${list.length ? '<ul>' + list.map(r => `<li><a href="${typeHref(r.archetype, st.fmt)}">${esc(r.archetype)}<small>${r.before} → ${r.after} decks · ${r.beforeShare.toFixed(1)}% → ${r.afterShare.toFixed(1)}%</small></a><span class="trend-${kind}"><b>${signed(r.change)} pp</b></span></li>`).join('') + '</ul>' : '<p class="caption">No qualifying changes.</p>'}</div>`;
-      box.innerHTML = dates + `<div class="compare-grid">${rows('Gaining share', result.rising, 'up')}${rows('Losing share', result.falling, 'down')}</div><p class="caption">Recorded ${esc(st.fmt)} deck shares, prior → recent. Unknown archetypes count in totals. At least 3 lists across periods; up to 5 each. pp = percentage points. Historical data, not live.</p>`;
-    };
-    trends.addEventListener('toggle', renderTrends);
+    $('#out').insertAdjacentHTML('beforebegin', `<div class="list-head type-range-head"><p class="caption" id="type-window"></p><div class="type-range-controls"><label class="sort-pick">Period<select id="type-period">${periods.map(([key, label]) => `<option value="${key}"${key === st.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${sortPick(st.sort, [['', 'Most played'], ['rising', 'Rising'], ['falling', 'Falling'], ['new', 'New first'], ['wins', 'Most wins'], ['price', 'Lowest price']])}</div></div>`);
     bind(st, function draw() {
-      renderTrends();
       syncListPeriod($('#type-period'), st, '30');
       const all = st.fmt === 'All', shown = all ? st.period : st.fmt;
-      trends.hidden = all; // It compares one format with itself.
       if (tableFormat !== shown) months.innerHTML = all ? formatTops(periodStart(st.period, st.fmt, first)) : topTable(st.fmt);
       tableFormat = shown;
       months.hidden = !!st.q.trim();
       const q = L.normalize(st.q), out = $('#out'), recent = st.period === '30';
-      const since = periodStart(st.period, st.fmt, first);
-      $('#type-window').textContent = `${date(since)} – ${date(S.latest)}${recent ? ' · Estimated prices' : ''}`;
+      // Rising and Falling compare two 30-day windows, so they have no period to choose.
+      const moved = /^(rising|falling)$/.test(st.sort) ? typeMoves(st.fmt, st.sort) : null;
+      const since = moved ? daysBeforeLatest(59) : periodStart(st.period, st.fmt, first);
+      $('#type-period').closest('label').hidden = !!moved;
+      $('#type-window').textContent = moved ? 'Share of decks, 30 days before → latest 30 days' : `${date(since)} – ${date(S.latest)}${recent ? ' · Estimated prices' : ''}`;
       // Only the recent window advertises prices; older lists may no longer be legal.
       const sort = $('#sort'), option = sort.querySelector('[value="price"]');
       option.hidden = option.disabled = !recent;
       if (!recent && st.sort === 'price') st.sort = '';
       sort.value = st.sort;
       const ds = S.decks.filter(d => ev(d).date >= since && (st.fmt === 'All' || ev(d).format === st.fmt)), named = d => L.normalize(d.archetype).includes(q);
-      let gs = grouped(ds.filter(named));
-      const near = q && !gs.length && !S.decks.some(named) ? closeTypes(st.q, ds) : [];
+      const move = ds => moved.get(`${ev(ds[0]).format}/${ds[0].archetype}`), fits = gs => moved ? gs.filter(move) : gs;
+      let gs = fits(grouped(ds.filter(named)));
+      const near = q && !gs.length && !S.decks.some(named) ? fits(closeTypes(st.q, ds)) : [];
       if (near.length) gs = near;
+      if (moved) gs.sort((a, b) => Math.abs(move(b).change) - Math.abs(move(a).change));
       if (st.sort === 'new') gs.sort((a, b) => isNew(b) - isNew(a));
       if (st.sort === 'wins') gs.sort((a, b) => L.wins(b) - L.wins(a)); // ties stay in most played order
       if (st.sort === 'price') gs.sort((a, b) => (lowest(a) === lowest(b) ? 0 : lowest(a) - lowest(b)));
       sort.onchange = e => { st.sort = e.target.value; st.page = 0; draw(); };
       $('#type-period').onchange = e => { st.period = e.target.value; st.page = 0; draw(); };
       st.page = Math.min(st.page, Math.max(0, Math.ceil(gs.length / 24) - 1));
-      out.innerHTML = (near.length ? '<p class="caption" role="status">Did you mean</p>' : '') + (gs.length ? typeTiles(gs.slice(st.page * 24, st.page * 24 + 24), true, recent) + pager(st, gs.length, 24) : '<p class="caption">No deck types match your filters.</p>'); step(out, st, draw);
+      out.innerHTML = (near.length ? '<p class="caption" role="status">Did you mean</p>' : '') + (gs.length ? typeTiles(gs.slice(st.page * 24, st.page * 24 + 24), !moved, !moved && recent, moved && (ds => trendLabel(move(ds), fineShare))) + pager(st, gs.length, 24) : `<p class="caption" role="status">${moved && !moved.size ? `Not enough recent ${all ? '' : st.fmt + ' '}decks.` : 'No deck types match your filters.'}</p>`); step(out, st, draw);
     });
   }
   /** Monsters, spells and traps in a Main Deck, as a bar. */
@@ -702,7 +696,7 @@
     const ds = decksOf(arg);
     if (!ds.length) return missing('Deck type not found', 'types', 'Deck Types');
     const cap = id => { const c = S.byId.get(id), n = statusValue(c, fmt); if (fmt === 'Genesys') return !c || n == null || /Link|Pendulum|Token/.test(c.type) ? 0 : 3; return n ?? 3; };
-    const s = L.sampleDeck(ds, cap, nameOf), title = esc(name) + (fmt === 'TCG' ? '' : ' · ' + fmt), state = typeState.get(arg) || { page: 0, sort: S.ui.types.sort === 'new' ? '' : S.ui.types.sort, q: '', period: 'all', legal: false, view: 'cards', finish: '' };
+    const s = L.sampleDeck(ds, cap, nameOf), title = esc(name) + (fmt === 'TCG' ? '' : ' · ' + fmt), state = typeState.get(arg) || { page: 0, sort: ['wins', 'price'].includes(S.ui.types.sort) ? S.ui.types.sort : '', q: '', period: 'all', legal: false, view: 'cards', finish: '' };
     const illegal = new Set(ds.filter(d => today(d)?.problems.length)), canHide = illegal.size && illegal.size < ds.length;
     const periods = [['all', 'All recorded'], ['30', '30 days'], ['90', '90 days'], ...(listStart(fmt) ? [SINCE_LIST] : [])];
     if (!periods.some(([key]) => state.period === key)) state.period = 'all';
