@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 26, 2026: portfolio update
+
+- Stride's demo says when a task you're adding is on the board already. Signal's card adds fail2ban.
+
 ## December 26, 2026: search from any page
 
 - The magnifier in the menu, or Ctrl K, finds cards, deck types and tournaments without leaving the page.
