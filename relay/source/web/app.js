@@ -543,14 +543,23 @@ function reportMarkdown(report) {
   const outcome = done.length+' of '+a.steps.length+' steps marked done. '+
     (fix ? 'Marked fixed: '+fix.title+'.' : 'No fix recorded.');
   const lines=['# Ticket '+report.ticket_id,'','Reviewed: '+report.reviewed_at,'',
-    'Team: '+a.route+' | Priority: '+a.priority, 'Recorded outcome: '+outcome,'','## What happened',a.ticket_text,''];
+    'Team: '+a.route+' | Priority: '+a.priority];
+  // Report what actually picked the guide and contributed to the generated
+  // plan, not the selected engine setting (a model may fail or be skipped).
+  const pickedBy = new Map([['words','Built-in matching'],['safety','Safety rule'],['you','Analyst'],['ai','Local AI']]).get(a.picked_by);
+  const engine = new Map([['offline','Offline'],['ollama','Local AI-assisted']]).get(a.mode);
+  if (pickedBy && engine) lines.push('Guide selected by: '+pickedBy+' | Plan engine: '+engine);
+  lines.push('Recorded outcome: '+outcome,'','## What happened',a.ticket_text,'');
   // Keep the same safety context as the reviewed plan, without claiming
   // that Relay verified the fix or carried out a handoff.
   const warnings = planWarnings(a);
   if (warnings.length) lines.push('## Watch out', ...warnings.map(text => '- '+text), '');
   lines.push('## Plan',a.headline,'',a.reason||'','');
   for (const step of a.steps) lines.push('- ['+(report.checked_step_ids.includes(step.id)?'x':' ')+'] '+step.title+' ('+step.source+')'+(fix?.id===step.id?' **This fixed it.**':''));
-  lines.push('','## Question to ask',a.question?.text||'None.','','## When to hand it off',a.escalation,'','## Guides used',...a.sources.map(s=>'- '+s.id+': '+s.title),'','## Notes',report.analyst_notes||'None.','','## Reply',report.reviewed_reply,'','Relay did not send or change anything.');
+  const question = a.question?.text
+    ? a.question.text + (a.sources.some(source => source.id === a.question.source) ? ' ('+a.question.source+')' : '')
+    : 'None.';
+  lines.push('','## Question to ask',question,'','## When to hand it off',a.escalation,'','## Guides used',...a.sources.map(s=>'- '+s.id+': '+s.title),'','## Notes',report.analyst_notes||'None.','','## Reply',report.reviewed_reply,'','Relay did not send or change anything.');
   return lines.join('\n');
 }
 

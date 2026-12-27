@@ -58,6 +58,29 @@ async function run(){
  assert.ok(markdown().includes('Recorded outcome: 0 of 2 steps marked done. No fix recorded.'));
  assert.ok(markdown().includes('## Watch out\n- Possible security incident\n- Local model skipped, because this ticket needs a person.'));
  assert.ok(markdown().includes('- [ ] First check (KB-103)'));
+ // The Markdown identifies the actual selection and engine, including
+ // a manual guide with local AI assistance, not the user's selected mode.
+ assert.ok(!markdown().includes('Guide selected by:'));
+ report.analysis.question={text:'Did you start the sign-in?',source:'KB-103'};
+ assert.ok(markdown().includes('## Question to ask\nDid you start the sign-in? (KB-103)'));
+ for(const [picked_by,mode,expected] of [
+  ['words','offline','Built-in matching | Plan engine: Offline'],
+  ['safety','offline','Safety rule | Plan engine: Offline'],
+  ['you','offline','Analyst | Plan engine: Offline'],
+  ['ai','ollama','Local AI | Plan engine: Local AI-assisted'],
+  ['you','ollama','Analyst | Plan engine: Local AI-assisted'],
+  ['words','ollama','Built-in matching | Plan engine: Local AI-assisted']
+ ]) {
+  Object.assign(report.analysis,{picked_by,mode});
+  assert.ok(markdown().includes('Guide selected by: '+expected));
+ }
+ // Unrecognized values aren't presented as a known source or engine.
+ Object.assign(report.analysis,{picked_by:'unknown',mode:'unknown'});
+ report.analysis.question.source='unknown';
+ assert.ok(!markdown().includes('Guide selected by:'));
+ assert.ok(!markdown().includes('Did you start the sign-in? (unknown)'));
+ Object.assign(report.analysis,{picked_by:'safety',mode:'offline'});
+ report.analysis.question.source='KB-103';
  const handoffCase={ticket:{id:report.ticket_id},analysis:report.analysis,checkedSteps:new Set(),solvedBy:null,notes:'Fictional notes'};
  const handoff=()=>context.handoffNote(handoffCase);
  assert.ok(handoff().includes('Watch out:\n- Possible security incident\n- Local model skipped, because this ticket needs a person.'));
