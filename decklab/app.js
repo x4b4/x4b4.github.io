@@ -171,8 +171,8 @@
   const monthShare = r => r.share == null ? '–' : r.used && r.share < .005 ? '<1%' : Math.round(r.share * 100) + '%';
   const monthName = r => new Date(r.month + '-15T12:00:00').toLocaleDateString('en-US', { month: 'short' });
   /** Bars for how often recorded decks matched each month. Nothing when there's too little to compare. */
-  function monthBars(fmt, matches, decks = S.decks, since = '') {
-    const rows = L.useByMonth(decks, ev, S.latest, fmt, matches).filter(r => !since || r.month >= since.slice(0, 7)), top = Math.max(...rows.map(r => r.share || 0));
+  function monthBars(fmt, matches, decks = S.decks, since = '', end = S.latest) {
+    const rows = L.useByMonth(decks, ev, end, fmt, matches).filter(r => !since || r.month >= since.slice(0, 7)), top = Math.max(...rows.map(r => r.share || 0));
     if (!top || rows.filter(r => r.share != null).length < 3) return '';
     return `<figure class="by-month"><figcaption class="caption">Share of recorded ${fmt} decks by month</figcaption><ol>${rows.map(r => `<li title="${r.share == null ? 'Too few decks' : `${r.used} of ${count(r.total, 'deck')}`}"><b>${esc(monthShare(r))}</b><i style="height:${Math.round((r.share || 0) / top * 72)}px"></i><span>${monthName(r)}</span></li>`).join('')}</ol></figure>`;
   }
@@ -320,7 +320,6 @@
     const preferred = FORMATS.reduce((best, f) => (popular(f).seen.get(c.id) || 0) > (popular(best).seen.get(c.id) || 0) ? f : best);
     const state = cardUsage.get(c.id) || { fmt: preferred, page: 0, section: 'all', period: 'all', lists: { page: 0, open: false } };
     const periods = [['all', 'All recorded'], ['30', '30 days'], ['90', '90 days'], SINCE_LIST];
-    const first = S.decks.reduce((m, d) => ev(d).date < m ? ev(d).date : m, S.latest);
     if (using.length) cardUsage.set(c.id, state);
     const returnHash = history.state?.decklabCardReturn;
     const returnRoute = typeof returnHash === 'string' ? returnHash.slice(1).split('/')[0] : '';
@@ -360,10 +359,11 @@
     };
     const drawUsage = () => {
       syncListPeriod($('#usage-period'), state, 'all');
-      const fmt = state.fmt, since = periodStart(state.period, fmt, first);
-      const ds = S.decks.filter(d => ev(d).format === fmt && ev(d).date >= since);
+      const fmt = state.fmt, sample = L.recordedPeriod(S.decks, ev, fmt, Number(state.period));
+      const since = state.period === 'list' ? listStart(fmt) : sample?.start;
+      const ds = sample ? (state.period === 'list' ? sample.decks.filter(d => ev(d).date >= since) : sample.decks) : [];
       const range = $('#usage-window');
-      if (range) range.textContent = `${date(since)} – ${date(S.latest)}`;
+      if (range) range.textContent = sample ? `${date(since)} – ${date(sample.end)} · ${count(ds.length, 'deck')}` : '';
       const counts = L.cardSectionUsage(c.id, ds);
       const sections = ['main', 'extra', 'side'].filter(section => counts[section]);
       if (sections.length < 2 || !counts[state.section]) state.section = 'all';
@@ -389,7 +389,7 @@
       }).join('')}</ul>` : '';
       const partners = L.playedWith(c.id, ds, 8, section);
       $('#partners').innerHTML = partners.cards.length ? `<h3 class="sub">Often played with</h3><p class="caption usage-summary">In ${count(partners.using, `${fmt} deck`)} with this card</p><div class="ygo-grid">${partners.cards.map(p => item(p.id, fmt, '', `<span class="usage-label">${Math.round(p.share * 100)}%</span>`)).join('')}</div>` : '';
-      $('#usage-trend').innerHTML = n ? monthBars(fmt, matches, ds, state.period === 'all' ? '' : since) : '';
+      $('#usage-trend').innerHTML = n ? monthBars(fmt, matches, ds, state.period === 'all' ? '' : since, sample.end) : '';
       const matchingDecks = ds.filter(matches);
       listDecks = matchingDecks.slice().sort((a, b) => ev(b).date.localeCompare(ev(a).date) || rank(a.placement) - rank(b.placement) || a.id - b.id);
       listPanel.hidden = !listDecks.length;

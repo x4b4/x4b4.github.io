@@ -2785,12 +2785,12 @@ def check_card_usage_format(page, url, mobile=False):
 
     def check_usage(fmt, section="all", period="all"):
         fmt_decks = by_format[fmt]
-        latest = max(e[1] for e in DECK_DATA["events"])
-        first = min(DECK_DATA["events"][d[1]][1] for d in DECK_DATA["decks"])
-        since = first if period == "all" else FORMAT_LISTS[fmt]["effective"] if period == "list" else (datetime.fromisoformat(latest) - timedelta(days=int(period))).date().isoformat()
-        ds = [(d, parts) for d, parts in fmt_decks if DECK_DATA["events"][d[1]][1] >= since]
+        dates = [DECK_DATA["events"][d[1]][1] for d, _ in fmt_decks]
+        latest, first = max(dates), min(dates)
+        since = first if period == "all" else FORMAT_LISTS[fmt]["effective"] if period == "list" else (datetime.fromisoformat(latest) - timedelta(days=int(period)-1)).date().isoformat()
+        ds = [(d, parts) for d, parts in fmt_decks if since <= DECK_DATA["events"][d[1]][1] <= latest]
         display_day = lambda day: datetime.fromisoformat(day).strftime("%b %d, %Y").replace(" 0", " ")
-        assert page.locator("#usage-window").inner_text() == f"{display_day(since)} – {display_day(latest)}"
+        assert page.locator("#usage-window").inner_text() == f"{display_day(since)} – {display_day(latest)} · {len(ds):,} deck{'s' if len(ds) != 1 else ''}"
         using = [(d, parts) for d, parts in ds if cid in parts[section]]
         counts = {k: sum(cid in parts[k] for _, parts in ds) for k in ("all", "main", "extra", "side")}
         keys = [k for k in ("main", "extra", "side") if counts[k]]
@@ -2852,7 +2852,6 @@ def check_card_usage_format(page, url, mobile=False):
         trend = page.locator("#usage-trend .by-month")
         if trend.count():
             assert f"recorded {fmt} decks" in trend.locator("figcaption").inner_text()
-            latest = max(e[1] for e in DECK_DATA["events"])
             year, month = map(int, latest.split("-")[:2])
             months = [f"{(year * 12 + month - 1 - i) // 12:04d}-{(year * 12 + month - 1 - i) % 12 + 1:02d}" for i in range(5, -1, -1)]
             if period != "all":
@@ -2926,6 +2925,11 @@ def check_card_usage_format(page, url, mobile=False):
     activate(page.locator('[data-usage-fmt="OCG"]'))
     assert period.input_value() == "90"
     check_usage("OCG", period="90")
+    period.select_option("30")
+    check_usage("OCG", period="30")
+    activate(page.locator('[data-usage-fmt="TCG"]'))
+    check_usage("TCG", period="30")
+    activate(page.locator('[data-usage-fmt="OCG"]'))
     period.select_option("all")
     check_usage("OCG")
     # Extra Deck cards can be sided, too. A card used in only one section
@@ -2947,10 +2951,10 @@ def check_card_usage_format(page, url, mobile=False):
     assert not page.locator("#usage-copies li").count()
     assert not page.locator("#usage-period").count()
     # Card played in the archive but absent from the selected recent window.
-    latest = max(e[1] for e in DECK_DATA["events"])
-    since = (datetime.fromisoformat(latest) - timedelta(days=30)).date().isoformat()
-    recent_ids = set.union(*(parts["all"] for fmt_decks in by_format.values() for d, parts in fmt_decks
-                              if DECK_DATA["events"][d[1]][1] >= since))
+    starts = {fmt: (datetime.fromisoformat(max(DECK_DATA["events"][d[1]][1] for d, _ in fmt_decks)) - timedelta(days=29)).date().isoformat()
+              for fmt, fmt_decks in by_format.items() if fmt_decks}
+    recent_ids = set.union(*(parts["all"] for fmt, fmt_decks in by_format.items() for d, parts in fmt_decks
+                              if DECK_DATA["events"][d[1]][1] >= starts[fmt]))
     cid = next(c[0] for c in CATALOG if c[0] in used_ids and c[0] not in recent_ids)
     open_screen(page, url, f"#card/{cid}", "#usage-period")
     page.locator("#usage-period").select_option("30")
@@ -2991,9 +2995,9 @@ def check_card_tournament_lists(page, url, mobile=False):
             page.keyboard.press("Enter")
 
     def expected(fmt, section, period="all"):
-        latest = max(e[1] for e in DECK_DATA["events"])
-        since = "" if period == "all" else (datetime.fromisoformat(latest) - timedelta(days=int(period))).date().isoformat()
-        matches = [row for row in records if row[1][2] == fmt and row[1][1] >= since
+        latest = max(DECK_DATA["events"][d[1]][1] for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == fmt)
+        since = "" if period == "all" else (datetime.fromisoformat(latest) - timedelta(days=int(period)-1)).date().isoformat()
+        matches = [row for row in records if row[1][2] == fmt and since <= row[1][1] <= latest
                    and (section == "all" or row[2][section])]
         return sorted(sorted(matches, key=lambda row: (placing(row[0][4]), row[0][0])),
                       key=lambda row: row[1][1], reverse=True)
