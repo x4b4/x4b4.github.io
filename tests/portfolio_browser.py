@@ -544,6 +544,67 @@ def exercise_decklab_links(browser, base):
         page.close()
 
 
+def exercise_relay_results(browser, base):
+    """The page and bubble sheet both lead straight to Relay's actual benchmark."""
+    for mobile in (False, True):
+        for sheet in (False, True):
+            context = browser.new_context(
+                viewport={"width": 320 if mobile else 1440, "height": 568 if mobile else 900},
+                is_mobile=mobile, has_touch=mobile, reduced_motion="reduce",
+            )
+            page = context.new_page()
+            errors, requests = [], []
+            page.on("pageerror", lambda err: errors.append(str(err)))
+            page.on("request", lambda request: requests.append(request.url))
+            page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base) else r.abort())
+            page.goto(base, wait_until="domcontentloaded")
+            if sheet:
+                bubble = page.get_by_role("button", name="Open Relay")
+                bubble.focus()
+                bubble.press("Enter")
+                page.wait_for_selector(".sheet.open .inner .relay")
+                page.wait_for_function("getComputedStyle(document.querySelector('.sheet .inner')).opacity === '1'")
+                row = page.locator("#sheet .relay .project-links")
+            else:
+                row = page.locator("#card-relay .project-links")
+            assert row.get_by_role("link").all_inner_texts() == ["Try Relay", "Test results", "View source"]
+            link = row.get_by_role("link", name="Test results", exact=True)
+            assert link.get_attribute("href") == "/relay/#test-results"
+            assert row.evaluate("""r => r.scrollWidth <= r.clientWidth + 1 &&
+              [...r.querySelectorAll('a')].every(a => {
+                const x = a.getBoundingClientRect(), p = r.getBoundingClientRect();
+                return x.left >= p.left - 1 && x.right <= p.right + 1;
+              })""")
+            if mobile:
+                link.tap()
+            else:
+                link.focus()
+                assert link.evaluate("a => a === document.activeElement")
+                page.keyboard.press("Enter")
+            page.wait_for_url(base + "/relay/#test-results")
+            page.locator("#evalDialog[open]").wait_for()
+            page.locator("#evalCases .source").nth(51).wait_for(state="attached")
+            assert page.locator("#evalCases .source").count() == 52
+            assert page.locator("#evalScope").inner_text() == "I wrote 52 fictional tickets with expected answers. These test built-in matching only, not local AI or real-world accuracy."
+            assert page.locator("#queueCount").inner_text() == "20"
+            assert page.locator("#analysisStatus").inner_text() == "READY"
+            assert not page.locator("#copyReply").count()
+            assert page.locator("#evalDialog").evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+            assert not any("/api/analyze" in request for request in requests)
+            assert not errors, errors
+            if mobile:
+                page.locator("#closeEval").tap()
+            else:
+                page.keyboard.press("Escape")
+            page.wait_for_url(base + "/relay/")
+            assert not page.locator("#evalDialog").is_visible()
+            assert page.locator("#analysisStatus").inner_text() == "READY"
+            page.go_back()
+            assert page.url.startswith(base + "/") and "/relay/" not in page.url
+            assert not errors, errors
+            context.close()
+
+
 def exercise_mobile_taps(browser, iphone, base):
     """Real touch activation cannot navigate through a sheet or lose named bubbles."""
     ctx = browser.new_context(**iphone)
@@ -858,6 +919,7 @@ def main(engine):
             clear_introduction(browser, base)
             project_collision_at_walls(browser, base)
             exercise_decklab_links(browser, base)
+            exercise_relay_results(browser, base)
             exercise_iphone_sizes(browser, p.devices["iPhone 13"], base)
             exercise_mobile_taps(browser, p.devices["iPhone 13"], base)
             exercise(browser, {"viewport": {"width": 1440, "height": 900}, "reduced_motion": "reduce"}, base)
