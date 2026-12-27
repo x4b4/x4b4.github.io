@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 27, 2026: market snapshot
+
+- Refreshed ranked-printing prices from the December 26 provider build; unavailable quotes remain unavailable.
+
 ## December 27, 2026: restriction-list popularity
 
 - Ban Lists **Most played** uses the same latest 30 recorded days as Card Search and keeps the sample dates and deck count visible when searching.
