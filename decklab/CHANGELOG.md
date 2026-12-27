@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 27, 2026: card usage dates
+
+- Card usage shows each format’s actual recorded dates and sample count; 30 and 90 days include exactly that many calendar days.
+
 ## December 27, 2026: catalog and news
 
 - Updated public card catalog and RSS previews. Kept the verified format and Genesys list fields because the provider’s points conflicted with the December 21 list.
