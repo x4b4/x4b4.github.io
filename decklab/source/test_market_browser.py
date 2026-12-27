@@ -497,8 +497,41 @@ def check_banlists(page, url, mobile=False):
         tiles.first.wait_for()
         ids = tiles.evaluate_all("ts => ts.map(t => Number(t.dataset.card))")
         assert len(ids) == len(set(ids)) and set(ids) <= set(FORMAT_VALUES[fmt])
-        shares = [0 if s == "<1%" else int(s[:-1]) for s in tiles.locator(".ygo-rank").all_inner_texts()]
+        # Derive the exact inclusive 30-day window of this format, including copies only as tie breakers.
+        records = [d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == fmt
+                   and DECK_DATA["events"][d[1]][1]]
+        end = max(DECK_DATA["events"][d[1]][1] for d in records)
+        start = (datetime.fromisoformat(end) - timedelta(days=29)).date().isoformat()
+        cohort = [d for d in records if start <= DECK_DATA["events"][d[1]][1] <= end]
+        seen, copies = Counter(), Counter()
+        for d in cohort:
+            one = Counter()
+            for part in d[8:11]:
+                for cid, n in zip(part[::2], part[1::2]):
+                    one[CARD_DATA["aliases"].get(str(cid), cid)] += n
+            seen.update(one.keys()); copies.update(one)
+        ranked = sorted((i for i in seen if i in FORMAT_VALUES[fmt] and i in CARD_BY_ID),
+                        key=lambda i: (-seen[i], -copies[i], i))
+        assert ids == ranked, (fmt, ids[:5], ranked[:5])
+        total = len(cohort)
+        labels = ["<1%" if seen[i] / total < .01 else f"{int(seen[i] / total * 100 + .5)}%" for i in ranked]
+        assert tiles.locator(".ygo-rank").all_inner_texts() == labels, fmt
+        shares = [0 if s == "<1%" else int(s[:-1]) for s in labels]
         assert shares == sorted(shares, reverse=True) and 0 < shares[0] <= 100
+        a, b = datetime.fromisoformat(start), datetime.fromisoformat(end)
+        start_label = f"{a.strftime('%b')} {a.day}" + (f", {a.year}" if a.year != b.year else "")
+        end_label = f"{b.strftime('%b')} {b.day}, {b.year}"
+        sample = f"{start_label}–{end_label} · share of {total:,} decks"
+        caption = page.locator(".list-played-samples")
+        assert sample in caption.inner_text(), (fmt, caption.inner_text())
+        page.locator("#q").fill(str(ranked[0]))
+        assert tiles.evaluate_all("ts => ts.map(t => Number(t.dataset.card))") == [ranked[0]]
+        assert tiles.locator(".ygo-rank").inner_text() == labels[0]
+        assert sample in caption.inner_text(), "search must not change denominator"
+        page.locator("#q").fill("no such card")
+        assert not tiles.count() and sample in caption.inner_text(), "empty results keep sample"
+        page.locator("#q").fill("")
+        assert tiles.evaluate_all("ts => ts.map(t => Number(t.dataset.card))") == ranked
         assert page.locator(".list-jump, .list-point-picker").count() == 0
         fits(page, f"{fmt} most played listed cards")
     # What changed counts the same decks on its own, 60 days each side of the list.

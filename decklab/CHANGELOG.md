@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 27, 2026: restriction-list popularity
+
+- Ban Lists **Most played** uses the same latest 30 recorded days as Card Search and keeps the sample dates and deck count visible when searching.
+
 ## December 26, 2026: recent card popularity
 
 - **Most played · 30 days** on Card Search ranks cards in each format’s latest recorded month, with the exact date range and deck count.
