@@ -2232,7 +2232,8 @@ def check_card_sets(page, url, mobile):
 
 def check_deck_costs(page, url, mobile=False):
     """The cards that cost a deck the most, every copy counted, and how much of the price they are."""
-    aliases, price = CARD_DATA["aliases"], {row[0]: row[8] or 0 for row in CARD_DATA["cards"]}
+    # The public price estimate uses the effective catalog, including a validated additive overlay.
+    aliases, price = CARD_DATA["aliases"], {row[0]: row[8] or 0 for row in CATALOG}
 
     def costs(deck):
         copies = {}
