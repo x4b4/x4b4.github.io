@@ -549,14 +549,16 @@
 
   /** Listed cards that recent decks still play, most played first. */
   function playedOnList(fmt, ids) {
-    const since = monthStart(), listed = new Set(ids);
-    const { total, seen, ranked } = L.mostPlayed(S.decks.filter(d => ev(d).format === fmt && ev(d).date >= since));
-    if (total < 10) return `<p class="caption" role="status">Not enough recent ${fmt} decks.</p>`;
+    const sample = recentPopular(fmt, 'all'), listed = new Set(ids);
+    if (!sample) return `<p class="caption" role="status">Not enough recent ${fmt} decks.</p>`;
+    const { start, end, total, seen, ranked } = sample;
     const played = ranked.filter(([id]) => listed.has(id));
-    const share = n => percent(n / total);
-    return played.length
-      ? `<section class="banlist-type banlist-played"><p class="caption">${count(played.length, 'card')} · share of ${count(total, 'deck')} since ${date(since)}</p><div class="ygo-grid">${played.map(([id]) => item(id, fmt, `<span class="ygo-rank" role="img" aria-label="In ${esc(share(seen.get(id)))} of decks">${esc(share(seen.get(id)))}</span>`)).join('')}</div></section>`
-      : `<p class="caption" role="status">No recent ${fmt} decks play a matching card.</p>`;
+    const caption = `<p class="caption list-played-samples">${total >= 10 && played.length ? count(played.length, 'card') + ' · ' : ''}${dateRange(start, end)} · share of ${count(total, 'deck')}</p>`;
+    if (total < 10) return caption + `<p class="caption" role="status">Not enough recent ${fmt} decks.</p>`;
+    const share = n => n > 0 && n / total < .01 ? '<1%' : percent(n / total);
+    return caption + (played.length
+      ? `<section class="banlist-type banlist-played"><div class="ygo-grid">${played.map(([id]) => item(id, fmt, `<span class="ygo-rank" role="img" aria-label="In ${esc(share(seen.get(id)))} of decks">${esc(share(seen.get(id)))}</span>`)).join('')}</div></section>`
+      : `<p class="caption" role="status">No recent ${fmt} decks play a matching card.</p>`);
   }
 
   /* ---- deck types ---- */
