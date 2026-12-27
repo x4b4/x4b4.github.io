@@ -1,6 +1,7 @@
 """Check expanded synthetic evaluation results in local and public builds."""
 import json
 import os
+import re
 import sys
 import threading
 from http.server import ThreadingHTTPServer
@@ -11,6 +12,81 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from server import Handler
 from relay.evaluate import evaluate
+
+
+def exercise_benchmark_link(page, url):
+    """A direct benchmark link is read-only and leaves normal Tools navigation intact."""
+    errors, requests = [], []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('request', lambda request: requests.append(request.url))
+    page.goto(url + '#test-results')
+    dialog = page.locator('#evalDialog')
+    expect(dialog).to_be_visible()
+    expect(page.locator('#queueCount')).to_have_text('20')
+    expect(page.locator('#evalCases .source')).to_have_count(52)
+    expect(page.locator('#evalScope')).to_have_text('I wrote 52 fictional tickets with expected answers. These test built-in matching only, not local AI or real-world accuracy.')
+    expect(page.locator('#analysisStatus')).to_have_text('READY')
+    expect(page.locator('#copyReply')).to_have_count(0)
+    expected = evaluate()
+    if url.startswith('file:') or url.rstrip('/').endswith('/relay'):
+        expected['scope'] = expected['scope'].replace('offline deterministic', 'browser deterministic')
+    assert page.evaluate('state.evaluationData') == expected
+    assert dialog.evaluate('e => e.scrollWidth <= e.clientWidth + 1')
+
+    def use(control):
+        if page.evaluate('navigator.maxTouchPoints > 0'):
+            control.tap()
+        else:
+            control.focus()
+            page.keyboard.press('Enter')
+
+    page.keyboard.press('Escape')
+    expect(dialog).to_be_hidden()
+    expect(page).to_have_url(re.compile(r"^[^#]+$"))
+    expect(page.locator('#toolsToggle' if page.locator('#toolsToggle').is_visible() else '#evalButton')).to_be_focused()
+    expect(page.locator('#analysisStatus')).to_have_text('READY')
+    # Same-document links are navigable; Back closes and Forward reopens.
+    page.evaluate("location.hash = 'test-results'")
+    expect(page.locator('#evalCases .source')).to_have_count(52)
+    expect(dialog).to_be_visible()
+    page.go_back()
+    expect(dialog).to_be_hidden()
+    expect(page).to_have_url(re.compile(r"^[^#]+$"))
+    page.go_forward()
+    expect(dialog).to_be_visible()
+    expect(page.locator('#evalCases .source')).to_have_count(52)
+    use(page.locator('#closeEval'))
+    expect(dialog).to_be_hidden()
+    expect(page).to_have_url(re.compile(r"^[^#]+$"))
+    # Unknown fragments do not open a tool or import anything.
+    page.goto(url + '#not-a-ticket')
+    expect(dialog).to_be_hidden()
+    expect(page.locator('#queueCount')).to_have_text('20')
+    page.evaluate("location.hash = 'test-results'")
+    expect(dialog).to_be_visible()
+    expect(page.locator('#evalCases .source')).to_have_count(52)
+    item = page.locator('[data-case-id="EV-06"]')
+    use(item.locator('summary'))
+    use(item.get_by_role('button', name='Try ticket'))
+    expect(dialog).to_be_hidden()
+    expect(page).to_have_url(re.compile(r"^[^#]+$"))
+    expect(page.locator('#queueCount')).to_have_text('21')
+    expect(page.locator('#ticketHeading')).to_be_focused()
+    expect(page.locator('#analysisStatus')).to_have_text('READY')
+    expect(page.locator('#copyReply')).to_have_count(0)
+    # A normal Tools visit still returns to the same practice result.
+    if page.locator('#toolsToggle').is_visible():
+        use(page.locator('#toolsToggle'))
+    use(page.locator('#evalButton'))
+    expect(dialog).to_be_visible()
+    expect(item.locator('summary')).to_be_focused()
+    assert page.evaluate("location.hash === ''")
+    use(page.locator('#closeEval'))
+    expect(dialog).to_be_hidden()
+    assert not any('/api/analyze' in request for request in requests)
+    assert not [r for r in requests if r.startswith(('http:', 'https:')) and not r.startswith(url.rstrip('/')+'/')]
+    assert not errors, errors
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 
 
 def exercise(page, url):
@@ -279,6 +355,10 @@ def main():
                                 reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500,
                                 accept_downloads=True, color_scheme='light' if width > 500 else 'dark') as context:
                                 exercise(context.new_page(), url)
+                            with browser.new_context(viewport={'width': width, 'height': height},
+                                reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500,
+                                accept_downloads=True) as context:
+                                exercise_benchmark_link(context.new_page(), url)
                             if url.startswith('http:'):
                                 with browser.new_context(viewport={'width': width, 'height': height},
                                         reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500,

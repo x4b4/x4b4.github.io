@@ -1166,12 +1166,39 @@ async function evaluation() {
     target.scrollIntoView({block:'center'});
   } else await runEvaluation();
 }
+// A public benchmark link opens the same fictional offline evaluation. It
+// carries no ticket fields or settings, and does not start a ticket analysis.
+const BENCHMARK_HASH = '#test-results';
+let benchmarkReady = false, linkedEvaluation = false;
+function syncBenchmarkLink() {
+  if (!benchmarkReady) return;
+  if (window.location?.hash === BENCHMARK_HASH) {
+    if ($('evalDialog').open) { linkedEvaluation = true; return; }
+    if (document.querySelector?.('dialog[open]')) return;
+    linkedEvaluation = true;
+    if (compactLayout()) toolsExpanded(false);
+    evaluation();
+  } else if (linkedEvaluation) {
+    linkedEvaluation = false;
+    dismissToolDialog('evalDialog', 'evalButton');
+  }
+}
+function clearBenchmarkLink() {
+  if ($('evalDialog').open || !linkedEvaluation) return;
+  linkedEvaluation = false;
+  if (window.location?.hash === BENCHMARK_HASH) {
+    // Closing (including Try ticket) consumes the direct link without
+    // creating an extra Back entry. Ordinary Tools use stays unchanged.
+    window.history.replaceState(window.history.state, '', window.location.href.split('#')[0]);
+  }
+}
 async function init() {
   try {
     const [a, b] = await Promise.all([fetch('/api/tickets').then(r => r.json()), fetch('/api/kb').then(r => r.json())]);
     state.kb = b.articles; state.tickets = a.tickets;
     for (const t of state.tickets) state.cases.set(t.id, makeCase(t));
     $('kbCount').textContent = state.kb.length; choose(state.cases.values().next().value);
+    benchmarkReady = true; syncBenchmarkLink();
   } catch { showError('Could not load Relay. Start the local app with python launch.py.'); }
 }
 // The phone menu collapses when a tool opens, so its trigger is hidden.
@@ -1236,6 +1263,8 @@ $('kbSearch').addEventListener('input',renderKnowledge);
 $('evalButton').addEventListener('click', evaluation);
 $('closeEval').addEventListener('click', () => dismissToolDialog('evalDialog', 'evalButton'));
 $('evalDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToolDialog('evalDialog', 'evalButton'); });
+$('evalDialog').addEventListener('close', clearBenchmarkLink);
+window.addEventListener?.('hashchange', syncBenchmarkLink);
 $('evalSearch').addEventListener('input',renderEvaluation);
 $('evalFailed').addEventListener('change',renderEvaluation);$('evalRerun').addEventListener('click',runEvaluation);
 $('evalSave').addEventListener('click',saveEvaluation);

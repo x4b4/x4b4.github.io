@@ -639,11 +639,14 @@ def main():
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
                         has_touch=width < 500, is_mobile=width < 500) as handoff_context:
                     handoff_queue_flow(handoff_context.new_page(), handoff_url, width < 500)
-            from browser_evaluation import exercise as evaluation_flow, exercise_local_model_scope
+            from browser_evaluation import exercise as evaluation_flow, exercise_local_model_scope, exercise_benchmark_link
             for eval_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),390,844)):
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
                         has_touch=width < 500, is_mobile=width < 500, accept_downloads=True) as eval_context:
                     evaluation_flow(eval_context.new_page(), eval_url)
+                with browser.new_context(viewport={"width":width if width > 500 else 320,"height":height}, reduced_motion="reduce",
+                        has_touch=width < 500, is_mobile=width < 500, accept_downloads=True) as link_context:
+                    exercise_benchmark_link(link_context.new_page(), eval_url)
             with browser.new_context(viewport={'width':390,'height':844}, reduced_motion='reduce',
                     has_touch=True, is_mobile=True, accept_downloads=True) as scope_context:
                 exercise_local_model_scope(scope_context.new_page(), url, True)
