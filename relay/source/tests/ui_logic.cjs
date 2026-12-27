@@ -379,6 +379,7 @@ async function run(){
  await e.closeKb.click();assert.equal(e.kbDialog.open,false);
  const beforeEvalSave=files();await e.evalSave.click();assert.equal(files(),beforeEvalSave);
  await e.evalButton.click();assert.equal(e.evalDialog.open,true);
+ assert.equal(e.evalScope.textContent,'I wrote 52 fictional tickets with expected answers. These test built-in matching only, not local AI or real-world accuracy.');
  assert.equal(e.evalSave.disabled,false);
  assert.equal(e.evalMetrics.children.length,4);
  assert.equal(e.evalCases.children.length,52);
