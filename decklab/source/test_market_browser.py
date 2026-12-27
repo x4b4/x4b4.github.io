@@ -1603,8 +1603,11 @@ def check_deck_type_period(page, url, mobile=False):
     """Deck type rankings use the selected historical window, not stale price claims."""
     from urllib.parse import unquote
     events, decks = DECK_DATA["events"], DECK_DATA["decks"]
-    latest = datetime.fromisoformat(max(e[1] for e in events))
-    oldest = min(datetime.fromisoformat(events[d[1]][1]) for d in decks)
+    def bounds(fmt, days):
+        dates = [datetime.fromisoformat(events[d[1]][1]) for d in decks if fmt == "All" or events[d[1]][2] == fmt]
+        latest, oldest = max(dates), min(dates)
+        start = oldest if days is None else datetime.fromisoformat(FORMAT_LISTS[fmt]["effective"]) if days == "list" else latest - timedelta(days=days-1)
+        return start, latest
 
     def placing(p):
         if p.lower() in ("winner", "champion", "1st place"):
@@ -1616,13 +1619,12 @@ def check_deck_type_period(page, url, mobile=False):
 
     def groups(fmt, days):
         counts, wins = Counter(), Counter()
+        start, latest = bounds(fmt, days)
         for d in decks:
             event = events[d[1]]
             if d[3] == "Unknown" or (fmt != "All" and event[2] != fmt):
                 continue
-            if days == "list" and event[1] < FORMAT_LISTS[fmt]["effective"]:
-                continue
-            if isinstance(days, int) and (latest - datetime.fromisoformat(event[1])).days > days:
+            if not start <= datetime.fromisoformat(event[1]) <= latest:
                 continue
             key = (event[2], d[3])
             counts[key] += 1
@@ -1650,8 +1652,9 @@ def check_deck_type_period(page, url, mobile=False):
 
     def check_window(fmt, days, by_wins=False):
         counts, wins = groups(fmt, days)
-        start = oldest if days is None else datetime.fromisoformat(FORMAT_LISTS[fmt]["effective"]) if days == "list" else latest - timedelta(days=days)
-        assert window.inner_text() == f"{date_label(start)} – {date_label(latest)}" + (" · Estimated prices" if days == 30 else "")
+        start, latest = bounds(fmt, days)
+        cohort = [d for d in decks if (fmt == "All" or events[d[1]][2] == fmt) and start <= datetime.fromisoformat(events[d[1]][1]) <= latest]
+        assert window.inner_text() == f"{date_label(start)} – {date_label(latest)} · {len(cohort):,} deck{'s' if len(cohort) != 1 else ''}" + (" · Estimated prices" if days == 30 else "")
         assert tiles.count() == min(24, len(counts))
         scores = []
         for tile in tiles.all():
@@ -1692,7 +1695,17 @@ def check_deck_type_period(page, url, mobile=False):
     check_window("OCG", "list", by_wins=True)
     activate(page.locator('[data-fmt="All"]'))
     assert period.input_value() == "30" and period.locator('[value="list"]').evaluate("e => e.disabled && e.hidden")
+    check_window("All", 30, by_wins=True)
+    period.select_option("90")
+    check_window("All", 90, by_wins=True)
+    activate(page.locator('[data-fmt="OCG"]'))
+    check_window("OCG", 90, by_wins=True)
+    period.select_option("30")
+    check_window("OCG", 30, by_wins=True)
     activate(page.locator('[data-fmt="Genesys"]'))
+    check_window("Genesys", 30, by_wins=True)
+    period.select_option("90")
+    check_window("Genesys", 90, by_wins=True)
     assert period.locator('[value="list"]').evaluate("e => e.disabled") == (not groups("Genesys", "list")[0])
     activate(page.locator('[data-fmt="TCG"]'))
     period.select_option("all")
@@ -1878,16 +1891,18 @@ def check_type_result_search(page, url, mobile=False):
 
 def check_type_result_period(page, url, mobile=False):
     events, decks = DECK_DATA["events"], DECK_DATA["decks"]
-    latest = max(events[d[1]][1] for d in decks)
-    cutoffs = {n: (datetime.fromisoformat(latest) - timedelta(days=int(n))).date().isoformat()
-               for n in ("30", "90")}
+    latest = {fmt: max(events[d[1]][1] for d in decks if events[d[1]][2] == fmt)
+              for fmt in ("TCG", "OCG", "Genesys")}
+    cutoffs = {fmt: {n: (datetime.fromisoformat(end) - timedelta(days=int(n)-1)).date().isoformat()
+                     for n in ("30", "90")} for fmt, end in latest.items()}
     cohorts = {}
     for d in decks:
         if d[3] not in ("", "Unknown"):
             cohorts.setdefault((events[d[1]][2], d[3]), []).append(d)
-    cutoffs["list"] = FORMAT_LISTS["TCG"]["effective"]
+    for fmt in latest:
+        cutoffs[fmt]["list"] = FORMAT_LISTS[fmt]["effective"]
     def recent(ds, period):
-        return [d for d in ds if period == "all" or events[d[1]][1] >= cutoffs[period]]
+        return [d for d in ds if period == "all" or events[d[1]][1] >= cutoffs[events[d[1]][2]][period]]
     (fmt, name), records = next((key, ds) for key, ds in cohorts.items()
                                 if key[0] == "TCG" and len(recent(ds, "90")) > len(recent(ds, "30")) > 12)
     all_decks = sorted(records, key=lambda d: (events[d[1]][1], d[0]), reverse=True)
@@ -1906,9 +1921,9 @@ def check_type_result_period(page, url, mobile=False):
         select.select_option(period)
         expected = recent(all_decks, period)
         assert links() == [f"#deck/{d[0]}" for d in expected[:12]]
-        start = min(events[d[1]][1] for d in all_decks) if period == "all" else cutoffs[period]
+        start = min(events[d[1]][1] for d in all_decks) if period == "all" else cutoffs[fmt][period]
         fmt_date = lambda day: datetime.fromisoformat(day).strftime("%b %d, %Y").replace(" 0", " ")
-        assert window.inner_text() == f"{len(expected):,} decks · {fmt_date(start)} – {fmt_date(latest)}"
+        assert window.inner_text() == f"{len(expected):,} decks · {fmt_date(start)} – {fmt_date(latest[fmt])}"
         assert page.locator(".sample-deck").inner_text() == summary
         fits(page, "deck type results period")
         return expected
@@ -1945,7 +1960,7 @@ def check_type_result_period(page, url, mobile=False):
             select.select_option(period)
             assert links() == old
             assert "Side Deck included" in page.locator("#out > .caption").first.inner_text()
-            assert all(events[next(d for d in records if f"#deck/{d[0]}" == href)[1]][1] >= cutoffs["30"]
+            assert all(events[next(d for d in records if f"#deck/{d[0]}" == href)[1]][1] >= cutoffs[fmt]["30"]
                        for href in links())
     # An older type with no decks in the recent range remains an honest empty list.
     (old_fmt, old_name), old_decks = next((key, ds) for key, ds in cohorts.items()
@@ -1957,6 +1972,19 @@ def check_type_result_period(page, url, mobile=False):
     assert "No decks in this period." in page.locator("#out").inner_text()
     select.select_option("all")
     assert links()
+    for other_fmt in ("OCG", "Genesys"):
+        other_name, other_rows = max(((key[1], ds) for key, ds in cohorts.items() if key[0] == other_fmt), key=lambda item: len(item[1]))
+        open_screen(page, url, f"#type/{other_fmt}/{quote(other_name, safe='')}", "#out .tile")
+        if sort.count():
+            sort.select_option("")
+        for days in ("30", "90"):
+            select.select_option(days)
+            expected = recent(other_rows, days)
+            day_label = lambda day: datetime.fromisoformat(day).strftime("%b %d, %Y").replace(" 0", " ")
+            assert window.inner_text() == f"{len(expected):,} deck{'s' if len(expected) != 1 else ''} · {day_label(cutoffs[other_fmt][days])} – {day_label(latest[other_fmt])}"
+            ordered = sorted(expected, key=lambda d: (events[d[1]][1], d[0]), reverse=True)
+            assert links() == [f"#deck/{d[0]}" for d in ordered[:12]]
+            fits(page, f"{other_fmt} deck type date range")
     print(f"Verified deck type list dates, snapshot counts, empty period, search, sort and Back ({'phone' if mobile else 'desktop'})")
 
 
@@ -2296,6 +2324,20 @@ def check_type_price(page, url, mobile=False):
     fits(page, "Deck type price")
     cheapest = page.locator(".price-pair a")
     amount = cheapest.locator("b").inner_text()
+    events, decks, aliases = DECK_DATA["events"], DECK_DATA["decks"], CARD_DATA["aliases"]
+    end = max(events[d[1]][1] for d in decks if events[d[1]][2] == "TCG")
+    start = (datetime.fromisoformat(end) - timedelta(days=29)).date().isoformat()
+    priced = []
+    for d in decks:
+        event = events[d[1]]
+        if d[3] != "Angelechy" or event[2] != "TCG" or not start <= event[1] <= end or sum(d[8][1::2]) < 40:
+            continue
+        costs = [(CARD_BY_ID.get(aliases.get(str(code), code), [None]*9)[8], qty) for part in d[8:] for code, qty in zip(part[::2], part[1::2])]
+        if all(price for price, _ in costs):
+            priced.append((d[0], sum(price * qty for price, qty in costs)))
+    cheapest_id = int(cheapest.get_attribute("href").split("/")[-1])
+    assert abs(dict(priced)[cheapest_id] - min(total for _, total in priced)) < 1e-6
+    assert amount == f"${int(min(total for _, total in priced)+.5):,}"
     if mobile:
         cheapest.tap()
     else:

@@ -756,7 +756,7 @@
     const dated = []; let earliest = Infinity, latest = -Infinity;
     for (const d of decks) {
       const event = eventOf(d);
-      if (event?.format !== format) continue;
+      if (!event || (format !== 'All' && event.format !== format)) continue;
       const day = Date.parse(event.date + 'T00:00:00Z');
       if (!Number.isFinite(day) || iso(day) !== event.date) continue;
       dated.push([day, d]); earliest = Math.min(earliest, day); latest = Math.max(latest, day);

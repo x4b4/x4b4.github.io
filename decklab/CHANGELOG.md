@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 27, 2026: deck type dates
+
+- Deck Types and recorded tournament lists use exact 30- and 90-day calendar ranges. The selected format determines dates and recent price estimates; All uses one shared range.
+
 ## December 27, 2026: card usage dates
 
 - Card usage shows each format’s actual recorded dates and sample count; 30 and 90 days include exactly that many calendar days.

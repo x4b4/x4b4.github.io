@@ -33,4 +33,6 @@ assert.deepEqual([longer.start, longer.end, longer.decks], ['2026-09-22', '2026-
 assert.deepEqual(L.recordedPeriod(ds, d => d.event, 'TCG', 30).decks, [ds[0], ds[1], ds[3]]);
 assert.deepEqual(L.recordedPeriod(ds, d => d.event, 'OCG', 30).decks, [ds[4], ds[5]]);
 assert.equal(L.recordedPeriod(ds, d => d.event, 'Genesys'), null);
+const allFormats = L.recordedPeriod(ds, d => d.event, 'All', 30);
+assert.deepEqual([allFormats.start, allFormats.end, allFormats.decks], ['2026-12-21', '2027-01-19', [ds[4], ds[5]]]);
 console.log('Recent card popularity: exact 30 calendar days per format, copies and sections, missing/invalid dates, cross-year boundary');
