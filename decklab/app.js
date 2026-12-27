@@ -951,15 +951,14 @@
   function events() {
     const st = S.ui.events, periods = [['all', 'All recorded'], ['30', '30 days'], ['90', '90 days']];
     if (!periods.some(([key]) => key === st.period)) st.period = 'all';
-    const first = S.decks.reduce((m, d) => ev(d).date < m ? ev(d).date : m, S.latest);
     set(filters(st, 'Search events', 'Player, deck, event or card', true));
     $('#out').insertAdjacentHTML('beforebegin', `<div class="list-head type-range-head"><p class="caption" id="event-window" role="status"></p><div class="type-range-controls"><label class="sort-pick">Event<select id="event-kind"><option value="">All events</option>${L.EVENT_KINDS.map(([key, label]) => `<option value="${key}"${key === st.kind ? ' selected' : ''}>${label}</option>`).join('')}</select></label><label class="sort-pick">Period<select id="event-period">${periods.map(([key, label]) => `<option value="${key}"${key === st.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div></div>`);
     bind(st, function draw() {
-      // The archive date, not today, anchors these historical windows.
-      const since = st.period === 'all' ? first : daysBeforeLatest(+st.period);
-      const q = L.normalize(st.q), out = $('#out'), ds = S.decks.filter(d => ev(d).date >= since && (st.fmt === 'All' || ev(d).format === st.fmt) && (!st.kind || L.eventKind(ev(d).name) === st.kind));
+      // Use the same recorded calendar range as Deck Types; search and event kind don't shift it.
+      const sample = L.recordedPeriod(S.decks, ev, st.fmt, Number(st.period));
+      const q = L.normalize(st.q), out = $('#out'), ds = (sample?.decks || []).filter(d => !st.kind || L.eventKind(ev(d).name) === st.kind);
       const list = matchingEvents(ds, st.q);
-      $('#event-window').textContent = `${count(list.length, 'tournament')} · ${date(since)} – ${date(S.latest)}`;
+      $('#event-window').textContent = sample ? `${count(list.length, 'tournament')} · ${date(sample.start)} – ${date(sample.end)}` : 'No recorded tournaments.';
       $('#event-kind').onchange = e => { st.kind = e.target.value; st.page = 0; draw(); };
       $('#event-period').onchange = e => { st.period = e.target.value; st.page = 0; draw(); };
       st.page = Math.min(st.page, Math.max(0, Math.ceil(list.length / 24) - 1));

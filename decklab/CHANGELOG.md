@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 27, 2026: tournament dates
+
+- Events now uses exact 30- and 90-day calendar ranges for the selected format; All uses one shared range.
+
 ## December 27, 2026: portfolio update
 
 - Relay’s card links directly to its fictional test results.

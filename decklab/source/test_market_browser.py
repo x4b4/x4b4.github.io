@@ -1434,8 +1434,7 @@ def check_card_limit(page, url, mobile=False):
 def check_event_period(page, url, mobile=False):
     """Archive-relative date range composes with format, card search, paging and Back."""
     events, decks = DECK_DATA["events"], DECK_DATA["decks"]
-    latest = datetime.fromisoformat(max(e[1] for e in events))
-    oldest = min(datetime.fromisoformat(events[d[1]][1]) for d in decks)
+    latest = max(datetime.fromisoformat(events[d[1]][1]) for d in decks)
     aliases = CARD_DATA["aliases"]
     def ids(d):
         return {aliases.get(str(code), code) for part in d[8:11] for code in part[::2]}
@@ -1454,18 +1453,21 @@ def check_event_period(page, url, mobile=False):
     assert period.input_value() == "all"
     assert period.locator("option").all_inner_texts() == ["All recorded", "30 days", "90 days"]
 
-    def check(fmt, days, card=None, number=0):
-        start = oldest if days is None else latest - timedelta(days=days)
-        counts = Counter(d[1] for d in decks if (fmt == "All" or events[d[1]][2] == fmt)
-                         and datetime.fromisoformat(events[d[1]][1]) >= start
-                         and (card is None or card in ids(d)))
+    def check(fmt, days, card=None, number=0, ycs=False):
+        dated = [d for d in decks if fmt == "All" or events[d[1]][2] == fmt]
+        end = max(datetime.fromisoformat(events[d[1]][1]) for d in dated)
+        start = min(datetime.fromisoformat(events[d[1]][1]) for d in dated) if days is None else end - timedelta(days=days - 1)
+        counts = Counter(d[1] for d in dated
+                         if start <= datetime.fromisoformat(events[d[1]][1]) <= end
+                         and (card is None or card in ids(d))
+                         and (not ycs or re.search(r"\bYCSJ?\b", events[d[1]][0])))
         # Independent raw snapshot counts, locale-aware tie ordering.
         expected = page.evaluate("""rows => rows.sort((a,b) =>
             b[1].localeCompare(a[1]) || b[2]-a[2] || a[3].localeCompare(b[3])).map(r=>r[0])""",
             [[i, events[i][1], n, events[i][0]] for i,n in counts.items()])
         assert tiles.evaluate_all("els => els.map(e => Number(e.hash.slice(7)))") == expected[number*24:(number+1)*24]
         noun = "tournament" if len(counts) == 1 else "tournaments"
-        assert page.locator("#event-window").inner_text() == f"{len(counts):,} {noun} · {date_label(start)} – {date_label(latest)}"
+        assert page.locator("#event-window").inner_text() == f"{len(counts):,} {noun} · {date_label(start)} – {date_label(end)}"
         fits(page, "event date range")
         return counts
 
@@ -1487,12 +1489,19 @@ def check_event_period(page, url, mobile=False):
     check("TCG", 30, number=1)
     period.select_option("90")
     assert len(check("TCG", 90)) >= len(recent)
-    activate(page.locator('[data-fmt="OCG"]'))
-    check("OCG", 90)
-    activate(page.locator('[data-fmt="Genesys"]'))
-    check("Genesys", 90)
-    activate(page.locator('[data-fmt="All"]'))
-    all_recent = check("All", 90)
+    # Each format anchors to its own recorded tournament dates. All uses a shared range.
+    for fmt in ("OCG", "Genesys", "All"):
+        activate(page.locator(f'[data-fmt="{fmt}"]'))
+        check(fmt, 90)
+        period.select_option("30")
+        check(fmt, 30)
+        period.select_option("all")
+        check(fmt, None)
+        period.select_option("90")
+    # Event kind and search do not shift the date range.
+    page.locator("#event-kind").select_option("ycs")
+    check("All", 90, ycs=True)
+    page.locator("#event-kind").select_option("")
     # A real card with older tournament coverage must not leak into the range.
     old = next(d for d in decks if (latest - datetime.fromisoformat(events[d[1]][1])).days > 90)
     card = next(i for i in sorted(ids(old)) if i in CARD_BY_ID)
@@ -1505,10 +1514,11 @@ def check_event_period(page, url, mobile=False):
     period.select_option("30")
     box.fill("zzzz-no-such-card-or-event-zzzz")
     assert not tiles.count()
-    assert "0 tournaments" in page.locator("#event-window").inner_text()
+    check("All", 30, card=-1)
     page.reload()
     period.wait_for()
     assert period.input_value() == "30" and box.input_value() == "zzzz-no-such-card-or-event-zzzz"
+    check("All", 30, card=-1)
     # Home's all-results link must not inherit the earlier restricted date window.
     open_screen(page, url, "#home", "#find")
     home = page.locator("#find")
