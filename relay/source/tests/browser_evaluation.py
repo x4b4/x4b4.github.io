@@ -32,6 +32,7 @@ def exercise(page, url):
         page.locator('#toolsToggle').click()
     page.locator('#evalButton').click()
     expect(page.locator('#evalCases .source')).to_have_count(52)
+    expect(page.locator('#evalScope')).to_have_text('I wrote 52 fictional tickets with expected answers. These test built-in matching only, not local AI or real-world accuracy.')
     first = page.locator('#evalCases .source').first
     summary = first.locator('summary')
     expect(first.locator('.info')).to_be_hidden()
@@ -213,6 +214,49 @@ def exercise(page, url):
     assert not outgoing, outgoing
 
 
+def exercise_local_model_scope(page, url, touch=False):
+    # A selected local model is not used by the built-in test results.
+    # Stub discovery only; the actual evaluation endpoint stays in use.
+    errors, requests, outgoing = [], [], []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('request', lambda request: requests.append(request.url))
+    page.route('**/api/models', lambda route: route.fulfill(json={
+        'available': True, 'models': ['fictional:1b'], 'default': 'fictional:1b'}))
+    page.route('**/api/analyze', lambda route: route.abort())
+    page.goto(url)
+    expect(page.locator('#queueCount')).to_have_text('20')
+
+    def use(control):
+        if touch:
+            control.tap()
+        else:
+            control.focus()
+            page.keyboard.press('Enter')
+
+    use(page.locator('.engine-settings summary'))
+    page.locator('#mode').select_option('ollama')
+    expect(page.locator('#modelStatus')).to_contain_text('1 installed')
+    page.locator('#localModel').select_option('fictional:1b')
+    if page.locator('#toolsToggle').is_visible():
+        use(page.locator('#toolsToggle'))
+    use(page.locator('#evalButton'))
+    expect(page.locator('#evalCases .source')).to_have_count(52)
+    expect(page.locator('#evalScope')).to_have_text('I wrote 52 fictional tickets with expected answers. These test built-in matching only, not local AI or real-world accuracy.')
+    with page.expect_download() as event:
+        use(page.locator('#evalSave'))
+    assert json.loads(event.value.path().read_text(encoding='utf-8')) == evaluate()
+    use(page.locator('#closeEval'))
+    expect(page.locator('#mode')).to_have_value('ollama')
+    expect(page.locator('#localModel')).to_have_value('fictional:1b')
+    expect(page.locator('#analysisStatus')).to_have_text('READY')
+    assert requests.count(url+'/api/evaluation') == 1
+    assert not any('/api/analyze' in request for request in requests)
+    outgoing = [request for request in requests if request.startswith(('http:', 'https:')) and not request.startswith(url+'/')]
+    assert not outgoing, outgoing
+    assert not errors, errors
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+
+
 def main():
     server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -235,6 +279,11 @@ def main():
                                 reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500,
                                 accept_downloads=True, color_scheme='light' if width > 500 else 'dark') as context:
                                 exercise(context.new_page(), url)
+                            if url.startswith('http:'):
+                                with browser.new_context(viewport={'width': width, 'height': height},
+                                        reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500,
+                                        accept_downloads=True, color_scheme='light' if width > 500 else 'dark') as context:
+                                    exercise_local_model_scope(context.new_page(), url, width < 500)
                 finally:
                     browser.close()
                 print('PASS', engine, 'desktop/mobile, local/public evaluation details, filtering and isolated practice tickets')
