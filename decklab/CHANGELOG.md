@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 28, 2026: market snapshot
+
+- Refreshed ranked-printing market prices from the December 27 provider build; unavailable quotes remain unavailable.
+
 ## December 28, 2026: tournament card usage
 
 - Tournament **Most played cards** now counts only decks matching your search and finish, in the selected deck section.
