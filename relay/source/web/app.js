@@ -957,11 +957,15 @@ function renderKnowledge() {
   }
   body.replaceChildren();
   const query=searchWords($('kbSearch').value);
-  for (const d of state.kb.filter(d=>matchesWords(query, [d.id,d.title,d.area,d.summary,...(d.tags||[]),...d.steps.map(s=>s[1]),...Object.values(d.guide?.steps||{}).flatMap(g=>[g.title,g.how])]))) {
+  const matches = state.kb.filter(d=>matchesWords(query, [d.id,d.title,d.area,d.summary,...(d.tags||[]),...d.steps.map(s=>s[1]),...Object.values(d.guide?.steps||{}).flatMap(g=>[g.title,g.how])]));
+  const count = query.length ? matches.length + ' of ' + state.kb.length + ' guides' : state.kb.length + ' guides';
+  if ($('kbMatchCount').textContent !== count) $('kbMatchCount').textContent = count;
+  for (const d of matches) {
     const item = el('details', 'source dialog-article');
     item.dataset.guideId = d.id;
     item.open = openGuides.has(d.id);
     const head=add(el('summary'),el('span','source-id',d.id),el('strong','',d.title));
+    head.setAttribute('aria-keyshortcuts', 'ArrowDown ArrowUp Home End');
     const list=el('ol');for(const step of d.steps)list.append(guideStep(d,step));
     const info=add(el('div','info'),el('p','',d.guide?.summary||d.summary),list,el('p','','When to hand it off: '+d.escalate));
     const ticket = current();
@@ -981,6 +985,38 @@ function renderKnowledge() {
     add(item,head,info);body.append(item);
   }
   if(!body.children.length)body.append(el('p','quiet','No guides match that. Try a simpler word.'));
+}
+// Browsing a guide is separate from choosing it for a ticket. Only the
+// existing Use guide button can request a new plan.
+function guideSummaries() {
+  return [...$('kbArticles').querySelectorAll('[data-guide-id] > summary')];
+}
+function focusGuideRow(node) {
+  node.focus({preventScroll:true});
+  node.scrollIntoView({block:'nearest'});
+}
+function guideSearchKey(event) {
+  if (!plainKey(event) || !['Enter','ArrowDown','ArrowUp'].includes(event.key)) return;
+  const rows = guideSummaries();
+  if (!rows.length) return;
+  event.preventDefault();
+  if (event.key === 'Enter' && event.repeat) return;
+  const row = event.key === 'ArrowUp' ? rows.at(-1) : rows[0];
+  if (event.key === 'Enter' && rows.length === 1) row.parentElement.open = true;
+  focusGuideRow(row);
+}
+function guideRowKey(event) {
+  if (!plainKey(event) || !['ArrowDown','ArrowUp','Home','End'].includes(event.key)) return;
+  const rows = guideSummaries(), index = rows.indexOf(event.target);
+  if (index < 0) return;
+  event.preventDefault();
+  if (event.key === 'ArrowUp' && index === 0) {
+    focusGuideRow($('kbSearch'));
+    return;
+  }
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1 :
+    Math.min(rows.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1));
+  focusGuideRow(rows[next]);
 }
 function updateWorkspaceActions(){
   const count=[...state.cases.values()].filter(WorkspaceCodec.touched).length;
@@ -1319,6 +1355,8 @@ $('kbButton').addEventListener('click', knowledge);
 $('closeKb').addEventListener('click', () => dismissToolDialog('kbDialog', 'kbButton'));
 $('kbDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToolDialog('kbDialog', 'kbButton'); });
 $('kbSearch').addEventListener('input',renderKnowledge);
+$('kbSearch').addEventListener('keydown',guideSearchKey);
+$('kbArticles').addEventListener('keydown',guideRowKey);
 $('evalButton').addEventListener('click', evaluation);
 $('closeEval').addEventListener('click', () => dismissToolDialog('evalDialog', 'evalButton'));
 $('evalDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToolDialog('evalDialog', 'evalButton'); });

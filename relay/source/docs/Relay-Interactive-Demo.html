@@ -340,7 +340,7 @@ dialog::backdrop { background: #000b; }
   <dialog id="removeDialog" aria-labelledby="removeHeading" aria-describedby="removeWarning"><div class="dialog-head"><h2 id="removeHeading">Remove ticket?</h2></div><p id="removeWarning">This removes the ticket, its plan, notes and reply from this session. Saved files are unchanged.</p><div class="workspace-actions"><button id="cancelRemove" class="btn" autofocus>Keep ticket</button><button id="confirmRemove" class="btn subtle">Remove ticket</button></div></dialog>
   <dialog id="replacePlanDialog" aria-labelledby="replacePlanHeading" aria-describedby="replacePlanWarning"><div class="dialog-head"><h2 id="replacePlanHeading">Get a new plan?</h2></div><p id="replacePlanWarning">A new plan resets your checked steps, reply and approval. Your notes stay.</p><label class="switch-label" id="keepEditedPlanReplyRow" hidden><input type="checkbox" id="keepEditedPlanReply"> Keep my edited reply (review again)</label><div class="workspace-actions"><button id="keepPlan" class="btn" autofocus>Keep plan</button><button id="confirmReplacePlan" class="btn subtle">Replace plan</button></div></dialog>
   <dialog id="replaceReplyDialog" aria-labelledby="replaceReplyHeading" aria-describedby="replaceReplyWarning"><div class="dialog-head"><h2 id="replaceReplyHeading">Replace your reply?</h2></div><p id="replaceReplyWarning">Your current draft will be replaced. You'll need to approve the new one.</p><div class="workspace-actions"><button id="keepReply" class="btn" autofocus>Keep reply</button><button id="confirmReplaceReply" class="btn subtle">Replace reply</button></div></dialog>
-  <dialog id="kbDialog" aria-labelledby="kbHeading"><div class="dialog-head"><div><h2 id="kbHeading">Guides</h2><p class="quiet">Every guide Relay can pick from</p></div><button class="btn icon" id="closeKb" aria-label="Close knowledge base">×</button></div><p class="quiet">You can read these any time, even without a ticket.</p><label class="sr" for="kbSearch">Search guides</label><input type="search" id="kbSearch" placeholder="Search, like printer or password"><div id="kbArticles"></div></dialog>
+  <dialog id="kbDialog" aria-labelledby="kbHeading"><div class="dialog-head"><div><h2 id="kbHeading">Guides</h2><p class="quiet" id="kbMatchCount" role="status"></p></div><button class="btn icon" id="closeKb" aria-label="Close knowledge base">×</button></div><p class="quiet">You can read these any time, even without a ticket.</p><label class="sr" for="kbSearch">Search guides</label><input type="search" id="kbSearch" aria-keyshortcuts="Enter ArrowDown ArrowUp" placeholder="Search, like printer or password"><div id="kbArticles"></div></dialog>
   <dialog id="evalDialog" aria-labelledby="evalHeading"><div class="dialog-head"><div><h2 id="evalHeading">Test results</h2><p class="quiet">How I check that Relay picks the right guide</p></div><button class="btn icon" id="closeEval" aria-label="Close evaluation">×</button></div><p id="evalScope" class="quiet">Running the practice tickets…</p><div id="evalMetrics" class="eval-metrics"></div><label class="sr" for="evalSearch">Search test tickets</label><input type="search" id="evalSearch" placeholder="Search tickets or guides…"><div class="eval-toolbar"><span id="evalCount" class="quiet" role="status"></span><label class="switch-label"><input id="evalFailed" type="checkbox"> Show issues only</label><button id="evalRerun" class="btn subtle">Run again</button><button id="evalSave" class="btn subtle" type="button" title="Download all test results as JSON" disabled>Save results</button></div><div id="evalCases" class="eval-cases"></div></dialog>
   <dialog id="workspaceDialog" aria-labelledby="workspaceHeading"><div class="dialog-head"><div><h2 id="workspaceHeading">Save or open your work</h2><p class="quiet">Keep your tickets for next time</p></div><button class="btn icon" id="closeWorkspace" aria-label="Close workspace">×</button></div><p class="quiet">Relay doesn't save anything by itself, so closing the page clears your work. Download a file to keep your tickets, notes and replies. When you open it again, get a new plan for each ticket.</p><div class="workspace-actions"><button id="saveWorkspace" class="btn primary">Download my work</button><button id="saveTicketWorkspace" class="btn" hidden>Download this ticket</button><button id="saveMatchingWorkspace" class="btn" hidden>Download matches</button><button id="importWorkspaceButton" class="btn">Open a saved file</button><input id="workspaceFile" type="file" accept=".json,application/json" hidden aria-label="Import workspace JSON"><span id="workspaceCount" class="quiet"></span></div><p id="workspaceStatus" role="status" class="quiet"></p></dialog>
 <script>/* Pure browser-side deterministic planner. Config comes from Python's runbooks
@@ -1524,11 +1524,15 @@ function renderKnowledge() {
   }
   body.replaceChildren();
   const query=searchWords($('kbSearch').value);
-  for (const d of state.kb.filter(d=>matchesWords(query, [d.id,d.title,d.area,d.summary,...(d.tags||[]),...d.steps.map(s=>s[1]),...Object.values(d.guide?.steps||{}).flatMap(g=>[g.title,g.how])]))) {
+  const matches = state.kb.filter(d=>matchesWords(query, [d.id,d.title,d.area,d.summary,...(d.tags||[]),...d.steps.map(s=>s[1]),...Object.values(d.guide?.steps||{}).flatMap(g=>[g.title,g.how])]));
+  const count = query.length ? matches.length + ' of ' + state.kb.length + ' guides' : state.kb.length + ' guides';
+  if ($('kbMatchCount').textContent !== count) $('kbMatchCount').textContent = count;
+  for (const d of matches) {
     const item = el('details', 'source dialog-article');
     item.dataset.guideId = d.id;
     item.open = openGuides.has(d.id);
     const head=add(el('summary'),el('span','source-id',d.id),el('strong','',d.title));
+    head.setAttribute('aria-keyshortcuts', 'ArrowDown ArrowUp Home End');
     const list=el('ol');for(const step of d.steps)list.append(guideStep(d,step));
     const info=add(el('div','info'),el('p','',d.guide?.summary||d.summary),list,el('p','','When to hand it off: '+d.escalate));
     const ticket = current();
@@ -1548,6 +1552,38 @@ function renderKnowledge() {
     add(item,head,info);body.append(item);
   }
   if(!body.children.length)body.append(el('p','quiet','No guides match that. Try a simpler word.'));
+}
+// Browsing a guide is separate from choosing it for a ticket. Only the
+// existing Use guide button can request a new plan.
+function guideSummaries() {
+  return [...$('kbArticles').querySelectorAll('[data-guide-id] > summary')];
+}
+function focusGuideRow(node) {
+  node.focus({preventScroll:true});
+  node.scrollIntoView({block:'nearest'});
+}
+function guideSearchKey(event) {
+  if (!plainKey(event) || !['Enter','ArrowDown','ArrowUp'].includes(event.key)) return;
+  const rows = guideSummaries();
+  if (!rows.length) return;
+  event.preventDefault();
+  if (event.key === 'Enter' && event.repeat) return;
+  const row = event.key === 'ArrowUp' ? rows.at(-1) : rows[0];
+  if (event.key === 'Enter' && rows.length === 1) row.parentElement.open = true;
+  focusGuideRow(row);
+}
+function guideRowKey(event) {
+  if (!plainKey(event) || !['ArrowDown','ArrowUp','Home','End'].includes(event.key)) return;
+  const rows = guideSummaries(), index = rows.indexOf(event.target);
+  if (index < 0) return;
+  event.preventDefault();
+  if (event.key === 'ArrowUp' && index === 0) {
+    focusGuideRow($('kbSearch'));
+    return;
+  }
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1 :
+    Math.min(rows.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1));
+  focusGuideRow(rows[next]);
 }
 function updateWorkspaceActions(){
   const count=[...state.cases.values()].filter(WorkspaceCodec.touched).length;
@@ -1886,6 +1922,8 @@ $('kbButton').addEventListener('click', knowledge);
 $('closeKb').addEventListener('click', () => dismissToolDialog('kbDialog', 'kbButton'));
 $('kbDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToolDialog('kbDialog', 'kbButton'); });
 $('kbSearch').addEventListener('input',renderKnowledge);
+$('kbSearch').addEventListener('keydown',guideSearchKey);
+$('kbArticles').addEventListener('keydown',guideRowKey);
 $('evalButton').addEventListener('click', evaluation);
 $('closeEval').addEventListener('click', () => dismissToolDialog('evalDialog', 'evalButton'));
 $('evalDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToolDialog('evalDialog', 'evalButton'); });
