@@ -3551,7 +3551,7 @@ def check_home_cards(page, url, mobile=False):
         ids = [text.split()[0] for text in shown]
         assert [text.split()[0] for text in full[:8]] == ids, name
         if name == "New":
-            assert full[:8] == shown and "First recorded in the last 30 days" in page.locator("#out .caption").inner_text()
+            assert full[:8] == shown and "First recorded" in page.locator("#out .caption").inner_text()
         page.locator('nav a[href="#home"]').click()
         page.locator(".home-cards").wait_for()
         assert cards(".home-rising") == shown, "Home remembers the view"
@@ -3560,6 +3560,82 @@ def check_home_cards(page, url, mobile=False):
     page.locator("#card-clear").click()
     page.locator('[data-fmt="TCG"]').click()
     print("Verified Home's rising, new and OCG-only cards" + (" (phone)" if mobile else ""))
+
+
+def check_new_windows(page, url, mobile=False):
+    """New card and deck-type tags use the same format-specific 30-day cohort."""
+    events, decks = DECK_DATA["events"], DECK_DATA["decks"]
+    aliases = CARD_DATA["aliases"]
+    def ids(row, section):
+        parts = row[8:] if section == "all" else [row[8 + ("main", "extra", "side").index(section)]]
+        return {int(aliases.get(str(cid), cid)) for part in parts for cid in part[::2]}
+    def norm_type(name):
+        folded = ''.join(c for c in unicodedata.normalize('NFKD', name.lower()) if not unicodedata.combining(c))
+        return ' '.join(sorted(re.sub(r'[^a-z0-9]+', ' ', folded).split()))
+    def date_label(day):
+        return f"{day.strftime('%b')} {day.day}, {day.year}"
+    for fmt, status_index in (("TCG", 9), ("OCG", 10), ("Genesys", 11)):
+        recorded = [r for r in decks if events[r[1]][2] == fmt]
+        end = max(datetime.fromisoformat(events[r[1]][1]) for r in recorded)
+        start = end - timedelta(days=29)
+        recent = [r for r in recorded if start <= datetime.fromisoformat(events[r[1]][1]) <= end]
+        old = [r for r in recorded if datetime.fromisoformat(events[r[1]][1]) < start]
+        known = set().union(*(ids(r, 'all') for r in old))
+        range_label = (f"{start.strftime('%b')} {start.day}" if start.year == end.year else date_label(start)) + '–' + date_label(end)
+        caption = f"First recorded · {range_label} · {len(recent):,} decks"
+        page.goto(url + '#cards')
+        page.locator('#section').wait_for()
+        clear = page.locator('#card-clear')
+        if clear.is_visible(): clear.click()
+        page.locator(f'[data-fmt="{fmt}"]').click()
+        page.locator('#sort').select_option('New in decks')
+        for section in ('all', 'extra'):
+            expected = Counter(cid for r in recent for cid in ids(r, section) if cid not in known and cid in CARD_BY_ID
+                               and FORMAT_VALUES[fmt].get(cid, CARD_BY_ID[cid][status_index]) is not None)
+            page.locator('#section').select_option(section)
+            assert caption in page.locator('#out .caption').first.inner_text()
+            while page.locator('#more').is_visible(): page.locator('#more').click()
+            got = {int(row.get_attribute('data-card')): row.locator('.usage-label').inner_text() for row in page.locator('#out .ygo-item').all()}
+            assert set(got) == set(expected), (fmt, section, set(got)^set(expected))
+            assert all(got[cid] == f"{n:,} deck{'s' if n != 1 else ''}" for cid, n in expected.items())
+        page.locator('#q').fill('zzzzzz no such card')
+        assert caption in page.locator('#out .caption').first.inner_text()
+        assert page.locator('#out .ygo-item').count() == 0
+        fits(page, 'exact new card window')
+        page.locator('#card-clear').click()
+        # New first and the badge's date tooltip must follow the same format.
+        known_types = {norm_type(r[3]) for r in old}
+        expected_types = {r[3] for r in recent if r[3] != 'Unknown' and norm_type(r[3]) not in known_types}
+        page.goto(url + '#types')
+        page.locator('#type-period').wait_for()
+        page.locator('#q').fill('')
+        page.locator(f'[data-fmt="{fmt}"]').click()
+        page.locator('#type-period').select_option('all')
+        page.locator('#sort').select_option('new')
+        found = set()
+        while True:
+            ordinary = False
+            for row in page.locator('#out a.tile.type').all():
+                _, name = unquote(row.get_attribute('href')[len('#type/'):]).split('/', 1)
+                new = row.locator('.debut')
+                if name in expected_types:
+                    assert not ordinary and new.count() == 1, (fmt, name)
+                    assert new.get_attribute('title') == f'First recorded in {fmt} · {range_label}'
+                    found.add(name)
+                else:
+                    assert not new.count()
+                    ordinary = True
+            if ordinary or found == expected_types: break
+            page.locator('#out [data-step="1"]').click()
+        assert found == expected_types, (fmt, found ^ expected_types)
+        fits(page, 'exact new deck-type window')
+        page.locator('#sort').select_option('')
+        page.locator('#type-period').select_option('30')
+    page.locator('[data-fmt="TCG"]').click()
+    page.goto(url + '#cards')
+    page.locator('#section').wait_for()
+    page.locator('[data-fmt="TCG"]').click()
+    print(f"Verified exact per-format New card and deck-type windows, counts, sections and filters ({'phone' if mobile else 'desktop'})")
 
 
 def check_home_overview(page, url, mobile=False):
@@ -4266,6 +4342,7 @@ def main():
                 check_home_deck_type_search(research_page, url, mobile)
                 check_home_overview(research_page, url, mobile)
                 check_home_cards(research_page, url, mobile)
+                check_new_windows(research_page, url, mobile)
                 check_quick_search(research_page, url, mobile)
                 check_did_you_mean(research_page, url, mobile)
                 check_card_sets(research_page, url, mobile)

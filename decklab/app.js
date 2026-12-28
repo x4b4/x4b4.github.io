@@ -180,8 +180,16 @@
   const ocgOnly = c => L.isOcgOnly(statusValue(c, 'TCG'), statusValue(c, 'OCG'), popular('TCG').seen.get(c.id));
   const KINDS = Object.fromEntries(L.CARD_KINDS.map(([, name, is]) => [name, is]));
   const trendsFor = new Map(), trendSamples = new Map();
-  const newFor = new Map();
-  const newCards = (fmt, section) => { const key = fmt + ' ' + section; if (!newFor.has(key)) newFor.set(key, L.newCards(S.decks, ev, monthStart(), fmt, section)); return newFor.get(key); };
+  const debutPeriods = new Map(), newFor = new Map();
+  function debutPeriod(fmt) {
+    if (!debutPeriods.has(fmt)) debutPeriods.set(fmt, L.recordedDebutPeriod(S.decks, ev, fmt));
+    return debutPeriods.get(fmt);
+  }
+  const newCards = (fmt, section) => {
+    const key = fmt + ' ' + section, period = debutPeriod(fmt);
+    if (!newFor.has(key)) newFor.set(key, period ? L.newCards(period.history, ev, period.start, fmt, section) : null);
+    return newFor.get(key);
+  };
   // Both 30-day windows end at this format's latest recorded day, not
   // another format's newer result. Sections use the same list denominator.
   function cardTrendSample(fmt) {
@@ -208,6 +216,10 @@
     return recentFor.get(key);
   }
   const dateRange = (start, end) => (start.slice(0, 4) === end.slice(0, 4) ? new Date(start + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : date(start)) + '–' + date(end);
+  function debutCaption(fmt) {
+    const p = debutPeriod(fmt);
+    return p ? ` · ${dateRange(p.start, p.end)} · ${count(p.decks.length, 'deck')}` : '';
+  }
   function cardTrendCaption(fmt, section) {
     const window = cardTrendSample(fmt);
     if (!window) return '';
@@ -299,14 +311,14 @@
       const recentRank = recent && new Map(pop.ranked.map(([id], i) => [id, i]));
       const played = (a, b) => recent ? recentRank.get(a.id) - recentRank.get(b.id) : (pop.seen.get(b.id) || 0) - (pop.seen.get(a.id) || 0) || a.name.localeCompare(b.name);
       const trends = way && cardTrends(st.fmt, st.section), moved = c => way * (trends.get(c.id)?.change || 0);
-      if ((way && !trends) || (fresh && !debut)) { out.innerHTML = `<p class="caption" role="status">Not enough recent ${st.fmt} decks.${way ? cardTrendCaption(st.fmt, st.section) : ''}</p>`; return; }
+      if ((way && !trends) || (fresh && !debut)) { out.innerHTML = `<p class="caption" role="status">${fresh ? `Not enough ${st.fmt} history.${debutCaption(st.fmt)}` : `Not enough recent ${st.fmt} decks.${cardTrendCaption(st.fmt, st.section)}`}</p>`; return; }
       const fits = c => (!(where || recent) || pop.seen.has(c.id)) && (!way || moved(c) > 0) && (!spread || spread.has(c.id)) && (!debut || debut.has(c.id)) && (!statKey || c[statKey] != null) && (recent || inPool(c, st.fmt)) && (cap == null || L.matchesGenesysPoints(c, statusValue(c, st.fmt), cap)) && (limit == null || L.matchesCardLimit(statusValue(c, st.fmt), limit)) && (!onlyOcg || ocgOnly(c)) && (!kind || kind(c)) && L.matchesMonsterFilters(c, st);
       let f = S.cards.filter(c => (!q || (byText ? effectIndex.get(c.id)?.includes(q) : matchName(c))) && fits(c)).sort((a, b) => way ? moved(b) - moved(a) || played(a, b) : spread ? spread.get(b.id) - spread.get(a.id) || played(a, b) : sort ? sort(a, b) || played(a, b) : q && !byText ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
       // Only a name no card has gets suggestions. If the filters hid it, say so instead.
       const near = q && !byText && !f.length && !S.cards.some(matchName) ? closeCards(st.q, S.cards.filter(fits), st.fmt) : [];
       if (near.length) f = near;
       const price = c => debut ? `<span class="usage-label">${count(debut.get(c.id), 'deck')}</span>` : spread ? `<span class="usage-label">${count(spread.get(c.id), 'deck type')}</span>` : way ? trendLabel(trends.get(c.id)) : statKey ? `<span class="usage-label">${statKey.toUpperCase()} ${c[statKey] < 0 ? '?' : c[statKey]}</span>` : /^Price/.test(st.sort) ? `<span class="usage-label">${c.price != null ? money(c.price) : 'No price'}</span>` : mark(c.id);
-      out.innerHTML = `<p class="caption" role="status" style="margin-bottom:14px">${f.length > shown ? `Showing ${shown} of ${f.length.toLocaleString('en-US')} cards` : near.length ? 'Did you mean' : f.length ? count(f.length, 'card') : `No ${st.fmt} matches. Try another search or filter.`}${/^Price/.test(st.sort) ? ' · Catalog estimates in USD' : recent ? ` · ${dateRange(recentPop.start, recentPop.end)} · ${count(recentPop.total, 'deck')}` : debut && f.length ? ' · First recorded in the last 30 days' : way ? cardTrendCaption(st.fmt, st.section) : ''}</p><div class="ygo-grid">${f.slice(0, shown).map(c => item(c.id, st.fmt, '', price(c))).join('')}</div>${f.length > shown ? '<div class="pager"><button class="btn" id="more">More cards</button></div>' : ''}`;
+      out.innerHTML = `<p class="caption" role="status" style="margin-bottom:14px">${f.length > shown ? `Showing ${shown} of ${f.length.toLocaleString('en-US')} cards` : near.length ? 'Did you mean' : f.length ? count(f.length, 'card') : `No ${st.fmt} matches. Try another search or filter.`}${/^Price/.test(st.sort) ? ' · Catalog estimates in USD' : recent ? ` · ${dateRange(recentPop.start, recentPop.end)} · ${count(recentPop.total, 'deck')}` : fresh ? ` · First recorded${debutCaption(st.fmt)}` : way ? cardTrendCaption(st.fmt, st.section) : ''}</p><div class="ygo-grid">${f.slice(0, shown).map(c => item(c.id, st.fmt, '', price(c))).join('')}</div>${f.length > shown ? '<div class="pager"><button class="btn" id="more">More cards</button></div>' : ''}`;
       if ($('#more')) $('#more').onclick = () => { st.page = (st.page || 0) + 1; draw(); view.querySelectorAll('#out .ygo-item')[shown]?.focus({ preventScroll: true }); };
     };
     $('#card-limit').onchange = e => { st.limit = e.target.value; st.page = 0; draw(); };
@@ -626,12 +638,18 @@
     if (option.disabled && state.period === 'list') state.period = otherwise;
     select.value = state.period;
   }
-  const daysBeforeLatest = days => new Date(new Date(S.latest + 'T12:00:00Z') - days * 864e5).toISOString().slice(0, 10);
-  const monthStart = () => daysBeforeLatest(30);
   const sortPick = (sort, choices) => `<label class="sort-pick">Sort by<select id="sort">${choices.map(([value, label]) => `<option value="${value}"${sort === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
-  let debuts; // Deck types first recorded in the last 30 days
-  const isNew = ds => (debuts ??= L.newTypes(S.decks, ev, monthStart())).has(`${ev(ds[0]).format}/${ds[0].archetype}`);
-  const typeTiles = (gs, stats, prices = stats, instead = null) => `<div class="tiles">${gs.map(ds => { const f = ev(ds[0]).format, won = stats ? L.wins(ds) : 0, pic = ds.find(d => d.tileArt); return `<a class="tile type" href="${typeHref(ds[0].archetype, f)}"${art(pic?.tileArt)}><span>${isNew(ds) ? '<i class="debut" title="First recorded in the last 30 days">New</i>' : ''}<b>${esc(ds[0].archetype)}</b>${f === 'TCG' ? '' : f + ' · '}${instead ? instead(ds) : count(ds.length, 'deck')}${prices && lowest(ds) < Infinity ? ` · <span class="nowrap">from ${dollars(lowest(ds))}</span>` : ''}${won ? `<i class="won">${count(won, 'win')}</i>` : ''}</span></a>`; }).join('')}</div>`;
+  const newTypesFor = new Map(); // Each format uses its own exact 30-day window.
+  function isNew(ds) {
+    const fmt = ev(ds[0]).format, p = debutPeriod(fmt);
+    if (!newTypesFor.has(fmt)) newTypesFor.set(fmt, p ? L.newTypes(p.history, ev, p.start) : new Set());
+    return newTypesFor.get(fmt).has(`${fmt}/${ds[0].archetype}`);
+  }
+  function debutTitle(fmt) {
+    const p = debutPeriod(fmt);
+    return `First recorded in ${fmt} · ${dateRange(p.start, p.end)}`;
+  }
+  const typeTiles = (gs, stats, prices = stats, instead = null) => `<div class="tiles">${gs.map(ds => { const f = ev(ds[0]).format, won = stats ? L.wins(ds) : 0, pic = ds.find(d => d.tileArt); return `<a class="tile type" href="${typeHref(ds[0].archetype, f)}"${art(pic?.tileArt)}><span>${isNew(ds) ? `<i class="debut" title="${esc(debutTitle(f))}">New</i>` : ''}<b>${esc(ds[0].archetype)}</b>${f === 'TCG' ? '' : f + ' · '}${instead ? instead(ds) : count(ds.length, 'deck')}${prices && lowest(ds) < Infinity ? ` · <span class="nowrap">from ${dollars(lowest(ds))}</span>` : ''}${won ? `<i class="won">${count(won, 'win')}</i>` : ''}</span></a>`; }).join('')}</div>`;
   /** How often deck types were played each month, darker to brighter. */
   function monthTable(caption, fmt, rows) {
     const top = Math.max(...rows.flatMap(r => r.months.map(m => m.share || 0))) || 1;
