@@ -451,10 +451,91 @@ def exercise_gallery(browser, options, base):
     page.keyboard.press("Space")
     assert page.locator("#lb").evaluate("d => d.open")
     assert page.locator("#lb img").get_attribute("src").endswith(image)
+    dialog = page.locator("#lb")
+    nav = dialog.get_by_role("group", name="Screenshot navigation")
+    prev = nav.get_by_role("button", name="Previous screenshot")
+    nxt = nav.get_by_role("button", name="Next screenshot")
+    close = dialog.get_by_role("button", name="Close screenshot")
+    assert close.evaluate("el => el === document.activeElement")
+    assert nav.is_visible()
+
+    def selected(index, name, source=gallery):
+        assert dialog.evaluate("el => el.open")
+        assert dialog.get_attribute("aria-label") == f"Enlarged screenshot: ECHO.EXE: {name}"
+        assert dialog.locator("img").get_attribute("alt") == f"ECHO.EXE: {name}"
+        assert nav.locator(".lb-count").inner_text() == f"{index+1} / 4"
+        assert nav.get_by_role("status").inner_text() == f"Screenshot {index+1} of 4: ECHO.EXE: {name}"
+        assert source.locator(".dots button").nth(index).get_attribute("aria-pressed") == "true"
+        assert source.locator(".dots button[aria-pressed=true]").count() == 1
+        assert source.locator(".shots img.on").get_attribute("src") in dialog.locator("img").get_attribute("src")
+
+    page.keyboard.press("Home")
+    selected(0, "Sentinel boss")
+    page.keyboard.press("ArrowLeft")
+    selected(3, "TRACE DODGE breach")
+    page.keyboard.press("ArrowRight")
+    selected(0, "Sentinel boss")
+    assert close.evaluate("el => el === document.activeElement")
+    if options.get("has_touch"):
+        nxt.tap(position={"x": 4, "y": 4})
+        selected(1, "THE WORM boss")
+        prev.tap(position={"x": 4, "y": 4})
+        selected(0, "Sentinel boss")
+    else:
+        nxt.focus()
+        page.keyboard.press("Enter")
+        selected(1, "THE WORM boss")
+        assert nxt.evaluate("el => el === document.activeElement")
+        page.keyboard.press("ArrowRight")
+        selected(2, "ROOT boss")
+        assert nxt.evaluate("el => el === document.activeElement")
+        prev.focus()
+        page.keyboard.press("Space")
+        selected(1, "THE WORM boss")
+    # The toolbar stays above the picture, including short landscape and 320px.
+    original = page.viewport_size
+    for width, height in ((320, 568), (844, 390), (1440, 900)):
+        page.set_viewport_size({"width": width, "height": height})
+        page.add_style_tag(content=":root { --safe-top: 26px; --safe-bottom: 26px; }")
+        page.wait_for_function("document.querySelector('#lb img').complete && document.querySelector('#lb img').naturalWidth > 0")
+        geometry = dialog.evaluate("""d => {
+          const img = d.querySelector('img').getBoundingClientRect();
+          return {width:innerWidth,height:innerHeight,top:img.top,
+            controls:[...d.querySelectorAll('button')].map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}}),
+            scroll:[d.scrollWidth-d.clientWidth,d.scrollHeight-d.clientHeight]};
+        }""")
+        for r in geometry["controls"]:
+            assert r["width"] >= 44 and r["height"] >= 44, geometry
+            assert r["left"] >= -1 and r["right"] <= geometry["width"] + 1, geometry
+            assert r["top"] >= 0 and r["bottom"] <= geometry["top"] + 1, geometry
+        assert all(a["right"] <= b["left"] + .1 for a, b in zip(geometry["controls"], geometry["controls"][1:])), geometry
+        assert max(geometry["scroll"]) <= 1, geometry
+    page.set_viewport_size(original)
+    page.keyboard.press("End")
+    selected(3, "TRACE DODGE breach")
     page.keyboard.press("Escape")
-    assert not page.locator("#lb").evaluate("d => d.open")
+    assert not dialog.evaluate("d => d.open")
     assert control.evaluate("el => el === document.activeElement")
+    assert control.get_attribute("aria-label") == "Enlarge ECHO.EXE: TRACE DODGE breach"
+    # Reopening the gallery uses the last viewed image, and image-click closes.
+    page.keyboard.press("Space")
+    selected(3, "TRACE DODGE breach")
+    if options.get("has_touch"):
+        dialog.locator("img").tap()
+    else:
+        dialog.locator("img").click()
+    assert not dialog.evaluate("d => d.open")
     closed_overlays(page)
+    # A standalone screenshot opened after a gallery has no stale arrows.
+    standalone = page.locator("#card-gh .peeks .zoom").first
+    standalone.focus()
+    page.keyboard.press("Enter")
+    assert dialog.evaluate("d => d.open") and not nav.is_visible()
+    old = dialog.locator("img").get_attribute("src")
+    page.keyboard.press("ArrowRight")
+    assert dialog.locator("img").get_attribute("src") == old
+    page.keyboard.press("Escape")
+    assert standalone.evaluate("el => el === document.activeElement")
 
     # A normal deep link remains intact before, during and after a sheet.
     page.goto(base + "/?debug#card-gh", wait_until="domcontentloaded")
@@ -485,9 +566,13 @@ def exercise_gallery(browser, options, base):
     assert page.locator("#sheet .dots button[aria-pressed=true]").count() == 1
     page.keyboard.press("Enter")
     assert page.locator("#lb").evaluate("d => d.open")
+    selected(3, "TRACE DODGE breach", page.locator("#sheet [data-gallery]"))
+    page.keyboard.press("ArrowRight")
+    selected(0, "Sentinel boss", page.locator("#sheet [data-gallery]"))
     page.keyboard.press("Escape")
     assert page.locator("#sheet").get_attribute("aria-hidden") == "false"
     assert detail.evaluate("el => el === document.activeElement")
+    assert detail.get_attribute("aria-label") == "Enlarge ECHO.EXE: Sentinel boss"
     page.keyboard.press("Escape")
     page.wait_for_function("document.querySelector('#sheet').getAttribute('aria-hidden') === 'true'")
     assert bubble.evaluate("el => el === document.activeElement")
@@ -511,13 +596,17 @@ def exercise_screenshot_viewer(browser, options, base):
     assert dialog.evaluate("el => el.open")
     page.wait_for_function("document.querySelector('#lb img').complete && document.querySelector('#lb img').naturalWidth > 0")
     assert close.evaluate("el => el === document.activeElement")
+    assert not dialog.locator(".lb-gallery").is_visible()
+    original_image = dialog.locator("img").get_attribute("src")
+    page.keyboard.press("ArrowRight")
+    assert dialog.locator("img").get_attribute("src") == original_image
     for width, height in ((1440, 900), (320, 568), (390, 844), (844, 390)):
         page.set_viewport_size({"width": width, "height": height})
         # Simulated mobile safe areas keep the picture clear of notches too.
         page.add_style_tag(content=":root { --safe-top: 26px; --safe-bottom: 26px; }")
         page.wait_for_timeout(100)
         geometry = dialog.evaluate("""d => {
-          const im = d.querySelector('img'), b = d.querySelector('button');
+          const im = d.querySelector('img'), b = d.querySelector('.lb-close');
           const i = im.getBoundingClientRect(), c = b.getBoundingClientRect();
           return {width: innerWidth, height: innerHeight,
                   image: {top:i.top,right:i.right,bottom:i.bottom,left:i.left,width:i.width,height:i.height},
