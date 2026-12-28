@@ -383,6 +383,15 @@ async function run(){
  assert.equal(e.evalSave.disabled,false);
  assert.equal(e.evalMetrics.children.length,4);
  assert.equal(e.evalCases.children.length,52);
+ assert.equal(e.evalBreakdown.hidden,false);assert.equal(e.evalBreakdown.open,false);
+ const moves=()=>e.evalBreakdownRows.children.map(row=>row.children.map(child=>child.textContent));
+ const fullMoves=[['Hand it off','11/11'],['Ask for more info','2/2'],['Try these steps','39/39']];
+ assert.deepEqual(moves(),fullMoves);
+ const groupFixture=JSON.parse(JSON.stringify(context.evaluationBreakdown([
+   {decision_expected:'escalate',decision_actual:'triage',decision_pass:false},
+   {decision_expected:'triage',decision_actual:'triage',decision_pass:true}
+ ])));
+ assert.deepEqual(groupFixture,[{move:'escalate',total:1,matched:0},{move:'clarify',total:0,matched:0},{move:'triage',total:1,matched:1}]);
  assert.ok(e.evalCases.children[0].textContent.includes('Guide: '));
  assert.ok(e.evalCases.children[0].textContent.includes('Next move: '));
  assert.ok(e.evalCases.children[0].textContent.includes('Step sources: All found among retrieved guides'));
@@ -404,6 +413,7 @@ async function run(){
  e.evalSearch.value='EV-06 impossibleword';await e.evalSearch.fire('input');
  assert.equal(e.evalCount.textContent,'0 of 52 tickets');
  assert.ok(e.evalCases.textContent.includes('No test tickets match'));
+ assert.deepEqual(moves(),fullMoves);
  await e.evalSave.click();assert.equal(files(),beforeEvalSave+1);
  assert.equal(lastBlob().type,'application/json');
  const downloaded=JSON.parse(lastBlob().parts.join(''));
@@ -429,13 +439,17 @@ async function run(){
  let finishEval;
  context.fetch=(url,opts)=>url==='/api/evaluation'?new Promise(resolve=>{finishEval=async()=>resolve(await originalEvalFetch(url,opts));}):originalEvalFetch(url,opts);
  const rerun=e.evalRerun.click();assert.equal(e.evalSave.disabled,true);
+ assert.equal(e.evalBreakdown.hidden,true);assert.equal(e.evalBreakdownRows.children.length,0);
  await e.evalSave.click();context.saveEvaluation();assert.equal(files(),beforeEvalSave+1);
  await finishEval();await rerun;assert.equal(e.evalSave.disabled,false);
+ assert.equal(e.evalBreakdown.hidden,false);assert.deepEqual(moves(),fullMoves);
  context.fetch=(url,opts)=>url==='/api/evaluation'?Promise.reject(Error('Fictional evaluation outage')):originalEvalFetch(url,opts);
  await e.evalRerun.click();assert.equal(e.evalSave.disabled,true);
  await e.evalSave.click();context.saveEvaluation();assert.equal(files(),beforeEvalSave+1);
  assert.match(e.evalScope.textContent,/Fictional evaluation outage/);
+ assert.equal(e.evalBreakdown.hidden,true);assert.equal(e.evalBreakdownRows.children.length,0);
  context.fetch=originalEvalFetch;await e.evalRerun.click();assert.equal(e.evalSave.disabled,false);
+ assert.equal(e.evalBreakdown.hidden,false);assert.deepEqual(moves(),fullMoves);
  assert.equal(e.evalSearch.value,'EV-06');
  assert.equal(e.evalCount.textContent,'0 of 52 tickets');
  e.evalFailed.checked=false;await e.evalFailed.fire('change');

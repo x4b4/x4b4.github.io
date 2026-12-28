@@ -200,6 +200,27 @@ def exercise(page, url):
     page.locator('#evalButton').click()
     expect(page.locator('#evalCases .source')).to_have_count(52)
     expect(page.locator('#evalScope')).to_have_text('I wrote 52 fictional tickets with expected answers. These test built-in matching only, not local AI or real-world accuracy.')
+    # A compact disclosure shows exact expected-decision denominators for the
+    # whole fictional benchmark, not just the current filtered result list.
+    breakdown = page.locator('#evalBreakdown')
+    move_rows = page.locator('#evalBreakdownRows li')
+    def moves():
+        return [(row.locator('span').inner_text(), row.locator('strong').inner_text()) for row in move_rows.all()]
+    full_moves = [('Hand it off', '11/11'), ('Ask for more info', '2/2'), ('Try these steps', '39/39')]
+    expect(breakdown).to_be_visible()
+    expect(breakdown.locator('.info')).to_be_hidden()
+    disclosure = breakdown.locator('summary')
+    assert disclosure.bounding_box()['height'] >= 44
+    if page.evaluate('navigator.maxTouchPoints > 0'):
+        disclosure.tap()
+    else:
+        disclosure.focus()
+        page.keyboard.press('Enter')
+    expect(breakdown.locator('.info')).to_be_visible()
+    expect(breakdown.locator('.info p')).to_have_text('Expected next move · matched / tested (fictional cases)')
+    assert moves() == full_moves
+    assert sum(int(result.split('/')[1]) for _, result in moves()) == evaluate()['total']
+    assert page.locator('#evalDialog').evaluate('e => e.scrollWidth <= e.clientWidth + 1')
     first = page.locator('#evalCases .source').first
     summary = first.locator('summary')
     expect(first.locator('.info')).to_be_hidden()
@@ -229,6 +250,7 @@ def exercise(page, url):
     search.fill('not-a-test-ticket-123')
     expect(page.locator('#evalCount')).to_have_text('0 of 52 tickets')
     expect(page.locator('#evalCases')).to_contain_text('No test tickets match')
+    assert moves() == full_moves  # filtering cannot change any denominator
     # Download the complete benchmark despite a zero-match filter. The report
     # must not contain the independent reviewed draft or any workspace data.
     save = page.locator('#evalSave')
@@ -269,6 +291,7 @@ def exercise(page, url):
         renderEvaluation();
     }""")
     page.locator('#evalFailed').check()
+    assert moves() == [('Hand it off', '0/1'), ('Ask for more info', 'Not tested'), ('Try these steps', '1/1')]
     cards = page.locator('#evalCases .source')
     expect(cards).to_have_count(1)
     first = cards.first
@@ -291,6 +314,8 @@ def exercise(page, url):
     page.locator('#evalRerun').click()
     expect(search).to_have_value('EV-02')
     expect(page.locator('#evalCount')).to_have_text('0 of 52 tickets')
+    assert moves() == full_moves  # new run replaces the mismatch without changing filters
+    expect(breakdown.locator('.info')).to_be_visible()
     search.fill('')
     expect(page.locator('#evalCases')).to_contain_text('No issues')
     # Find the urgent safety case among 52 real synthetic rows.
