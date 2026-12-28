@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 28, 2026: portfolio screenshot viewer
+
+- ECHO.EXE’s enlarged gallery now switches between screenshots with touch controls or arrow keys, without closing the viewer.
+
 ## December 28, 2026: new cards and deck types
 
 - New card and deck-type labels now use each format’s exact latest 30 recorded days. Card Search shows the dates and deck count.

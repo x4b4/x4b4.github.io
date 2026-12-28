@@ -317,14 +317,23 @@
     max-height: calc(100dvh - var(--lb-vertical) - var(--lb-vertical) - 52px);
     object-fit: contain; border-radius: 14px; image-rendering: pixelated;
   }
-  .lb-close {
-    align-self: flex-end; flex: 0 0 44px; width: 44px; height: 44px;
+  .lb-tools { width: 100%; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  .lb-gallery { display: flex; align-items: center; gap: 6px; margin-right: auto; }
+  .lb-gallery[hidden] { display: none; }
+  .lb-count { font: .85rem/1 var(--mono); min-width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; }
+  .lb-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .lb-close, .lb-arrow {
+    flex: 0 0 44px; width: 44px; height: 44px;
     display: grid; place-items: center; border: 1px solid var(--line);
     border-radius: 50%; background: rgba(255,255,255,.13); cursor: pointer;
   }
-  .lb-close:hover { background: rgba(255,255,255,.23); }
-  .lb-close:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
-  .lb-close svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2.4; }
+  /* Keep the full 44px tap target even though the arrow looks circular. */
+  .lb-arrow { position: relative; border: 0; border-radius: 8px; background: transparent; }
+  .lb-arrow::before { content: ""; position: absolute; inset: 0; border: 1px solid var(--line); border-radius: 50%; background: rgba(255,255,255,.13); pointer-events: none; }
+  .lb-arrow svg { position: relative; }
+  .lb-close:hover, .lb-arrow:hover::before { background: rgba(255,255,255,.23); }
+  .lb-close:focus-visible, .lb-arrow:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+  .lb-close svg, .lb-arrow svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }
@@ -730,7 +739,15 @@
   </div>
 </div>
 <dialog class="lb" id="lb">
-  <button type="button" class="lb-close" aria-label="Close screenshot" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div class="lb-tools">
+    <div class="lb-gallery" role="group" aria-label="Screenshot navigation" hidden>
+      <button type="button" class="lb-arrow" data-lb-step="-1" aria-label="Previous screenshot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      <span class="lb-count" aria-hidden="true"></span>
+      <span class="lb-announcement" role="status"></span>
+      <button type="button" class="lb-arrow" data-lb-step="1" aria-label="Next screenshot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+    <button type="button" class="lb-close" aria-label="Close screenshot" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
   <img alt="">
 </dialog>
 
@@ -814,20 +831,51 @@
     return visibleInterval(wrap, () => { fs[k].style.visibility = 'hidden'; k = (k + 1) % 4; fs[k].style.visibility = ''; }, 240);
   };
   const shots = [['sentinel-boss', 'Sentinel boss'], ['worm-boss', 'THE WORM boss'], ['root-boss', 'ROOT boss'], ['breach-trace-dodge', 'TRACE DODGE breach']];
-  const lb = document.getElementById('lb'); lb.onclick = () => lb.close();
-  let lbTrigger = null;
+  const lb = document.getElementById('lb'), lbImage = lb.querySelector('img'),
+    lbGallery = lb.querySelector('.lb-gallery'), lbCount = lb.querySelector('.lb-count'),
+    lbAnnouncement = lb.querySelector('.lb-announcement');
+  let lbTrigger = null, lbSource = null;
+  // Preserve click/tap to close, except for the gallery's own toolbar.
+  lb.onclick = e => {
+    if (e.target === lb || e.target === lbImage || e.target.closest('.lb-close')) lb.close();
+  };
   lb.addEventListener('close', () => {
     if (lb.open) return;
-    const trigger = lbTrigger; lbTrigger = null;
+    const trigger = lbTrigger; lbTrigger = lbSource = null;
     if (trigger?.isConnected && trigger.getClientRects().length && !trigger.closest('[inert]')) {
       trigger.focus({ preventScroll: true });
     }
   });
-  const enlarge = (src, alt, pixel, trigger) => {
-    const im = lb.querySelector('img'); im.src = src; im.alt = alt;
-    im.style.imageRendering = pixel ? '' : 'auto';
+  const setEnlarged = (src, alt, pixel) => {
+    lbImage.src = src; lbImage.alt = alt;
+    lbImage.style.imageRendering = pixel ? '' : 'auto';
     lb.setAttribute('aria-label', `Enlarged screenshot: ${alt}`);
-    lbTrigger = trigger;
+  };
+  const showEnlarged = i => {
+    if (!lbSource) return;
+    lbSource.show(i);
+    const im = lbSource.image();
+    setEnlarged(im.src, im.alt, true);
+    lbCount.textContent = `${i + 1} / ${lbSource.count}`;
+    lbAnnouncement.textContent = `Screenshot ${i + 1} of ${lbSource.count}: ${im.alt}`;
+  };
+  const moveEnlarged = delta => showEnlarged((lbSource.current() + delta + lbSource.count) % lbSource.count);
+  lbGallery.querySelectorAll('[data-lb-step]').forEach(button => {
+    button.onclick = () => { if (lbSource) moveEnlarged(Number(button.dataset.lbStep)); };
+  });
+  lb.addEventListener('keydown', e => {
+    if (!lbSource || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+    e.preventDefault();
+    if (e.key === 'Home') showEnlarged(0);
+    else if (e.key === 'End') showEnlarged(lbSource.count - 1);
+    else moveEnlarged(e.key === 'ArrowLeft' ? -1 : 1);
+  });
+  const enlarge = (src, alt, pixel, trigger, source = null) => {
+    lbTrigger = trigger; lbSource = source;
+    lbGallery.hidden = !source;
+    if (source) showEnlarged(source.current());
+    else { lbCount.textContent = lbAnnouncement.textContent = ''; setEnlarged(src, alt, pixel); }
     lb.showModal();
   };
   document.addEventListener('click', e => { const z = e.target.closest?.('.zoom'); if (z) { const im = z.querySelector('img'); enlarge(im.src, im.alt, false, z); } });
@@ -857,7 +905,8 @@
       if (dot >= 0) dots[next].focus({preventScroll: true});
     });
     root.onpointerenter = () => hover = true; root.onpointerleave = () => hover = false;
-    control.onclick = () => enlarge(imgs[cur].src, imgs[cur].alt, true, control);
+    const source = { current: () => cur, count: imgs.length, image: () => imgs[cur], show };
+    control.onclick = () => enlarge(imgs[cur].src, imgs[cur].alt, true, control, source);
     show(0);
     if (reduce) return () => {};
     return visibleInterval(root, () => { if (!hover && !root.contains(document.activeElement) && !lb.open) show((cur + 1) % shots.length); }, 3800);
