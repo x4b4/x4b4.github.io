@@ -179,10 +179,26 @@
   const inPool = (c, fmt) => statusValue(c, fmt) != null;
   const ocgOnly = c => L.isOcgOnly(statusValue(c, 'TCG'), statusValue(c, 'OCG'), popular('TCG').seen.get(c.id));
   const KINDS = Object.fromEntries(L.CARD_KINDS.map(([, name, is]) => [name, is]));
-  const trendsFor = new Map();
+  const trendsFor = new Map(), trendSamples = new Map();
   const newFor = new Map();
   const newCards = (fmt, section) => { const key = fmt + ' ' + section; if (!newFor.has(key)) newFor.set(key, L.newCards(S.decks, ev, monthStart(), fmt, section)); return newFor.get(key); };
-  const cardTrends = (fmt, section) => { const key = fmt + ' ' + section; if (!trendsFor.has(key)) trendsFor.set(key, L.cardTrends(S.decks, ev, S.latest, fmt, section)); return trendsFor.get(key); };
+  // Both 30-day windows end at this format's latest recorded day, not
+  // another format's newer result. Sections use the same list denominator.
+  function cardTrendSample(fmt) {
+    if (!trendSamples.has(fmt)) {
+      const sample = L.recordedPeriod(S.decks, ev, fmt, 60), current = sample && L.recordedPeriod(sample.decks, ev, fmt, 30);
+      trendSamples.set(fmt, current ? { sample,
+        prior: { start: sample.start, end: new Date(Date.parse(current.start + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10), total: sample.decks.length - current.decks.length },
+        recent: { start: current.start, end: current.end, total: current.decks.length }
+      } : null);
+    }
+    return trendSamples.get(fmt);
+  }
+  const cardTrends = (fmt, section) => {
+    const key = fmt + ' ' + section, window = cardTrendSample(fmt);
+    if (!trendsFor.has(key)) trendsFor.set(key, window ? L.cardTrends(window.sample.decks, ev, window.sample.end, fmt, section) : null);
+    return trendsFor.get(key);
+  };
   const SECTIONS = { all: 'Any', main: 'Main Deck', extra: 'Extra Deck', side: 'Side Deck' };
   const MOST_TYPES = 'Most deck types', NEW_CARDS = 'New in decks', RECENT_PLAYED = 'Most played · 30 days';
   const recentFor = new Map();
@@ -192,6 +208,12 @@
     return recentFor.get(key);
   }
   const dateRange = (start, end) => (start.slice(0, 4) === end.slice(0, 4) ? new Date(start + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : date(start)) + '–' + date(end);
+  function cardTrendCaption(fmt, section) {
+    const window = cardTrendSample(fmt);
+    if (!window) return '';
+    const span = p => `${dateRange(p.start, p.end)} (${count(p.total, 'deck')})`;
+    return ` · Share of recorded decks${section === 'all' ? '' : ' · ' + SECTIONS[section]} · ${span(window.prior)} → ${span(window.recent)}`;
+  }
   const TREND = { Rising: 1, Falling: -1 }, STATS = { 'ATK: high to low': 'atk', 'DEF: high to low': 'def' };
   const SORTS = { 'Most played': null, [RECENT_PLAYED]: null, [MOST_TYPES]: null, Rising: null, Falling: null, [NEW_CARDS]: null, 'Name A–Z': (a, b) => a.name.localeCompare(b.name), 'Price: high to low': (a, b) => (b.price ?? -1) - (a.price ?? -1), 'Price: low to high': (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9), ...Object.fromEntries(Object.entries(STATS).map(([name, stat]) => [name, (a, b) => b[stat] - a[stat]])) };
   function cards() {
@@ -277,14 +299,14 @@
       const recentRank = recent && new Map(pop.ranked.map(([id], i) => [id, i]));
       const played = (a, b) => recent ? recentRank.get(a.id) - recentRank.get(b.id) : (pop.seen.get(b.id) || 0) - (pop.seen.get(a.id) || 0) || a.name.localeCompare(b.name);
       const trends = way && cardTrends(st.fmt, st.section), moved = c => way * (trends.get(c.id)?.change || 0);
-      if ((way && !trends) || (fresh && !debut)) { out.innerHTML = `<p class="caption" role="status">Not enough recent ${st.fmt} decks.</p>`; return; }
+      if ((way && !trends) || (fresh && !debut)) { out.innerHTML = `<p class="caption" role="status">Not enough recent ${st.fmt} decks.${way ? cardTrendCaption(st.fmt, st.section) : ''}</p>`; return; }
       const fits = c => (!(where || recent) || pop.seen.has(c.id)) && (!way || moved(c) > 0) && (!spread || spread.has(c.id)) && (!debut || debut.has(c.id)) && (!statKey || c[statKey] != null) && (recent || inPool(c, st.fmt)) && (cap == null || L.matchesGenesysPoints(c, statusValue(c, st.fmt), cap)) && (limit == null || L.matchesCardLimit(statusValue(c, st.fmt), limit)) && (!onlyOcg || ocgOnly(c)) && (!kind || kind(c)) && L.matchesMonsterFilters(c, st);
       let f = S.cards.filter(c => (!q || (byText ? effectIndex.get(c.id)?.includes(q) : matchName(c))) && fits(c)).sort((a, b) => way ? moved(b) - moved(a) || played(a, b) : spread ? spread.get(b.id) - spread.get(a.id) || played(a, b) : sort ? sort(a, b) || played(a, b) : q && !byText ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
       // Only a name no card has gets suggestions. If the filters hid it, say so instead.
       const near = q && !byText && !f.length && !S.cards.some(matchName) ? closeCards(st.q, S.cards.filter(fits), st.fmt) : [];
       if (near.length) f = near;
       const price = c => debut ? `<span class="usage-label">${count(debut.get(c.id), 'deck')}</span>` : spread ? `<span class="usage-label">${count(spread.get(c.id), 'deck type')}</span>` : way ? trendLabel(trends.get(c.id)) : statKey ? `<span class="usage-label">${statKey.toUpperCase()} ${c[statKey] < 0 ? '?' : c[statKey]}</span>` : /^Price/.test(st.sort) ? `<span class="usage-label">${c.price != null ? money(c.price) : 'No price'}</span>` : mark(c.id);
-      out.innerHTML = `<p class="caption" role="status" style="margin-bottom:14px">${f.length > shown ? `Showing ${shown} of ${f.length.toLocaleString('en-US')} cards` : near.length ? 'Did you mean' : f.length ? count(f.length, 'card') : `No ${st.fmt} matches. Try another search or filter.`}${/^Price/.test(st.sort) ? ' · Catalog estimates in USD' : recent ? ` · ${dateRange(recentPop.start, recentPop.end)} · ${count(recentPop.total, 'deck')}` : debut && f.length ? ' · First recorded in the last 30 days' : way && f.length ? ` · Share of${where || ' decks'}, 30 days before → latest 30 days` : ''}</p><div class="ygo-grid">${f.slice(0, shown).map(c => item(c.id, st.fmt, '', price(c))).join('')}</div>${f.length > shown ? '<div class="pager"><button class="btn" id="more">More cards</button></div>' : ''}`;
+      out.innerHTML = `<p class="caption" role="status" style="margin-bottom:14px">${f.length > shown ? `Showing ${shown} of ${f.length.toLocaleString('en-US')} cards` : near.length ? 'Did you mean' : f.length ? count(f.length, 'card') : `No ${st.fmt} matches. Try another search or filter.`}${/^Price/.test(st.sort) ? ' · Catalog estimates in USD' : recent ? ` · ${dateRange(recentPop.start, recentPop.end)} · ${count(recentPop.total, 'deck')}` : debut && f.length ? ' · First recorded in the last 30 days' : way ? cardTrendCaption(st.fmt, st.section) : ''}</p><div class="ygo-grid">${f.slice(0, shown).map(c => item(c.id, st.fmt, '', price(c))).join('')}</div>${f.length > shown ? '<div class="pager"><button class="btn" id="more">More cards</button></div>' : ''}`;
       if ($('#more')) $('#more').onclick = () => { st.page = (st.page || 0) + 1; draw(); view.querySelectorAll('#out .ygo-item')[shown]?.focus({ preventScroll: true }); };
     };
     $('#card-limit').onchange = e => { st.limit = e.target.value; st.page = 0; draw(); };
