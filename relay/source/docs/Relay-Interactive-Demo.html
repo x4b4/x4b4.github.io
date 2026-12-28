@@ -581,6 +581,8 @@ function makeCase(ticket) {
 }
 const current = () => state.cases.get(state.selected);
 const active = c => c && state.selected === c.ticket.id && state.cases.get(c.ticket.id) === c;
+// The title and optional details form one input for both planner entry points.
+const ticketText = c => [c.title.trim(), c.description.trim()].filter(Boolean).join('\n');
 // Practice tickets stay in the queue, but only changed ones need a reset action.
 const canDiscard = c => c && (WorkspaceCodec.touched(c) || c.busy || c.error || c.mode !== 'offline' || c.model);
 const needsPlan = c => !c.analysis && !c.busy;
@@ -1441,7 +1443,7 @@ function replacePlan() {
 async function analyze(guide = '', retainedDraft = '') {
   const c = current();
   if (!c || c.busy) return;
-  const text = [c.title.trim(), c.description.trim()].filter(Boolean).join('\n');
+  const text = ticketText(c);
   // A clear short title is enough to start. The planner still asks for
   // clarification on vague text and prioritizes safety signals.
   if (!text) {
@@ -1517,12 +1519,12 @@ function renderKnowledge() {
     const info=add(el('div','info'),el('p','',d.guide?.summary||d.summary),list,el('p','','When to hand it off: '+d.escalate));
     const ticket = current();
     // A library choice uses the same planner and safety checks as the plan picker.
-    if (d.id !== 'KB-112' && ticket?.description.trim() && !ticket.busy &&
+    if (d.id !== 'KB-112' && ticket && ticketText(ticket) && !ticket.busy &&
         ticket.analysis?.decision !== 'escalate' && ticket.analysis?.sources[0]?.id !== d.id) {
       const use = el('button', 'btn subtle', ticket.analysis ? 'Use guide (new plan)' : 'Use this guide');
       use.type = 'button';
       use.addEventListener('click', async () => {
-        if (!active(ticket) || ticket.busy || !ticket.description.trim() ||
+        if (!active(ticket) || ticket.busy || !ticketText(ticket) ||
             ticket.analysis?.decision === 'escalate') return;
         $('kbDialog').close();
         await requestPlan(d.id, true);
