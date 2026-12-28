@@ -190,6 +190,154 @@ def check_market(page, url, mobile=False):
     print(f"Verified {len(same_card)} separate market values versus catalog for card {cid} ({'phone' if mobile else 'desktop'})")
 
 
+
+def market_choice(page, full, set_name):
+    row = page.locator(
+        f'a.sale[data-sale-product={json.dumps(full, ensure_ascii=False)}]'
+        f'[data-sale-set={json.dumps(set_name, ensure_ascii=False)}]'
+    )
+    row.click()
+
+
+def check_selected_printing(page, expected, others, label="Selected printing"):
+    current = page.locator("#market-card-current")
+    current.wait_for(state="visible")
+    chosen = current.locator(".selected-printings li")
+    assert chosen.count() == len(expected)
+    assert [int(x) for x in chosen.evaluate_all("rows => rows.map(r => r.dataset.productId)")] == [r["product_id"] for r in expected]
+    assert current.locator(".market-choice-label").first.inner_text() == label
+    all_rows = current.locator(".current-sales li")
+    assert [int(x) for x in all_rows.evaluate_all("rows => rows.map(r => r.dataset.productId)")] == [r["product_id"] for r in expected + others]
+    for row, quote in zip(all_rows.all(), expected + others):
+        assert quote["set_name"] in row.inner_text()
+        assert quote["rarity"] in row.inner_text()
+        if quote["edition"]:
+            assert quote["edition"] in row.inner_text()
+        assert row.locator("strong").inner_text() == maybe_usd(quote["market_price"])
+        assert row.locator("a").get_attribute("href") == quote["url"]
+    assert not current.locator(".market-choice-unavailable").count()
+    assert "Catalog estimate (USD)" in page.locator(".detail-price").inner_text()
+    # Give asynchronous card text time to settle before moving away.
+    page.wait_for_function("!document.querySelector('#t').textContent.startsWith('Loading')")
+    fits(page, "selected market printing")
+
+
+def check_market_printing_context(page, url, mobile=False):
+    pairs = {}
+    for band in REPORT["bands"]:
+        for _, full, set_name, _ in band["cards"]:
+            rows = exact_rows(full, set_name)
+            ids = {r["card_id"] for r in rows}
+            if len(ids) == 1 and None not in ids:
+                pairs.setdefault(next(iter(ids)), []).append((full, set_name, rows))
+    candidates = [(cid, choices) for cid, choices in pairs.items() if len(choices) >= 2]
+    if not candidates:
+        print("No shared card in ranked report; synthetic printing fixtures still cover identity.")
+        return
+    # The user reported the Funny Dark Rabbit printings; prefer them when present.
+    cid, choices = next((x for x in candidates if CARD_BY_ID[x[0]][1] == "Funny Dark Rabbit"), candidates[0])
+    first, second = choices[:2]
+    all_quotes = [r for r in SNAPSHOT["rows"] if r["card_id"] == cid]
+    search = CARD_BY_ID[cid][1]
+
+    def check(choice):
+        full, set_name, matches = choice
+        check_selected_printing(page, matches, [r for r in all_quotes if r not in matches])
+
+    page.goto(url + "#market")
+    page.locator("#market-search").fill(search)
+    market_choice(page, first[0], first[1])
+    check(first)
+    # The in-page back link preserves the market search, then native Back and
+    # Forward restore each visit independently even when both open one card.
+    page.locator(".back").click()
+    page.locator("#market-search").wait_for()
+    assert page.locator("#market-search").input_value() == search
+    market_choice(page, first[0], first[1])
+    check(first)
+    page.locator('nav a[href="#market"]').click()
+    page.locator("#market-search").wait_for()
+    market_choice(page, second[0], second[1])
+    check(second)
+    page.go_back()
+    page.locator("#market-search").wait_for()
+    assert page.locator("#market-search").input_value() == search
+    page.go_back()
+    check(first)
+    page.go_forward()
+    page.locator("#market-search").wait_for()
+    page.go_forward()
+    check(second)
+    page.goto(url + "#cards")
+    page.locator("#q").wait_for()
+    page.goto(url + f"#card/{cid}")
+    current = page.locator("#market-card-current")
+    current.wait_for(state="visible")
+    assert not current.locator(".selected-printings,.market-choice-label,.market-choice-unavailable").count()
+    assert [int(x) for x in current.locator("li").evaluate_all("rows => rows.map(r => r.dataset.productId)")] == [r["product_id"] for r in all_quotes]
+    print(f"Verified exact market printing and visit history ({'phone' if mobile else 'desktop'})")
+
+
+def check_market_printing_fixtures(browser, url, mobile=False):
+    # Use a real ranked source identity, then replace only the offline response.
+    # The generated public data itself stays byte-for-byte unchanged.
+    source = next((full, set_name, rows[0]) for band in REPORT["bands"] for _, full, set_name, _ in band["cards"]
+                  if (rows := exact_rows(full, set_name)) and rows[0]["card_id"] is not None)
+    full, set_name, quote = source
+    cid = quote["card_id"]
+    other = {**quote, "product_name": full + " (Other printing)", "product_id": 900000001,
+             "number": "TEST-OTHER", "url": "https://www.tcgplayer.com/product/900000001", "market_price": 12.34}
+    # Same exact product, separate verified editions (including a missing quote).
+    edition = {**quote, "edition": "Unlimited", "market_price": None}
+    first = {**quote, "edition": "1st Edition", "market_price": 1.23}
+    same_name_other_product = {**first, "product_id": 900000002, "url": "https://www.tcgplayer.com/product/900000002",
+                               "rarity": "Different verified rarity", "market_price": 2.34}
+    cross_card = {**first, "card_id": next(x for x in CARD_BY_ID if x != cid)}
+    context = browser.new_context(viewport={"width":390 if mobile else 1440,"height":844 if mobile else 900},
+                                  is_mobile=mobile,has_touch=mobile,reduced_motion="reduce")
+    context.route("**/*", offline_assets)
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    fixture = {"rows": [], "version": 1}
+    page.route("**/data/market_prices.json?*", lambda route: route.fulfill(
+        status=200, content_type="application/json", body=json.dumps({**SNAPSHOT, **fixture})))
+    page.clock.set_fixed_time(datetime.fromisoformat(SNAPSHOT["updated_at"]) + timedelta(hours=6))
+
+    def open_fixture(rows, invalid=False):
+        fixture.update(rows=rows, version=2 if invalid else 1)
+        page.goto(url + "#market")
+        page.reload()
+        page.locator("#market-search").fill(CARD_BY_ID[cid][1])
+        market_choice(page, full, set_name)
+        page.locator("#market-card-current").wait_for(state="visible")
+        page.wait_for_function("!document.querySelector('#t').textContent.startsWith('Loading')")
+
+    open_fixture([other, first, edition])
+    check_selected_printing(page, [first, edition], [other])
+    open_fixture([other, first, same_name_other_product])
+    check_selected_printing(page, [first, same_name_other_product], [other], "Matching printings (multiple products)")
+    for rows, other_quotes in (([other], [other]), ([other, cross_card], [other]),
+                               ([other, first, cross_card], [other, first]), ([], [])):
+        open_fixture(rows)
+        current = page.locator("#market-card-current")
+        assert not current.locator(".selected-printings").count()
+        assert "Selected printing unavailable" in current.locator(".market-choice-unavailable").inner_text()
+        assert full in current.locator(".market-choice-unavailable").inner_text()
+        assert set_name in current.locator(".market-choice-unavailable").inner_text()
+        assert current.locator(".market-choice-label").all_inner_texts() == (["Other printings"] if other_quotes else [])
+        assert current.locator(".current-sales strong").all_inner_texts() == [maybe_usd(r["market_price"]) for r in other_quotes]
+        fits(page, "unavailable selected printing")
+    open_fixture([first], invalid=True)
+    current = page.locator("#market-card-current")
+    assert "Market price snapshot unavailable" in current.locator(".market-snapshot").inner_text()
+    assert "Selected printing unavailable" in current.locator(".market-choice-unavailable").inner_text()
+    assert not current.locator(".current-sales li").count()
+    assert not errors, errors
+    context.close()
+    print(f"Verified printing editions, ambiguity and unavailable quotes ({'phone' if mobile else 'desktop'})")
+
+
 def open_screen(page, url, hash_, ready):
     page.goto(url + hash_)
     page.locator(ready).first.wait_for()
@@ -4289,6 +4437,8 @@ def main():
                 check_card_id_search(page, url, mobile)
                 check_market(page, url, mobile)
                 check_market_search(page, url, mobile)
+                check_market_printing_context(page, url, mobile)
+                check_market_printing_fixtures(browser, url, mobile)
                 check_catalog_overlay(page, url)
                 check_card_badges(page, url)
                 check_banlists(page, url, mobile)
@@ -4361,6 +4511,10 @@ def main():
             assert "Stale snapshot" in page.locator(".market-snapshot").inner_text()
             assert "Cached price (stale)" in page.locator(".sale-price").first.inner_text()
             assert "Report avg." in page.locator(".historical-price").first.inner_text()
+            quoted = page.locator("a.sale").filter(has=page.locator(".market-value")).first
+            quoted.click()
+            page.locator(".selected-printings").wait_for(state="visible")
+            assert "Cached price (stale)" in page.locator(".selected-printings strong").first.get_attribute("aria-label")
             stale.close()
             browser.close()
         assert not errors, errors

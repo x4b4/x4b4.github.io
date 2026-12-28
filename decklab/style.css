@@ -142,6 +142,9 @@ footer{border-top:1px solid #24364e;padding:20px 0 44px;color:#8fa6c1;font-size:
 .band-label{flex-basis:100%;font-weight:600;font-size:.76rem}
 .bands{margin:10px 0 16px;gap:7px}
 #market-card-current .sub{margin:22px 0 5px}
+.market-choice-label{font:650 .77rem/1.4 Manrope,sans-serif;color:#b6dcff;margin:9px 0 2px}
+.market-choice-unavailable{font-size:.79rem;margin:9px 0 4px;overflow-wrap:anywhere}
+ul.selected-printings{border-left:2px solid #87bfff;padding-left:8px}
 .card-sales{margin:3px 0 6px}
 .card-sales li{padding:9px 2px;gap:10px;align-items:center}
 .card-sales b{font:700 .95rem/1.35 Outfit,sans-serif}
