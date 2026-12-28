@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 28, 2026: deck type trends
+
+- Rising and Falling show two exact 30-day ranges for the selected format, with deck counts. All compares one shared range.
+
 ## December 28, 2026: market snapshot
 
 - Refreshed ranked-printing market prices from the December 27 provider build; unavailable quotes remain unavailable.
