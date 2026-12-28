@@ -333,16 +333,32 @@
     };
     bind(st, draw);
   }
-  const cardUsage = new Map(); // Keep the chosen format and page when returning to a card.
+  const cardUsage = new Map(), cardVisits = new Map();
+  // Different visits to the same card can come from different formats. A
+  // history entry keeps its own view, while ordinary links keep the last view.
+  const visitPrefix = Math.random().toString(36); let visitSerial = 0;
+  const newCardVisit = (id, fmt) => ({ id: +id, key: `${visitPrefix}:${++visitSerial}`, fmt: FORMATS.includes(fmt) ? fmt : '' });
   async function card(id) {
     const c = S.byId.get(+id); if (!c) return missing('Card not found', 'cards', 'Card Search');
     const lv = /Link/.test(c.type) ? 'Link' : /XYZ/.test(c.type) ? 'Rank' : 'Level', stat = v => v == null || v < 0 ? '?' : v;
     const facts = [c.type, c.attribute, c.race, /Monster/.test(c.type) && c.level != null ? `${lv} ${c.level}` : '', /Monster/.test(c.type) ? `ATK ${stat(c.atk)}${lv === 'Link' ? '' : ` / DEF ${stat(c.def)}`}` : ''].filter(Boolean).join(' · ');
     const plays = d => d.main.has(c.id) || d.extra.has(c.id) || d.side.has(c.id), using = S.decks.filter(plays);
     const preferred = FORMATS.reduce((best, f) => (popular(f).seen.get(c.id) || 0) > (popular(best).seen.get(c.id) || 0) ? f : best);
-    const state = cardUsage.get(c.id) || { fmt: preferred, page: 0, section: 'all', period: 'all', lists: { page: 0, open: false } };
+    let visit = history.state?.decklabCardVisit;
+    if (visit?.id !== c.id || typeof visit.key !== 'string') {
+      visit = newCardVisit(c.id);
+      history.replaceState({ ...history.state, decklabCardVisit: visit }, '');
+    }
+    const previous = cardUsage.get(c.id);
+    const state = cardVisits.get(visit.key) || (() => {
+      const next = previous ? { ...previous, lists: { ...previous.lists } } : { fmt: preferred, page: 0, section: 'all', period: 'all', lists: { page: 0, open: false } };
+      if (FORMATS.includes(visit.fmt) && visit.fmt !== next.fmt) {
+        next.fmt = visit.fmt; next.section = 'all'; next.page = 0; next.lists.page = 0;
+      }
+      return next;
+    })();
     const periods = [['all', 'All recorded'], ['30', '30 days'], ['90', '90 days'], SINCE_LIST];
-    if (using.length) cardUsage.set(c.id, state);
+    if (using.length) { cardUsage.set(c.id, state); cardVisits.set(visit.key, state); }
     const returnHash = history.state?.decklabCardReturn;
     const returnRoute = typeof returnHash === 'string' ? returnHash.slice(1).split('/')[0] : '';
     const backLabels = {home:'Home', cards:'Cards', card:'Previous card', types:'Decks', type:'Deck type', compare:'Compare', deck:'Deck', events:'Events', event:'Event', market:'Market', banlist:'Lists'};
@@ -1185,7 +1201,28 @@
   addEventListener('pagehide', () => { try { sessionStorage.setItem('decklab-research-ui', JSON.stringify(S.ui)); } catch (_) {} });
   history.scrollRestoration = 'manual';
   addEventListener('scroll', () => { if (current != null) scrolls.set(current, scrollY); }, { passive: true });
-  let clicked = false, clickedScroll = 0; document.addEventListener('click', e => { const a = e.target.closest?.('a[href^="#"]'); clicked = !!a && !a.matches('.back'); if (clicked) clickedScroll = scrollY; });
+  // A visible format is meaningful on research screens, not generic searches.
+  // Resolve it at the point of activation, including text-only card links.
+  function sourceCardFormat(a) {
+    if (!a?.hash.startsWith('#card/') || !view.contains(a)) return '';
+    const source = view.dataset.route, part = (current || '').split('/')[1];
+    if (source === 'cards' || source === 'banlist') return S.ui[source].fmt;
+    if (source === 'card') return cardUsage.get(+part)?.fmt;
+    if (source === 'type' || source === 'compare') return part;
+    if (source === 'event') return S.events[+part]?.format;
+    if (source === 'deck') {
+      const d = S.decks.find(d => d.id === +part); return d && ev(d).format;
+    }
+    if (source === 'home' && a.closest('.home-rising')) return HOME_CARDS[$('[data-home-cards][aria-pressed="true"]')?.dataset.homeCards]?.search.fmt;
+    return '';
+  }
+  let clicked = false, clickedScroll = 0, clickedCardFormat = '';
+  document.addEventListener('click', e => {
+    const a = e.target.closest?.('a[href^="#"]');
+    clicked = !!a && !a.matches('.back') && !e.defaultPrevented && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && (!a.target || a.target === '_self') && a.hash !== location.hash;
+    clickedCardFormat = clicked ? sourceCardFormat(a) : '';
+    if (clicked) clickedScroll = scrollY;
+  });
   let restoreController = null;
   function route(moved) {
     restoreController?.abort(); restoreController = null;
@@ -1201,6 +1238,7 @@
     if ((name === 'card' || name === 'deck') && clicked && current !== null && current !== location.hash) {
       const key = name === 'card' ? 'decklabCardReturn' : 'decklabDeckReturn';
       const next = { ...history.state, [key]: current || '#home' };
+      if (name === 'card') next.decklabCardVisit = newCardVisit(arg, clickedCardFormat);
       // Read the displayed event rows before replacing the view. Keep the exact
       // filter result set on this deck visit, not on direct links or later visits.
       if (name === 'deck' && view.dataset.route === 'event') {
@@ -1225,7 +1263,7 @@
         }).catch(() => {}).finally(() => controller.abort());
       }
     }
-    current = hash; clicked = false;
+    current = hash; clicked = false; clickedCardFormat = '';
   }
 
   /* ---- search from any page ---- */

@@ -3255,6 +3255,127 @@ def check_card_finds(page, url, mobile=False):
         other.close()
 
 
+
+def check_card_format_context(page, url, mobile=False):
+    """A card opens in the research format it came from, without losing history."""
+    ctx = page.context
+    # Separate page keeps the existing shared test context's filters untouched.
+    other = ctx.new_page()
+    errors = []
+    other.on("pageerror", lambda e: errors.append(str(e)))
+    other.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    try:
+        ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
+        maxx = next(c for c in CATALOG if c[1] == 'Maxx "C"')
+        cid = ash[0]
+        aliases = CARD_DATA["aliases"]
+        def activate(control):
+            if mobile:
+                control.tap()
+            else:
+                control.focus()
+                other.keyboard.press("Enter")
+        def fmt(expected):
+            chosen = other.locator('.usage-formats [aria-pressed="true"]')
+            chosen.wait_for()
+            assert chosen.get_attribute("data-usage-fmt") == expected
+            assert other.locator("#usage-stat").inner_text().find(expected) >= 0
+            fits(other, "card format context")
+        def open_card(control, card_id=cid):
+            activate(control)
+            other.wait_for_url(f"**#card/{card_id}")
+            other.locator(".usage-formats").wait_for()
+        def search_in(format_):
+            activate(other.locator(f'[data-fmt="{format_}"]'))
+            other.locator("#q").fill(ash[1])
+            open_card(other.locator(f'#out [data-card="{cid}"]'))
+            fmt(format_)
+
+        other.goto(url + "#cards")
+        search_in("OCG")
+        # Keep an earlier visit to the same card distinct from a new visit.
+        activate(other.locator('[data-usage-fmt="Genesys"]'))
+        other.locator("#usage-period").select_option("30")
+        fmt("Genesys")
+        activate(other.locator('nav a[href="#cards"]'))
+        other.wait_for_url("**#cards")
+        search_in("TCG")
+        assert other.locator("#usage-period").input_value() == "30"
+        other.go_back()
+        assert other.locator("#q").input_value() == ash[1]
+        other.go_back()
+        other.wait_for_url(f"**#card/{cid}")
+        fmt("Genesys")
+        assert other.locator("#usage-period").input_value() == "30"
+        other.go_forward()
+        other.go_forward()
+        fmt("TCG")
+        activate(other.locator(".back"))
+        assert other.locator("#q").input_value() == ash[1]
+        search_in("Genesys")
+        fmt("Genesys")
+
+        # Both image grids and links in the same explicit format carry context.
+        for format_ in ("OCG", "Genesys"):
+            row = next(d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == format_ and
+                       cid in {aliases.get(str(code), code) for part in d[8:] for code in part[::2]})
+            other.goto(url + f"#deck/{row[0]}")
+            open_card(other.locator(f'.deck-section [data-card="{cid}"]').first)
+            fmt(format_)
+            activate(other.locator(".back"))
+            other.wait_for_url(f"**#deck/{row[0]}")
+
+        # Restriction rows, type comparison/copy rows and event cards also
+        # come from a specific format, not from the generic catalog.
+        for format_ in ("OCG", "Genesys"):
+            assert cid in FORMAT_VALUES[format_]
+            other.goto(url + "#banlist")
+            activate(other.locator(f'[data-fmt="{format_}"]'))
+            other.locator("#q").fill(ash[1])
+            open_card(other.locator(f'#out [data-card="{cid}"]'))
+            fmt(format_)
+            activate(other.locator(".back"))
+            assert other.locator("#q").input_value() == ash[1]
+        other.goto(url + "#type/OCG/Sky%20Striker")
+        activate(other.locator('[data-view="copies"]'))
+        row = other.locator('#sample-list a[data-card]').first
+        row.wait_for()
+        open_card(row, int(row.get_attribute("data-card")))
+        fmt("OCG")
+        activate(other.locator(".back"))
+        assert other.locator('[data-view="copies"]').get_attribute("aria-pressed") == "true"
+        other.goto(url + "#compare/OCG/Sky%20Striker|Branded")
+        row = other.locator('.ygo-item').first
+        row.wait_for()
+        open_card(row, int(row.get_attribute("data-card")))
+        fmt("OCG")
+        events = Counter(d[1] for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == "Genesys")
+        event = next(i for i, n in events.items() if n >= 8)
+        other.goto(url + f"#event/{event}")
+        activate(other.locator("#event-cards summary"))
+        row = other.locator('#event-cards .ygo-item').first
+        row.wait_for()
+        open_card(row, int(row.get_attribute("data-card")))
+        fmt("Genesys")
+        other.goto(url + "#home")
+        other.locator("#find").fill("")
+        activate(other.locator('[data-home-cards="OCG only"]'))
+        row = other.locator('.home-rising .ygo-item').first
+        row.wait_for()
+        open_card(row, int(row.get_attribute("data-card")))
+        fmt("OCG")
+
+        # General Home searches are not a format filter. Maxx C's largest
+        # recorded sample is OCG, even if its Home thumbnail has a TCG badge.
+        other.goto(url + "#home")
+        other.locator("#find").fill(maxx[1])
+        open_card(other.locator(f'#out [data-card="{maxx[0]}"]'), maxx[0])
+        fmt("OCG")
+        assert not errors, errors
+    finally:
+        other.close()
+    print(f"Verified card source format, history and generic search ({'phone' if mobile else 'desktop'})")
+
 def check_card_chain_back(page, url, mobile=False):
     # Follow a related card and return to the exact previous card, then search.
     other = page.context.new_page()
@@ -4097,6 +4218,7 @@ def main():
                 check_card_usage_format(page, url, mobile)
                 check_card_tournament_lists(page, url, mobile)
                 check_card_finds(page, url, mobile)
+                check_card_format_context(page, url, mobile)
                 check_card_chain_back(page, url, mobile)
                 context.close()
                 # Exercise the period selector in a separate clean context, then seed retired storage.
