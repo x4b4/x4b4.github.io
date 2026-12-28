@@ -383,6 +383,35 @@ async function run(){
  assert.equal(e.evalSave.disabled,false);
  assert.equal(e.evalMetrics.children.length,4);
  assert.equal(e.evalCases.children.length,52);
+ // The search behaves like the guide library: keyboard browsing only moves
+ // focus, and Enter opens a result solely when there is one exact match.
+ let summaries = e.evalCases.children.map(row => row.children[0]);
+ let action = key('ArrowDown');
+ context.evaluationSearchKey(action);
+ assert.equal(action.prevented,true);assert.equal(summaries[0].focused,true);
+ action=key('End',{target:summaries[0]});context.evaluationRowKey(action);
+ assert.equal(action.prevented,true);assert.equal(summaries.at(-1).focused,true);
+ context.evaluationRowKey(key('Home',{target:summaries.at(-1)}));
+ assert.equal(summaries[0].focused,true);
+ context.evaluationRowKey(key('ArrowUp',{target:summaries[0]}));assert.equal(e.evalSearch.focused,true);
+ assert.ok(e.evalCases.children.every(row => !row.open));
+ action=key('Enter',{shiftKey:true});context.evaluationSearchKey(action);assert.equal(action.prevented,undefined);
+ action=key('Home');context.evaluationSearchKey(action);assert.equal(action.prevented,undefined);
+ action=key('Enter');context.evaluationSearchKey(action);assert.equal(action.prevented,true);
+ assert.ok(e.evalCases.children.every(row => !row.open));
+ e.evalSearch.value='EV-06';await e.evalSearch.fire('input');
+ assert.equal(e.evalCases.children.length,1);
+ const single=e.evalCases.children[0];
+ action=key('Enter',{repeat:true});context.evaluationSearchKey(action);assert.equal(action.prevented,true);assert.equal(single.open,false);
+ action=key('Enter',{isComposing:true});context.evaluationSearchKey(action);assert.equal(action.prevented,undefined);assert.equal(single.open,false);
+ action=key('Enter');context.evaluationSearchKey(action);assert.equal(action.prevented,true);assert.equal(single.open,true);assert.equal(single.children[0].focused,true);
+ action=key('ArrowDown',{target:find(single,'button','Try ticket')});context.evaluationRowKey(action);assert.equal(action.prevented,undefined);
+ assert.equal(e.queueCount.textContent,'20');
+ single.open=false;
+ e.evalSearch.value='never-a-case';await e.evalSearch.fire('input');
+ action=key('ArrowDown');context.evaluationSearchKey(action);assert.equal(action.prevented,undefined);
+ e.evalSearch.value='';await e.evalSearch.fire('input');
+ assert.equal(e.evalCases.children.length,52);
  assert.equal(e.evalBreakdown.hidden,false);assert.equal(e.evalBreakdown.open,false);
  const moveButton=key=>e.evalBreakdownRows.children.map(row=>row.children[0]).find(button=>button.dataset.move===key);
  const moves=()=>e.evalBreakdownRows.children.map(row=>row.children[0].children.map(child=>child.textContent));

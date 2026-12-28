@@ -1200,6 +1200,7 @@ function renderEvaluation() {
   for(const item of rows){
     const pass=item.top1&&item.decision_pass&&item.citations_valid;
     const head=add(el('summary'),el('span','source-id',item.id),el('strong','',item.kind),tag(pass?'Right':'Wrong',pass?'':'warn'));
+    head.setAttribute('aria-keyshortcuts', 'ArrowDown ArrowUp Home End');
     const info=add(el('div','info'),el('p','',item.text),...evaluationDetails(item).map(line=>el('p','',line)));
     const run = el('button', 'btn subtle', 'Try ticket');
     run.type = 'button';
@@ -1250,6 +1251,38 @@ function renderEvaluation() {
   const hasExpectedMove = !evaluationMoveFilter || data.cases.some(item => evaluationMoveGroup(item) === evaluationMoveFilter);
   if (!rows.length) $('evalCases').append(el('p', 'quiet', words.length || !hasExpectedMove || (evaluationMoveFilter && !$('evalFailed').checked)
     ? 'No test tickets match these filters.' : evaluationMoveFilter ? 'No issues for this expected move.' : 'No issues. Relay got all of these right.'));
+}
+// Keyboard browsing follows the same pattern as the guide library. Opening
+// a result only reveals the fictional example; Try ticket remains explicit.
+function evaluationSummaries() {
+  return [...$('evalCases').children].filter(row => row.dataset.caseId).map(row => row.querySelector('summary'));
+}
+function focusEvaluationRow(node) {
+  node.focus({preventScroll:true});
+  node.scrollIntoView({block:'nearest'});
+}
+function evaluationSearchKey(event) {
+  if (!$('evalDialog').open || !plainKey(event) || !['Enter','ArrowDown','ArrowUp'].includes(event.key)) return;
+  const rows = evaluationSummaries();
+  if (!rows.length) return;
+  event.preventDefault();
+  if (event.key === 'Enter' && event.repeat) return;
+  const row = event.key === 'ArrowUp' ? rows.at(-1) : rows[0];
+  if (event.key === 'Enter' && rows.length === 1) row.parentNode.open = true;
+  focusEvaluationRow(row);
+}
+function evaluationRowKey(event) {
+  if (!$('evalDialog').open || !plainKey(event) || !['ArrowDown','ArrowUp','Home','End'].includes(event.key)) return;
+  const rows = evaluationSummaries(), index = rows.indexOf(event.target);
+  if (index < 0) return;
+  event.preventDefault();
+  if (event.key === 'ArrowUp' && index === 0) {
+    focusEvaluationRow($('evalSearch'));
+    return;
+  }
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1 :
+    Math.min(rows.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1));
+  focusEvaluationRow(rows[next]);
 }
 function saveEvaluation() {
   // Only the authored offline benchmark, never a live workspace or a filtered subset.
@@ -1415,6 +1448,8 @@ $('evalDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToo
 $('evalDialog').addEventListener('close', clearBenchmarkLink);
 window.addEventListener?.('hashchange', syncBenchmarkLink);
 $('evalSearch').addEventListener('input',renderEvaluation);
+$('evalSearch').addEventListener('keydown',evaluationSearchKey);
+$('evalCases').addEventListener('keydown',evaluationRowKey);
 $('evalClearMove').addEventListener('click',clearEvaluationMove);
 $('evalFailed').addEventListener('change',renderEvaluation);$('evalRerun').addEventListener('click',runEvaluation);
 $('evalSave').addEventListener('click',saveEvaluation);

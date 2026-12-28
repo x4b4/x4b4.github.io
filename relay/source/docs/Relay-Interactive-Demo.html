@@ -352,7 +352,7 @@ dialog::backdrop { background: #000b; }
   <dialog id="replacePlanDialog" aria-labelledby="replacePlanHeading" aria-describedby="replacePlanWarning"><div class="dialog-head"><h2 id="replacePlanHeading">Get a new plan?</h2></div><p id="replacePlanWarning">A new plan resets your checked steps, reply and approval. Your notes stay.</p><label class="switch-label" id="keepEditedPlanReplyRow" hidden><input type="checkbox" id="keepEditedPlanReply"> Keep my edited reply (review again)</label><div class="workspace-actions"><button id="keepPlan" class="btn" autofocus>Keep plan</button><button id="confirmReplacePlan" class="btn subtle">Replace plan</button></div></dialog>
   <dialog id="replaceReplyDialog" aria-labelledby="replaceReplyHeading" aria-describedby="replaceReplyWarning"><div class="dialog-head"><h2 id="replaceReplyHeading">Replace your reply?</h2></div><p id="replaceReplyWarning">Your current draft will be replaced. You'll need to approve the new one.</p><div class="workspace-actions"><button id="keepReply" class="btn" autofocus>Keep reply</button><button id="confirmReplaceReply" class="btn subtle">Replace reply</button></div></dialog>
   <dialog id="kbDialog" aria-labelledby="kbHeading"><div class="dialog-head"><div><h2 id="kbHeading">Guides</h2><p class="quiet" id="kbMatchCount" role="status"></p></div><button class="btn icon" id="closeKb" aria-label="Close knowledge base">×</button></div><p class="quiet">You can read these any time, even without a ticket.</p><label class="sr" for="kbSearch">Search guides</label><input type="search" id="kbSearch" aria-keyshortcuts="Enter ArrowDown ArrowUp" placeholder="Search, like printer or password"><div id="kbArticles"></div></dialog>
-  <dialog id="evalDialog" aria-labelledby="evalHeading"><div class="dialog-head"><div><h2 id="evalHeading">Test results</h2><p class="quiet">How I check that Relay picks the right guide</p></div><button class="btn icon" id="closeEval" aria-label="Close evaluation">×</button></div><p id="evalScope" class="quiet">Running the practice tickets…</p><div id="evalMetrics" class="eval-metrics"></div><details id="evalBreakdown" class="source eval-breakdown" hidden><summary>Next move breakdown</summary><div class="info"><p class="quiet">Expected next move · matched / tested (fictional cases)</p><ul id="evalBreakdownRows" class="eval-breakdown-rows"></ul></div></details><label class="sr" for="evalSearch">Search test tickets</label><input type="search" id="evalSearch" placeholder="Search tickets or guides…"><div class="eval-toolbar"><span id="evalCount" class="quiet" role="status"></span><button id="evalClearMove" class="pill eval-clear-move" type="button" hidden></button><label class="switch-label"><input id="evalFailed" type="checkbox"> Show issues only</label><button id="evalRerun" class="btn subtle">Run again</button><button id="evalSave" class="btn subtle" type="button" title="Download all test results as JSON" disabled>Save results</button></div><div id="evalCases" class="eval-cases"></div></dialog>
+  <dialog id="evalDialog" aria-labelledby="evalHeading"><div class="dialog-head"><div><h2 id="evalHeading">Test results</h2><p class="quiet">How I check that Relay picks the right guide</p></div><button class="btn icon" id="closeEval" aria-label="Close evaluation">×</button></div><p id="evalScope" class="quiet">Running the practice tickets…</p><div id="evalMetrics" class="eval-metrics"></div><details id="evalBreakdown" class="source eval-breakdown" hidden><summary>Next move breakdown</summary><div class="info"><p class="quiet">Expected next move · matched / tested (fictional cases)</p><ul id="evalBreakdownRows" class="eval-breakdown-rows"></ul></div></details><label class="sr" for="evalSearch">Search test tickets</label><input type="search" id="evalSearch" aria-keyshortcuts="Enter ArrowDown ArrowUp" title="Enter opens one match; arrow keys move to results" placeholder="Search tickets or guides…"><div class="eval-toolbar"><span id="evalCount" class="quiet" role="status"></span><button id="evalClearMove" class="pill eval-clear-move" type="button" hidden></button><label class="switch-label"><input id="evalFailed" type="checkbox"> Show issues only</label><button id="evalRerun" class="btn subtle">Run again</button><button id="evalSave" class="btn subtle" type="button" title="Download all test results as JSON" disabled>Save results</button></div><div id="evalCases" class="eval-cases"></div></dialog>
   <dialog id="workspaceDialog" aria-labelledby="workspaceHeading"><div class="dialog-head"><div><h2 id="workspaceHeading">Save or open your work</h2><p class="quiet">Keep your tickets for next time</p></div><button class="btn icon" id="closeWorkspace" aria-label="Close workspace">×</button></div><p class="quiet">Relay doesn't save anything by itself, so closing the page clears your work. Download a file to keep your tickets, notes and replies. When you open it again, get a new plan for each ticket.</p><div class="workspace-actions"><button id="saveWorkspace" class="btn primary">Download my work</button><button id="saveTicketWorkspace" class="btn" hidden>Download this ticket</button><button id="saveMatchingWorkspace" class="btn" hidden>Download matches</button><button id="importWorkspaceButton" class="btn">Open a saved file</button><input id="workspaceFile" type="file" accept=".json,application/json" hidden aria-label="Import workspace JSON"><span id="workspaceCount" class="quiet"></span></div><p id="workspaceStatus" role="status" class="quiet"></p></dialog>
 <script>/* Pure browser-side deterministic planner. Config comes from Python's runbooks
    and safety patterns; tests enforce parity across both runtimes. No network,
@@ -1778,6 +1778,7 @@ function renderEvaluation() {
   for(const item of rows){
     const pass=item.top1&&item.decision_pass&&item.citations_valid;
     const head=add(el('summary'),el('span','source-id',item.id),el('strong','',item.kind),tag(pass?'Right':'Wrong',pass?'':'warn'));
+    head.setAttribute('aria-keyshortcuts', 'ArrowDown ArrowUp Home End');
     const info=add(el('div','info'),el('p','',item.text),...evaluationDetails(item).map(line=>el('p','',line)));
     const run = el('button', 'btn subtle', 'Try ticket');
     run.type = 'button';
@@ -1828,6 +1829,38 @@ function renderEvaluation() {
   const hasExpectedMove = !evaluationMoveFilter || data.cases.some(item => evaluationMoveGroup(item) === evaluationMoveFilter);
   if (!rows.length) $('evalCases').append(el('p', 'quiet', words.length || !hasExpectedMove || (evaluationMoveFilter && !$('evalFailed').checked)
     ? 'No test tickets match these filters.' : evaluationMoveFilter ? 'No issues for this expected move.' : 'No issues. Relay got all of these right.'));
+}
+// Keyboard browsing follows the same pattern as the guide library. Opening
+// a result only reveals the fictional example; Try ticket remains explicit.
+function evaluationSummaries() {
+  return [...$('evalCases').children].filter(row => row.dataset.caseId).map(row => row.querySelector('summary'));
+}
+function focusEvaluationRow(node) {
+  node.focus({preventScroll:true});
+  node.scrollIntoView({block:'nearest'});
+}
+function evaluationSearchKey(event) {
+  if (!$('evalDialog').open || !plainKey(event) || !['Enter','ArrowDown','ArrowUp'].includes(event.key)) return;
+  const rows = evaluationSummaries();
+  if (!rows.length) return;
+  event.preventDefault();
+  if (event.key === 'Enter' && event.repeat) return;
+  const row = event.key === 'ArrowUp' ? rows.at(-1) : rows[0];
+  if (event.key === 'Enter' && rows.length === 1) row.parentNode.open = true;
+  focusEvaluationRow(row);
+}
+function evaluationRowKey(event) {
+  if (!$('evalDialog').open || !plainKey(event) || !['ArrowDown','ArrowUp','Home','End'].includes(event.key)) return;
+  const rows = evaluationSummaries(), index = rows.indexOf(event.target);
+  if (index < 0) return;
+  event.preventDefault();
+  if (event.key === 'ArrowUp' && index === 0) {
+    focusEvaluationRow($('evalSearch'));
+    return;
+  }
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1 :
+    Math.min(rows.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1));
+  focusEvaluationRow(rows[next]);
 }
 function saveEvaluation() {
   // Only the authored offline benchmark, never a live workspace or a filtered subset.
@@ -1993,6 +2026,8 @@ $('evalDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToo
 $('evalDialog').addEventListener('close', clearBenchmarkLink);
 window.addEventListener?.('hashchange', syncBenchmarkLink);
 $('evalSearch').addEventListener('input',renderEvaluation);
+$('evalSearch').addEventListener('keydown',evaluationSearchKey);
+$('evalCases').addEventListener('keydown',evaluationRowKey);
 $('evalClearMove').addEventListener('click',clearEvaluationMove);
 $('evalFailed').addEventListener('change',renderEvaluation);$('evalRerun').addEventListener('click',runEvaluation);
 $('evalSave').addEventListener('click',saveEvaluation);
