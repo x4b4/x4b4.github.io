@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 28, 2026: market printing context
+
+- Opening a ranked Market item now shows that exact product’s matched quotes first, with other printings below. Missing quotes stay unavailable; Back and Forward preserve each card visit.
+
 ## December 28, 2026: portfolio screenshot viewer
 
 - ECHO.EXE’s enlarged gallery now switches between screenshots with touch controls or arrow keys, without closing the viewer.

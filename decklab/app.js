@@ -349,7 +349,7 @@
   // Different visits to the same card can come from different formats. A
   // history entry keeps its own view, while ordinary links keep the last view.
   const visitPrefix = Math.random().toString(36); let visitSerial = 0;
-  const newCardVisit = (id, fmt) => ({ id: +id, key: `${visitPrefix}:${++visitSerial}`, fmt: FORMATS.includes(fmt) ? fmt : '' });
+  const newCardVisit = (id, fmt, market = null) => ({ id: +id, key: `${visitPrefix}:${++visitSerial}`, fmt: FORMATS.includes(fmt) ? fmt : '', market });
   async function card(id) {
     const c = S.byId.get(+id); if (!c) return missing('Card not found', 'cards', 'Card Search');
     const lv = /Link/.test(c.type) ? 'Link' : /XYZ/.test(c.type) ? 'Rank' : 'Level', stat = v => v == null || v < 0 ? '?' : v;
@@ -465,18 +465,33 @@
       history.back();
     };
     const currentBox = $('#market-card-current');
+    // Only an actual ranked-market row sets this visit's context. A direct
+    // card link still shows the ordinary catalog order.
+    const selectedPrinting = typeof visit.market?.product === 'string' && typeof visit.market?.set === 'string' ? visit.market : null;
     const marketReady = currentPrices().then(p => {
-      if (!currentBox.isConnected || !p) return;
-      const rows = p.rows.filter(r => r.card_id === c.id);
-      if (!rows.length) return;
+      if (!currentBox.isConnected) return;
+      const rows = p ? p.rows.filter(r => r.card_id === c.id) : [];
+      if (!rows.length && !selectedPrinting) return;
       const snapshot = priceSnapshot();
       const byName = new Map([[c.norm, c.id]]);
-      currentBox.innerHTML = `<h2 class="sub">Market prices</h2><p class="caption market-snapshot">${esc(snapshot.note)} · USD · Matched printings</p><ul class="card-sales current-sales">${rows.map(r => {
+      const matches = selectedPrinting && p ? marketRows(selectedPrinting.product, selectedPrinting.set) : [];
+      // Match the exact report product and set, not just a card name. Never
+      // label a different card's quote as selected; keep every matched edition.
+      const selected = matches.length && matches.every(r => r.card_id === c.id) ? matches : [];
+      const chosen = new Set(selected);
+      const others = rows.filter(r => !chosen.has(r));
+      const row = r => {
         const product = marketProduct(r.product_name, byName);
         const variant = product.id !== c.id ? r.product_name : product.print;
         const meta = [r.number, r.rarity, r.edition, variant && priceNorm(variant) !== priceNorm(r.rarity) ? variant : ''].filter(Boolean);
         return `<li data-product-id="${Number(r.product_id)}"><span><b>${esc(r.set_name)}</b><small>${meta.map(esc).join(' · ')}</small>${productLink(r)}</span><strong aria-label="${esc(snapshot.label)}: ${esc(marketMoney(r.market_price))}">${esc(marketMoney(r.market_price))}</strong></li>`;
-      }).join('')}</ul>${pricesAbout()}`;
+      };
+      const list = (items, cls = '') => `<ul class="card-sales current-sales${cls}">${items.map(row).join('')}</ul>`;
+      const selectedLabel = new Set(selected.map(r => r.product_id)).size > 1 ? 'Matching printings (multiple products)' : 'Selected printing';
+      const context = selectedPrinting ? (selected.length
+        ? `<h3 class="market-choice-label">${selectedLabel}</h3>${list(selected, ' selected-printings')}`
+        : `<p class="caption market-choice-unavailable">Selected printing unavailable · ${esc(selectedPrinting.product)} · ${esc(selectedPrinting.set)}</p>`) : '';
+      currentBox.innerHTML = `<h2 class="sub">Market prices</h2><p class="caption market-snapshot">${esc(snapshot.note)} · USD${p ? " · Matched printings" : ""}</p>${context}${others.length ? (selectedPrinting ? '<h3 class="market-choice-label">Other printings</h3>' : '') + list(others) : ''}${pricesAbout()}`;
       currentBox.hidden = false;
     });
     const salesBox = $('#market-card-sales');
@@ -1236,11 +1251,16 @@
     if (source === 'home' && a.closest('.home-rising')) return HOME_CARDS[$('[data-home-cards][aria-pressed="true"]')?.dataset.homeCards]?.search.fmt;
     return '';
   }
-  let clicked = false, clickedScroll = 0, clickedCardFormat = '';
+  function sourceMarketPrinting(a) {
+    if (view.dataset.route !== 'market' || !view.contains(a) || !a?.matches('a.sale[data-sale-product][data-sale-set]')) return null;
+    return { product: a.dataset.saleProduct, set: a.dataset.saleSet };
+  }
+  let clicked = false, clickedScroll = 0, clickedCardFormat = '', clickedPrinting = null;
   document.addEventListener('click', e => {
     const a = e.target.closest?.('a[href^="#"]');
     clicked = !!a && !a.matches('.back') && !e.defaultPrevented && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && (!a.target || a.target === '_self') && a.hash !== location.hash;
     clickedCardFormat = clicked ? sourceCardFormat(a) : '';
+    clickedPrinting = clicked ? sourceMarketPrinting(a) : null;
     if (clicked) clickedScroll = scrollY;
   });
   let restoreController = null;
@@ -1258,7 +1278,7 @@
     if ((name === 'card' || name === 'deck') && clicked && current !== null && current !== location.hash) {
       const key = name === 'card' ? 'decklabCardReturn' : 'decklabDeckReturn';
       const next = { ...history.state, [key]: current || '#home' };
-      if (name === 'card') next.decklabCardVisit = newCardVisit(arg, clickedCardFormat);
+      if (name === 'card') next.decklabCardVisit = newCardVisit(arg, clickedCardFormat, clickedPrinting);
       // Read the displayed event rows before replacing the view. Keep the exact
       // filter result set on this deck visit, not on direct links or later visits.
       if (name === 'deck' && view.dataset.route === 'event') {
@@ -1283,7 +1303,7 @@
         }).catch(() => {}).finally(() => controller.abort());
       }
     }
-    current = hash; clicked = false; clickedCardFormat = '';
+    current = hash; clicked = false; clickedCardFormat = ''; clickedPrinting = null;
   }
 
   /* ---- search from any page ---- */
