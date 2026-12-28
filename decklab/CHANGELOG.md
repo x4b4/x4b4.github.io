@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 28, 2026: card trends
+
+- Card Search Rising and Falling show the selected format’s two exact 30-day ranges and recorded deck counts, even when filtered.
+
 ## December 28, 2026: portfolio screenshot controls
 
 - ECHO.EXE’s gallery keeps its small dots but makes them easier to tap; arrow keys, Home and End switch screenshots.

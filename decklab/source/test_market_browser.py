@@ -3665,7 +3665,7 @@ def check_card_section(page, url, mobile=False):
         page.locator("#sort").select_option(sort)
         assert ids() and all(i in extra_seen for i in ids()), sort
         if sort in ("Rising", "Falling"):
-            assert "Share of Extra Decks" in page.locator("#out .caption").first.inner_text()
+            assert "Share of recorded decks · Extra Deck" in page.locator("#out .caption").first.inner_text()
     before = ids()
     page.locator("#out .ygo-item").first.click()
     page.locator(".card-page").wait_for()
@@ -3692,7 +3692,7 @@ def check_card_section(page, url, mobile=False):
     page.locator("#sort").select_option("Name A–Z")
     assert ids() and all(i in seen and "Trap" in CARD_BY_ID[i][2] for i in ids())
     page.locator("#sort").select_option("Rising")
-    assert "Share of Side Decks" in page.locator("#out .caption").first.inner_text()
+    assert "Share of recorded decks · Side Deck" in page.locator("#out .caption").first.inner_text()
     page.locator("#sort").select_option("Most played")
     page.locator("#kind").select_option("All cards")
     before = ids()
@@ -3737,6 +3737,91 @@ def check_card_section(page, url, mobile=False):
     page.goto(url + "#cards")
     page.locator("#q").fill("")
     assert page.locator("#out h2").inner_text() == "Most played · TCG"
+
+
+def check_card_trend_ranges(page, url, mobile=False):
+    """Match actual per-format date ranges and both 30-day denominators, including card sections."""
+    open_screen(page, url, "#cards", "#sort")
+    if page.locator("#card-clear").is_visible():
+        page.locator("#card-clear").click()
+    section, sort, search = page.locator("#section"), page.locator("#sort"), page.locator("#q")
+    events, decks = DECK_DATA["events"], DECK_DATA["decks"]
+    section_names = {"all": "", "main": "Main Deck", "extra": "Extra Deck", "side": "Side Deck"}
+    aliases = CARD_DATA["aliases"]
+    def range_text(a, b):
+        day = lambda x: x.strftime("%b %d").replace(" 0", " ")
+        return (day(a) if a.year == b.year else f"{day(a)}, {a.year}") + f"–{day(b)}, {b.year}"
+    def eligible(i, fmt):
+        if i not in CARD_BY_ID:
+            return False
+        value = FORMAT_VALUES[fmt].get(i)
+        return (CARD_BY_ID[i][{"TCG": 9, "OCG": 10, "Genesys": 11}[fmt]] if value is None else value) is not None
+    def expected(fmt, part):
+        rows = [d for d in decks if events[d[1]][2] == fmt and events[d[1]][1]]
+        end = max(datetime.fromisoformat(events[d[1]][1]) for d in rows)
+        totals = [0, 0]
+        seen = [Counter(), Counter()]
+        for d in rows:
+            age = (end - datetime.fromisoformat(events[d[1]][1])).days
+            if not 0 <= age < 60:
+                continue
+            window = int(age < 30)
+            totals[window] += 1
+            cards = {aliases.get(str(code), code) for index in {"all": (8,9,10), "main": (8,), "extra": (9,), "side": (10,)}[part]
+                     for code in d[index][::2]}
+            seen[window].update(cards)
+        vals = {i: (seen[0][i] / totals[0], seen[1][i] / totals[1])
+                for i in seen[0].keys() | seen[1].keys() if eligible(i, fmt) and seen[0][i] + seen[1][i] >= 3}
+        vals = {i: v for i, v in vals.items() if abs(v[1] - v[0]) >= .01}
+        prior, recent = range_text(end - timedelta(days=59), end - timedelta(days=30)), range_text(end - timedelta(days=29), end)
+        label = lambda n: f"{n:,} deck{'s' if n != 1 else ''}"
+        caption = "Share of recorded decks" + (f" · {section_names[part]}" if part != "all" else "") + f" · {prior} ({label(totals[0])}) → {recent} ({label(totals[1])})"
+        return vals, caption
+    def shown():
+        return page.locator("#out .ygo-item").evaluate_all("els => els.map(e => [Number(e.dataset.card), e.querySelector('.usage-label').textContent])")
+    for fmt in ("OCG", "TCG", "Genesys"):
+        page.locator(f'[data-fmt="{fmt}"]').click()
+        for part in ("all", "main", "extra", "side"):
+            section.select_option(part)
+            vals, caption = expected(fmt, part)
+            for way, sign in (("Rising", 1), ("Falling", -1)):
+                sort.select_option(way)
+                assert caption in page.locator("#out .caption").inner_text(), (fmt, part, way)
+                matches = {i: v for i, v in vals.items() if (v[1] - v[0]) * sign > 0}
+                got = shown()
+                assert len(got) == min(80, len(matches)), (fmt, part, way, len(got), len(matches))
+                delta = lambda i: (matches[i][1] - matches[i][0]) * sign
+                scores = []
+                share = lambda v: str(max(1, int(v*100+.5))) if v else "0"
+                for i, label in got:
+                    before, after = matches[i]
+                    assert label == f"{share(before)}% → {share(after)}%", (fmt, part, i, label)
+                    scores.append(delta(i))
+                assert all(a >= b - 1e-10 for a, b in zip(scores, scores[1:]))
+                if scores:
+                    cutoff = sorted((delta(i) for i in matches), reverse=True)[len(scores)-1]
+                    assert scores[-1] >= cutoff - 1e-10
+                fits(page, "card trend range")
+    page.locator('[data-fmt="OCG"]').click()
+    section.select_option("all")
+    sort.select_option("Rising")
+    vals, caption = expected("OCG", "all")
+    i, label = shown()[0]
+    search.fill(str(i))
+    assert shown() == [[i, label]]
+    assert caption in page.locator("#out .caption").inner_text()
+    page.locator("#out .ygo-item").first.click()
+    page.locator(".card-page").wait_for()
+    page.locator(".back").click()
+    page.wait_for_url("**#cards")
+    page.locator("#sort").wait_for()
+    assert sort.input_value() == "Rising" and search.input_value() == str(i)
+    assert shown() == [[i, label]] and caption in page.locator("#out .caption").inner_text()
+    search.fill("zz-no-such-card-zz")
+    assert not shown() and caption in page.locator("#out .caption").inner_text()
+    page.locator("#card-clear").click()
+    page.locator('[data-fmt="TCG"]').click()
+    print(f"Verified exact card trend windows, ranks, filters and Back ({'phone' if mobile else 'desktop'})")
 
 
 def check_recent_card_popularity(page, url, mobile=False):
@@ -3986,6 +4071,7 @@ def main():
                 check_monster_filters(page, url, mobile)
                 check_card_section(page, url, mobile)
                 check_recent_card_popularity(page, url, mobile)
+                check_card_trend_ranges(page, url, mobile)
                 check_genesys_points(page, url, mobile)
                 check_card_limit(page, url, mobile)
                 check_card_clear(page, url, mobile)

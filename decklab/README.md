@@ -22,7 +22,7 @@ A name that matches nothing offers the closest ones. Test it with `node decklab/
 
 **Most deck types** sorts cards by how many different decks play them, so staples come before cards from one popular deck.
 
-**Rising** and **Falling** sort cards by how much their share of decks moved between the last 30 days and the 30 before. Test it with `node decklab/source/test_card_trends.cjs`. Choose a TCG/OCG restriction or a Genesys maximum points value to narrow card searches. **OCG only** finds cards not released in the TCG. **Copy link** shares a filtered search. Test it with `node decklab/source/test_card_search_link.cjs`. Missing values never qualify; excluded card types do not match a Genesys cap.
+**Rising** and **Falling** sort cards by how much their share of decks moved between the last 30 days and the 30 before. The two exact ranges and their deck counts follow the selected format and stay visible when searching; section filters use the same recorded-list denominators. Test it with `node decklab/source/test_card_trends.cjs`. Choose a TCG/OCG restriction or a Genesys maximum points value to narrow card searches. **OCG only** finds cards not released in the TCG. **Copy link** shares a filtered search. Test it with `node decklab/source/test_card_search_link.cjs`. Missing values never qualify; excluded card types do not match a Genesys cap.
 
 **New in decks** lists cards first recorded in a format in the last 30 days, most played first. Test it with `node decklab/source/test_new_cards.cjs`. **Cards to watch** on Home shows the top eight rising, new or OCG-only cards.
 
