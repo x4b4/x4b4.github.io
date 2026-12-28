@@ -998,31 +998,36 @@
     if (!options.includes(cutoff)) cutoff = 0;
     const place = p => recordedRank(p) === 1 ? 'Winner' : recordedRank(p) === 2 ? 'Runner-Up' : /^(\d+(st|nd|rd|th) place)$/i.test(p) ? p : '';
     const row = d => `<a class="tile row" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${place(d.placement) ? place(d.placement) + ' · ' : ''}${esc(d.player || 'Unknown player')}</b>${esc(d.archetype)}</span></a>`;
-    set(`<a class="btn back" href="#events">← Events</a><div class="event-heading"><h2>${esc(e.name)}</h2><div>${date(e.date)} · ${e.format}</div>${ds.length > 1 ? eventTypes(ds, e.format) : ''}</div>${ds.length > 1 ? `<div class="event-result-filters"><label class="field event-find"><input type="search" id="event-find" aria-label="Find a player, deck or card" placeholder="Player, deck or card" value="${esc(eventQueries.get(+i) || '')}" maxlength="128" autocomplete="off"></label>${options.length ? `<label class="field event-placement"><select id="event-placement" aria-label="Placement"><option value="0">All finishes</option>${options.map(n => `<option value="${n}"${n === cutoff ? ' selected' : ''}>Top ${n}</option>`).join('')}</select></label>` : ''}</div><p class="caption" id="event-matches" role="status"></p>` : ''}${ds.length >= EVENT_CARDS_FROM ? `<details class="data-details" id="event-cards"${eventCards.has(+i) ? ' open' : ''}><summary>Most played cards</summary><div class="seg" role="group" aria-label="Deck section">${['all', 'main', 'extra', 'side'].map(s => `<button data-section="${s}">${sectionName(s)}</button>`).join('')}</div><div class="ygo-grid home-rising"></div></details>` : ''}<div id="event-results"></div>`);
+    set(`<a class="btn back" href="#events">← Events</a><div class="event-heading"><h2>${esc(e.name)}</h2><div>${date(e.date)} · ${e.format}</div>${ds.length > 1 ? eventTypes(ds, e.format) : ''}</div>${ds.length > 1 ? `<div class="event-result-filters"><label class="field event-find"><input type="search" id="event-find" aria-label="Find a player, deck or card" placeholder="Player, deck or card" value="${esc(eventQueries.get(+i) || '')}" maxlength="128" autocomplete="off"></label>${options.length ? `<label class="field event-placement"><select id="event-placement" aria-label="Placement"><option value="0">All finishes</option>${options.map(n => `<option value="${n}"${n === cutoff ? ' selected' : ''}>Top ${n}</option>`).join('')}</select></label>` : ''}</div><p class="caption" id="event-matches" role="status"></p>` : ''}${ds.length >= EVENT_CARDS_FROM ? `<details class="data-details" id="event-cards"${eventCards.has(+i) ? ' open' : ''}><summary>Most played cards</summary><div class="seg" role="group" aria-label="Deck section">${['all', 'main', 'extra', 'side'].map(s => `<button data-section="${s}">${sectionName(s)}</button>`).join('')}</div><p class="caption" role="status" hidden></p><div class="ygo-grid home-rising"></div></details>` : ''}<div id="event-results"></div>`);
     const box = $('#event-find'), placement = $('#event-placement'), cards = $('#event-cards');
-    /** What the decks in the chosen finishes played, as plain counts: some groups are only four decks. */
+    let matchingDecks = [];
+    /** Count exactly the shown results, by section; the denominator is the matching recorded lists. */
     const drawCards = () => {
       if (!cards?.open) return;
-      const section = eventCards.get(+i) || 'all', { ranked, total } = L.mostPlayed(ds.filter(d => !cutoff || recordedRank(d.placement) <= cutoff), section);
+      const section = eventCards.get(+i) || 'all', { ranked, total } = L.mostPlayed(matchingDecks, section);
       for (const b of cards.querySelectorAll('[data-section]')) b.setAttribute('aria-pressed', b.dataset.section === section);
       cards.querySelector('.ygo-grid').innerHTML = ranked.slice(0, EVENT_CARDS_SHOWN).map(([id, n]) => item(id, e.format, '', `<span class="usage-label">${n} of ${count(total, 'deck')}</span>`)).join('');
+      const status = cards.querySelector('.caption');
+      status.textContent = ranked.length ? '' : total ? 'No cards in this section.' : 'No matching decks.';
+      status.hidden = !!ranked.length;
     };
     if (cards) {
       cards.ontoggle = () => { if (cards.open) eventCards.set(+i, eventCards.get(+i) || 'all'); else eventCards.delete(+i); drawCards(); };
       cards.querySelector('.seg').onclick = ev => { const b = ev.target.closest('[data-section]'); if (b) { eventCards.set(+i, b.dataset.section); drawCards(); } };
-      drawCards();
     }
     const draw = () => {
-      const q = L.normalize(box?.value || ''), matches = L.deckSearchMatcher(box?.value || '', S.byId, S.aliases); let matched = 0;
+      const q = L.normalize(box?.value || ''), matches = L.deckSearchMatcher(box?.value || '', S.byId, S.aliases);
+      matchingDecks = [];
       $('#event-results').innerHTML = [...groups].map(([k, g]) => {
         const results = g.filter(d => (!cutoff || recordedRank(d.placement) <= cutoff) && matches(d));
-        matched += results.length;
+        matchingDecks.push(...results);
         return results.length ? `<h3 class="tournament-placement-group">${k}</h3>${results.map(row).join('')}` : '';
       }).join('');
-      if (box) $('#event-matches').textContent = q || cutoff ? matched ? `${matched} of ${ds.length} decks` : 'No matching decks.' : '';
+      if (box) $('#event-matches').textContent = q || cutoff ? matchingDecks.length ? `${matchingDecks.length} of ${ds.length} decks` : 'No matching decks.' : '';
+      drawCards();
     };
     if (box) box.oninput = () => { if (box.value) eventQueries.set(+i, box.value); else eventQueries.delete(+i); draw(); };
-    if (placement) placement.onchange = () => { cutoff = +placement.value; if (cutoff) eventPlacements.set(+i, cutoff); else eventPlacements.delete(+i); draw(); drawCards(); };
+    if (placement) placement.onchange = () => { cutoff = +placement.value; if (cutoff) eventPlacements.set(+i, cutoff); else eventPlacements.delete(+i); draw(); };
     draw();
   }
 
