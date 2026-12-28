@@ -228,10 +228,12 @@
   .shots:focus-visible { outline: 3px solid #fff; outline-offset: -4px; z-index: 1; }
   .shots img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s ease; image-rendering: pixelated; }
   .shots img.on { opacity: 1; }
-  .dots { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: center; gap: 6px; z-index: 2; }
-  .dots button { width: 7px; height: 7px; border-radius: 99px; border: 0; padding: 0; cursor: pointer; background: rgba(255,255,255,.4); transition: width .35s var(--spring), background .2s; }
-  .dots button.on { width: 20px; background: var(--phosphor); }
-  .dots button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  /* Keep the visual markers small, but give fingers a full, separate target. */
+  .dots { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; z-index: 2; pointer-events: none; }
+  .dots button { flex: 0 0 44px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; border: 0; padding: 0; cursor: pointer; background: transparent; pointer-events: auto; }
+  .dots button::before { content: ""; width: 7px; height: 7px; border-radius: 99px; background: rgba(255,255,255,.4); transition: width .35s var(--spring), background .2s; }
+  .dots button.on::before { width: 20px; background: var(--phosphor); }
+  .dots button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
 
   .about { border-radius: 28px; padding: clamp(20px, 3vw, 30px); }
   .rows { display: grid; }
@@ -830,8 +832,9 @@
   };
   document.addEventListener('click', e => { const z = e.target.closest?.('.zoom'); if (z) { const im = z.querySelector('img'); enlarge(im.src, im.alt, false, z); } });
   const gallery = root => {
-    root.innerHTML = `<button type="button" class="shots" aria-haspopup="dialog">${shots.map(([f, a], i) => `<img src="assets/ghost/${f}.png" alt="ECHO.EXE: ${a}" aria-hidden="true" ${i ? 'loading="lazy"' : ''} decoding="async">`).join('')}</button>
-      <div class="dots">${shots.map(([, a]) => `<button type="button" aria-label="${a}"></button>`).join('')}</div>`;
+    const shotKeys = 'ArrowLeft ArrowRight Home End';
+    root.innerHTML = `<button type="button" class="shots" aria-haspopup="dialog" aria-keyshortcuts="${shotKeys}">${shots.map(([f, a], i) => `<img src="assets/ghost/${f}.png" alt="ECHO.EXE: ${a}" aria-hidden="true" ${i ? 'loading="lazy"' : ''} decoding="async">`).join('')}</button>
+      <div class="dots" role="group" aria-label="ECHO.EXE screenshots">${shots.map(([, a]) => `<button type="button" aria-label="${a}" aria-keyshortcuts="${shotKeys}"></button>`).join('')}</div>`;
     const control = root.querySelector('.shots'), imgs = control.querySelectorAll('img'), dots = root.querySelectorAll('.dots button');
     let cur = 0, hover = false;
     const show = i => {
@@ -840,6 +843,19 @@
       dots.forEach((d, k) => { d.classList.toggle('on', k === i); d.setAttribute('aria-pressed', k === i); });
     };
     dots.forEach((d, i) => d.onclick = e => { e.stopPropagation(); show(i); });
+    root.addEventListener('keydown', e => {
+      if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const dot = [...dots].indexOf(e.target);
+      if (e.target !== control && dot < 0) return;
+      const from = dot < 0 ? cur : dot;
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? shots.length - 1 :
+        e.key === 'ArrowLeft' ? (from + shots.length - 1) % shots.length :
+        e.key === 'ArrowRight' ? (from + 1) % shots.length : null;
+      if (next === null) return;
+      e.preventDefault();
+      show(next);
+      if (dot >= 0) dots[next].focus({preventScroll: true});
+    });
     root.onpointerenter = () => hover = true; root.onpointerleave = () => hover = false;
     control.onclick = () => enlarge(imgs[cur].src, imgs[cur].alt, true, control);
     show(0);
