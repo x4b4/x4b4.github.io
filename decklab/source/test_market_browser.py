@@ -954,7 +954,7 @@ def check_event_types(page, url, mobile=False):
 
 
 def check_event_cards(page, url, mobile=False):
-    """A tournament's most played cards match its recorded decks, by section and finish, and Back keeps them open."""
+    """A tournament's most played cards match the searched decks, section and finish; Back restores the panel."""
     decks = [d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][0] == "YCS Bologna"]
     event = decks[0][1]
 
@@ -987,11 +987,53 @@ def check_event_cards(page, url, mobile=False):
     page.locator("#event-placement").select_option("8")
     top8 = [d for d in decks if re.fullmatch(r"(?i)winner|champion|runner-up|finalist|(top|standing) [1-8]|[1-8](st|nd|rd|th) place", d[4] or "")]
     assert shown() == expected(top8, (10,)), "follows the finish"
+    # Independent oracle: search by known card ID in any recorded section; its
+    # matching lists, not only the selected section, determine the denominator.
+    def ids(row):
+        return {CARD_DATA["aliases"].get(str(code), code) for part in row[8:11] for code in part[::2]}
+    card = next(c for c in sorted(set.union(*(ids(d) for d in top8))) if 0 < sum(c in ids(d) for d in top8) < len(top8)
+                and c in CARD_BY_ID and any(c in ids(d) for d in decks if d not in top8))
+    matched = [d for d in top8 if card in ids(d)]
+    all_matched = [d for d in decks if card in ids(d)]
+    box = page.locator("#event-find")
+    box.fill(str(card))
+    assert shown() == expected(matched, (10,)), "search intersects placement and section"
+    assert page.locator("#event-results .tile").count() == len(matched)
+    panel.get_by_role("button", name="Main", exact=True).click()
+    assert shown() == expected(matched, (8,))
+    page.locator("#event-placement").select_option("0")
+    assert shown() == expected(all_matched, (8,)), "clearing finish preserves search"
+    page.locator("#event-placement").select_option("8")
+    panel.get_by_role("button", name="Side", exact=True).click()
+    assert shown() == expected(matched, (10,))
     panel.locator(".ygo-item").first.click()
     page.locator(".card-page").wait_for()
     page.locator(".btn.back").click()
     panel.locator(".ygo-item").first.wait_for()
-    assert shown() == expected(top8, (10,)) and panel.get_by_role("button", name="Side", exact=True).get_attribute("aria-pressed") == "true"
+    assert box.input_value() == str(card)
+    assert shown() == expected(matched, (10,)) and panel.get_by_role("button", name="Side", exact=True).get_attribute("aria-pressed") == "true"
+    box.fill("zz-no-such-deck-zz")
+    assert not shown() and panel.locator(".caption").inner_text() == "No matching decks."
+    assert page.locator("#event-results .tile").count() == 0
+    panel.locator("summary").click()
+    box.fill("")
+    panel.locator("summary").click()
+    panel.locator(".ygo-item").first.wait_for()
+    assert shown() == expected(top8, (8, 9, 10)), "reopening uses the current search and default section"
+
+    # A known player with an empty Side Deck should not appear as an empty
+    # search result: the list matches, but that section contains no cards.
+    empty_event, player = next((i, d[2]) for i in range(len(DECK_DATA["events"]))
+                               if DECK_DATA["events"][i][0] == "Farfa's Genesys Open (BETB)"
+                               for d in DECK_DATA["decks"] if d[1] == i and d[2] == "Vanchaca" and not d[10])
+    open_screen(page, url, f"#event/{empty_event}", "#event-cards")
+    page.locator("#event-find").fill(player)
+    panel.locator("summary").click()
+    panel.locator(".ygo-item").first.wait_for()
+    assert page.locator("#event-results .tile").count() == 1
+    panel.get_by_role("button", name="Side", exact=True).click()
+    assert not shown() and panel.locator(".caption").inner_text() == "No cards in this section."
+    fits(page, "empty event card section")
     small = next(i for i in range(len(DECK_DATA["events"])) if sum(d[1] == i for d in DECK_DATA["decks"]) == 7)
     open_screen(page, url, f"#event/{small}", "#event-results .tile")
     assert page.locator("#event-cards").count() == 0

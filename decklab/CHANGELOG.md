@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 28, 2026: tournament card usage
+
+- Tournament **Most played cards** now counts only decks matching your search and finish, in the selected deck section.
+
 ## December 27, 2026: tournament dates
 
 - Events now uses exact 30- and 90-day calendar ranges for the selected format; All uses one shared range.
