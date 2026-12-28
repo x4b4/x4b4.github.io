@@ -155,8 +155,14 @@ dialog::backdrop { background: #000b; }
 .eval-breakdown summary { min-height: 44px; }
 .eval-breakdown .info p { margin: 0 0 8px; }
 .eval-breakdown .eval-breakdown-rows { list-style: none; margin: 0; padding: 0; }
-.eval-breakdown .eval-breakdown-rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0; padding: 6px 0; border-top: 1px solid var(--line); }
-.eval-breakdown .eval-breakdown-rows strong { flex: none; color: var(--text); }
+.eval-breakdown .eval-breakdown-rows li { margin: 0; padding: 3px 0; }
+.eval-move-filter { width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.eval-move-filter:hover:not(:disabled), .eval-move-filter[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-dark); }
+.eval-move-filter[aria-pressed="true"] { color: var(--accent); }
+.eval-move-filter:disabled { cursor: default; opacity: .65; }
+.eval-move-filter strong { flex: none; color: inherit; }
+.eval-clear-move { min-height: 44px; border-color: var(--accent); color: var(--accent); background: var(--accent-dark); }
+.eval-clear-move[hidden] { display: none; }
 .eval-cases { max-height: 50vh; overflow: auto; }
 .eval-cases .source summary .tag { margin-left: auto; }
 .eval-case-actions { align-items: center; }

@@ -384,9 +384,49 @@ async function run(){
  assert.equal(e.evalMetrics.children.length,4);
  assert.equal(e.evalCases.children.length,52);
  assert.equal(e.evalBreakdown.hidden,false);assert.equal(e.evalBreakdown.open,false);
- const moves=()=>e.evalBreakdownRows.children.map(row=>row.children.map(child=>child.textContent));
+ const moveButton=key=>e.evalBreakdownRows.children.map(row=>row.children[0]).find(button=>button.dataset.move===key);
+ const moves=()=>e.evalBreakdownRows.children.map(row=>row.children[0].children.map(child=>child.textContent));
  const fullMoves=[['Hand it off','11/11'],['Ask for more info','2/2'],['Try these steps','39/39']];
  assert.deepEqual(moves(),fullMoves);
+ assert.equal(e.evalClearMove.hidden,true);
+ assert.equal(moveButton('escalate').attrs['aria-pressed'],'false');
+ await moveButton('escalate').click();
+ assert.equal(e.evalCount.textContent,'11 of 52 tickets');
+ assert.equal(moveButton('escalate').attrs['aria-pressed'],'true');
+ assert.equal(moveButton('escalate').focused,true);
+ assert.equal(e.evalClearMove.hidden,false);
+ assert.equal(e.evalClearMove.textContent,'Hand it off ×');
+ assert.deepEqual(moves(),fullMoves);
+ await moveButton('clarify').click();
+ assert.equal(e.evalCount.textContent,'2 of 52 tickets');
+ assert.equal(moveButton('clarify').attrs['aria-pressed'],'true');
+ assert.equal(moveButton('escalate').attrs['aria-pressed'],'false');
+ await moveButton('clarify').click();
+ assert.equal(e.evalCount.textContent,'52 of 52 tickets');
+ assert.equal(e.evalClearMove.hidden,true);
+ await moveButton('triage').click();
+ e.evalSearch.value='EV-06';await e.evalSearch.fire('input');
+ assert.equal(e.evalCount.textContent,'0 of 52 tickets');
+ assert.ok(e.evalCases.textContent.includes('No test tickets match'));
+ await e.evalClearMove.click();
+ assert.equal(e.evalSearch.value,'EV-06');
+ assert.equal(e.evalSearch.focused,true);
+ assert.equal(e.evalCount.textContent,'1 of 52 tickets');
+ e.evalSearch.value='';await e.evalSearch.fire('input');
+ assert.equal(e.evalCases.children.length,52);
+ // If a later run has no examples of the chosen expected move, do not
+ // claim "No issues" for a group that wasn't tested.
+ await moveButton('clarify').click();
+ e.evalFailed.checked=true;await e.evalFailed.fire('change');
+ vm.runInContext('window.__savedEvaluation=state.evaluationData;state.evaluationData={...state.evaluationData,cases:state.evaluationData.cases.filter(row=>row.decision_expected!=="clarify")};renderEvaluation()',context);
+ assert.equal(moveButton('clarify').disabled,true);
+ assert.equal(moveButton('clarify').attrs['aria-pressed'],'true');
+ assert.equal(e.evalClearMove.hidden,false);
+ assert.ok(e.evalCases.textContent.includes('No test tickets match'));
+ assert.ok(!e.evalCases.textContent.includes('No issues'));
+ vm.runInContext('state.evaluationData=window.__savedEvaluation;renderEvaluation()',context);
+ await e.evalClearMove.click();
+ e.evalFailed.checked=false;await e.evalFailed.fire('change');
  const groupFixture=JSON.parse(JSON.stringify(context.evaluationBreakdown([
    {decision_expected:'escalate',decision_actual:'triage',decision_pass:false},
    {decision_expected:'triage',decision_actual:'triage',decision_pass:true}
@@ -432,6 +472,10 @@ async function run(){
  ]);
  e.evalFailed.checked=true;await e.evalFailed.fire('change');
  assert.ok(e.evalCases.textContent.includes('No issues'));
+ await moveButton('escalate').click();
+ assert.equal(e.evalCount.textContent,'0 of 52 tickets');
+ assert.ok(e.evalCases.textContent.includes('No issues for this expected move'));
+ assert.deepEqual(moves(),fullMoves);
  e.evalSearch.value='EV-06';await e.evalSearch.fire('input');
  assert.equal(e.evalCount.textContent,'0 of 52 tickets');
  assert.ok(e.evalCases.textContent.includes('No test tickets match'));
@@ -440,16 +484,20 @@ async function run(){
  context.fetch=(url,opts)=>url==='/api/evaluation'?new Promise(resolve=>{finishEval=async()=>resolve(await originalEvalFetch(url,opts));}):originalEvalFetch(url,opts);
  const rerun=e.evalRerun.click();assert.equal(e.evalSave.disabled,true);
  assert.equal(e.evalBreakdown.hidden,true);assert.equal(e.evalBreakdownRows.children.length,0);
+ assert.equal(e.evalClearMove.hidden,true);
  await e.evalSave.click();context.saveEvaluation();assert.equal(files(),beforeEvalSave+1);
  await finishEval();await rerun;assert.equal(e.evalSave.disabled,false);
  assert.equal(e.evalBreakdown.hidden,false);assert.deepEqual(moves(),fullMoves);
+ assert.equal(e.evalClearMove.hidden,false);assert.equal(moveButton('escalate').attrs['aria-pressed'],'true');
  context.fetch=(url,opts)=>url==='/api/evaluation'?Promise.reject(Error('Fictional evaluation outage')):originalEvalFetch(url,opts);
  await e.evalRerun.click();assert.equal(e.evalSave.disabled,true);
  await e.evalSave.click();context.saveEvaluation();assert.equal(files(),beforeEvalSave+1);
  assert.match(e.evalScope.textContent,/Fictional evaluation outage/);
  assert.equal(e.evalBreakdown.hidden,true);assert.equal(e.evalBreakdownRows.children.length,0);
+ assert.equal(e.evalClearMove.hidden,true);
  context.fetch=originalEvalFetch;await e.evalRerun.click();assert.equal(e.evalSave.disabled,false);
  assert.equal(e.evalBreakdown.hidden,false);assert.deepEqual(moves(),fullMoves);
+ assert.equal(e.evalClearMove.hidden,false);assert.equal(moveButton('escalate').attrs['aria-pressed'],'true');
  assert.equal(e.evalSearch.value,'EV-06');
  assert.equal(e.evalCount.textContent,'0 of 52 tickets');
  e.evalFailed.checked=false;await e.evalFailed.fire('change');
@@ -458,6 +506,8 @@ async function run(){
  await e.evalSave.click();context.saveEvaluation();assert.equal(files(),beforeEvalSave+1);
  await e.evalButton.click();
  assert.equal(e.evalSearch.value,'');
+ assert.equal(e.evalClearMove.hidden,true);
+ assert.equal(moveButton('escalate').attrs['aria-pressed'],'false');
  assert.equal(e.evalCases.children.length,52);
  await e.closeEval.click();
  await e.newTicket.click();

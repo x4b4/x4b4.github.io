@@ -134,6 +134,10 @@ def exercise_case_link(page, url, touch=False):
     # A new case URL within the open dialog must reveal that case, even when
     # the existing search or issue filter would hide it. No new run is needed.
     search = page.get_by_role('searchbox', name='Search test tickets')
+    breakdown = page.locator('#evalBreakdown')
+    use(breakdown.locator('summary'))
+    use(breakdown.locator('[data-move="triage"]'))
+    expect(page.locator('#evalClearMove')).to_have_text('Try these steps ×')
     search.fill('EV-01')
     page.locator('#evalFailed').check()
     expect(page.locator('#evalCases .source')).to_have_count(0)
@@ -143,6 +147,8 @@ def exercise_case_link(page, url, touch=False):
     expect(other.locator('summary')).to_be_focused()
     expect(search).to_have_value('')
     expect(page.locator('#evalFailed')).not_to_be_checked()
+    expect(page.locator('#evalClearMove')).to_be_hidden()
+    expect(breakdown.locator('[aria-pressed="true"]')).to_have_count(0)
     expect(page.locator('#evalCases .source')).to_have_count(52)
     page.go_back()
     expect(row.locator('summary')).to_be_focused()
@@ -221,6 +227,56 @@ def exercise(page, url):
     assert moves() == full_moves
     assert sum(int(result.split('/')[1]) for _, result in moves()) == evaluate()['total']
     assert page.locator('#evalDialog').evaluate('e => e.scrollWidth <= e.clientWidth + 1')
+
+    # Rows are 44px native toggle buttons. Their counts remain global and
+    # filtering uses the expected (never actual) decision.
+    def use_move(control):
+        if page.evaluate('navigator.maxTouchPoints > 0'):
+            control.tap()
+        else:
+            control.focus()
+            page.keyboard.press('Enter')
+    def move(key):
+        return breakdown.locator(f'button[data-move="{key}"]')
+    def ids():
+        return page.locator('#evalCases .source').evaluate_all('rows => rows.map(row => row.dataset.caseId)')
+    clear = page.locator('#evalClearMove')
+    expect(clear).to_be_hidden()
+    assert all(button.bounding_box()['height'] >= 44 for button in breakdown.locator('button').all())
+    for key, label, amount in (('escalate','Hand it off',11),('clarify','Ask for more info',2),('triage','Try these steps',39)):
+        use_move(move(key))
+        expect(move(key)).to_have_attribute('aria-pressed','true')
+        expect(move(key)).to_be_focused()
+        expect(clear).to_have_text(label + ' ×')
+        expect(page.locator('#evalCount')).to_have_text(f'{amount} of 52 tickets')
+        assert ids() == [row['id'] for row in evaluate()['cases'] if row['decision_expected']==key]
+        assert moves() == full_moves
+        expect(breakdown.locator('button[aria-pressed="true"]')).to_have_count(1)
+    # Toggle the active move off; no hidden filter remains.
+    use_move(move('triage'))
+    expect(clear).to_be_hidden()
+    expect(breakdown.locator('button[aria-pressed="true"]')).to_have_count(0)
+    expect(page.locator('#evalCases .source')).to_have_count(52)
+    use_move(move('clarify'))
+    use_move(disclosure)
+    expect(breakdown.locator('.info')).to_be_hidden()
+    expect(clear).to_be_visible()  # clearable even with the disclosure collapsed
+    use_move(clear)
+    expect(clear).to_be_hidden()
+    expect(page.locator('#evalSearch')).to_be_focused()
+    expect(page.locator('#evalCases .source')).to_have_count(52)
+    use_move(disclosure)
+    use_move(move('triage'))
+    page.locator('#evalSearch').fill('EV-06')
+    expect(page.locator('#evalCases .source')).to_have_count(0)
+    expect(page.locator('#evalCases')).to_contain_text('No test tickets match')
+    use_move(clear)
+    expect(page.locator('#evalSearch')).to_have_value('EV-06')
+    expect(page.locator('#evalCases .source')).to_have_count(1)
+    page.locator('#evalSearch').fill('')
+    expect(page.locator('#evalCases .source')).to_have_count(52)
+    assert page.locator('#evalDialog').evaluate('e => e.scrollWidth <= e.clientWidth + 1')
+
     first = page.locator('#evalCases .source').first
     summary = first.locator('summary')
     expect(first.locator('.info')).to_be_hidden()
@@ -292,7 +348,14 @@ def exercise(page, url):
     }""")
     page.locator('#evalFailed').check()
     assert moves() == [('Hand it off', '0/1'), ('Ask for more info', 'Not tested'), ('Try these steps', '1/1')]
+    expect(move('clarify')).to_be_disabled()
     cards = page.locator('#evalCases .source')
+    # The synthetic wrong handoff is found under expected escalate, not under
+    # actual triage. Missing groups are disabled; denominators stay unchanged.
+    use_move(move('triage'))
+    expect(cards).to_have_count(0)
+    expect(page.locator('#evalCases')).to_contain_text('No issues for this expected move')
+    use_move(move('escalate'))
     expect(cards).to_have_count(1)
     first = cards.first
     expect(first.locator('summary')).to_contain_text('Wrong')
@@ -316,6 +379,8 @@ def exercise(page, url):
     expect(page.locator('#evalCount')).to_have_text('0 of 52 tickets')
     assert moves() == full_moves  # new run replaces the mismatch without changing filters
     expect(breakdown.locator('.info')).to_be_visible()
+    expect(move('escalate')).to_have_attribute('aria-pressed','true')
+    expect(clear).to_have_text('Hand it off ×')
     search.fill('')
     expect(page.locator('#evalCases')).to_contain_text('No issues')
     # Find the urgent safety case among 52 real synthetic rows.
@@ -371,7 +436,11 @@ def exercise(page, url):
     expect(search).to_have_value('EV-06')
     expect(page.locator('[data-case-id="EV-06"]')).to_have_attribute('open', '')
     expect(page.locator('[data-case-id="EV-06"] summary')).to_be_focused()
+    expect(clear).to_have_text('Hand it off ×')
+    expect(move('escalate')).to_have_attribute('aria-pressed','true')
     search.fill('')
+    expect(page.locator('#evalCases .source')).to_have_count(11)
+    use_move(clear)
     expect(page.locator('#evalCases .source')).to_have_count(52)
     page.evaluate("""() => {
         state.evaluationData = {...state.evaluationData, cases: state.evaluationData.cases.map(row =>
