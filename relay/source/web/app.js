@@ -1105,12 +1105,15 @@ async function refreshModels() {
   finally { if (current()) updateEngine(current()); $('refreshModels').disabled = false; }
 }
 const evaluationMoves = {triage: 'Try these steps', escalate: 'Hand it off', clarify: 'Ask for more info'};
+const evaluationMoveGroup = item => Object.hasOwn(evaluationMoves, item.decision_expected) ? item.decision_expected : 'other';
+const evaluationMoveLabel = move => evaluationMoves[move] || 'Other expected moves';
+let evaluationMoveFilter = '';
 // Use the full authored benchmark, not the filtered view or current ticket.
 // Group by expected decision so a mistaken handoff cannot inflate another group.
 function evaluationBreakdown(cases) {
   const groups = new Map(['escalate', 'clarify', 'triage'].map(move => [move, {move, total:0, matched:0}]));
   for (const item of cases) {
-    const key = groups.has(item.decision_expected) ? item.decision_expected : 'other';
+    const key = evaluationMoveGroup(item);
     if (!groups.has(key)) groups.set(key, {move:key, total:0, matched:0});
     const group = groups.get(key);
     group.total++;
@@ -1119,13 +1122,35 @@ function evaluationBreakdown(cases) {
   return [...groups.values()];
 }
 function renderEvaluationBreakdown(data) {
-  const breakdown = $('evalBreakdown'), rows = $('evalBreakdownRows');
+  const breakdown = $('evalBreakdown'), rows = $('evalBreakdownRows'), clear = $('evalClearMove');
   breakdown.hidden = !data; rows.replaceChildren();
+  clear.hidden = !data || !evaluationMoveFilter;
+  clear.textContent = evaluationMoveFilter ? evaluationMoveLabel(evaluationMoveFilter) + ' ×' : '';
+  clear.setAttribute('aria-label', 'Clear expected move filter: ' + evaluationMoveLabel(evaluationMoveFilter));
   if (!data) return;
   for (const group of evaluationBreakdown(data.cases)) {
-    rows.append(add(el('li'), el('span', '', evaluationMoves[group.move] || 'Other expected moves'),
-      el('strong', '', group.total ? group.matched + '/' + group.total : 'Not tested')));
+    const label = evaluationMoveLabel(group.move);
+    const button = add(el('button', 'eval-move-filter'), el('span', '', label),
+      el('strong', '', group.total ? group.matched + '/' + group.total : 'Not tested'));
+    button.type = 'button'; button.dataset.move = group.move; button.disabled = !group.total;
+    button.setAttribute('aria-pressed', String(evaluationMoveFilter === group.move));
+    button.setAttribute('aria-controls', 'evalCases');
+    button.setAttribute('aria-label', label + (group.total ? ', ' + group.matched + ' of ' + group.total + ' matched' : ', not tested') + ' · filter expected move');
+    button.addEventListener('click', () => {
+      if (!$('evalDialog').open || button.disabled || !rows.contains(button) || !state.evaluationData) return;
+      evaluationMoveFilter = evaluationMoveFilter === group.move ? '' : group.move;
+      renderEvaluation();
+      // Re-rendering rows must not lose keyboard focus or scroll the dialog.
+      [...rows.children].map(row => row.children[0]).find(next => next.dataset.move === group.move)?.focus({preventScroll:true});
+    });
+    rows.append(add(el('li'), button));
   }
+}
+function clearEvaluationMove() {
+  if (!evaluationMoveFilter) return;
+  evaluationMoveFilter = '';
+  renderEvaluation();
+  $('evalSearch').focus({preventScroll:true});
 }
 // Compare only the unchanged, automatically planned synthetic case. Expected
 // answers stay in the presentation layer and are never sent to the planner.
@@ -1165,6 +1190,7 @@ function renderEvaluation() {
   const rows = data.cases.filter(item => {
     const pass = item.top1 && item.decision_pass && item.citations_valid;
     if ($('evalFailed').checked && pass) return false;
+    if (evaluationMoveFilter && evaluationMoveGroup(item) !== evaluationMoveFilter) return false;
     const guides = [item.expected, item.retrieved[0]];
     return matchesWords(words, [item.id, item.kind, item.text, ...guides,
       ...guides.map(id => guideTitles.get(id)), item.decision_expected, item.decision_actual,
@@ -1221,8 +1247,9 @@ function renderEvaluation() {
     row.open = openEvaluationCases.has(item.id);
     $('evalCases').append(row);
   }
-  if (!rows.length) $('evalCases').append(el('p', 'quiet', words.length
-    ? 'No test tickets match these filters.' : 'No issues. Relay got all of these right.'));
+  const hasExpectedMove = !evaluationMoveFilter || data.cases.some(item => evaluationMoveGroup(item) === evaluationMoveFilter);
+  if (!rows.length) $('evalCases').append(el('p', 'quiet', words.length || !hasExpectedMove || (evaluationMoveFilter && !$('evalFailed').checked)
+    ? 'No test tickets match these filters.' : evaluationMoveFilter ? 'No issues for this expected move.' : 'No issues. Relay got all of these right.'));
 }
 function saveEvaluation() {
   // Only the authored offline benchmark, never a live workspace or a filtered subset.
@@ -1247,6 +1274,7 @@ async function evaluation() {
     $('evalBreakdown').open=false;
     $('evalFailed').checked=false;
     $('evalSearch').value='';
+    evaluationMoveFilter = '';
     openEvaluationCases.clear();
     $('evalCases').replaceChildren();
   }
@@ -1278,7 +1306,7 @@ function focusLinkedBenchmarkCase() {
   pendingBenchmarkCase = '';
   // A direct case link takes priority over filters, but does not change the
   // authored benchmark, its denominator, or any ticket workspace state.
-  $('evalFailed').checked = false; $('evalSearch').value = '';
+  $('evalFailed').checked = false; $('evalSearch').value = ''; evaluationMoveFilter = '';
   renderEvaluation();
   const row = [...$('evalCases').children].find(item => item.dataset.caseId === id);
   if (row) { row.open = true; openEvaluationCases.add(id); }
@@ -1387,6 +1415,7 @@ $('evalDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToo
 $('evalDialog').addEventListener('close', clearBenchmarkLink);
 window.addEventListener?.('hashchange', syncBenchmarkLink);
 $('evalSearch').addEventListener('input',renderEvaluation);
+$('evalClearMove').addEventListener('click',clearEvaluationMove);
 $('evalFailed').addEventListener('change',renderEvaluation);$('evalRerun').addEventListener('click',runEvaluation);
 $('evalSave').addEventListener('click',saveEvaluation);
 document.addEventListener?.('keydown', e => {
