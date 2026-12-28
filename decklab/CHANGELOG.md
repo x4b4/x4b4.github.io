@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 28, 2026: card research context
+
+- Cards opened from format-specific research keep TCG, OCG or Genesys selected. Back and Forward restore each card visit’s choices.
+
 ## December 28, 2026: card trends
 
 - Card Search Rising and Falling show the selected format’s two exact 30-day ranges and recorded deck counts, even when filtered.
