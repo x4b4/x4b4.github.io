@@ -1105,6 +1105,28 @@ async function refreshModels() {
   finally { if (current()) updateEngine(current()); $('refreshModels').disabled = false; }
 }
 const evaluationMoves = {triage: 'Try these steps', escalate: 'Hand it off', clarify: 'Ask for more info'};
+// Use the full authored benchmark, not the filtered view or current ticket.
+// Group by expected decision so a mistaken handoff cannot inflate another group.
+function evaluationBreakdown(cases) {
+  const groups = new Map(['escalate', 'clarify', 'triage'].map(move => [move, {move, total:0, matched:0}]));
+  for (const item of cases) {
+    const key = groups.has(item.decision_expected) ? item.decision_expected : 'other';
+    if (!groups.has(key)) groups.set(key, {move:key, total:0, matched:0});
+    const group = groups.get(key);
+    group.total++;
+    if (item.decision_pass === true) group.matched++;
+  }
+  return [...groups.values()];
+}
+function renderEvaluationBreakdown(data) {
+  const breakdown = $('evalBreakdown'), rows = $('evalBreakdownRows');
+  breakdown.hidden = !data; rows.replaceChildren();
+  if (!data) return;
+  for (const group of evaluationBreakdown(data.cases)) {
+    rows.append(add(el('li'), el('span', '', evaluationMoves[group.move] || 'Other expected moves'),
+      el('strong', '', group.total ? group.matched + '/' + group.total : 'Not tested')));
+  }
+}
 // Compare only the unchanged, automatically planned synthetic case. Expected
 // answers stay in the presentation layer and are never sent to the planner.
 function practiceComparison(c) {
@@ -1136,6 +1158,7 @@ function rememberEvaluationCases() {
 function renderEvaluation() {
   rememberEvaluationCases();
   const data=state.evaluationData; $('evalCases').replaceChildren();
+  renderEvaluationBreakdown(data);
   if(!data)return;
   const words = searchWords($('evalSearch').value);
   const guideTitles = new Map(state.kb.map(guide => [guide.id, guide.title]));
@@ -1207,7 +1230,7 @@ function saveEvaluation() {
   download(JSON.stringify(state.evaluationData, null, 2), 'application/json', 'relay-test-results.json');
 }
 async function runEvaluation(){
-  if(state.evaluating)return;rememberEvaluationCases();state.evaluating=true;state.evaluationData=null;$('evalRerun').disabled=$('evalSave').disabled=true;$('evalScope').textContent='Running the practice tickets…';$('evalMetrics').replaceChildren();$('evalCases').replaceChildren();$('evalCount').textContent='';
+  if(state.evaluating)return;rememberEvaluationCases();state.evaluating=true;state.evaluationData=null;$('evalRerun').disabled=$('evalSave').disabled=true;$('evalScope').textContent='Running the practice tickets…';$('evalMetrics').replaceChildren();$('evalCases').replaceChildren();$('evalCount').textContent='';renderEvaluationBreakdown(null);
   try{
     const response=await fetch('/api/evaluation');if(!response.ok)throw Error('Evaluation unavailable');
     const data=await response.json();state.evaluationData=data;$('evalScope').textContent='I wrote '+data.total+' fictional tickets with expected answers. These test built-in matching only, not local AI or real-world accuracy.';
@@ -1221,6 +1244,7 @@ async function evaluation() {
   const id = resumeEvaluationId;
   resumeEvaluationId = '';
   if (!resume) {
+    $('evalBreakdown').open=false;
     $('evalFailed').checked=false;
     $('evalSearch').value='';
     openEvaluationCases.clear();

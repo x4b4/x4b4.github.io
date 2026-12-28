@@ -160,6 +160,11 @@ dialog::backdrop { background: #000b; }
 .eval-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin: 12px 0; }
 .eval-stat { border: 1px solid #52745e; background: #263d30; border-radius: 7px; padding: 10px; }
 .eval-stat strong { display: block; color: var(--accent); font-size: 22px; margin-top: 2px; }
+.eval-breakdown summary { min-height: 44px; }
+.eval-breakdown .info p { margin: 0 0 8px; }
+.eval-breakdown .eval-breakdown-rows { list-style: none; margin: 0; padding: 0; }
+.eval-breakdown .eval-breakdown-rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0; padding: 6px 0; border-top: 1px solid var(--line); }
+.eval-breakdown .eval-breakdown-rows strong { flex: none; color: var(--text); }
 .eval-cases { max-height: 50vh; overflow: auto; }
 .eval-cases .source summary .tag { margin-left: auto; }
 .eval-case-actions { align-items: center; }
@@ -341,7 +346,7 @@ dialog::backdrop { background: #000b; }
   <dialog id="replacePlanDialog" aria-labelledby="replacePlanHeading" aria-describedby="replacePlanWarning"><div class="dialog-head"><h2 id="replacePlanHeading">Get a new plan?</h2></div><p id="replacePlanWarning">A new plan resets your checked steps, reply and approval. Your notes stay.</p><label class="switch-label" id="keepEditedPlanReplyRow" hidden><input type="checkbox" id="keepEditedPlanReply"> Keep my edited reply (review again)</label><div class="workspace-actions"><button id="keepPlan" class="btn" autofocus>Keep plan</button><button id="confirmReplacePlan" class="btn subtle">Replace plan</button></div></dialog>
   <dialog id="replaceReplyDialog" aria-labelledby="replaceReplyHeading" aria-describedby="replaceReplyWarning"><div class="dialog-head"><h2 id="replaceReplyHeading">Replace your reply?</h2></div><p id="replaceReplyWarning">Your current draft will be replaced. You'll need to approve the new one.</p><div class="workspace-actions"><button id="keepReply" class="btn" autofocus>Keep reply</button><button id="confirmReplaceReply" class="btn subtle">Replace reply</button></div></dialog>
   <dialog id="kbDialog" aria-labelledby="kbHeading"><div class="dialog-head"><div><h2 id="kbHeading">Guides</h2><p class="quiet" id="kbMatchCount" role="status"></p></div><button class="btn icon" id="closeKb" aria-label="Close knowledge base">×</button></div><p class="quiet">You can read these any time, even without a ticket.</p><label class="sr" for="kbSearch">Search guides</label><input type="search" id="kbSearch" aria-keyshortcuts="Enter ArrowDown ArrowUp" placeholder="Search, like printer or password"><div id="kbArticles"></div></dialog>
-  <dialog id="evalDialog" aria-labelledby="evalHeading"><div class="dialog-head"><div><h2 id="evalHeading">Test results</h2><p class="quiet">How I check that Relay picks the right guide</p></div><button class="btn icon" id="closeEval" aria-label="Close evaluation">×</button></div><p id="evalScope" class="quiet">Running the practice tickets…</p><div id="evalMetrics" class="eval-metrics"></div><label class="sr" for="evalSearch">Search test tickets</label><input type="search" id="evalSearch" placeholder="Search tickets or guides…"><div class="eval-toolbar"><span id="evalCount" class="quiet" role="status"></span><label class="switch-label"><input id="evalFailed" type="checkbox"> Show issues only</label><button id="evalRerun" class="btn subtle">Run again</button><button id="evalSave" class="btn subtle" type="button" title="Download all test results as JSON" disabled>Save results</button></div><div id="evalCases" class="eval-cases"></div></dialog>
+  <dialog id="evalDialog" aria-labelledby="evalHeading"><div class="dialog-head"><div><h2 id="evalHeading">Test results</h2><p class="quiet">How I check that Relay picks the right guide</p></div><button class="btn icon" id="closeEval" aria-label="Close evaluation">×</button></div><p id="evalScope" class="quiet">Running the practice tickets…</p><div id="evalMetrics" class="eval-metrics"></div><details id="evalBreakdown" class="source eval-breakdown" hidden><summary>Next move breakdown</summary><div class="info"><p class="quiet">Expected next move · matched / tested (fictional cases)</p><ul id="evalBreakdownRows" class="eval-breakdown-rows"></ul></div></details><label class="sr" for="evalSearch">Search test tickets</label><input type="search" id="evalSearch" placeholder="Search tickets or guides…"><div class="eval-toolbar"><span id="evalCount" class="quiet" role="status"></span><label class="switch-label"><input id="evalFailed" type="checkbox"> Show issues only</label><button id="evalRerun" class="btn subtle">Run again</button><button id="evalSave" class="btn subtle" type="button" title="Download all test results as JSON" disabled>Save results</button></div><div id="evalCases" class="eval-cases"></div></dialog>
   <dialog id="workspaceDialog" aria-labelledby="workspaceHeading"><div class="dialog-head"><div><h2 id="workspaceHeading">Save or open your work</h2><p class="quiet">Keep your tickets for next time</p></div><button class="btn icon" id="closeWorkspace" aria-label="Close workspace">×</button></div><p class="quiet">Relay doesn't save anything by itself, so closing the page clears your work. Download a file to keep your tickets, notes and replies. When you open it again, get a new plan for each ticket.</p><div class="workspace-actions"><button id="saveWorkspace" class="btn primary">Download my work</button><button id="saveTicketWorkspace" class="btn" hidden>Download this ticket</button><button id="saveMatchingWorkspace" class="btn" hidden>Download matches</button><button id="importWorkspaceButton" class="btn">Open a saved file</button><input id="workspaceFile" type="file" accept=".json,application/json" hidden aria-label="Import workspace JSON"><span id="workspaceCount" class="quiet"></span></div><p id="workspaceStatus" role="status" class="quiet"></p></dialog>
 <script>/* Pure browser-side deterministic planner. Config comes from Python's runbooks
    and safety patterns; tests enforce parity across both runtimes. No network,
@@ -1672,6 +1677,28 @@ async function refreshModels() {
   finally { if (current()) updateEngine(current()); $('refreshModels').disabled = false; }
 }
 const evaluationMoves = {triage: 'Try these steps', escalate: 'Hand it off', clarify: 'Ask for more info'};
+// Use the full authored benchmark, not the filtered view or current ticket.
+// Group by expected decision so a mistaken handoff cannot inflate another group.
+function evaluationBreakdown(cases) {
+  const groups = new Map(['escalate', 'clarify', 'triage'].map(move => [move, {move, total:0, matched:0}]));
+  for (const item of cases) {
+    const key = groups.has(item.decision_expected) ? item.decision_expected : 'other';
+    if (!groups.has(key)) groups.set(key, {move:key, total:0, matched:0});
+    const group = groups.get(key);
+    group.total++;
+    if (item.decision_pass === true) group.matched++;
+  }
+  return [...groups.values()];
+}
+function renderEvaluationBreakdown(data) {
+  const breakdown = $('evalBreakdown'), rows = $('evalBreakdownRows');
+  breakdown.hidden = !data; rows.replaceChildren();
+  if (!data) return;
+  for (const group of evaluationBreakdown(data.cases)) {
+    rows.append(add(el('li'), el('span', '', evaluationMoves[group.move] || 'Other expected moves'),
+      el('strong', '', group.total ? group.matched + '/' + group.total : 'Not tested')));
+  }
+}
 // Compare only the unchanged, automatically planned synthetic case. Expected
 // answers stay in the presentation layer and are never sent to the planner.
 function practiceComparison(c) {
@@ -1703,6 +1730,7 @@ function rememberEvaluationCases() {
 function renderEvaluation() {
   rememberEvaluationCases();
   const data=state.evaluationData; $('evalCases').replaceChildren();
+  renderEvaluationBreakdown(data);
   if(!data)return;
   const words = searchWords($('evalSearch').value);
   const guideTitles = new Map(state.kb.map(guide => [guide.id, guide.title]));
@@ -1774,7 +1802,7 @@ function saveEvaluation() {
   download(JSON.stringify(state.evaluationData, null, 2), 'application/json', 'relay-test-results.json');
 }
 async function runEvaluation(){
-  if(state.evaluating)return;rememberEvaluationCases();state.evaluating=true;state.evaluationData=null;$('evalRerun').disabled=$('evalSave').disabled=true;$('evalScope').textContent='Running the practice tickets…';$('evalMetrics').replaceChildren();$('evalCases').replaceChildren();$('evalCount').textContent='';
+  if(state.evaluating)return;rememberEvaluationCases();state.evaluating=true;state.evaluationData=null;$('evalRerun').disabled=$('evalSave').disabled=true;$('evalScope').textContent='Running the practice tickets…';$('evalMetrics').replaceChildren();$('evalCases').replaceChildren();$('evalCount').textContent='';renderEvaluationBreakdown(null);
   try{
     const response=await fetch('/api/evaluation');if(!response.ok)throw Error('Evaluation unavailable');
     const data=await response.json();state.evaluationData=data;$('evalScope').textContent='I wrote '+data.total+' fictional tickets with expected answers. These test built-in matching only, not local AI or real-world accuracy.';
@@ -1788,6 +1816,7 @@ async function evaluation() {
   const id = resumeEvaluationId;
   resumeEvaluationId = '';
   if (!resume) {
+    $('evalBreakdown').open=false;
     $('evalFailed').checked=false;
     $('evalSearch').value='';
     openEvaluationCases.clear();

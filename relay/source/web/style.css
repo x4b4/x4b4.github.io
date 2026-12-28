@@ -152,6 +152,11 @@ dialog::backdrop { background: #000b; }
 .eval-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin: 12px 0; }
 .eval-stat { border: 1px solid #52745e; background: #263d30; border-radius: 7px; padding: 10px; }
 .eval-stat strong { display: block; color: var(--accent); font-size: 22px; margin-top: 2px; }
+.eval-breakdown summary { min-height: 44px; }
+.eval-breakdown .info p { margin: 0 0 8px; }
+.eval-breakdown .eval-breakdown-rows { list-style: none; margin: 0; padding: 0; }
+.eval-breakdown .eval-breakdown-rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0; padding: 6px 0; border-top: 1px solid var(--line); }
+.eval-breakdown .eval-breakdown-rows strong { flex: none; color: var(--text); }
 .eval-cases { max-height: 50vh; overflow: auto; }
 .eval-cases .source summary .tag { margin-left: auto; }
 .eval-case-actions { align-items: center; }
