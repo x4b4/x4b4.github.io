@@ -387,6 +387,13 @@ async function run(){
  assert.ok(e.evalCases.children[0].textContent.includes('Next move: '));
  assert.ok(e.evalCases.children[0].textContent.includes('Step sources: All found among retrieved guides'));
  e.evalCases.children[0].open=true;
+ const shareCase=find(e.evalCases.children[0],'button','Copy link');
+ await shareCase.click();assert.equal(clipboard(),'https://x4b4.github.io/relay/#test-results/EV-01');
+ assert.equal(e.queueCount.textContent,'20');
+ assert.equal(context.benchmarkCaseId('#test-results/EV-06'),'EV-06');
+ assert.equal(context.benchmarkCaseId('#test-results'),'');
+ assert.equal(context.benchmarkCaseId('#test-results/EV-06?private=ticket'),null);
+ assert.equal(context.benchmarkCaseId('#unrelated'),null);
  // Search by case, fictional wording, expected/picked guide and next move.
  e.evalSearch.value=' EV-06   KB-103  ';await e.evalSearch.fire('input');
  assert.equal(e.evalCount.textContent,'1 of 52 tickets');

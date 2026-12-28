@@ -162,6 +162,8 @@ dialog::backdrop { background: #000b; }
 .eval-stat strong { display: block; color: var(--accent); font-size: 22px; margin-top: 2px; }
 .eval-cases { max-height: 50vh; overflow: auto; }
 .eval-cases .source summary .tag { margin-left: auto; }
+.eval-case-actions { align-items: center; }
+.eval-cases .info input[readonly] { margin-top: 7px; }
 .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 [hidden] { display: none !important; }
 @media(max-width: 1200px) {
@@ -1701,7 +1703,27 @@ function renderEvaluation() {
       addCustomTicket({text:item.text, requester:practiceLabel, team:'Test results', practiceLabel, practiceExpected});
       focusPanel('ticketHeading');
     });
-    info.append(run);
+    // Share only the authored case ID, never a ticket, draft, note or local path.
+    const share = el('button', 'btn subtle', 'Copy link'); share.type = 'button';
+    share.title = 'Copy public link to this fictional test case';
+    share.disabled = !validBenchmarkId(item.id);
+    const shareStatus = el('span', 'quiet'); shareStatus.setAttribute('role', 'status');
+    const shareFallback = el('input'); shareFallback.type = 'url'; shareFallback.readOnly = true;
+    shareFallback.hidden = true; shareFallback.setAttribute('aria-label', 'Public test case link');
+    share.addEventListener('click', async () => {
+      if (share.disabled || !$('evalDialog').open || !$('evalCases').contains(share) || !state.evaluationData?.cases.includes(item)) return;
+      const url = 'https://x4b4.github.io/relay/' + BENCHMARK_HASH + '/' + item.id;
+      try {
+        await navigator.clipboard.writeText(url);
+        if (!$('evalCases').contains(share)) return;
+        shareFallback.hidden = true; shareStatus.textContent = 'Link copied.';
+      } catch {
+        if (!$('evalCases').contains(share)) return;
+        shareFallback.value = url; shareFallback.hidden = false; shareFallback.focus(); shareFallback.select();
+        shareStatus.textContent = 'Copy this link.';
+      }
+    });
+    info.append(add(el('div', 'review-actions eval-case-actions'), run, share, shareStatus), shareFallback);
     const row = add(el('details','source'),head,info);
     row.dataset.caseId = item.id;
     row.open = openEvaluationCases.has(item.id);
@@ -1722,7 +1744,7 @@ async function runEvaluation(){
     const data=await response.json();state.evaluationData=data;$('evalScope').textContent='I wrote '+data.total+' fictional tickets with expected answers. These test built-in matching only, not local AI or real-world accuracy.';
     const names=[['top1','Right guide'],['top3','In the top three'],['decision_pass','Right next move'],['citations_valid','Steps from a guide']];
     for(const [key,label] of names)$('evalMetrics').append(add(el('div','eval-stat'),el('span','label',label),el('strong','',data.metrics[key]+'/'+data.total)));
-    renderEvaluation();
+    renderEvaluation(); focusLinkedBenchmarkCase();
   }catch(err){state.evaluationData=null;$('evalScope').textContent=err.message;}finally{state.evaluating=false;$('evalRerun').disabled=false;$('evalSave').disabled=!state.evaluationData;}
 }
 async function evaluation() {
@@ -1743,29 +1765,54 @@ async function evaluation() {
     const target = row?.querySelector('summary') || $('evalSearch');
     target.focus({preventScroll:true});
     target.scrollIntoView({block:'center'});
+    focusLinkedBenchmarkCase();
   } else await runEvaluation();
 }
 // A public benchmark link opens the same fictional offline evaluation. It
-// carries no ticket fields or settings, and does not start a ticket analysis.
+// carries at most one authored case ID and never starts a ticket analysis.
 const BENCHMARK_HASH = '#test-results';
-let benchmarkReady = false, linkedEvaluation = false;
+const validBenchmarkId = id => typeof id === 'string' && /^EV-\d{2,4}$/.test(id);
+function benchmarkCaseId(hash) {
+  if (hash === BENCHMARK_HASH) return '';
+  const prefix = BENCHMARK_HASH + '/';
+  const id = typeof hash === 'string' && hash.startsWith(prefix) ? hash.slice(prefix.length) : null;
+  return validBenchmarkId(id) ? id : null;
+}
+let benchmarkReady = false, linkedEvaluation = false, pendingBenchmarkCase = '';
+function focusLinkedBenchmarkCase() {
+  if (!linkedEvaluation || !pendingBenchmarkCase || !$('evalDialog').open || !state.evaluationData) return;
+  const id = pendingBenchmarkCase;
+  pendingBenchmarkCase = '';
+  // A direct case link takes priority over filters, but does not change the
+  // authored benchmark, its denominator, or any ticket workspace state.
+  $('evalFailed').checked = false; $('evalSearch').value = '';
+  renderEvaluation();
+  const row = [...$('evalCases').children].find(item => item.dataset.caseId === id);
+  if (row) { row.open = true; openEvaluationCases.add(id); }
+  else $('evalCount').textContent += ' · Test case not found';
+  const target = row?.querySelector('summary') || $('evalSearch');
+  target.focus({preventScroll:true}); target.scrollIntoView({block:'center'});
+}
 function syncBenchmarkLink() {
   if (!benchmarkReady) return;
-  if (window.location?.hash === BENCHMARK_HASH) {
-    if ($('evalDialog').open) { linkedEvaluation = true; return; }
+  const id = benchmarkCaseId(window.location?.hash);
+  if (id !== null) {
+    if ($('evalDialog').open) {
+      linkedEvaluation = true; pendingBenchmarkCase = id; focusLinkedBenchmarkCase(); return;
+    }
     if (document.querySelector?.('dialog[open]')) return;
-    linkedEvaluation = true;
+    linkedEvaluation = true; pendingBenchmarkCase = id;
     if (compactLayout()) toolsExpanded(false);
     evaluation();
   } else if (linkedEvaluation) {
-    linkedEvaluation = false;
+    linkedEvaluation = false; pendingBenchmarkCase = '';
     dismissToolDialog('evalDialog', 'evalButton');
   }
 }
 function clearBenchmarkLink() {
   if ($('evalDialog').open || !linkedEvaluation) return;
-  linkedEvaluation = false;
-  if (window.location?.hash === BENCHMARK_HASH) {
+  linkedEvaluation = false; pendingBenchmarkCase = '';
+  if (benchmarkCaseId(window.location?.hash) !== null) {
     // Closing (including Try ticket) consumes the direct link without
     // creating an extra Back entry. Ordinary Tools use stays unchanged.
     window.history.replaceState(window.history.state, '', window.location.href.split('#')[0]);

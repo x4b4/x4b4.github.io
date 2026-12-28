@@ -89,6 +89,97 @@ def exercise_benchmark_link(page, url):
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 
 
+
+def exercise_case_link(page, url, touch=False):
+    """A public case link opens exactly the authored example, without importing work."""
+    errors, requests = [], []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('request', lambda request: requests.append(request.url))
+    # Check the actual UI copy path and its explicit denied-clipboard fallback
+    # even on engines that do not expose a clipboard permission to Playwright.
+    page.add_init_script("""Object.defineProperty(navigator, 'clipboard', {value: {
+      writeText: async value => { if (window.__denyShare) throw Error('Denied'); window.__copiedCase = value; }
+    }, configurable: true})""")
+    def use(control):
+        if touch:
+            control.tap()
+        else:
+            control.focus()
+            page.keyboard.press('Enter')
+    page.goto(url + '#test-results/EV-06')
+    dialog = page.locator('#evalDialog')
+    expect(dialog).to_be_visible()
+    expect(page.locator('#evalCases .source')).to_have_count(52)
+    row = page.locator('[data-case-id="EV-06"]')
+    expect(row).to_have_attribute('open', '')
+    expect(row.locator('summary')).to_be_focused()
+    expect(page.locator('#evalCases .source[open]')).to_have_count(1)
+    expect(page.locator('#queueCount')).to_have_text('20')
+    expect(page.locator('#analysisStatus')).to_have_text('READY')
+    expect(page.locator('#copyReply')).to_have_count(0)
+    share = row.get_by_role('button', name='Copy link')
+    use(share)
+    expect(row.get_by_role('status')).to_have_text('Link copied.')
+    public_link = 'https://x4b4.github.io/relay/#test-results/EV-06'
+    assert page.evaluate('window.__copiedCase') == public_link
+    page.evaluate('window.__denyShare = true')
+    use(share)
+    fallback = row.get_by_label('Public test case link')
+    expect(fallback).to_be_visible()
+    expect(fallback).to_have_value(public_link)
+    expect(fallback).to_be_focused()
+    assert fallback.evaluate('n => n.readOnly && n.value.slice(n.selectionStart, n.selectionEnd) === n.value')
+    expect(row.get_by_role('status')).to_have_text('Copy this link.')
+
+    # A new case URL within the open dialog must reveal that case, even when
+    # the existing search or issue filter would hide it. No new run is needed.
+    search = page.get_by_role('searchbox', name='Search test tickets')
+    search.fill('EV-01')
+    page.locator('#evalFailed').check()
+    expect(page.locator('#evalCases .source')).to_have_count(0)
+    page.evaluate("location.hash = 'test-results/EV-52'")
+    other = page.locator('[data-case-id="EV-52"]')
+    expect(other).to_have_attribute('open', '')
+    expect(other.locator('summary')).to_be_focused()
+    expect(search).to_have_value('')
+    expect(page.locator('#evalFailed')).not_to_be_checked()
+    expect(page.locator('#evalCases .source')).to_have_count(52)
+    page.go_back()
+    expect(row.locator('summary')).to_be_focused()
+    page.go_forward()
+    expect(other.locator('summary')).to_be_focused()
+    page.evaluate("location.hash = 'test-results/EV-99'")
+    expect(page.locator('#evalCount')).to_contain_text('Test case not found')
+    expect(search).to_be_focused()
+    expect(page.locator('#evalCases .source')).to_have_count(52)
+    page.evaluate("location.hash = 'test-results/not-a-case'")
+    expect(dialog).to_be_hidden()
+    expect(page.locator('#queueCount')).to_have_text('20')
+    assert page.evaluate("location.hash === '#test-results/not-a-case'")
+    page.evaluate("location.hash = 'test-results/EV-06'")
+    expect(dialog).to_be_visible()
+    expect(row).to_have_attribute('open', '')
+    use(row.get_by_role('button', name='Try ticket'))
+    expect(dialog).to_be_hidden()
+    expect(page).to_have_url(re.compile(r"^[^#]+$"))
+    expect(page.locator('#queueCount')).to_have_text('21')
+    expect(page.locator('#ticketHeading')).to_be_focused()
+    expect(page.locator('#analysisStatus')).to_have_text('READY')
+    expect(page.locator('#copyReply')).to_have_count(0)
+    # Opening the normal tool after Try still resumes its source case.
+    if page.locator('#toolsToggle').is_visible():
+        use(page.locator('#toolsToggle'))
+    use(page.locator('#evalButton'))
+    expect(row.locator('summary')).to_be_focused()
+    expect(row).to_have_attribute('open', '')
+    assert page.evaluate("location.hash === ''")
+    use(page.locator('#closeEval'))
+    expect(dialog).to_be_hidden()
+    assert not any('/api/analyze' in request for request in requests)
+    assert not [r for r in requests if r.startswith(('http:', 'https:')) and not r.startswith(url.rstrip('/')+'/')]
+    assert not errors, errors
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+
 def exercise(page, url):
     errors, outgoing = [], []
     page.on('pageerror', lambda error: errors.append(str(error)))
@@ -359,6 +450,10 @@ def main():
                                 reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500,
                                 accept_downloads=True) as context:
                                 exercise_benchmark_link(context.new_page(), url)
+                            with browser.new_context(viewport={'width': width, 'height': height},
+                                reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500,
+                                accept_downloads=True) as context:
+                                exercise_case_link(context.new_page(), url, width < 500)
                             if url.startswith('http:'):
                                 with browser.new_context(viewport={'width': width, 'height': height},
                                         reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500,
