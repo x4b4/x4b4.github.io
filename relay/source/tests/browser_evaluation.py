@@ -475,6 +475,130 @@ def exercise(page, url):
     assert not outgoing, outgoing
 
 
+def exercise_evaluation_keyboard(page, url, touch=False):
+    """Keyboard search focuses only current results and never activates Try ticket."""
+    errors, requests = [], []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('request', lambda request: requests.append(request.url))
+    page.goto(url + '#test-results')
+    dialog = page.locator('#evalDialog')
+    search = page.get_by_role('searchbox', name='Search test tickets')
+    rows = dialog.locator('#evalCases .source')
+    summaries = rows.locator('summary')
+    expect(rows).to_have_count(52)
+    expect(search).to_have_attribute('aria-keyshortcuts','Enter ArrowDown ArrowUp')
+    expect(summaries.first).to_have_attribute('aria-keyshortcuts','ArrowDown ArrowUp Home End')
+
+    def closed():
+        expect(dialog.locator('#evalCases .source[open]')).to_have_count(0)
+        expect(page.locator('#queueCount')).to_have_text('20')
+        expect(page.locator('#analysisStatus')).to_have_text('READY')
+
+    search.focus()
+    page.keyboard.press('ArrowDown')
+    expect(summaries.first).to_be_focused()
+    page.keyboard.press('ArrowDown')
+    expect(summaries.nth(1)).to_be_focused()
+    page.keyboard.press('End')
+    expect(summaries.last).to_be_focused()
+    page.keyboard.press('Home')
+    expect(summaries.first).to_be_focused()
+    page.keyboard.press('ArrowUp')
+    expect(search).to_be_focused()
+    page.keyboard.press('ArrowUp')
+    expect(summaries.last).to_be_focused()
+    closed()
+    search.focus()
+    page.keyboard.press('Enter')  # many matches: browse, don't open
+    expect(summaries.first).to_be_focused()
+    closed()
+    # Native summary activation is unchanged. Enter reveals details; it
+    # does not activate the contained Try ticket button.
+    page.keyboard.press('Enter')
+    expect(rows.first).to_have_attribute('open','')
+    page.keyboard.press('Enter')
+    closed()
+
+    search.fill('EV-06 KB-103')
+    expect(rows).to_have_count(1)
+    search.focus()
+    page.keyboard.press('Home')
+    expect(search).to_be_focused()
+    page.keyboard.press('End')
+    expect(search).to_be_focused()
+    page.keyboard.press('Shift+ArrowDown')
+    expect(search).to_be_focused()
+    page.keyboard.press('Shift+Enter')
+    expect(search).to_be_focused()
+    # Held Enter or unfinished IME composition must never open a result.
+    assert search.evaluate("""el => !el.dispatchEvent(new KeyboardEvent('keydown', {
+        key:'Enter', repeat:true, bubbles:true, cancelable:true
+    }))""")
+    assert search.evaluate("""el => el.dispatchEvent(new KeyboardEvent('keydown', {
+        key:'Enter', isComposing:true, bubbles:true, cancelable:true
+    }))""")
+    expect(search).to_be_focused()
+    closed()
+    page.keyboard.press('Enter')
+    expect(rows.first).to_have_attribute('open','')
+    single = summaries.first
+    expect(single).to_be_focused()
+    expect(single).to_contain_text('EV-06')
+    page.keyboard.press('Tab')
+    run = rows.first.get_by_role('button', name='Try ticket')
+    expect(run).to_be_focused()
+    page.keyboard.press('ArrowDown')
+    expect(run).to_be_focused()  # inner controls aren't part of row navigation
+    page.keyboard.press('Shift+Tab')
+    expect(single).to_be_focused()
+    page.keyboard.press('ArrowUp')
+    expect(search).to_be_focused()
+    expect(page.locator('#queueCount')).to_have_text('20')
+    expect(page.locator('#analysisStatus')).to_have_text('READY')
+
+    search.fill('no-authored-case-123')
+    expect(rows).to_have_count(0)
+    search.focus()
+    page.keyboard.press('ArrowDown')
+    page.keyboard.press('Enter')
+    expect(search).to_be_focused()
+    search.fill('')
+    # Existing expected-move filters change the keyboard navigation list,
+    # while the full benchmark denominator remains 52.
+    breakdown = dialog.locator('#evalBreakdown')
+    disclosure = breakdown.locator('summary')
+    move = breakdown.locator('button[data-move="escalate"]')
+    if touch:
+        disclosure.tap()
+        move.tap()
+    else:
+        disclosure.focus(); page.keyboard.press('Enter')
+        move.focus(); page.keyboard.press('Enter')
+    expect(rows).to_have_count(11)
+    expect(dialog.locator('#evalCount')).to_have_text('11 of 52 tickets')
+    search.focus()
+    page.keyboard.press('ArrowDown')
+    expect(summaries.first).to_be_focused()
+    page.keyboard.press('End')
+    expect(summaries.last).to_be_focused()
+    page.keyboard.press('Home')
+    expect(summaries.first).to_be_focused()
+    page.keyboard.press('ArrowUp')
+    expect(search).to_be_focused()
+    search.fill('EV-06')
+    expect(rows).to_have_count(1)
+    page.keyboard.press('Enter')
+    expect(summaries.first).to_be_focused()
+    expect(rows.first).to_have_attribute('open','')
+    expect(page.locator('#queueCount')).to_have_text('20')
+    expect(page.locator('#analysisStatus')).to_have_text('READY')
+    assert not any('/api/analyze' in request for request in requests)
+    assert not errors, errors
+    assert dialog.evaluate('e => e.scrollWidth <= e.clientWidth + 1')
+    page.keyboard.press('Escape')
+    expect(dialog).to_be_hidden()
+
+
 def exercise_local_model_scope(page, url, touch=False):
     # A selected local model is not used by the built-in test results.
     # Stub discovery only; the actual evaluation endpoint stays in use.
@@ -548,6 +672,10 @@ def main():
                                 reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500,
                                 accept_downloads=True) as context:
                                 exercise_case_link(context.new_page(), url, width < 500)
+                            with browser.new_context(viewport={'width': width, 'height': height},
+                                reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500,
+                                accept_downloads=True) as context:
+                                exercise_evaluation_keyboard(context.new_page(), url, width < 500)
                             if url.startswith('http:'):
                                 with browser.new_context(viewport={'width': width, 'height': height},
                                         reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500,
