@@ -521,7 +521,9 @@ async function run(){
  assert.equal(document.getElementById('nextStep').hidden,true);
  assert.equal(document.getElementById('handoff').open,true);
  const note=document.getElementById('handoffText').value;
- assert.ok(note.includes('Printer paper jam')&&note.includes('- Print a test page')&&!note.includes('Not done yet'));
+ assert.ok(note.includes('Printer paper jam')&&note.includes('- Print a test page (KB-106)')&&!note.includes('Not done yet'));
+ assert.ok(note.includes('Guide selected by: Built-in matching | Plan engine: Offline'));
+ assert.ok(note.includes('Guides: KB-106:'));
  await document.getElementById('copyHandoff').click();assert.equal(clipboard(),note);
  const handoffButton=find(e.result,'button',"Write handoff reply");
  document.getElementById('draft').value='My own fictional handoff';

@@ -45,7 +45,24 @@ def exercise(page, url, touch, scenario='outcomes'):
         selected_by = {'words': 'Built-in matching', 'safety': 'Safety rule',
                        'you': 'Analyst', 'ai': 'Local AI'}[plan['picked_by']]
         engine = {'offline': 'Offline', 'ollama': 'Local AI-assisted'}[plan['mode']]
-        assert f'Guide selected by: {selected_by} | Plan engine: {engine}' in md
+        provenance = f'Guide selected by: {selected_by} | Plan engine: {engine}'
+        assert provenance in md
+        handoff = report['handoff_note']
+        assert handoff == page.locator('#handoffText').input_value()
+        assert provenance in handoff
+        tried = [step for step in plan['steps'] if step['id'] in report['checked_step_ids']]
+        left = [step for step in plan['steps'] if step['id'] not in report['checked_step_ids']]
+        def handoff_step(step):
+            fixed = ' (this fixed it)' if step['id'] == report['solved_by_step_id'] else ''
+            return f"- {step['title']} ({step['source']}){fixed}"
+        assert "What I've done:\n" + '\n'.join(map(handoff_step, tried) if tried else ['- Nothing yet']) in handoff
+        if left and not report['solved_by_step_id']:
+            assert 'Not done yet:\n' + '\n'.join(map(handoff_step, left)) in handoff
+        else:
+            assert 'Not done yet:' not in handoff
+        cited = {step['source'] for step in tried + ([] if report['solved_by_step_id'] else left)}
+        expected_guides = '; '.join(f"{source['id']}: {source['title']}" for source in plan['sources'] if source['id'] in cited)
+        assert handoff.splitlines()[-1] == 'Guides: ' + expected_guides
         if plan['question']:
             question = plan['question']
             assert question['source'] in [source['id'] for source in plan['sources']]
@@ -120,7 +137,7 @@ def exercise(page, url, touch, scenario='outcomes'):
                 assert 'step suggestions didn' in md and not plan['focus_ids']
             else:
                 assert len(plan['focus_ids']) == 2 and plan['warning'] is None
-        assert 'fictional:1b' not in md
+        assert 'fictional:1b' not in md and 'fictional:1b' not in report['handoff_note']
     elif scenario == 'manual':
         use(page.locator('#analyze'))
         expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')

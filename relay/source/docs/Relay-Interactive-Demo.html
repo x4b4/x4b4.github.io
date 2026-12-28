@@ -950,16 +950,31 @@ function guideStep(doc, step) {
 }
 // Keep the exact same safety context in both handoff notes and reviewed reports.
 const planWarnings = a => [...a.flags, ...(a.warning ? [a.warning] : [])];
+// Identify only the actual plan engine and guide selection, even after a
+// model is skipped or falls back. Share the wording between both exports.
+function planProvenance(a) {
+  const pickedBy = new Map([['words','Built-in matching'],['safety','Safety rule'],['you','Analyst'],['ai','Local AI']]).get(a.picked_by);
+  const engine = new Map([['offline','Offline'],['ollama','Local AI-assisted']]).get(a.mode);
+  return pickedBy && engine ? 'Guide selected by: '+pickedBy+' | Plan engine: '+engine : '';
+}
 /* A note the next person can use without asking the same questions again. */
 function handoffNote(c) {
   const a = c.analysis, tried = a.steps.filter(s => c.checkedSteps.has(s.id)), left = a.steps.filter(s => !c.checkedSteps.has(s.id));
   const lines = ['Ticket ' + c.ticket.id + ' (' + a.priority + ')', 'For: ' + a.route, '', "What's wrong:", a.ticket_text, ''];
   const warnings = planWarnings(a);
   if (warnings.length) lines.push('Watch out:', ...warnings.map(text => '- ' + text), '');
-  lines.push("What I've done:", ...(tried.length ? tried.map(s => '- ' + s.title + (c.solvedBy === s.id ? ' (this fixed it)' : '')) : ['- Nothing yet']));
-  if (left.length && !c.solvedBy) lines.push('', 'Not done yet:', ...left.map(s => '- ' + s.title));
+  const citedStep = s => '- ' + s.title + ' (' + s.source + ')';
+  lines.push("What I've done:", ...(tried.length ? tried.map(s => citedStep(s) + (c.solvedBy === s.id ? ' (this fixed it)' : '')) : ['- Nothing yet']));
+  if (left.length && !c.solvedBy) lines.push('', 'Not done yet:', ...left.map(citedStep));
   if (c.notes.trim()) lines.push('', 'What I found:', c.notes.trim());
   lines.push('', 'When to pass this on: ' + a.escalation);
+  const provenance = planProvenance(a);
+  if (provenance) lines.push('', provenance);
+  // List only guides cited by steps present in the note, not related
+  // matches or the unfinished steps omitted when a fix is recorded.
+  const cited = new Set([...tried, ...(c.solvedBy ? [] : left)].map(s => s.source));
+  const guides = a.sources.filter(s => cited.has(s.id));
+  if (guides.length) lines.push('Guides: ' + guides.map(s => s.id + ': ' + s.title).join('; '));
   return lines.join('\n');
 }
 const stuck = c => !c.solvedBy && c.analysis.steps.every(s => c.checkedSteps.has(s.id));
@@ -1111,11 +1126,8 @@ function reportMarkdown(report) {
     (fix ? 'Marked fixed: '+fix.title+'.' : 'No fix recorded.');
   const lines=['# Ticket '+report.ticket_id,'','Reviewed: '+report.reviewed_at,'',
     'Team: '+a.route+' | Priority: '+a.priority];
-  // Report what actually picked the guide and contributed to the generated
-  // plan, not the selected engine setting (a model may fail or be skipped).
-  const pickedBy = new Map([['words','Built-in matching'],['safety','Safety rule'],['you','Analyst'],['ai','Local AI']]).get(a.picked_by);
-  const engine = new Map([['offline','Offline'],['ollama','Local AI-assisted']]).get(a.mode);
-  if (pickedBy && engine) lines.push('Guide selected by: '+pickedBy+' | Plan engine: '+engine);
+  const provenance = planProvenance(a);
+  if (provenance) lines.push(provenance);
   lines.push('Recorded outcome: '+outcome,'','## What happened',a.ticket_text,'');
   // Keep the same safety context as the reviewed plan, without claiming
   // that Relay verified the fix or carried out a handoff.
