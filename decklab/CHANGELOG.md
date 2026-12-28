@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 28, 2026: catalog and news
+
+- Added two public cards, refreshed catalog price estimates and updated news. Kept verified format fields because the provider’s Genesys points still conflict with the December 21 list.
+
 ## December 28, 2026: card research context
 
 - Cards opened from format-specific research keep TCG, OCG or Genesys selected. Back and Forward restore each card visit’s choices.
