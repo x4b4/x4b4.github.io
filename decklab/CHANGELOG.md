@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 28, 2026: new cards and deck types
+
+- New card and deck-type labels now use each format’s exact latest 30 recorded days. Card Search shows the dates and deck count.
+
 ## December 28, 2026: Home deck rankings
 
 - Home’s top TCG deck types use exactly 30 recorded days, with the date range and sample count. Recent tournaments are labeled TCG.

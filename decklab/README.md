@@ -24,7 +24,7 @@ A name that matches nothing offers the closest ones. Test it with `node decklab/
 
 **Rising** and **Falling** sort cards by how much their share of decks moved between the last 30 days and the 30 before. The two exact ranges and their deck counts follow the selected format and stay visible when searching; section filters use the same recorded-list denominators. Test it with `node decklab/source/test_card_trends.cjs`. Choose a TCG/OCG restriction or a Genesys maximum points value to narrow card searches. **OCG only** finds cards not released in the TCG. **Copy link** shares a filtered search. Test it with `node decklab/source/test_card_search_link.cjs`. Missing values never qualify; excluded card types do not match a Genesys cap.
 
-**New in decks** lists cards first recorded in a format in the last 30 days, most played first. Test it with `node decklab/source/test_new_cards.cjs`. **Cards to watch** on Home shows the top eight rising, new or OCG-only cards.
+**New in decks** lists cards first recorded in the format’s latest 30 recorded calendar days, most played first. It shows the exact dates and deck count; cards seen earlier in any section are not new. Test it with `node decklab/source/test_new_cards.cjs`. **Cards to watch** on Home shows the top eight rising, new or OCG-only cards.
 
 **Searched by** and **Can search** on a card page come from card text, including compound names like Geargiarmor and Evilswarm. **Searches** on a deck type page does the same within one deck; test it with `node decklab/source/test_deck_searches.cjs`. Wording the parser can't fully follow is left out; these are text matches, not rulings. Named cards come first, then the most played. Test it with `node decklab/source/test_card_finder.cjs`.
 
@@ -66,7 +66,7 @@ A deck type page counts how its lists finished, best first. Each list counts onc
 
 **Rising** and **Falling** sort deck types whose share of recorded decks moved by a point or more between the last 30 days and the 30 before. The two exact date ranges follow the selected format, with recorded deck counts; All uses one shared date range and each format’s own denominator. Test it with `node decklab/source/test_deck_trends.cjs`.
 
-**New** marks a deck type first recorded in the last 30 days, and **New first** sorts by it. Test it with `node decklab/source/test_new_types.cjs`.
+**New** marks a deck type first recorded in its own format’s latest 30 recorded calendar days, with the dates on the badge. **New first** sorts by it. Test it with `node decklab/source/test_new_types.cjs`.
 
 **Top decks by month** on Deck Types shows the five most played decks of the last six months and their share of each. A month with fewer than 10 decks shows a dash. Test it with `node decklab/source/test_top_by_month.cjs`.
 
