@@ -1582,9 +1582,14 @@ def check_event_period(page, url, mobile=False):
 def check_deck_trends(page, url, mobile=False):
     """Deck Types sorted by Rising or Falling: every qualifying deck, its exact shares and its order."""
     events, decks = DECK_DATA["events"], DECK_DATA["decks"]
-    latest = datetime.fromisoformat(max(e[1] for e in events))
+    dates = {f: max(datetime.fromisoformat(events[d[1]][1]) for d in decks if events[d[1]][2] == f)
+             for f in ("TCG", "OCG", "Genesys")}
 
-    def moves(fmt):
+    def range_text(start, end):
+        day = lambda x: x.strftime("%b %d").replace(" 0", " ")
+        return (day(start) if start.year == end.year else f"{day(start)}, {start.year}") + f"–{day(end)}, {end.year}"
+
+    def moves(fmt, latest):
         totals, seen = [0, 0], {}
         for d in decks:
             age = (latest - datetime.fromisoformat(events[d[1]][1])).days
@@ -1594,22 +1599,34 @@ def check_deck_trends(page, url, mobile=False):
             if d[3] and d[3] != "Unknown":
                 seen.setdefault(d[3], [0, 0])[age < 30] += 1
         if min(totals) < 10:
-            return None
+            return {}, totals
         shares = {(fmt, name): (n[0] / totals[0], n[1] / totals[1]) for name, n in seen.items() if sum(n) >= 3}
-        return {key: s for key, s in shares.items() if abs(s[1] - s[0]) >= .01}
+        return {key: s for key, s in shares.items() if abs(s[1] - s[0]) >= .01}, totals
 
     page.goto(url + "#types")
     sort, period = page.locator("#sort"), page.locator("#type-period")
     sort.wait_for()
     assert page.locator(".deck-trends").count() == 0
     qualified = 0
-    for fmt in ("TCG", "OCG", "Genesys", "All"):
+    for fmt in ("OCG", "TCG", "Genesys", "All"):
         page.locator(f'[data-fmt="{fmt}"]').click()
-        found = [moves(f) for f in (("TCG", "OCG", "Genesys") if fmt == "All" else (fmt,))]
+        latest = max(dates.values()) if fmt == "All" else dates[fmt]
+        found = [moves(f, latest) for f in (("TCG", "OCG", "Genesys") if fmt == "All" else (fmt,))]
+        prior, recent = range_text(latest - timedelta(days=59), latest - timedelta(days=30)), range_text(latest - timedelta(days=29), latest)
+        if fmt == "All":
+            caption = f"Share within each format · {prior} → {recent}"
+        else:
+            earlier, later = found[0][1]
+            label = lambda n: f"{n:,} deck{'' if n == 1 else 's'}"
+            caption = f"Share of decks · {prior} ({label(earlier)}) → {recent} ({label(later)})"
         for way, sign in (("rising", 1), ("falling", -1)):
             sort.select_option(way)
-            assert period.is_hidden() and "30 days before" in page.locator("#type-window").inner_text()
-            expected = {key: s for m in found if m for key, s in m.items() if (s[1] - s[0]) * sign > 0}
+            assert period.is_hidden()
+            assert page.locator("#type-window").inner_text() == caption, fmt
+            chart = page.locator(".top-months, .format-tops")
+            if chart.count():
+                assert chart.first.is_hidden()
+            expected = {key: s for m, _ in found for key, s in m.items() if (s[1] - s[0]) * sign > 0}
             tiles = page.locator("#out .tile.type")
             if not expected:
                 assert tiles.count() == 0 and page.locator("#out .caption").count() == 1
@@ -1639,15 +1656,19 @@ def check_deck_trends(page, url, mobile=False):
     assert page.locator(".tile.type").count() == 0
     page.locator("#q").fill("")
     first.tap() if mobile else first.click()
-    page.locator(".sample-deck, .tile").first.wait_for()
+    page.locator("#type-result-window").wait_for()
     assert unquote(page.url).endswith(unquote(href))
     # A deck type page has no rising order, so its own list starts with the newest.
     assert page.locator("#sort").input_value() in ("", "newest")
     page.locator("a.back").click()
-    sort.wait_for()
+    page.wait_for_url("**#types")
+    page.locator("#type-window").wait_for()
     assert sort.input_value() == "rising" and period.is_hidden()
     sort.select_option("")
     assert period.is_visible()
+    chart = page.locator(".top-months, .format-tops")
+    if chart.count():
+        assert chart.first.is_visible()
     print(f"Verified rising and falling deck types ({'phone' if mobile else 'desktop'})")
 
 

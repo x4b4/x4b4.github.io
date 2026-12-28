@@ -610,9 +610,19 @@
   const fineShare = share => `${+(share * 100).toFixed(share < .1 ? 1 : 0)}%`;
   /** Deck types whose share of their format rose, or fell, by a point or more over 30 days. */
   function typeMoves(fmt, way) {
-    const formats = fmt === 'All' ? FORMATS : [fmt];
-    return new Map(formats.flatMap(f => (L.deckTrends(S.decks, ev, S.latest, f, Infinity)[way] || []).filter(r => Math.abs(r.change) >= 1)
+    const sample = L.recordedPeriod(S.decks, ev, fmt, 60), formats = fmt === 'All' ? FORMATS : [fmt];
+    // The selected format supplies the end date; All shares a single end date.
+    // Each format's share still uses its own recorded decks as the denominator.
+    const comparisons = sample ? formats.map(f => [f, L.deckTrends(sample.decks, ev, sample.end, f, Infinity)]) : [];
+    const ranked = new Map(comparisons.flatMap(([f, trend]) => (trend[way] || []).filter(r => Math.abs(r.change) >= 1)
       .map(r => [`${f}/${r.archetype}`, { before: r.beforeShare / 100, after: r.afterShare / 100, change: r.change }])));
+    const { prior, recent } = comparisons[0]?.[1] || {};
+    return { sample, ranked, prior, recent, enough: comparisons.some(([, trend]) => !trend.reason) };
+  }
+  function typeMoveWindow(moved, all) {
+    if (!moved.sample) return 'No recorded decks.';
+    const period = p => dateRange(p.start, p.end) + (all ? '' : ` (${count(p.total, 'deck')})`);
+    return `${all ? 'Share within each format' : 'Share of decks'} · ${period(moved.prior)} → ${period(moved.recent)}`;
   }
   function types() {
     const st = S.ui.types, periods = [['30', '30 days'], ['90', '90 days'], SINCE_LIST, ['all', 'All recorded']];
@@ -627,19 +637,20 @@
       const all = st.fmt === 'All', shown = all ? st.period : st.fmt, sample = typePeriod(st.fmt, st.period);
       if (tableFormat !== shown) months.innerHTML = sample ? (all ? formatTops(sample.start, sample.end) : monthTable('Top decks by month', st.fmt, L.topByMonth(S.decks, ev, sample.end, st.fmt))) : '';
       tableFormat = shown;
-      months.hidden = !!st.q.trim();
       const q = L.normalize(st.q), out = $('#out'), recent = st.period === '30';
       // Rising and Falling compare two 30-day windows, so they have no period to choose.
       const moved = /^(rising|falling)$/.test(st.sort) ? typeMoves(st.fmt, st.sort) : null;
+      // Do not show a separate monthly/format ranking from the hidden period.
+      months.hidden = !!st.q.trim() || !!moved;
       $('#type-period').closest('label').hidden = !!moved;
-      $('#type-window').textContent = moved ? 'Share of decks, 30 days before → latest 30 days' : sample ? `${date(sample.start)} – ${date(sample.end)} · ${count(sample.decks.length, 'deck')}${recent ? ' · Estimated prices' : ''}` : 'No recorded decks.';
+      $('#type-window').textContent = moved ? typeMoveWindow(moved, all) : sample ? `${date(sample.start)} – ${date(sample.end)} · ${count(sample.decks.length, 'deck')}${recent ? ' · Estimated prices' : ''}` : 'No recorded decks.';
       // Only the recent window advertises prices; older lists may no longer be legal.
       const sort = $('#sort'), option = sort.querySelector('[value="price"]');
       option.hidden = option.disabled = !recent;
       if (!recent && st.sort === 'price') st.sort = '';
       sort.value = st.sort;
-      const ds = moved ? S.decks.filter(d => ev(d).date >= daysBeforeLatest(59) && (all || ev(d).format === st.fmt)) : sample?.decks || [], named = d => L.normalize(d.archetype).includes(q);
-      const move = ds => moved.get(`${ev(ds[0]).format}/${ds[0].archetype}`), fits = gs => moved ? gs.filter(move) : gs;
+      const ds = (moved ? moved.sample?.decks : sample?.decks) || [], named = d => L.normalize(d.archetype).includes(q);
+      const move = ds => moved.ranked.get(`${ev(ds[0]).format}/${ds[0].archetype}`), fits = gs => moved ? gs.filter(move) : gs;
       let gs = fits(grouped(ds.filter(named)));
       const near = q && !gs.length && !S.decks.some(named) ? fits(closeTypes(st.q, ds)) : [];
       if (near.length) gs = near;
@@ -650,7 +661,7 @@
       sort.onchange = e => { st.sort = e.target.value; st.page = 0; draw(); };
       $('#type-period').onchange = e => { st.period = e.target.value; st.page = 0; draw(); };
       st.page = Math.min(st.page, Math.max(0, Math.ceil(gs.length / 24) - 1));
-      out.innerHTML = (near.length ? '<p class="caption" role="status">Did you mean</p>' : '') + (gs.length ? typeTiles(gs.slice(st.page * 24, st.page * 24 + 24), !moved, !moved && recent, moved && (ds => trendLabel(move(ds), fineShare))) + pager(st, gs.length, 24) : `<p class="caption" role="status">${moved && !moved.size ? `Not enough recent ${all ? '' : st.fmt + ' '}decks.` : 'No deck types match your filters.'}</p>`); step(out, st, draw);
+      out.innerHTML = (near.length ? '<p class="caption" role="status">Did you mean</p>' : '') + (gs.length ? typeTiles(gs.slice(st.page * 24, st.page * 24 + 24), !moved, !moved && recent, moved && (ds => trendLabel(move(ds), fineShare))) + pager(st, gs.length, 24) : `<p class="caption" role="status">${moved && !moved.enough ? `Not enough recent ${all ? '' : st.fmt + ' '}decks.` : moved && !moved.ranked.size ? 'No deck types moved by a point.' : 'No deck types match your filters.'}</p>`); step(out, st, draw);
     });
   }
   /** Monsters, spells and traps in a Main Deck, as a bar. */
