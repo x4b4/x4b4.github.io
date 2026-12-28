@@ -54,6 +54,8 @@ Recorded tournament lists can be copied, printed, compared with other recorded l
 
 ## Deck types
 
+Home shows recent TCG tournaments and the top four deck types from TCG’s latest 30 recorded calendar days, with the exact dates and recorded deck count. The All links still open the broad research views.
+
 The magnifier in the menu, or Ctrl K, searches cards, deck types and tournaments from any page. Home search shows up to four matching deck types. If there are more, **See … deck types** opens all matches across the recorded dates and formats, keeping the query.
 
 Choose **Period** on Deck Types to rank archetypes by the last 30 days, last 90 days, since the format's current ban list, or all recorded tournament lists. Counts and wins match the displayed date range. Price estimates and price sort are only offered for the recent 30-day window because older decks may no longer be legal. The period, query and page stay when returning.

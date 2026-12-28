@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 28, 2026: Home deck rankings
+
+- Home’s top TCG deck types use exactly 30 recorded days, with the date range and sample count. Recent tournaments are labeled TCG.
+
 ## December 28, 2026: catalog and news
 
 - Added two public cards, refreshed catalog price estimates and updated news. Kept verified format fields because the provider’s Genesys points still conflict with the December 21 list.

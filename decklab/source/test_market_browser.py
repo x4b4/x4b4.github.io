@@ -3573,6 +3573,33 @@ def check_home_overview(page, url, mobile=False):
 
     events = DECK_DATA["events"]
     event_ids = {row[1] for row in DECK_DATA["decks"]}
+    # The Home ranking shares the exact TCG-specific 30-day cohort used in Deck Types.
+    tcg = [row for row in DECK_DATA["decks"] if events[row[1]][2] == "TCG"]
+    end = max(datetime.fromisoformat(events[row[1]][1]) for row in tcg)
+    start = end - timedelta(days=29)
+    recent = [row for row in tcg if start <= datetime.fromisoformat(events[row[1]][1]) <= end]
+    expected = Counter(row[3] for row in recent if row[3] != "Unknown")
+    page.goto(url + "#home")
+    page.locator("#find").wait_for()
+    page.locator("#find").fill("")
+    page.get_by_role("heading", name="Latest TCG tournaments", exact=True).wait_for()
+    top = page.get_by_role("region", name="Top TCG decks", exact=True)
+    top.wait_for()
+    date_label = lambda d: f"{d.strftime('%b')} {d.day}, {d.year}"
+    first_day = f"{start.strftime('%b')} {start.day}" if start.year == end.year else date_label(start)
+    assert top.locator(".home-deck-window").inner_text() == f"{first_day}–{date_label(end)} · {len(recent):,} deck{'s' if len(recent) != 1 else ''}"
+    ranked = top.locator("a.tile.type").all()
+    assert len(ranked) == min(4, len(expected))
+    counts = sorted(expected.values(), reverse=True)[:4]
+    for tile, count in zip(ranked, counts):
+        fmt, name = unquote(tile.get_attribute("href")[len("#type/"):]).split("/", 1)
+        assert fmt == "TCG" and expected[name] == count
+        assert f"{count:,} deck" in tile.inner_text()
+    fits(page, "exact Home TCG cohort")
+    if mobile:
+        page.set_viewport_size({"width": 320, "height": 844})
+        fits(page, "320px Home cohort")
+        page.set_viewport_size({"width": 390, "height": 844})
     for route, period_id, filter_id, label in (
         ("events", "event-period", "event-kind", "All tournaments"),
         ("types", "type-period", "sort", "All deck types"),
