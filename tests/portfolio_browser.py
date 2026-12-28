@@ -395,21 +395,57 @@ def exercise_gallery(browser, options, base):
     control.scroll_into_view_if_needed()
     # A native button has a keyboard action and announces the active image.
     assert control.evaluate("el => el.tagName === 'BUTTON' && el.tabIndex === 0")
+    dots = gallery.locator(".dots button")
+    targets = dots.evaluate_all("""els => els.map(el => {
+      const r = el.getBoundingClientRect(); return {left:r.left, right:r.right, width:r.width, height:r.height};
+    })""")
+    assert len(targets) == 4 and all(t["width"] >= 44 and t["height"] >= 44 for t in targets), targets
+    assert all(a["right"] <= b["left"] + .1 for a, b in zip(targets, targets[1:])), targets
     control.focus()
     before = control.get_attribute("aria-label")
     assert before.startswith("Enlarge ECHO.EXE: ")
     page.wait_for_timeout(4250)
     assert control.get_attribute("aria-label") == before, "gallery rotated while focused"
+    marks = dots.evaluate_all("""els => els.map(el => {
+      const style = getComputedStyle(el, '::before');
+      return {width:parseFloat(style.width), height:parseFloat(style.height)};
+    })""")
+    assert all(m["width"] <= 20 and m["height"] == 7 for m in marks), marks
+    # Arrow keys navigate from the image itself; the image remains focused.
+    page.keyboard.press("Home")
+    assert control.get_attribute("aria-label") == "Enlarge ECHO.EXE: Sentinel boss"
+    page.keyboard.press("ArrowLeft")
+    assert control.get_attribute("aria-label") == "Enlarge ECHO.EXE: TRACE DODGE breach"
+    page.keyboard.press("ArrowRight")
+    assert control.get_attribute("aria-label") == "Enlarge ECHO.EXE: Sentinel boss"
+    page.keyboard.press("End")
+    assert dots.last.get_attribute("aria-pressed") == "true"
+    assert control.evaluate("el => el === document.activeElement")
+    # From a focused indicator, arrows both select a screenshot and move focus.
+    dots.nth(1).focus()
+    page.keyboard.press("ArrowRight")
+    assert dots.nth(2).evaluate("el => el === document.activeElement")
+    assert control.get_attribute("aria-label") == "Enlarge ECHO.EXE: ROOT boss"
+    page.keyboard.press("Home")
+    assert dots.first.evaluate("el => el === document.activeElement")
+    assert dots.first.get_attribute("aria-pressed") == "true"
     # The selected dot and image label remain synchronized.
-    dot = gallery.locator(".dots button").nth(2)
+    dot = dots.nth(2)
     dot.focus()
     page.keyboard.press("Enter")
     assert dot.get_attribute("aria-pressed") == "true"
     assert gallery.locator(".dots button[aria-pressed=true]").count() == 1
     assert control.get_attribute("aria-label") == "Enlarge ECHO.EXE: ROOT boss"
     if options.get("has_touch"):
-        gallery.locator(".dots button").nth(0).tap()
+        # Tap well outside the 7px visual dot but inside its generous target.
+        dots.first.tap(position={"x": 3, "y": 3})
         assert control.get_attribute("aria-label") == "Enlarge ECHO.EXE: Sentinel boss"
+        # The surrounding strip must not intercept taps meant to zoom the image.
+        height = control.bounding_box()["height"]
+        control.tap(position={"x": 10, "y": height - 14})
+        assert page.locator("#lb").evaluate("d => d.open")
+        page.keyboard.press("Escape")
+        assert not page.locator("#lb").evaluate("d => d.open")
     control.focus()
     image = gallery.locator(".shots img.on").get_attribute("src")
     page.keyboard.press("Space")
@@ -444,6 +480,9 @@ def exercise_gallery(browser, options, base):
     page.locator("#sheet .close").focus()
     page.keyboard.press("Tab")
     assert detail.evaluate("el => el === document.activeElement")
+    page.keyboard.press("End")
+    assert detail.get_attribute("aria-label") == "Enlarge ECHO.EXE: TRACE DODGE breach"
+    assert page.locator("#sheet .dots button[aria-pressed=true]").count() == 1
     page.keyboard.press("Enter")
     assert page.locator("#lb").evaluate("d => d.open")
     page.keyboard.press("Escape")

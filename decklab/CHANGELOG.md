@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 28, 2026: portfolio screenshot controls
+
+- ECHO.EXE’s gallery keeps its small dots but makes them easier to tap; arrow keys, Home and End switch screenshots.
+
 ## December 28, 2026: deck type trends
 
 - Rising and Falling show two exact 30-day ranges for the selected format, with deck counts. All compares one shared range.
