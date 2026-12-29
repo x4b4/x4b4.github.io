@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 29, 2026: portfolio project navigation
+
+- Added a compact Jump to project disclosure above the showcase. Its links go straight to each shareable project heading without changing the bubble animation.
+
 ## December 29, 2026: share tournament research
 
 - Copy a link to a tournament’s current search, finish cutoff and open card-usage section. The link restores those filters without changing the recorded lists.

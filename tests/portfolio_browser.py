@@ -906,6 +906,112 @@ def exercise_skills(browser, options, base):
     ctx.close()
 
 
+def exercise_project_index(browser, options, base):
+    """Stationary project links work with keyboard, touch, filters and native history."""
+    context = browser.new_context(**options, reduced_motion="reduce")
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base) else r.abort())
+    page.goto(base + "/#work", wait_until="domcontentloaded")
+    index = page.locator("#project-index")
+    summary = index.locator("summary")
+    links = index.locator(".project-index-links a")
+    cards = page.locator(".projects .card")
+    hashes = cards.evaluate_all("els => els.map(e => '#' + e.id)")
+    assert links.evaluate_all("els => els.map(e => e.hash)") == hashes
+    assert links.all_text_contents() == ["ECHO.EXE", "Deck Lab", "Mirage", "Relay", "Stride", "Signal", "X-Zombies"]
+    assert not index.evaluate("e => e.open") and not links.first.is_visible()
+    assert summary.bounding_box()["height"] >= 44
+    summary.focus()
+    settled(page)
+    page.keyboard.press("Enter")
+    assert index.evaluate("e => e.open")
+    page.keyboard.press("Tab")
+    assert links.first.evaluate("e => e === document.activeElement")
+    page.keyboard.press("Escape")
+    assert not index.evaluate("e => e.open") and summary.evaluate("e => e === document.activeElement")
+    mobile = options.get("has_touch", False)
+
+    def open_index():
+        if not index.evaluate("e => e.open"):
+            if mobile:
+                summary.tap()
+            else:
+                summary.focus()
+                settled(page)
+                page.keyboard.press("Enter")
+        assert index.evaluate("e => e.open")
+        assert links.evaluate_all("""els => els.every(e => {
+          const r = e.getBoundingClientRect();
+          return r.height >= 44 && r.left >= 0 && r.right <= innerWidth + 1;
+        })""")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+    def jump(card_id):
+        open_index()
+        link = index.locator(f'a[href="#{card_id}"]')
+        if mobile:
+            link.tap()
+        else:
+            link.focus()
+            settled(page)
+            page.keyboard.press("Enter")
+        page.wait_for_url(base + f"/#{card_id}")
+        card = page.locator(f"#{card_id}")
+        heading = card.locator("h3")
+        page.wait_for_function("id => document.activeElement === document.querySelector('#' + id + ' h3')", arg=card_id)
+        settled(page)
+        assert not index.evaluate("e => e.open")
+        assert card.is_visible() and heading.is_visible()
+        assert card.evaluate("""el => {
+          const top = el.getBoundingClientRect().top, nav = document.querySelector('nav').getBoundingClientRect().bottom;
+          return top >= nav - 2 && top < innerHeight;
+        }"""), card_id
+        assert not page.locator("#sheet.open").count()
+
+    jump("card-relay")
+    assert page.locator("#card-relay .project-links a").first.get_attribute("href") == "/relay/"
+    page.go_back()
+    page.wait_for_url(base + "/#work")
+    assert not index.evaluate("e => e.open")
+
+    # Choosing a result already in a skill view does not discard its filter.
+    chip = page.locator('.chips button[aria-label^="GSC: "]')
+    if mobile:
+        chip.tap()
+    else:
+        chip.focus()
+        settled(page)
+        page.keyboard.press("Enter")
+    picked = page.locator("#picked")
+    assert picked.is_visible()
+    jump("card-xz")
+    assert picked.is_visible() and cards.filter(visible=True).count() == 1
+
+    # A different project is hidden by that skill, so reveal it and all other
+    # cards before the ordinary anchor scrolls, including a hidden stack.
+    jump("card-decklab")
+    assert not picked.is_visible() and cards.filter(visible=True).count() == 7
+    page.go_back()
+    page.wait_for_url(base + "/#card-xz")
+    page.go_forward()
+    page.wait_for_url(base + "/#card-decklab")
+
+    # The permalink still targets the current public card in a new tab, not a
+    # bubble sheet or a stored preference.
+    fresh = context.new_page()
+    fresh.goto(base + "/#card-relay", wait_until="domcontentloaded")
+    fresh.locator("#card-relay h3").wait_for()
+    assert fresh.url.endswith("#card-relay")
+    assert fresh.locator("#card-relay .project-links a").first.get_attribute("href") == "/relay/"
+    assert not fresh.locator("#sheet.open").count()
+    fresh.close()
+    assert not errors, errors
+    context.close()
+    print(f"Project index: exact links, keyboard, touch/desktop, scoped filters and shareable history ({'phone' if mobile else 'desktop'})")
+
+
 def exercise_contact_copy(browser, options, base):
     """Copy the existing address in Contact and its sheet, or reveal it on denial."""
     ctx = browser.new_context(**options, reduced_motion="reduce")
@@ -1041,6 +1147,8 @@ def main(engine):
             exercise_screenshot_viewer(browser, {**p.devices["iPhone 13"], "reduced_motion": "reduce"}, base)
             exercise_skills(browser, {"viewport": {"width": 1440, "height": 900}}, base)
             exercise_skills(browser, {**p.devices["iPhone 13"]}, base)
+            exercise_project_index(browser, {"viewport": {"width": 1440, "height": 900}}, base)
+            exercise_project_index(browser, {"viewport": {"width": 320, "height": 568}, "is_mobile": True, "has_touch": True}, base)
             exercise_contact_copy(browser, {"viewport": {"width": 1440, "height": 900}}, base)
             exercise_contact_copy(browser, {**p.devices["iPhone 13"]}, base)
             exercise_native_email_clipboard(browser, base)
