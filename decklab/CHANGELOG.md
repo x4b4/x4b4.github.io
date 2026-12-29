@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 29, 2026: portfolio Relay example
+
+- The existing Relay testing details link straight to a fictional MFA safety benchmark, while keeping the offline-only scope and full results link.
+
 ## December 29, 2026: older comparison links
 
 - Older links that escaped the separator, including the portfolio’s comparison example, open the same decks again and normalize to the current link.

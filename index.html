@@ -382,6 +382,8 @@
   .technical summary { cursor: pointer; font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; }
   .technical p { margin-top: 10px; font-size: .86rem; }
   .technical b { color: #fff; }
+  .technical a { color: var(--cyan); text-decoration: underline; text-underline-offset: 3px; }
+  .technical a:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
   /* Stride: cobalt and volt, from the app's own logo. */
   .bubble.stride-bubble .art { background: radial-gradient(circle at 50% 42%, #2a48b8, #0a1133 75%); }
   .bubble.stride-bubble .stride-logo { width: 75%; height: 75%; filter: drop-shadow(0 0 6px rgba(213,247,74,.3)); }
@@ -624,7 +626,7 @@
             </ul>
             <details class="technical"><summary>More technical details</summary>
             <p><b>Matching:</b> The web demo matches ticket text to a guide. The optional desktop Ollama model picks from the same guides; safety rules run first.</p>
-            <p><b>Testing:</b> Save results exports expected and actual answers for 52 fictional offline cases, not real-world validation. Python and browser plans match in 398 scenarios; there are 69 Python tests.</p>
+            <p><b>Testing:</b> <a href="/relay/#test-results/EV-06">One fictional MFA case</a> shows expected vs. actual; export all 52. Built-in matching only, not local AI or real-world accuracy. 398 matching Python/browser plans; 69 Python tests.</p>
             </details>
             <div class="tech-tags"><span>Python</span><span>JavaScript</span><span>Ollama</span><span>Troubleshooting</span></div>
           </div>
@@ -1451,7 +1453,9 @@
     if (!active || e.key !== 'Tab') return;
     if (active.closing) { e.preventDefault(); return; }
     const controls = [...box.querySelectorAll('a[href],button,summary,input,select,textarea,[tabindex]')]
-      .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length && getComputedStyle(el).visibility === 'visible');
+      // Closed details can report layout rectangles for links that cannot
+      // actually receive focus. Only their summary remains in the loop.
+      .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('details:not([open]) > :not(summary)') && el.getClientRects().length && getComputedStyle(el).visibility === 'visible');
     if (!controls.length) { e.preventDefault(); return; }
     const first = controls[0], last = controls[controls.length - 1], focused = document.activeElement;
     if (!box.contains(focused) || (e.shiftKey ? focused === first : focused === last)) {
