@@ -177,9 +177,15 @@ def generate(text: str, *, urgency: str="normal", model=None, picker=None, guide
     if HAZARD.search(safety_text): flags.append("Possible safety hazard")
     if INJECTION.search(safety_text): flags.append("Instruction-like content detected in ticket")
     hits=retrieve(safe)
+    # Repeated approvals need the identity question before any guide/model
+    # choice, without inventing an incident. A matched scam still takes priority.
+    repeated = not flags and repeated_auth_approval(safe)
+    repeat_scam = repeated and hits[0]["doc"]["id"]=="KB-105" and bool(said("KB-105",plain_words(safe)))
+    if repeat_scam: flags.append("Possible security incident")
+    prompt_clarify = repeated and not repeat_scam
     warning=None
-    picked="safety" if flags else "words"
-    if not flags and (guide or picker):
+    picked="safety" if flags or prompt_clarify else "words"
+    if not flags and not prompt_clarify and (guide or picker):
         choice=guide
         if guide: picked="you"
         else:
@@ -198,14 +204,13 @@ def generate(text: str, *, urgency: str="normal", model=None, picker=None, guide
         if choice=="KB-111": flags.append("Possible widespread service outage")
     # A scam described in everyday words raises the same alarm as one that uses the usual terms.
     if picked=="words" and hits[0]["doc"]["id"]=="KB-105" and said("KB-105",plain_words(safe)): flags.append("Possible security incident")
-    prompt_clarify = picked=="words" and not flags and repeated_auth_approval(safe)
     if prompt_clarify and hits[0]["doc"]["id"]!="KB-103":
         hits=[{"doc":BY_ID["KB-103"],"score":None,"matches":["repeated sign-in approvals"]}]+[h for h in hits if h["doc"]["id"] not in ("KB-103","KB-112")][:2]
     primary=hits[0]["doc"]
     security="Possible security incident" in flags
     if security and picked=="safety":
         # MFA-specific incident guidance takes precedence over generic workstation suggestions.
-        forced=BY_ID["KB-103"] if (unexpected_auth or re.search(r"mfa|authenticator|push notif|login approval|verification code|sign-in prompt",safety_text,re.I)) and not re.search(r"phish|attachment|invoice",safety_text,re.I) else BY_ID["KB-105"]
+        forced=BY_ID["KB-103"] if not repeat_scam and (unexpected_auth or re.search(r"mfa|authenticator|push notif|login approval|verification code|sign-in prompt",safety_text,re.I)) and not re.search(r"phish|attachment|invoice",safety_text,re.I) else BY_ID["KB-105"]
         if primary["id"]!=forced["id"]:
             hits=[{"doc":forced,"score":None,"matches":["security routing"]}]+[h for h in hits if h["doc"]["id"]!=forced["id"]][:2]
             primary=forced
@@ -246,8 +251,10 @@ def generate(text: str, *, urgency: str="normal", model=None, picker=None, guide
             mode="ollama"
         except Exception as exc:
             warning="The local AI picked the guide, but its step suggestions didn't check out, so these are the normal steps." if picked=="ai" else "Local model unavailable, or its answer didn't check out. This is the normal plan instead."
+    elif prompt_clarify and (model or picker):
+        warning="Local model skipped while checking whether the sign-ins were requested."
     elif model and picked!="ai":
-        warning="Local model skipped while checking whether the sign-ins were requested." if prompt_clarify else "Local model skipped, because this ticket needs a person."
+        warning="Local model skipped, because this ticket needs a person."
     reply = reply_for(primary["id"],decision,security,"Possible safety hazard" in flags)
     reason = ("This ticket has text that tries to give the software orders, so Relay didn't make a plan. A person should read it." if "Instruction-like content detected in ticket" in flags
               else "This looks like a security problem, so that comes before any normal fixes." if security
@@ -260,6 +267,6 @@ def generate(text: str, *, urgency: str="normal", model=None, picker=None, guide
               else "You picked this guide yourself." if picked=="you"
               else "This guide matched the most words in the ticket. That makes it the best place to start, but it isn't a guarantee.")
     related_note = ("Another guide was close too. If these steps don't fit, look at the other guides below."
-                    if decision=="triage" and len(hits)>1 and hits[0]["score"] is not None and hits[1]["score"] is not None and hits[1]["score"]>=hits[0]["score"]*.70 else None)
+                    if decision=="triage" and not prompt_clarify and len(hits)>1 and hits[0]["score"] is not None and hits[1]["score"] is not None and hits[1]["score"]>=hits[0]["score"]*.70 else None)
     question=next(q for q in approved_questions if q["id"]==question_id) | {"selection":"local_ai" if mode=="ollama" else "runbook"}
     return {"ticket_text":safe,"headline":primary["guide"]["summary"],"route":route,"priority":priority,"decision":decision,"summary":primary["summary"],"reason":reason,"related_note":related_note,"question":question,"steps":steps,"escalation":primary["escalate"],"reply":reply,"sources":[{"id":h["doc"]["id"],"title":h["doc"]["title"],"area":h["doc"]["area"],"summary":h["doc"]["summary"],"score":h["score"],"matches":h["matches"]} for h in hits],"flags":flags,"redactions":redactions,"mode":mode,"picked_by":picked,"warning":warning,"focus_ids":focus_ids,"requires_review":True}

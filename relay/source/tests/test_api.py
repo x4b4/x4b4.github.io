@@ -59,6 +59,19 @@ class API(unittest.TestCase):
             code,res=self.post({"text":"Printer queue stuck","mode":"ollama","model":"llama3.2:3b"})
         self.assertEqual(code,200);self.assertEqual(res["mode"],"ollama");self.assertEqual(res["question"]["id"],"KB-106:q2")
         self.assertEqual(model.call_args.kwargs["model_name"],"llama3.2:3b")
+    def test_repeated_signin_approvals_skip_local_model_lookup(self):
+        from unittest.mock import patch
+        with patch("server.local_models") as models, patch("server.ollama_pick") as picker, patch("server.ollama_select") as ranker:
+            payload={"text":"My authenticator keeps asking me to confirm a login","mode":"ollama","model":"fictional:1b"}
+            for extra in ({},{"guide":"KB-106"}):
+                code,res=self.post({**payload,**extra})
+                self.assertEqual(code,200)
+                self.assertEqual((res["sources"][0]["id"],res["picked_by"],res["mode"],res["decision"]),("KB-103","safety","offline","triage"))
+                self.assertEqual(res["question"]["id"],"KB-103:q1")
+                self.assertEqual(res["flags"],[])
+                self.assertIn("Local model skipped",res["warning"])
+            models.assert_not_called();picker.assert_not_called();ranker.assert_not_called()
+
     def test_api_rejects_cloud_model(self):
         self.assertEqual(self.post({"text":"Printer queue stuck","mode":"ollama","model":"x:cloud"})[0],400)
 

@@ -141,6 +141,60 @@ def exercise(page, url, touch=False):
     article = open_guide("KB-106")
     expect(article.get_by_role("button", name=re.compile("Use"))).to_have_count(0)
     activate(page.locator("#closeKb"))
+
+    # Repeated approvals need identity verification before a manual guide,
+    # but are not an incident until the ticket says they were unrequested.
+    activate(page.locator("#newTicket"))
+    page.locator("#title").fill("My authenticator")
+    page.locator("#description").fill("keeps asking me to confirm a login")
+    article = open_guide("KB-106")
+    activate(article.get_by_role("button", name="Use this guide"))
+    expect(page.locator("#analysisStatus")).to_have_text("REVIEW NEEDED")
+    expect(page.locator(".result-top")).to_contain_text(re.compile("try these steps", re.I))
+    expect(page.locator(".step-title .citation").first).to_have_text("KB-103")
+    expect(page.locator(".warning")).to_have_count(0)
+    expect(page.locator("#planExplanation")).to_have_attribute("open", "")
+    expect(page.locator("#planExplanation")).to_contain_text("Repeated sign-in approvals need a check")
+    expect(page.locator(".question-block")).to_contain_text("Did you start these sign-ins yourself?")
+    expect(page.locator("#draft")).to_have_value(re.compile("don't approve a sign-in you didn't start"))
+    expect(page.locator("#guidePicker")).to_have_count(0)
+    expect(page.locator("#copyReply")).to_be_disabled()
+    expect(page.locator("#exportJson")).to_be_disabled()
+    article = open_guide("KB-106")
+    expect(article.get_by_role("button", name=re.compile("Use"))).to_have_count(0)
+    # Reading the library still works, only switching the safety plan is blocked.
+    expect(article.locator(".evidence-list, .info ol")).to_be_visible()
+    activate(page.locator("#closeKb"))
+    activate(page.locator("#reviewCheck"), "Space")
+    activate(page.locator("#markReview"))
+    with page.expect_download() as result:
+        activate(page.locator("#exportJson"))
+    report = json.loads(result.value.path().read_text())
+    plan=report["analysis"]
+    assert (plan["sources"][0]["id"],plan["picked_by"],plan["decision"],plan["priority"]) == ("KB-103","safety","triage","normal")
+    assert plan["flags"] == [] and plan["question"]["id"] == "KB-103:q1" and plan["requires_review"]
+    assert not report["external_action_taken"]
+
+    page.locator("#description").fill("keeps asking me to confirm a login even though I am not trying to sign in")
+    expect(page.locator("#analysisStatus")).to_have_text("READY")
+    activate(page.locator("#analyze"))
+    expect(page.locator("#analysisStatus")).to_have_text("REVIEW NEEDED")
+    expect(page.locator(".warning")).to_contain_text("Possible security incident")
+    expect(page.locator(".result-top")).to_contain_text(re.compile("hand this off", re.I))
+    expect(page.locator("#draft")).to_have_value(re.compile("deny any sign-in"))
+    expect(page.locator("#copyReply")).to_be_disabled()
+
+    # A missing prompt is not a repeat of received approvals. The guide
+    # picker remains available for ordinary, non-incident tickets.
+    activate(page.locator("#newTicket"))
+    page.locator("#title").fill("I keep missing the login approval prompt")
+    article = open_guide("KB-106")
+    activate(article.get_by_role("button", name="Use this guide"))
+    expect(page.locator("#analysisStatus")).to_have_text("REVIEW NEEDED")
+    expect(page.locator(".warning")).to_have_count(0)
+    expect(page.locator(".step-title .citation").first).to_have_text("KB-106")
+    expect(page.locator("#guidePicker")).to_have_count(1)
+    expect(page.locator("#copyReply")).to_be_disabled()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errors, errors
     assert not outgoing, outgoing

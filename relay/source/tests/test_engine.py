@@ -183,22 +183,59 @@ class RetrievalTests(unittest.TestCase):
         generic=generate("I saw a suspicious sign-in alert, and I wasn’t the one logging in.")
         self.assertEqual((generic["sources"][0]["id"],generic["decision"]),("KB-105","escalate"))
     def test_repeated_signin_approvals_ask_first_without_claiming_an_incident(self):
+        called=[]
+        def never(*args):
+            called.append("model or picker")
+            return "KB-106"
         for text in (
             "My authenticator keeps asking me to confirm a login",
             "I keep getting sign-in approvals",
             "The phone shows repeated sign-in requests to approve",
             "I keep getting sign-in prompts while trying to access the portal",
+            "My authenticator\nkeeps asking me to confirm a login",
         ):
             with self.subTest(text=text):
                 r=generate(text)
-                self.assertEqual((r["sources"][0]["id"],r["decision"],r["priority"]),("KB-103","triage","normal"))
-                self.assertNotIn("Possible security incident",r["flags"])
+                self.assertEqual((r["sources"][0]["id"],r["decision"],r["priority"],r["picked_by"],r["mode"]),("KB-103","triage","normal","safety","offline"))
+                self.assertEqual(r["flags"],[])
                 self.assertEqual(r["question"]["id"],"KB-103:q1")
+                self.assertEqual(r["question"]["selection"],"runbook")
+                self.assertEqual(r["steps"][0]["id"],"KB-103:verify")
+                self.assertEqual(r["focus_ids"],[])
+                self.assertIsNone(r["related_note"])
                 self.assertIn("Did you start these sign-ins yourself?",r["question"]["text"])
                 self.assertIn("don't approve a sign-in you didn't start",r["reply"])
                 self.assertTrue(r["requires_review"])
-        self.assertFalse(repeated_auth_approval("I keep missing the login approval prompt"))
-        self.assertFalse(repeated_auth_approval("My phone got multiple printer approval requests"))
+                self.assertEqual(generate(text,guide="KB-106"),r)
+                for options in ({"picker":never,"model":never},{"picker":never},{"guide":"KB-106","model":never}):
+                    guarded=generate(text,**options)
+                    self.assertIn("Local model skipped",guarded["warning"])
+                    self.assertEqual({**guarded,"warning":None},r)
+                urgent=generate(text,urgency="urgent",guide="KB-106",model=never,picker=never)
+                self.assertEqual((urgent["sources"][0]["id"],urgent["decision"],urgent["priority"]),("KB-103","escalate","urgent"))
+                self.assertEqual(urgent["flags"],[])
+        # A mixed ticket must not downgrade an existing physical, explicit
+        # security, or matched everyday scam route into normal verification.
+        for text, wanted, flag in (
+            ("My authenticator keeps asking me to confirm a login. Boss texted me to buy gift cards. I got a weird message saying I won a gift card.","KB-105","Possible security incident"),
+            ("I keep getting sign-in approvals. My laptop battery is swollen.","KB-119","Possible safety hazard"),
+            ("I keep getting sign-in approvals even though I am not trying to sign in","KB-103","Possible security incident"),
+        ):
+            with self.subTest(text=text):
+                guarded=generate(text,picker=never,model=never,guide="KB-106")
+                self.assertEqual((guarded["sources"][0]["id"],guarded["decision"],guarded["priority"]), (wanted,"escalate","urgent"))
+                self.assertIn(flag,guarded["flags"])
+        self.assertFalse(called)
+        for text in ("I keep missing the login approval prompt","My phone got multiple printer approval requests","I got one sign-in approval for a login I started"):
+            with self.subTest(text=text):
+                self.assertFalse(repeated_auth_approval(text))
+                self.assertEqual(generate(text)["flags"],[])
+                picked=generate(text,guide="KB-106")
+                self.assertEqual((picked["sources"][0]["id"],picked["picked_by"]),("KB-106","you"))
+                seen=[]
+                chosen=generate(text,picker=lambda *args: seen.append(args) or "KB-106")
+                self.assertEqual((chosen["sources"][0]["id"],chosen["picked_by"]),("KB-106","ai"))
+                self.assertEqual(len(seen),1)
     def test_outage_escalation(self):
         r=generate("Service unavailable. Multiple users cannot access it and production is blocked.")
         self.assertEqual(r["sources"][0]["id"],"KB-111");self.assertEqual(r["decision"],"escalate")

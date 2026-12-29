@@ -55,6 +55,13 @@ cases += [
  ("auth-repeat-2","I keep getting sign-in approvals","normal"),
  ("auth-repeat-3","The phone shows repeated sign-in requests to approve","normal"),
  ("auth-repeat-4","I keep getting sign-in prompts while trying to access the portal","normal"),
+ ("auth-repeat-split","My authenticator\\nkeeps asking me to confirm a login","normal"),
+ ("auth-repeat-urgent","I keep getting sign-in approvals","urgent"),
+ ("auth-repeat-scam","My authenticator keeps asking me to confirm a login. Boss texted me to buy gift cards. I got a weird message saying I won a gift card.","normal"),
+ ("auth-repeat-hazard","I keep getting sign-in approvals. My laptop battery is swollen.","normal"),
+ ("auth-repeat-missing","I keep missing the login approval prompt","normal"),
+ ("auth-repeat-printer","My phone got multiple printer approval requests","normal"),
+ ("auth-single-started","I got one sign-in approval for a login I started","normal"),
  ("cert-1","Chrome says your connection is not private on our reports site","normal"),
  ("cert-2","NET::ERR_CERT_DATE_INVALID","normal"),
  ("cert-3","Safari says it cannot verify the identity of the website","normal"),
@@ -82,7 +89,7 @@ cases += [
  ("quoted-secret-6","password=\\"sample only\\". Unexpected MFA approval","normal"),
  ("quoted-secret-7","Printer paper jam. password=\\"sample only\\"; token=demo-token; tray jam.","normal")
 ]
-print(json.dumps({"config":browser_config(),"cases":[{"id":i,"text":t,"urgency":u,"expected":generate(t,urgency=u)} for i,t,u in cases],"picked":[{"text":t,"guide":g,"expected":generate(t,guide=g)} for g in [d["id"] for d in KB if d["id"]!="KB-112"] for t in ("Hi, can you call me back?","Printer offline and VPN down","Battery is swollen","I got authentication requests that I didn’t start","Battery\\nSwelling and the computer case is separating.")],"eval_cases":evaluation,"eval_expected":evaluate()}))
+print(json.dumps({"config":browser_config(),"cases":[{"id":i,"text":t,"urgency":u,"expected":generate(t,urgency=u)} for i,t,u in cases],"picked":[{"text":t,"guide":g,"expected":generate(t,guide=g)} for g in [d["id"] for d in KB if d["id"]!="KB-112"] for t in ("Hi, can you call me back?","Printer offline and VPN down","Battery is swollen","I got authentication requests that I didn’t start","Battery\\nSwelling and the computer case is separating.","My authenticator keeps asking me to confirm a login","I keep missing the login approval prompt")],"eval_cases":evaluation,"eval_expected":evaluate()}))
 `;
 const task=spawnSync(process.env.PYTHON||'python3',['-c',script],{cwd:repo,encoding:'utf8',maxBuffer:32*1024*1024});
 assert.equal(task.status,0,task.stderr);

@@ -82,20 +82,25 @@ function createBrowserEngine(config) {
     if (hazard) flags.push('Possible safety hazard');
     if (injected) flags.push('Instruction-like content detected in ticket');
     let hits = retrieve(safe);
-    const picked = flags.length ? 'safety' : guide ? 'you' : 'words';
+    // Keep the sign-in identity check ahead of a manual guide selection,
+    // without treating repeated approvals alone as a confirmed incident.
+    const repeated = !flags.length && received && authRepeat.every(rule => rule.test(plain));
+    const repeatScam = repeated && hits[0].doc.id === 'KB-105' && said('KB-105', plain).length > 0;
+    if (repeatScam) { security = true; flags.push('Possible security incident'); }
+    const promptClarify = repeated && !repeatScam;
+    const picked = flags.length || promptClarify ? 'safety' : guide ? 'you' : 'words';
     if (picked === 'you') {
       if (hits[0].doc.id !== guide) hits = [{ doc: byId[guide], score: null, matches: [] }, ...hits.filter(h => ![guide, 'KB-112'].includes(h.doc.id)).slice(0, 2)];
       if (guide === 'KB-105') { security = true; flags.push('Possible security incident'); }
       if (guide === 'KB-111') { widespread = true; flags.push('Possible widespread service outage'); }
     }
     if (picked === 'words' && hits[0].doc.id === 'KB-105' && said('KB-105', plain).length) { security = true; flags.push('Possible security incident'); }
-    const promptClarify = picked === 'words' && !flags.length && received && authRepeat.every(rule => rule.test(plain));
     if (promptClarify && hits[0].doc.id !== 'KB-103') {
       hits = [{ doc: byId['KB-103'], score: null, matches: ['repeated sign-in approvals'] }, ...hits.filter(h => !['KB-103', 'KB-112'].includes(h.doc.id)).slice(0, 2)];
     }
     let primary = hits[0].doc;
     if (security && picked === 'safety') {
-      const id = (unexpectedAuth || /mfa|authenticator|push notif|login approval|verification code|sign-in prompt/i.test(safetyText)) && !/phish|attachment|invoice/i.test(safetyText) ? 'KB-103' : 'KB-105';
+      const id = !repeatScam && (unexpectedAuth || /mfa|authenticator|push notif|login approval|verification code|sign-in prompt/i.test(safetyText)) && !/phish|attachment|invoice/i.test(safetyText) ? 'KB-103' : 'KB-105';
       if (primary.id !== id) {
         primary = byId[id];
         hits = [{ doc: primary, score: null, matches: ['security routing'] }, ...hits.filter(h => h.doc.id !== id).slice(0, 2)];
@@ -125,7 +130,7 @@ function createBrowserEngine(config) {
       : promptClarify ? "Repeated sign-in approvals need a check that you started them."
       : picked === 'you' ? "You picked this guide yourself."
       : "This guide matched the most words in the ticket. That makes it the best place to start, but it isn't a guarantee.";
-    const related_note=decision==='triage'&&hits.length>1&&hits[0].score!==null&&hits[1].score!==null&&hits[1].score>=hits[0].score*.70?"Another guide was close too. If these steps don't fit, look at the other guides below.":null;
+    const related_note=decision==='triage'&&!promptClarify&&hits.length>1&&hits[0].score!==null&&hits[1].score!==null&&hits[1].score>=hits[0].score*.70?"Another guide was close too. If these steps don't fit, look at the other guides below.":null;
     const steps = primary.steps.map(pair => ({ id: primary.id + ':' + pair[0], text: pair[1], source: primary.id, title: primary.guide.steps[pair[0]].title, how: primary.guide.steps[pair[0]].how, means: primary.guide.steps[pair[0]].means, fixed: primary.guide.steps[pair[0]].fixed ?? null }));
     return { ticket_text: safe, headline: primary.guide.summary, route, priority, decision, summary: primary.summary, reason, related_note, question:questionFor(primary.id,safe,promptClarify), steps, escalation: primary.escalate,
       reply: replyFor(primary.id, decision, security, hazard), sources: hits.map(h => ({ id: h.doc.id, title: h.doc.title, area: h.doc.area, summary: h.doc.summary, score: h.score, matches: h.matches })),
