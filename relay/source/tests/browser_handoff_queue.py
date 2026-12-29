@@ -140,6 +140,24 @@ def exercise(page, url, touch):
     choose('HD-2402')
     expect(page.locator('#stepProgress')).to_have_text('1 of 4 done')
     expect(page.locator('#copyReply')).to_be_disabled()
+    # All recorded safety checks still mean hand off immediately. Do not
+    # replace the specific security directions with a generic late reply.
+    draft = page.locator('#draft')
+    assert "don't share any codes" in urgent_reply
+    for n in range(2, 5):
+        check(n)
+    expect(page.locator('#stepProgress')).to_have_text('4 of 4 done')
+    expect(page.locator('#outcome')).to_contain_text('Hand off right away')
+    expect(page.get_by_role('button', name='Write handoff reply')).to_have_count(0)
+    expect(draft).to_have_value(urgent_reply)
+    expect(page.locator('#copyReply')).to_be_disabled()
+    expect(page.locator('#handoff')).to_have_attribute('open', '')
+    ids(['HD-2402'])
+    approve()
+    expect(draft).to_have_value(urgent_reply)
+    check(4)
+    expect(draft).to_have_value(urgent_reply)
+    expect(page.locator('#copyReply')).to_be_disabled()
     use(page.locator('#removeTicket'))
     use(page.locator('#confirmRemove'))
     expose_queue()
@@ -152,6 +170,25 @@ def exercise(page, url, touch):
     choose('HD-2401')
     expect(page.locator('#copyReply')).to_be_disabled()
     expect(page.locator('#outcome')).to_contain_text('Nice, you fixed it.')
+
+    # A normal-urgency title-only hazard still keeps its immediate safety
+    # reply, including any analyst edit, through completion and review.
+    use(page.locator('#newTicket'))
+    page.locator('#title').fill('Swollen battery')
+    analyze()
+    safe_reply = draft.input_value()
+    assert 'Please stop using the computer.' in safe_reply
+    expect(page.locator('#result')).to_contain_text('Possible safety hazard')
+    edited = safe_reply + ' Fictional observation.'
+    draft.fill(edited)
+    for n in range(1, page.locator('.step-check').count() + 1):
+        check(n)
+    expect(page.locator('#outcome')).to_contain_text('Hand off right away')
+    expect(page.get_by_role('button', name='Write handoff reply')).to_have_count(0)
+    expect(draft).to_have_value(edited)
+    expect(page.locator('#copyReply')).to_be_disabled()
+    approve()
+    expect(draft).to_have_value(edited)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors, errors
     assert not outgoing, outgoing

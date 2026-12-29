@@ -1268,6 +1268,23 @@ async function run(){
  assert.equal(hd.getElementById('copyReply').disabled,false);
  assert.equal(hd.getElementById('stepProgress').textContent,'1 of 4 done');
  assert.equal(he.handoffCount.textContent,'2');
+ // An immediate escalation keeps its original safety instructions after
+ // every check is recorded; it must not offer a generic late handoff.
+ const safetyReply=hd.getElementById('draft').value;
+ assert.ok(safetyReply.includes("don't share any codes"));
+ for(const box of descendants(he.result).filter(n=>/^Step \d+ done$/.test(n.attrs['aria-label']||''))){
+   if(!box.checked){box.checked=true;await box.fire('change');}
+ }
+ assert.equal(hd.getElementById('stepProgress').textContent,'4 of 4 done');
+ assert.ok(hd.getElementById('outcome').textContent.includes('Hand off right away'));
+ assert.ok(!descendants(hd.getElementById('outcome')).some(n=>n.tagName==='button'));
+ assert.equal(hd.getElementById('draft').value,safetyReply);
+ assert.equal(hd.getElementById('copyReply').disabled,true);
+ assert.equal(hd.getElementById('handoff').open,true);
+ assert.equal(he.handoffCount.textContent,'2');
+ // Existing handoff suggestions remain available for exhausted ordinary plans.
+ await he.tickets.children.find(n=>n.dataset.ticketId==='HD-2401').click();
+ assert.ok(descendants(hd.getElementById('outcome')).some(n=>n.textContent==='Write handoff reply'));
  }
 
  // Save exactly the touched subset of the queue, not the hidden selected case.
