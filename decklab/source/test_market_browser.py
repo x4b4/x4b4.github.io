@@ -1159,6 +1159,69 @@ def check_event_result_link(page, url, mobile=False):
     print(f"Verified exact shared event filters, fresh visit, Back and invalid link values ({'phone' if mobile else 'desktop'})")
 
 
+
+def check_event_visit_history(page, url, mobile=False):
+    """Later visits to the same event cannot change earlier Back/Forward research."""
+    counts = Counter(d[1] for d in DECK_DATA["decks"])
+    event = counts.most_common(1)[0][0]
+    route = f"#event/{event}"
+    other = page.context.new_page()
+    errors = []
+    other.on("pageerror", lambda error: errors.append(str(error)))
+    other.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    try:
+        other.goto(url + route)
+        box = other.locator("#event-find")
+        box.wait_for()
+        cut = other.locator("#event-placement")
+        cards = other.locator("#event-cards")
+        rows = other.locator("#event-results a.tile.row")
+        capture = lambda: (box.input_value(), cut.input_value(), cards.evaluate("e => e.open"),
+            cards.locator('[aria-pressed="true"]').get_attribute("data-section"),
+            rows.evaluate_all("els => els.map(e => e.getAttribute('href'))"),
+            cards.locator(".ygo-item").evaluate_all("els => els.map(e => [e.getAttribute('href'), e.innerText])"))
+        cutoff = cut.locator("option").nth(1).get_attribute("value")
+        cut.select_option(cutoff)
+        query = rows.first.locator("b").inner_text().split(" · ")[-1]
+        box.fill(query)
+        cards.locator("summary").click()
+        extra = cards.locator('[data-section="extra"]')
+        extra.tap() if mobile else extra.press("Enter")
+        first = capture()
+        assert first[0:4] == (query, cutoff, True, "extra") and first[4]
+        fits(other, "first event visit")
+        # Open a distinct shared visit of that exact tournament.
+        other.goto(url + "#home")
+        other.locator("#find").wait_for()
+        other.goto(url + route + "/filters?q=zzzzzz-no-such-player-000&section=side")
+        box.wait_for()
+        second = capture()
+        assert second[0:4] == ("zzzzzz-no-such-player-000", "0", True, "side")
+        assert not second[4] and not second[5]
+        assert other.url.endswith(route)
+        other.go_back(); other.locator("#find").wait_for()
+        other.go_back(); box.wait_for()
+        assert capture() == first
+        other.go_forward(); other.locator("#find").wait_for()
+        other.go_forward(); box.wait_for()
+        assert capture() == second
+        # Editing the newer visit still leaves its predecessor intact.
+        box.fill("")
+        assert rows.count() == counts[event]
+        changed = capture()
+        other.go_back(); other.locator("#find").wait_for()
+        other.go_back(); box.wait_for()
+        assert capture() == first
+        other.go_forward(); other.locator("#find").wait_for()
+        other.go_forward(); box.wait_for()
+        assert capture() == changed
+        fits(other, "second event visit")
+        assert not errors, errors
+    finally:
+        other.close()
+    print(f"Verified independent tournament Back/Forward visits and exact filter cohorts ({'phone' if mobile else 'desktop'})")
+
+
 def check_event_types(page, url, mobile=False):
     """A big tournament's bars and folded list name every recorded deck type once, with the right counts."""
     names = lambda i: Counter(d[3] for d in DECK_DATA["decks"] if d[1] == i and d[3] != "Unknown")
@@ -4535,6 +4598,7 @@ def main():
                 smoke_screens(page, url, mobile)
                 check_event_result_search(page, url, mobile)
                 check_event_result_link(page, url, mobile)
+                check_event_visit_history(page, url, mobile)
                 check_event_card_search(page, url, mobile)
                 check_event_types(page, url, mobile)
                 check_event_cards(page, url, mobile)

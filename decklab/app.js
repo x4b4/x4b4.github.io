@@ -1047,15 +1047,18 @@
       out.innerHTML = list.length ? `<div class="tiles">${list.slice(st.page * 24, st.page * 24 + 24).map(([i, all, n]) => eventTile(i, all, n, q ? st.q : '')).join('')}</div>` + pager(st, list.length, 24) : '<p class="caption">No tournaments match your filters.</p>'; step(out, st, draw);
     });
   }
-  const eventQueries = new Map(), eventPlacements = new Map(), eventCards = new Map();
+  const eventLast = new Map(), eventVisits = new Map();
+  const emptyEventFilters = () => ({ query: '', cutoff: 0, section: '' });
+  // Keep the last view for ordinary revisits, but copy it for each history
+  // entry. A newer visit must not overwrite the filters of an older one.
+  const stageEventQuery = (id, query) => eventLast.set(id, { ...(eventLast.get(id) || emptyEventFilters()), query, cutoff: 0 });
   const EVENT_CARDS_FROM = 8, EVENT_CARDS_SHOWN = 16;
   // Carry only the query of a deliberately opened matching event, not other events' searches.
   view.addEventListener('click', e => {
     const a = e.target.closest?.('a[data-event-query]');
     if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && e.button === 0) {
       const id = +a.hash.slice('#event/'.length);
-      eventQueries.set(id, a.dataset.eventQuery);
-      eventPlacements.delete(id);
+      stageEventQuery(id, a.dataset.eventQuery);
     }
   });
   /** Which decks were here. With many, the most played get bars and the rest fold away, so the results stay near the top. */
@@ -1079,22 +1082,26 @@
     for (const d of ds) { const n = cuts.find(n => recordedRank(d.placement) <= n), k = n ? `Top ${n}` : 'Other results'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
     // Only offer cutoffs that narrow the recorded lists; All includes other and unknown finishes.
     const options = cuts.filter(n => groups.has(`Top ${n}`) && ds.some(d => recordedRank(d.placement) > n));
-    if (linked) {
-      const { query, cutoff, section } = L.readEventResultLink(linked[2], options, ds.length >= EVENT_CARDS_FROM);
-      if (query && ds.length > 1) eventQueries.set(+i, query); else eventQueries.delete(+i);
-      if (cutoff) eventPlacements.set(+i, cutoff); else eventPlacements.delete(+i);
-      if (section) eventCards.set(+i, section); else eventCards.delete(+i);
-      // As with a shared card search, subsequent navigation uses the normal
-      // event route and keeps later edits to its filters on Back.
-      history.replaceState(history.state, '', `#event/${i}`);
+    let visit = history.state?.decklabEventVisit;
+    if (linked || visit?.id !== +i || typeof visit.key !== 'string') {
+      visit = { id: +i, key: `${visitPrefix}:${++visitSerial}` };
+      // Normalize a shared link to the ordinary route without losing its own
+      // history entry. Subsequent edits belong to that visit.
+      history.replaceState({ ...history.state, decklabEventVisit: visit }, '', `#event/${i}`);
     }
-    let cutoff = eventPlacements.get(+i) || 0;
-    if (!options.includes(cutoff)) cutoff = 0;
+    const filters = linked ? L.readEventResultLink(linked[2], options, ds.length >= EVENT_CARDS_FROM)
+      : eventVisits.get(visit.key) || { ...(eventLast.get(+i) || emptyEventFilters()) };
+    if (ds.length <= 1) filters.query = '';
+    if (!options.includes(filters.cutoff)) filters.cutoff = 0;
+    if (ds.length < EVENT_CARDS_FROM) filters.section = '';
+    eventVisits.set(visit.key, filters);
+    eventLast.set(+i, filters);
+    let cutoff = filters.cutoff;
     const place = p => recordedRank(p) === 1 ? 'Winner' : recordedRank(p) === 2 ? 'Runner-Up' : /^(\d+(st|nd|rd|th) place)$/i.test(p) ? p : '';
     const row = d => `<a class="tile row" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${place(d.placement) ? place(d.placement) + ' · ' : ''}${esc(d.player || 'Unknown player')}</b>${esc(d.archetype)}</span></a>`;
-    set(`<a class="btn back" href="#events">← Events</a><div class="event-heading"><h2>${esc(e.name)}</h2><div>${date(e.date)} · ${e.format}</div>${ds.length > 1 ? eventTypes(ds, e.format) : ''}</div>${ds.length > 1 ? `<div class="event-result-filters"><label class="field event-find"><input type="search" id="event-find" aria-label="Find a player, deck or card" placeholder="Player, deck or card" value="${esc(eventQueries.get(+i) || '')}" maxlength="128" autocomplete="off"></label>${options.length ? `<label class="field event-placement"><select id="event-placement" aria-label="Placement"><option value="0">All finishes</option>${options.map(n => `<option value="${n}"${n === cutoff ? ' selected' : ''}>Top ${n}</option>`).join('')}</select></label>` : ''}</div><div class="event-result-status"><p class="caption" id="event-matches" role="status"></p><button class="btn" id="event-link" type="button" aria-live="polite" hidden>Copy link</button></div>` : ''}${ds.length >= EVENT_CARDS_FROM ? `<details class="data-details" id="event-cards"${eventCards.has(+i) ? ' open' : ''}><summary>Most played cards</summary><div class="seg" role="group" aria-label="Deck section">${['all', 'main', 'extra', 'side'].map(s => `<button data-section="${s}">${sectionName(s)}</button>`).join('')}</div><p class="caption" role="status" hidden></p><div class="ygo-grid home-rising"></div></details>` : ''}<div id="event-results"></div>`);
+    set(`<a class="btn back" href="#events">← Events</a><div class="event-heading"><h2>${esc(e.name)}</h2><div>${date(e.date)} · ${e.format}</div>${ds.length > 1 ? eventTypes(ds, e.format) : ''}</div>${ds.length > 1 ? `<div class="event-result-filters"><label class="field event-find"><input type="search" id="event-find" aria-label="Find a player, deck or card" placeholder="Player, deck or card" value="${esc(filters.query)}" maxlength="128" autocomplete="off"></label>${options.length ? `<label class="field event-placement"><select id="event-placement" aria-label="Placement"><option value="0">All finishes</option>${options.map(n => `<option value="${n}"${n === cutoff ? ' selected' : ''}>Top ${n}</option>`).join('')}</select></label>` : ''}</div><div class="event-result-status"><p class="caption" id="event-matches" role="status"></p><button class="btn" id="event-link" type="button" aria-live="polite" hidden>Copy link</button></div>` : ''}${ds.length >= EVENT_CARDS_FROM ? `<details class="data-details" id="event-cards"${filters.section ? ' open' : ''}><summary>Most played cards</summary><div class="seg" role="group" aria-label="Deck section">${['all', 'main', 'extra', 'side'].map(s => `<button data-section="${s}">${sectionName(s)}</button>`).join('')}</div><p class="caption" role="status" hidden></p><div class="ygo-grid home-rising"></div></details>` : ''}<div id="event-results"></div>`);
     const box = $('#event-find'), placement = $('#event-placement'), cards = $('#event-cards'), link = $('#event-link');
-    const linkQuery = () => L.eventResultLink(box?.value || '', cutoff, cards?.open ? eventCards.get(+i) || 'all' : '');
+    const linkQuery = () => L.eventResultLink(box?.value || '', cutoff, cards?.open ? filters.section || 'all' : '');
     const syncLink = () => { if (link) link.hidden = !linkQuery(); };
     if (link) link.onclick = async () => {
       try { await navigator.clipboard.writeText(`${location.href.split('#')[0]}#event/${i}/filters?${linkQuery()}`); link.textContent = 'Copied'; }
@@ -1106,7 +1113,7 @@
     const drawCards = () => {
       syncLink();
       if (!cards?.open) return;
-      const section = eventCards.get(+i) || 'all', { ranked, total } = L.mostPlayed(matchingDecks, section);
+      const section = filters.section || 'all', { ranked, total } = L.mostPlayed(matchingDecks, section);
       for (const b of cards.querySelectorAll('[data-section]')) b.setAttribute('aria-pressed', b.dataset.section === section);
       cards.querySelector('.ygo-grid').innerHTML = ranked.slice(0, EVENT_CARDS_SHOWN).map(([id, n]) => item(id, e.format, '', `<span class="usage-label">${n} of ${count(total, 'deck')}</span>`)).join('');
       const status = cards.querySelector('.caption');
@@ -1114,8 +1121,8 @@
       status.hidden = !!ranked.length;
     };
     if (cards) {
-      cards.ontoggle = () => { if (cards.open) eventCards.set(+i, eventCards.get(+i) || 'all'); else eventCards.delete(+i); drawCards(); };
-      cards.querySelector('.seg').onclick = ev => { const b = ev.target.closest('[data-section]'); if (b) { eventCards.set(+i, b.dataset.section); drawCards(); } };
+      cards.ontoggle = () => { if (!cards.isConnected) return; filters.section = cards.open ? filters.section || 'all' : ''; drawCards(); };
+      cards.querySelector('.seg').onclick = ev => { const b = ev.target.closest('[data-section]'); if (b) { filters.section = b.dataset.section; drawCards(); } };
     }
     const draw = () => {
       const q = L.normalize(box?.value || ''), matches = L.deckSearchMatcher(box?.value || '', S.byId, S.aliases);
@@ -1128,8 +1135,8 @@
       if (box) $('#event-matches').textContent = q || cutoff ? matchingDecks.length ? `${matchingDecks.length} of ${ds.length} decks` : 'No matching decks.' : '';
       drawCards();
     };
-    if (box) box.oninput = () => { if (box.value) eventQueries.set(+i, box.value); else eventQueries.delete(+i); draw(); };
-    if (placement) placement.onchange = () => { cutoff = +placement.value; if (cutoff) eventPlacements.set(+i, cutoff); else eventPlacements.delete(+i); draw(); };
+    if (box) box.oninput = () => { filters.query = box.value; draw(); };
+    if (placement) placement.onchange = () => { filters.cutoff = cutoff = +placement.value; draw(); };
     draw();
   }
 
@@ -1353,7 +1360,7 @@
   quick.addEventListener('click', e => {
     const a = e.target.closest('a');
     if (a?.matches('.quick-all')) S.ui.find = quickBox.value;
-    if (a?.dataset.eventQuery) { eventQueries.set(+a.hash.slice(7), a.dataset.eventQuery); eventPlacements.delete(+a.hash.slice(7)); }
+    if (a?.dataset.eventQuery) { stageEventQuery(+a.hash.slice(7), a.dataset.eventQuery); }
     if (a || e.target === quick) quick.close(); // outside the box counts as the dialog itself
   });
   quick.addEventListener('keydown', e => {
