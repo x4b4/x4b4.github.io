@@ -1,32 +1,14 @@
-// Adding and removing single copies keeps artwork, order and the other sections.
+// The research engine must not offer personal deck mutations. Keep the read-only artwork and order checks.
 const assert = require('node:assert/strict'), L = require('../engine.js');
 const cards = new Map([[10, { type: 'Effect Monster' }], [20, { type: 'Spell Card' }], [30, { type: 'Fusion Monster' }]]), aliases = { 11: 10 };
 const read = text => L.parseDeck(text, cards, aliases);
-const edit = (text, ...change) => L.editDeck(read(text).rawParts, aliases, ...change);
 const ydk = (main, extra = [], side = []) => ['#created by Deck Lab', '#main', ...main, '#extra', ...extra, '!side', ...side].join('\n') + '\n';
 
-const start = ydk([11, 20, 10, 20], [30], [11]);
-assert.equal(edit(start, 'main', 10, 1), ydk([11, 20, 10, 10, 20], [30], [11]), 'next to the last copy');
-assert.equal(edit(start, 'main', 10, -1), ydk([11, 20, 20], [30], [11]), 'the last copy goes, the rest stay');
-assert.equal(edit(start, 'side', 10, 1), ydk([11, 20, 10, 20], [30], [11, 11]), 'same artwork as the copy already there');
-assert.equal(edit(ydk([11]), 'side', 10, 1), ydk([11], [], [11]), 'same artwork as another section');
-assert.equal(edit(start, 'side', 20, 1), ydk([11, 20, 10, 20], [30], [11, 20]));
-assert.equal(edit(start, 'side', 20, -1), start, 'nothing to remove');
-assert.equal(edit('', 'extra', 30, 1), ydk([], [30]), 'the first card of a new deck');
+for (const helper of ['editDeck', 'moveDeck']) assert.equal(Object.hasOwn(L, helper), false, helper);
+const start = ydk([11, 20, 10, 20], [30], [11]), parsed = read(start);
 assert.deepEqual([...read(ydk([], [30])).extra], [[30, 1]]);
-assert.equal(edit(ydk([], [30]), 'extra', 30, -1), '', 'an empty deck is empty text');
-assert.equal(edit(edit(start, 'main', 20, 1), 'main', 20, -1), start, 'minus undoes plus');
 assert.ok(L.isExtra('XYZ Monster') && !L.isExtra('Effect Monster'));
-const move = (text, ...args) => L.moveDeck(read(text).rawParts, aliases, ...args);
-assert.equal(move(start, 'main', 'side', 10), ydk([11, 20, 20], [30], [11, 10]), 'move exact artwork, not destination artwork');
-assert.equal(move(start, 'side', 'main', 10), ydk([11, 20, 10, 11, 20], [30]), 'move back to Main next to matching copies');
-assert.equal(move(start, 'extra', 'side', 30), ydk([11, 20, 10, 20], [], [11, 30]));
-assert.equal(move(ydk([11], [], [30]), 'side', 'extra', 30), ydk([11], [30]));
-assert.equal(move(start, 'side', 'main', 20), null, 'missing source is not added');
-assert.equal(move(start, 'main', 'extra', 10), null, 'not a side-deck move');
-assert.equal(move(start, 'side', 'side', 10), null);
-assert.equal(move(start, 'side', 'unknown', 10), null);
-const raw = read(start).rawParts, copy = JSON.stringify(raw);
-L.moveDeck(raw, aliases, 'main', 'side', 10);
-assert.equal(JSON.stringify(raw), copy, 'moving leaves the source input intact');
-console.log('Deck editing fixtures passed.');
+const copy = JSON.stringify(parsed.rawParts);
+assert.equal(L.formatParsedDeck(parsed, cards, aliases).text, start, 'recorded artwork and section order survive');
+assert.equal(JSON.stringify(parsed.rawParts), copy, 'read-only export leaves the source input intact');
+console.log('Read-only deck export and retired edit helpers passed.');

@@ -4358,6 +4358,12 @@ def check_removed_builder(page, url, mobile=False):
         assert not page.locator(forbidden).count()
         assert not labels.search(page.locator("#view").inner_text())
         assert page.evaluate("window.__retiredAccess") == []
+        # The old functionality itself must no longer ship in the public runtime.
+        assert page.evaluate("""() => [
+            'readDecks', 'saveDeck', 'freeName', 'editDeck', 'moveDeck', 'fixProblem',
+            'shareCode', 'readShare', 'copiesOwned', 'mergeOwned', 'neededCards',
+            'missingCardText', 'missingCardPrice', 'buildableDecks', 'suggestCards'
+        ].every(name => !Object.hasOwn(window.DeckLab, name))""")
         fits(page, "research-only")
     page.goto(url + "?retired-fixture=1#home")
     url += "?retired-fixture=1"
