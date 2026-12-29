@@ -33,14 +33,15 @@ const orderedCases = () => [...state.cases.values()].sort((a,b)=>Number(b.custom
 // Remember only the portable fields from each explicit download/open, in this
 // tab's memory. No autosave, no restored approvals, and no new file format.
 const savedWork = new WeakMap();
+function isUnsavedWork(c) {
+  if (!WorkspaceCodec.touched(c)) return false;
+  const saved = savedWork.get(c);
+  if (!saved) return true;
+  const entry = WorkspaceCodec.reviewSafeEntry(c);
+  return Object.keys(entry).some(key => saved[key] !== entry[key]);
+}
 function hasUnsavedWork() {
-  return [...state.cases.values()].some(c => {
-    if (!WorkspaceCodec.touched(c)) return false;
-    const saved = savedWork.get(c);
-    if (!saved) return true;
-    const entry = WorkspaceCodec.reviewSafeEntry(c);
-    return Object.keys(entry).some(key => saved[key] !== entry[key]);
-  });
+  return [...state.cases.values()].some(isUnsavedWork);
 }
 let leaveGuardActive = false;
 function warnBeforeLeaving(event) {
@@ -1059,8 +1060,9 @@ function guideRowKey(event) {
   focusGuideRow(rows[next]);
 }
 function updateWorkspaceActions(){
-  const count=[...state.cases.values()].filter(WorkspaceCodec.touched).length;
-  $('workspaceCount').textContent=count+(count===1?' ticket':' tickets')+' ready to save.';
+  const touched=[...state.cases.values()].filter(WorkspaceCodec.touched);
+  const count=touched.length, unsaved=touched.filter(isUnsavedWork);
+  $('workspaceCount').textContent=count+(count===1?' ticket':' tickets')+' · '+unsaved.length+' unsaved';
   $('saveWorkspace').disabled=count===0;
   const c=current(), single=$('saveTicketWorkspace');
   single.hidden=count<2 || !c || !WorkspaceCodec.touched(c);
@@ -1074,7 +1076,15 @@ function updateWorkspaceActions(){
   matches.textContent = 'Download matches (' + matching.length + ')';
   matches.setAttribute('aria-label', 'Download matching tickets (' + matching.length + ')');
   if (matches.hidden && document.activeElement === matches) $('closeWorkspace').focus({preventScroll:true});
-  return matching;
+  const remaining = $('saveUnsavedWorkspace'), remainingFocused = document.activeElement === remaining;
+  // Show only a distinct subset: the full, selected or matching download
+  // may already contain exactly the unsaved ticket text.
+  const sameMatches = !matches.hidden && matching.length === unsaved.length && unsaved.every(c => matching.includes(c));
+  remaining.hidden = !unsaved.length || unsaved.length === count ||
+    (!single.hidden && unsaved.length === 1 && unsaved[0] === c) || sameMatches;
+  remaining.textContent = 'Download unsaved (' + unsaved.length + ')';
+  if (remaining.hidden && remainingFocused) $('saveWorkspace').focus({preventScroll:true});
+  return {matching, unsaved};
 }
 function openWorkspace(){
   updateWorkspaceActions();
@@ -1091,6 +1101,7 @@ function downloadWorkspace(cases, filename, label){
     // A reviewed report, a failed export or another ticket is not a workspace save.
     entries.forEach((c, i) => savedWork.set(c, exported[i]));
     updateLeaveGuard();
+    updateWorkspaceActions();
     $('workspaceStatus').textContent=label+' was downloaded. Open that file here next time.';
   }catch(err){$('workspaceStatus').textContent=err.message;}
 }
@@ -1107,9 +1118,15 @@ function saveTicketWorkspace(){
 }
 function saveMatchingWorkspace(){
   // Reuse the exact visible queue filter, not the selected case or all work.
-  const matching = updateWorkspaceActions();
+  const {matching} = updateWorkspaceActions();
   if (!$('workspaceDialog').open || $('saveMatchingWorkspace').hidden) return;
   downloadWorkspace(matching,'relay-matching-tickets.json','Filtered work');
+}
+function saveUnsavedWorkspace(){
+  // Use the exact same portable snapshot check as the native leave guard.
+  const {unsaved} = updateWorkspaceActions();
+  if (!$('workspaceDialog').open || $('saveUnsavedWorkspace').hidden) return;
+  downloadWorkspace(unsaved,'relay-unsaved-tickets.json','Unsaved work');
 }
 async function importWorkspace(){
   const input=$('workspaceFile');
@@ -1483,6 +1500,7 @@ $('workspaceDialog').addEventListener('cancel', e => { e.preventDefault(); dismi
 $('saveWorkspace').addEventListener('click',saveWorkspace);
 $('saveTicketWorkspace').addEventListener('click',saveTicketWorkspace);
 $('saveMatchingWorkspace').addEventListener('click',saveMatchingWorkspace);
+$('saveUnsavedWorkspace').addEventListener('click',saveUnsavedWorkspace);
 $('importWorkspaceButton').addEventListener('click',()=>$('workspaceFile').click());
 $('workspaceFile').addEventListener('change',importWorkspace);
 $('kbButton').addEventListener('click', knowledge);

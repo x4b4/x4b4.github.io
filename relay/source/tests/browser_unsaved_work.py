@@ -185,6 +185,175 @@ def exercise(page, url, touch=False):
     assert not outgoing, outgoing
 
 
+
+def exercise_unsaved_subset(page, url, touch=False):
+    """Download only remaining portable work, without redundant actions."""
+    errors, outgoing, downloads = [], [], []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('request', lambda req: outgoing.append(req.url)
+            if req.url.startswith(('http://', 'https://')) and not req.url.startswith(url + '/') else None)
+    page.on('download', lambda item: downloads.append(item.suggested_filename))
+
+    def act(control, key='Enter'):
+        if touch:
+            control.tap()
+        else:
+            control.focus()
+            page.keyboard.press(key)
+
+    def dirty():
+        return page.evaluate("() => !dispatchEvent(new Event('beforeunload', {cancelable:true}))")
+
+    def workspace():
+        if page.locator('#toolsToggle').is_visible() and page.locator('#toolsToggle').get_attribute('aria-expanded') == 'false':
+            act(page.locator('#toolsToggle'))
+        act(page.locator('#workspaceButton'))
+        expect(page.locator('#workspaceDialog')).to_be_visible()
+
+    def close():
+        act(page.locator('#closeWorkspace'))
+
+    def show_queue():
+        if page.locator('#queueToggle').is_visible() and page.locator('#queueToggle').get_attribute('aria-expanded') == 'false':
+            act(page.locator('#queueToggle'))
+
+    def select(id):
+        show_queue()
+        page.locator('#search').fill('')
+        act(page.locator('[data-filter="all"]'))
+        act(page.locator(f'[data-ticket-id="{id}"]'))
+        expect(page.locator('#ticketId')).to_have_text(id)
+
+    def note(value):
+        summary = page.locator('.notes-details summary')
+        if not page.locator('.notes-details').evaluate('el => el.open'):
+            act(summary)
+        page.locator('#analystNotes').fill(value)
+
+    def download(control, filename):
+        with page.expect_download() as info:
+            act(control)
+        assert info.value.suggested_filename == filename
+        return json.loads(info.value.path().read_text())
+
+    page.goto(url)
+    expect(page.locator('#queueCount')).to_have_text('20')
+    remaining = page.locator('#saveUnsavedWorkspace')
+    count = page.locator('#workspaceCount')
+    matches = page.locator('#saveMatchingWorkspace')
+    single = page.locator('#saveTicketWorkspace')
+    workspace()
+    expect(count).to_have_text('0 tickets · 0 unsaved')
+    expect(remaining).to_be_hidden()
+    expect(page.locator('#saveWorkspace')).to_be_disabled()
+    close()
+
+    select('HD-2401')
+    act(page.locator('#analyze'))
+    expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')
+    reply = page.locator('#draft').input_value()
+    act(page.locator('#reviewCheck'), 'Space')
+    act(page.locator('#markReview'))
+    workspace()
+    expect(count).to_have_text('1 ticket · 1 unsaved')
+    expect(remaining).to_be_hidden()  # Full download already covers exactly this.
+    saved = download(page.locator('#saveWorkspace'), 'relay-workspace.json')
+    assert [entry['original_id'] for entry in saved['cases']] == ['HD-2401']
+    expect(count).to_have_text('1 ticket · 0 unsaved')
+    assert not dirty()
+    close()
+
+    select('HD-2402')
+    note('Fictional pending subset B')
+    select('HD-2406')
+    note('Fictional pending subset C')
+    select('HD-2401')
+    expect(page.locator('#copyReply')).to_be_enabled()
+    show_queue()
+    page.locator('#search').fill('pending subset')
+    workspace()
+    expect(count).to_have_text('3 tickets · 2 unsaved')
+    expect(matches).to_have_text('Download matches (2)')
+    expect(remaining).to_be_hidden()  # The matching export is exactly both unsaved tickets.
+    close()
+
+    show_queue()
+    page.locator('#search').fill('HD-2402')
+    workspace()
+    expect(remaining).to_have_text('Download unsaved (2)')
+    partial = download(matches, 'relay-matching-tickets.json')
+    assert [entry['original_id'] for entry in partial['cases']] == ['HD-2402']
+    expect(count).to_have_text('3 tickets · 1 unsaved')
+    expect(remaining).to_have_text('Download unsaved (1)')
+    assert dirty(), 'Partial download must not cover the remaining ticket'
+    close()
+
+    select('HD-2406')
+    workspace()
+    expect(single).to_be_visible()
+    expect(remaining).to_be_hidden()  # The selected-ticket export is identical.
+    close()
+    note('x' * 8001)
+    select('HD-2401')
+    workspace()
+    expect(remaining).to_be_visible()
+    before = len(downloads)
+    act(remaining)
+    expect(page.locator('#workspaceStatus')).to_contain_text('HD-2406: notes')
+    expect(count).to_have_text('3 tickets · 1 unsaved')
+    assert dirty() and len(downloads) == before
+    close()
+
+    select('HD-2406')
+    note('Fictional valid remaining note C')
+    select('HD-2404')
+    note('Fictional valid remaining note D')
+    select('HD-2401')
+    workspace()
+    expect(count).to_have_text('4 tickets · 2 unsaved')
+    expect(remaining).to_have_text('Download unsaved (2)')
+    # A failure creating the actual download must not clear the guard or
+    # the count even if encoding itself succeeded.
+    page.evaluate("""() => {
+        window.testCreateObjectURL = URL.createObjectURL;
+        URL.createObjectURL = () => { throw Error('Fictional download failure'); };
+    }""")
+    act(remaining)
+    expect(page.locator('#workspaceStatus')).to_have_text('Fictional download failure')
+    expect(count).to_have_text('4 tickets · 2 unsaved')
+    assert dirty() and len(downloads) == before
+    page.evaluate('() => { URL.createObjectURL = window.testCreateObjectURL; delete window.testCreateObjectURL; }')
+    payload = download(remaining, 'relay-unsaved-tickets.json')
+    assert {e['original_id']: e['notes'] for e in payload['cases']} == {
+        'HD-2406': 'Fictional valid remaining note C',
+        'HD-2404': 'Fictional valid remaining note D',
+    }
+    expect(page.locator('#workspaceStatus')).to_contain_text('Unsaved work was downloaded')
+    expect(count).to_have_text('4 tickets · 0 unsaved')
+    expect(remaining).to_be_hidden()
+    if not touch:
+        expect(page.locator('#saveWorkspace')).to_be_focused()
+    assert not dirty()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    close()
+    expect(page.locator('#copyReply')).to_be_enabled()
+    expect(page.locator('#draft')).to_have_value(reply)
+    # Reopened portable files are clean and carry no analysis or approval.
+    workspace()
+    page.locator('#workspaceFile').set_input_files({
+        'name': 'relay-unsaved-tickets.json', 'mimeType': 'application/json',
+        'buffer': json.dumps(payload).encode(),
+    })
+    expect(count).to_have_text('6 tickets · 0 unsaved')
+    expect(remaining).to_be_hidden()
+    assert not dirty()
+    close()
+    expect(page.locator('#analysisStatus')).to_have_text('READY')
+    expect(page.locator('#copyReply')).to_have_count(0)
+    assert not errors, errors
+    assert not outgoing, outgoing
+
+
 def main():
     server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -207,6 +376,10 @@ def main():
                                 reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500,
                                 accept_downloads=True) as context:
                                 exercise(context.new_page(), url, width < 500)
+                            with browser.new_context(viewport={'width': width, 'height': height},
+                                reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500,
+                                accept_downloads=True) as context:
+                                exercise_unsaved_subset(context.new_page(), url, width < 500)
                 finally:
                     browser.close()
                 print('PASS', engine, 'native leave warning, exact portable workspace exports/imports, desktop and phone')
