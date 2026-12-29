@@ -353,7 +353,7 @@ dialog::backdrop { background: #000b; }
   <dialog id="replaceReplyDialog" aria-labelledby="replaceReplyHeading" aria-describedby="replaceReplyWarning"><div class="dialog-head"><h2 id="replaceReplyHeading">Replace your reply?</h2></div><p id="replaceReplyWarning">Your current draft will be replaced. You'll need to approve the new one.</p><div class="workspace-actions"><button id="keepReply" class="btn" autofocus>Keep reply</button><button id="confirmReplaceReply" class="btn subtle">Replace reply</button></div></dialog>
   <dialog id="kbDialog" aria-labelledby="kbHeading"><div class="dialog-head"><div><h2 id="kbHeading">Guides</h2><p class="quiet" id="kbMatchCount" role="status"></p></div><button class="btn icon" id="closeKb" aria-label="Close knowledge base">×</button></div><p class="quiet">You can read these any time, even without a ticket.</p><label class="sr" for="kbSearch">Search guides</label><input type="search" id="kbSearch" aria-keyshortcuts="Enter ArrowDown ArrowUp" placeholder="Search, like printer or password"><div id="kbArticles"></div></dialog>
   <dialog id="evalDialog" aria-labelledby="evalHeading"><div class="dialog-head"><div><h2 id="evalHeading">Test results</h2><p class="quiet">How I check that Relay picks the right guide</p></div><button class="btn icon" id="closeEval" aria-label="Close evaluation">×</button></div><p id="evalScope" class="quiet">Running the practice tickets…</p><div id="evalMetrics" class="eval-metrics"></div><details id="evalBreakdown" class="source eval-breakdown" hidden><summary>Next move breakdown</summary><div class="info"><p class="quiet">Expected next move · matched / tested (fictional cases)</p><ul id="evalBreakdownRows" class="eval-breakdown-rows"></ul></div></details><label class="sr" for="evalSearch">Search test tickets</label><input type="search" id="evalSearch" aria-keyshortcuts="Enter ArrowDown ArrowUp" title="Enter opens one match; arrow keys move to results" placeholder="Search tickets or guides…"><div class="eval-toolbar"><span id="evalCount" class="quiet" role="status"></span><button id="evalClearMove" class="pill eval-clear-move" type="button" hidden></button><label class="switch-label"><input id="evalFailed" type="checkbox"> Show issues only</label><button id="evalRerun" class="btn subtle">Run again</button><button id="evalSave" class="btn subtle" type="button" title="Download all test results as JSON" disabled>Save results</button></div><div id="evalCases" class="eval-cases"></div></dialog>
-  <dialog id="workspaceDialog" aria-labelledby="workspaceHeading"><div class="dialog-head"><div><h2 id="workspaceHeading">Save or open your work</h2><p class="quiet">Keep your tickets for next time</p></div><button class="btn icon" id="closeWorkspace" aria-label="Close workspace">×</button></div><p class="quiet">Relay doesn't save anything by itself, so closing the page clears your work. Download a file to keep your tickets, notes and replies. When you open it again, get a new plan for each ticket.</p><div class="workspace-actions"><button id="saveWorkspace" class="btn primary">Download my work</button><button id="saveTicketWorkspace" class="btn" hidden>Download this ticket</button><button id="saveMatchingWorkspace" class="btn" hidden>Download matches</button><button id="importWorkspaceButton" class="btn">Open a saved file</button><input id="workspaceFile" type="file" accept=".json,application/json" hidden aria-label="Import workspace JSON"><span id="workspaceCount" class="quiet"></span></div><p id="workspaceStatus" role="status" class="quiet"></p></dialog>
+  <dialog id="workspaceDialog" aria-labelledby="workspaceHeading"><div class="dialog-head"><div><h2 id="workspaceHeading">Save or open your work</h2><p class="quiet">Keep your tickets for next time</p></div><button class="btn icon" id="closeWorkspace" aria-label="Close workspace">×</button></div><p class="quiet">Relay never saves automatically. Your browser may warn before you leave with unsaved tickets, notes or replies. Download a file to keep them; plans, progress and approvals are not restored.</p><div class="workspace-actions"><button id="saveWorkspace" class="btn primary">Download my work</button><button id="saveTicketWorkspace" class="btn" hidden>Download this ticket</button><button id="saveMatchingWorkspace" class="btn" hidden>Download matches</button><button id="importWorkspaceButton" class="btn">Open a saved file</button><input id="workspaceFile" type="file" accept=".json,application/json" hidden aria-label="Import workspace JSON"><span id="workspaceCount" class="quiet"></span></div><p id="workspaceStatus" role="status" class="quiet"></p></dialog>
 <script>/* Pure browser-side deterministic planner. Config comes from Python's runbooks
    and safety patterns; tests enforce parity across both runtimes. No network,
    persistent storage, tool execution or third-party model calls. */
@@ -572,7 +572,7 @@ const WorkspaceCodec = (() => {
       return {title:item.title,description:item.description,urgency:item.urgency,notes:item.notes,draft:item.draft};
     });
   }
-  return {encode,decode,touched,MAX_CASES,MAX_BYTES};
+  return {encode,decode,touched,reviewSafeEntry,MAX_CASES,MAX_BYTES};
 })();
 if(typeof module!=='undefined')module.exports=WorkspaceCodec;
 
@@ -608,6 +608,34 @@ const needsHandoff = c => Boolean(c.analysis) && !c.busy && !c.solvedBy &&
   (c.analysis.decision === 'escalate' || stuck(c));
 const isUrgent = c => c.urgency === 'urgent' || c.analysis?.priority === 'urgent';
 const orderedCases = () => [...state.cases.values()].sort((a,b)=>Number(b.custom)-Number(a.custom) || (a.custom&&b.custom ? b.ticket.id.localeCompare(a.ticket.id,undefined,{numeric:true}) : 0));
+// Remember only the portable fields from each explicit download/open, in this
+// tab's memory. No autosave, no restored approvals, and no new file format.
+const savedWork = new WeakMap();
+function hasUnsavedWork() {
+  return [...state.cases.values()].some(c => {
+    if (!WorkspaceCodec.touched(c)) return false;
+    const saved = savedWork.get(c);
+    if (!saved) return true;
+    const entry = WorkspaceCodec.reviewSafeEntry(c);
+    return Object.keys(entry).some(key => saved[key] !== entry[key]);
+  });
+}
+let leaveGuardActive = false;
+function warnBeforeLeaving(event) {
+  if (!hasUnsavedWork()) return;
+  event.preventDefault();
+  event.returnValue = '';
+}
+function updateLeaveGuard() {
+  // Register only while there is unsaved portable work. A clean tab should
+  // not get a prompt or be kept out of browser history caching unnecessarily.
+  const unsaved = hasUnsavedWork();
+  if (unsaved === leaveGuardActive) return;
+  if (unsaved) window.addEventListener?.('beforeunload', warnBeforeLeaving);
+  else window.removeEventListener?.('beforeunload', warnBeforeLeaving);
+  leaveGuardActive = unsaved;
+}
+
 // Stay within the active review queue, including its search. From other
 // views, the shortcut still opens the full urgent-first review queue.
 function nextPendingReview(all = orderedCases()) {
@@ -716,6 +744,7 @@ function queue(resetScroll = false) {
   if (focusedId) (replacement || $('search')).focus({preventScroll:true});
   // A running plan may change the filtered queue while the dialog is open.
   if ($('workspaceDialog').open) updateWorkspaceActions();
+  updateLeaveGuard();
 }
 
 // Navigate only visible queue results, without selecting or planning by
@@ -1632,8 +1661,14 @@ function openWorkspace(){
 }
 function downloadWorkspace(cases, filename, label){
   try{
-    const text=WorkspaceCodec.encode(cases);
+    const entries=[...cases].filter(WorkspaceCodec.touched);
+    const text=WorkspaceCodec.encode(entries);
+    const exported=JSON.parse(text).cases;
     download(text,'application/json',filename);
+    // Only a completed encode and started download covers these exact cases.
+    // A reviewed report, a failed export or another ticket is not a workspace save.
+    entries.forEach((c, i) => savedWork.set(c, exported[i]));
+    updateLeaveGuard();
     $('workspaceStatus').textContent=label+' was downloaded. Open that file here next time.';
   }catch(err){$('workspaceStatus').textContent=err.message;}
 }
@@ -1668,6 +1703,9 @@ async function importWorkspace(){
       const id='HD-C'+String(state.nextCustom++).padStart(2,'0');
       const t={id,title:entry.title,text:entry.description,requester:'Imported ticket',team:'Imported',age:'Now',severity:entry.urgency,custom:true};
       const c=makeCase(t);c.notes=entry.notes;c.pendingReply=entry.draft;
+      // The imported portable work is already in the opened file. Its fresh
+      // plan and approval are intentionally not inherited.
+      savedWork.set(c, WorkspaceCodec.reviewSafeEntry(c));
       state.cases.set(id,c);if(!first)first=c;
     }
     $('search').value='';changeFilter('custom');choose(first);

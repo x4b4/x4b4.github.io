@@ -48,6 +48,6 @@ const WorkspaceCodec = (() => {
       return {title:item.title,description:item.description,urgency:item.urgency,notes:item.notes,draft:item.draft};
     });
   }
-  return {encode,decode,touched,MAX_CASES,MAX_BYTES};
+  return {encode,decode,touched,reviewSafeEntry,MAX_CASES,MAX_BYTES};
 })();
 if(typeof module!=='undefined')module.exports=WorkspaceCodec;
