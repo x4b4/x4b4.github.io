@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 29, 2026: card tournament list sorting
+
+- Card tournament lists can sort by recent date or best recorded finish. The format, period, section and matching deck counts stay unchanged.
+
 ## December 29, 2026: portfolio Signal coverage
 
 - Signal’s project card now includes Apache and Nginx error logs and the verified 450+ automated test count.
