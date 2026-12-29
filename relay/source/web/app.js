@@ -30,6 +30,34 @@ const needsHandoff = c => Boolean(c.analysis) && !c.busy && !c.solvedBy &&
   (c.analysis.decision === 'escalate' || stuck(c));
 const isUrgent = c => c.urgency === 'urgent' || c.analysis?.priority === 'urgent';
 const orderedCases = () => [...state.cases.values()].sort((a,b)=>Number(b.custom)-Number(a.custom) || (a.custom&&b.custom ? b.ticket.id.localeCompare(a.ticket.id,undefined,{numeric:true}) : 0));
+// Remember only the portable fields from each explicit download/open, in this
+// tab's memory. No autosave, no restored approvals, and no new file format.
+const savedWork = new WeakMap();
+function hasUnsavedWork() {
+  return [...state.cases.values()].some(c => {
+    if (!WorkspaceCodec.touched(c)) return false;
+    const saved = savedWork.get(c);
+    if (!saved) return true;
+    const entry = WorkspaceCodec.reviewSafeEntry(c);
+    return Object.keys(entry).some(key => saved[key] !== entry[key]);
+  });
+}
+let leaveGuardActive = false;
+function warnBeforeLeaving(event) {
+  if (!hasUnsavedWork()) return;
+  event.preventDefault();
+  event.returnValue = '';
+}
+function updateLeaveGuard() {
+  // Register only while there is unsaved portable work. A clean tab should
+  // not get a prompt or be kept out of browser history caching unnecessarily.
+  const unsaved = hasUnsavedWork();
+  if (unsaved === leaveGuardActive) return;
+  if (unsaved) window.addEventListener?.('beforeunload', warnBeforeLeaving);
+  else window.removeEventListener?.('beforeunload', warnBeforeLeaving);
+  leaveGuardActive = unsaved;
+}
+
 // Stay within the active review queue, including its search. From other
 // views, the shortcut still opens the full urgent-first review queue.
 function nextPendingReview(all = orderedCases()) {
@@ -138,6 +166,7 @@ function queue(resetScroll = false) {
   if (focusedId) (replacement || $('search')).focus({preventScroll:true});
   // A running plan may change the filtered queue while the dialog is open.
   if ($('workspaceDialog').open) updateWorkspaceActions();
+  updateLeaveGuard();
 }
 
 // Navigate only visible queue results, without selecting or planning by
@@ -1054,8 +1083,14 @@ function openWorkspace(){
 }
 function downloadWorkspace(cases, filename, label){
   try{
-    const text=WorkspaceCodec.encode(cases);
+    const entries=[...cases].filter(WorkspaceCodec.touched);
+    const text=WorkspaceCodec.encode(entries);
+    const exported=JSON.parse(text).cases;
     download(text,'application/json',filename);
+    // Only a completed encode and started download covers these exact cases.
+    // A reviewed report, a failed export or another ticket is not a workspace save.
+    entries.forEach((c, i) => savedWork.set(c, exported[i]));
+    updateLeaveGuard();
     $('workspaceStatus').textContent=label+' was downloaded. Open that file here next time.';
   }catch(err){$('workspaceStatus').textContent=err.message;}
 }
@@ -1090,6 +1125,9 @@ async function importWorkspace(){
       const id='HD-C'+String(state.nextCustom++).padStart(2,'0');
       const t={id,title:entry.title,text:entry.description,requester:'Imported ticket',team:'Imported',age:'Now',severity:entry.urgency,custom:true};
       const c=makeCase(t);c.notes=entry.notes;c.pendingReply=entry.draft;
+      // The imported portable work is already in the opened file. Its fresh
+      // plan and approval are intentionally not inherited.
+      savedWork.set(c, WorkspaceCodec.reviewSafeEntry(c));
       state.cases.set(id,c);if(!first)first=c;
     }
     $('search').value='';changeFilter('custom');choose(first);

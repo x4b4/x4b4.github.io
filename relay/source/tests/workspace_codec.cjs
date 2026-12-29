@@ -9,6 +9,7 @@ assert.equal(codec.decode(codec.encode([pending]))[0].draft,'Kept fictional draf
 base.notes='Fictional findings';base.reply='Edited draft';base.reviewed=true;base.analysis={untrusted:'not serialized'};
 const json=codec.encode([base,custom],'2026-12-22T00:00:00Z');
 const decoded=codec.decode(json);
+assert.deepEqual(codec.reviewSafeEntry(base),JSON.parse(json).cases[0]);
 assert.equal(decoded.length,2);assert.equal(decoded[0].notes,'Fictional findings');assert.equal(decoded[0].draft,'Edited draft');assert.equal(decoded[0].reviewed,undefined);assert.equal(decoded[0].analysis,undefined);
 const x=JSON.parse(json);x.cases[0].reviewed=true;x.cases[0].analysis={fake:true};x.cases[0].model='malicious:cloud';assert.equal(codec.decode(JSON.stringify(x))[0].analysis,undefined);
 x.cases.push(x.cases[0]);assert.throws(()=>codec.decode(JSON.stringify(x)),/duplicate/);
