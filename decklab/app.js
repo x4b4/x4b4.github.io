@@ -937,8 +937,8 @@
     if (knownReturn) $('.back').onclick = event => { event.preventDefault(); history.back(); };
     for (const b of document.querySelectorAll('.deck-steps button')) b.onclick = () => {
       // Takes this deck's place in the history, so Back still leaves the tournament's decks in one press.
-      const { decklabCostsOpen, decklabLegalOpen, decklabClosest, ...kept } = history.state || {}, hash = '#deck/' + field[at + +b.dataset.step].id;
-      history.replaceState(kept, '', hash); scrolls.delete(hash); route(true);
+      const { decklabCostsOpen, decklabLegalOpen, decklabClosest, decklabScrollVisit, ...kept } = history.state || {}, hash = '#deck/' + field[at + +b.dataset.step].id;
+      history.replaceState(kept, '', hash); route(true, true);
       ($(`.deck-steps [data-step="${b.dataset.step}"]:not(:disabled)`) || $('.deck-steps button:not(:disabled)')).focus({ preventScroll: true });
     };
     paper = { deck: d, title: d.archetype === 'Unknown' ? d.player || 'Deck list' : d.archetype, details: [d.player, d.placement, e.name, date(e.date), e.format].filter(Boolean).join(' · ') };
@@ -1257,12 +1257,23 @@
 
   /* ---- routing: Back returns to the same filters, page and scroll position ---- */
   const routes = { home: news, cards, card, types, type, compare, deck, events, event: eventPage, market, banlist }, parent = { card: 'cards', type: 'types', compare: 'types', deck: 'events', event: 'events' };
-  const scrolls = new Map(); let current = null;
+  const scrolls = new Map(), lastScrolls = new Map();
+  let current = null, currentScrollVisit = null;
+  // Back and Forward restore the individual history entry. Plain fallback
+  // links (such as ← Decks) can still use the last position on that route.
+  const rememberScroll = y => {
+    if (current === null || currentScrollVisit === null) return;
+    scrolls.set(currentScrollVisit, y); lastScrolls.set(current, y);
+  };
   const titles = { cards: 'Card Search', types: 'Deck Types', events: 'Tournaments', market: 'Market', banlist: 'Ban & point lists' };
   try { const saved = JSON.parse(sessionStorage.getItem('decklab-research-ui') || '{}'); for (const k in S.ui) if (typeof saved[k] === typeof S.ui[k]) S.ui[k] = typeof saved[k] === 'object' ? { ...S.ui[k], ...saved[k] } : saved[k]; } catch (_) {}
   addEventListener('pagehide', () => { try { sessionStorage.setItem('decklab-research-ui', JSON.stringify(S.ui)); } catch (_) {} });
   history.scrollRestoration = 'manual';
-  addEventListener('scroll', () => { if (current != null) scrolls.set(current, scrollY); }, { passive: true });
+  addEventListener('scroll', () => {
+    // A browser may move the viewport while navigating to another entry;
+    // that motion must not overwrite the viewport of the page being left.
+    if (location.hash === current && history.state?.decklabScrollVisit === currentScrollVisit) rememberScroll(scrollY);
+  }, { passive: true });
   // A visible format is meaningful on research screens, not generic searches.
   // Resolve it at the point of activation, including text-only card links.
   function sourceCardFormat(a) {
@@ -1291,7 +1302,7 @@
     if (clicked) clickedScroll = scrollY;
   });
   let restoreController = null;
-  function route(moved) {
+  function route(moved, resetScroll = false) {
     restoreController?.abort(); restoreController = null;
     hidePeek();
     // Legacy builder links go to research without loading their drafts or adding history.
@@ -1301,7 +1312,7 @@
     let arg = rest.join('/'); try { arg = decodeURIComponent(arg); } catch (_) {}
     // The touch browser may scroll again while following a link. Remember the
     // point where it was activated, not a later scroll event from the navigation.
-    if (clicked && current !== null && current !== location.hash) scrolls.set(current, clickedScroll);
+    if (clicked && current !== null && current !== location.hash) rememberScroll(clickedScroll);
     if ((name === 'card' || name === 'deck') && clicked && current !== null && current !== location.hash) {
       const key = name === 'card' ? 'decklabCardReturn' : 'decklabDeckReturn';
       const next = { ...history.state, [key]: current || '#home' };
@@ -1314,9 +1325,16 @@
       }
       history.replaceState(next, '');
     }
-    current = paper = null; view.dataset.route = name; const rendered = routes[name](arg);
+    current = currentScrollVisit = paper = null; view.dataset.route = name; const rendered = routes[name](arg);
     const heading = titles[name] || (name !== 'home' && $('h1,h2')?.textContent); document.title = (heading ? heading + ' · ' : '') + 'Yu-Gi-Oh! Deck Lab';
-    const hash = location.hash, offset = clicked ? 0 : scrolls.get(hash) || 0;
+    const hash = location.hash;
+    // Assign after rendering because shared links may normalize their hash.
+    let visit = history.state?.decklabScrollVisit;
+    if (typeof visit !== 'string') {
+      visit = `${visitPrefix}:${++visitSerial}`;
+      history.replaceState({ ...history.state, decklabScrollVisit: visit }, '');
+    }
+    const offset = clicked || resetScroll ? 0 : scrolls.get(visit) ?? lastScrolls.get(hash) ?? 0;
     if (moved) {
       view.focus({ preventScroll: true }); scrollTo(0, offset);
       // Text, prices and searches can change a page's height after the
@@ -1326,11 +1344,15 @@
         const controller = restoreController = new AbortController();
         for (const event of ['pointerdown', 'touchstart', 'wheel', 'keydown']) addEventListener(event, () => controller.abort(), { once: true, passive: true, signal: controller.signal });
         Promise.resolve(rendered).then(() => {
-          if (!controller.signal.aborted && current === hash) scrollTo(0, offset);
+          if (!controller.signal.aborted && currentScrollVisit === visit) scrollTo(0, offset);
         }).catch(() => {}).finally(() => controller.abort());
       }
     }
-    current = hash; clicked = false; clickedCardFormat = ''; clickedPrinting = null;
+    current = hash; currentScrollVisit = visit;
+    // Record even a zero offset: the browser may not emit a scroll event if
+    // both pages were already at the top.
+    rememberScroll(moved ? offset : scrollY);
+    clicked = false; clickedCardFormat = ''; clickedPrinting = null;
   }
 
   /* ---- search from any page ---- */
@@ -1419,7 +1441,19 @@
       const foot = document.getElementById('snap');
       foot.textContent = `${count(S.cards.length, 'card')} · ${count(S.decks.length, 'deck')} · ${cardDate} · ${formatDate} · Tournaments through ${date(S.latest)}.`;
       foot.title = `Catalog and format content dates, not live availability. ${provenance.catalog_version ? 'YGOPRODeck catalog version ' + provenance.catalog_version + '. ' : ''}${provenance.prior_fields_retained ? 'Some unverified prior fields retained. ' : ''}Tournament dataset remains its separate saved export.`;
-      addEventListener('hashchange', () => route(true)); route(); quickOpen.hidden = false;
+      addEventListener('hashchange', () => route(true));
+      addEventListener('popstate', () => {
+        const visit = history.state?.decklabScrollVisit;
+        if (location.hash === current && visit === currentScrollVisit) return;
+        // With manual scroll restoration, popstate still sees the departing
+        // view, before the browser's hash change can move it. A quick Back may
+        // arrive before WebKit delivers the last scroll event.
+        if (!clicked) rememberScroll(scrollY);
+        // Shared links can normalize adjacent visits to the same hash, so
+        // traversal between those entries has no hashchange to render them.
+        if (location.hash === current && visit) route(true);
+      });
+      route(); quickOpen.hidden = false;
     } catch (e) { console.error(e); set('<h2 class="sub">Deck Lab couldn\'t load</h2><p class="caption">The card data didn\'t download. Check your connection and reload the page.</p>'); }
   })();
 })();

@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 29, 2026: research scroll history
+
+- Back and Forward restore the scroll position of each visit, even when the same tournament or card was opened twice.
+
 ## December 29, 2026: tournament filter history
 
 - Back and Forward restore each tournament visit’s own search, finish and card section, even after another visit to the same tournament.
