@@ -3314,6 +3314,124 @@ def check_compare_types(page, url, mobile=False):
     page.get_by_role("heading", name="Nothing to compare").wait_for()
 
 
+
+def check_compare_periods(page, url, mobile=False):
+    """Comparison counts, key cards and links use the selected, format-specific date window."""
+    aliases = CARD_DATA["aliases"]
+    name = lambda d: d[3]
+    day = lambda d: DECK_DATA["events"][d[1]][1]
+    full = lambda d: 40 <= sum(d[8][1::2]) <= 60
+    name_day = lambda d: datetime.fromisoformat(d).strftime("%b %d, %Y").replace(" 0", " ")
+    def playing(d):
+        return {aliases.get(str(code), code) for part in d[8:10] for code in part[::2]}
+    def cohort(fmt, period):
+        ds = [d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == fmt]
+        end = max(map(day, ds))
+        start = min(map(day, ds)) if period == "all" else FORMAT_LISTS[fmt]["effective"] if period == "list" else (datetime.fromisoformat(end) - timedelta(days=int(period)-1)).date().isoformat()
+        return start, end, [d for d in ds if start <= day(d) <= end]
+    def check(fmt, period, names):
+        start, end, ds = cohort(fmt, period)
+        sides = [[d for d in ds if name(d) == n] for n in names]
+        lists = [[d for d in side if full(d)] for side in sides]
+        assert page.get_by_label("Period").input_value() == period
+        assert page.locator("#compare-window").inner_text() == f"{fmt} · {name_day(start)} – {name_day(end)}"
+        assert [page.get_by_label(l).input_value() for l in ("First deck type", "Second deck type")] == names
+        rows = page.locator(".versus tbody tr")
+        def values(label):
+            return rows.filter(has=page.get_by_role("rowheader", name=label, exact=True)).locator("td").all_inner_texts()
+        assert values("Recorded decks") == [str(len(side)) for side in sides]
+        assert values("Full lists") == [str(len(side)) for side in lists]
+        assert values("Wins") == [str(sum(d[4] in {"Winner", "1st Place", "Standing 1"} for d in side)) for side in sides]
+        price_row = rows.filter(has=page.get_by_role("rowheader", name="Est. price from · 30 days", exact=True))
+        if period in ("90", "list"):
+            assert price_row.count() == 0
+        else:
+            def price(d):
+                if sum(d[8][1::2]) < 40:
+                    return None
+                total = 0
+                for part in d[8:]:
+                    for cid, copies in zip(part[::2], part[1::2]):
+                        row = CARD_BY_ID.get(aliases.get(str(cid), cid))
+                        if not row or not row[8]:
+                            return None
+                        total += row[8] * copies
+                return total
+            _, _, latest = cohort(fmt, "30")
+            minimums = [min((p for d in latest if name(d) == n and (p := price(d)) is not None), default=None) for n in names]
+            expected = ["–" if v is None else f"${int(v+.5):,}" for v in minimums]
+            assert price_row.locator("td").all_inner_texts() == expected if any(v is not None for v in minimums) else price_row.count() == 0
+        assert page.locator(".top-months caption").inner_text() == "Share by month · latest six months"
+        if any(len(side) < 5 for side in lists):
+            assert page.get_by_text("Key cards need at least 5 full lists on each side.").is_visible()
+            assert page.locator(".ygo-item").count() == 0
+        else:
+            shares = [Counter(card for d in side for card in playing(d)) for side in lists]
+            keys = [{card for card, n in counts.items() if n * 2 >= len(side)} for counts, side in zip(shares, lists)]
+            expected = {f"Key only in {names[0]}": keys[0] - keys[1], f"Key only in {names[1]}": keys[1] - keys[0], "Key in both": keys[0] & keys[1]}
+            for title, ids in expected.items():
+                heading = page.get_by_role("heading", name=re.compile("^" + re.escape(title) + r" \d+$"))
+                if not ids:
+                    assert heading.count() == 0
+                    continue
+                items = heading.locator("xpath=following-sibling::*[1]").locator(".ygo-item")
+                actual = items.evaluate_all("items => items.map(a => [+a.dataset.card, a.querySelector('.usage-label').getAttribute('aria-label'), a.querySelector('.usage-label').textContent])")
+                assert {r[0] for r in actual} == ids
+                for cid, aria_label, text in actual:
+                    values = [counts[cid] for counts in shares]
+                    label = " · ".join(f"{n}: {v} of {len(side):,} full lists" for n, v, side in zip(names, values, lists))
+                    assert aria_label == label
+                    ratios = [v / len(side) for v, side in zip(values, lists)]
+                    pct = lambda n: "<1%" if 0 < n < .005 else f"{min(99, int(n*100 + .5)) if n < 1 else 100}%"
+                    assert text == " · ".join(map(pct, ratios))
+        fits(page, "comparison date window")
+    def route(fmt, names, period="all"):
+        return f"#compare/{fmt}/" + "|".join(quote(n, safe="") for n in names) + ("?period="+period if period != "all" else "")
+    names = ["Angelechy", "Ars Magna Elfnote"]
+    page.goto(url + route("TCG", names))
+    period = page.get_by_label("Period")
+    period.wait_for()
+    for value in ("all", "30", "90", "list"):
+        period.focus()
+        period.select_option(value)
+        assert page.evaluate("document.activeElement.id") == "compare-period"
+        check("TCG", value, names)
+        assert page.evaluate("location.hash") == route("TCG", names, value)
+    page.reload(); period.wait_for(); check("TCG", "list", names)
+    period.select_option("30")
+    # Continue a recent comparison through a card detail and return to the same period and card position.
+    card = page.locator(".ygo-item").last
+    card.scroll_into_view_if_needed()
+    hash_before = page.evaluate("location.hash")
+    href = card.get_attribute("href")
+    card.tap() if mobile else card.press("Enter")
+    page.wait_for_url("**" + href)
+    page.locator(".card-page h1").wait_for()
+    back = page.locator(".back")
+    assert back.get_attribute("href") == hash_before
+    back.click(); period.wait_for()
+    check("TCG", "30", names)
+    assert page.locator(".ygo-item").last.get_attribute("href") == href
+    # Change to a historically recorded type with too few current lists. Do not extrapolate.
+    second = page.get_by_label("Second deck type")
+    second.select_option("Sky Striker")
+    check("TCG", "30", [names[0], "Sky Striker"])
+    assert page.evaluate("document.activeElement.dataset.side") == "1"
+    second.select_option("Branded")
+    check("TCG", "30", [names[0], "Branded"])
+    # Other formats use their own latest calendar day, not TCG's.
+    for fmt, names in [("OCG", ["Amazoness Harpie", "Elfnote Ars Magna Power Patron"]), ("Genesys", ["Endymion Witchcrafter", "Angelechy"])]:
+        page.goto(url + route(fmt, names, "30")); period.wait_for(); check(fmt, "30", names)
+        if fmt == "Genesys":
+            assert period.locator('option[value="list"]').count() == 0
+            page.goto(url + route(fmt, names, "list")); period.wait_for(); check(fmt, "all", names)
+            assert page.evaluate("location.hash") == route(fmt, names)
+    page.goto(url + route("TCG", ["Angelechy", "Ars Magna Elfnote"], "unknown")); period.wait_for()
+    check("TCG", "all", ["Angelechy", "Ars Magna Elfnote"])
+    assert page.evaluate("location.hash") == route("TCG", ["Angelechy", "Ars Magna Elfnote"])
+    print(f"Verified comparison periods, exact card counts and links ({'phone' if mobile else 'desktop'})")
+
+
 def check_card_usage_format(page, url, mobile=False):
     cid = next(c[0] for c in CATALOG if c[1] == "Called by the Grave")
     aliases = CARD_DATA["aliases"]
@@ -4781,6 +4899,7 @@ def main():
                 check_event_period(research_page, url, mobile)
                 check_deck_type_period(research_page, url, mobile)
                 check_compare_types(research_page, url, mobile)
+                check_compare_periods(research_page, url, mobile)
                 check_home_deck_type_search(research_page, url, mobile)
                 check_home_overview(research_page, url, mobile)
                 check_home_cards(research_page, url, mobile)

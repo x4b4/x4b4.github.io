@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 29, 2026: compare recorded periods
+
+- Compare deck types in the same recorded date window, with exact counts behind key-card shares and a clear empty state for small samples. The link keeps the selected period.
+
 ## December 29, 2026: research scroll history
 
 - Back and Forward restore the scroll position of each visit, even when the same tournament or card was opened twice.
