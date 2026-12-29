@@ -695,11 +695,14 @@ def main():
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
                         has_touch=width < 500, is_mobile=width < 500, accept_downloads=True) as short_context:
                     short_ticket_flow(short_context.new_page(), short_url, width < 500)
-            from browser_unsaved_work import exercise as unsaved_flow
+            from browser_unsaved_work import exercise as unsaved_flow, exercise_unsaved_subset
             for work_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),320,650)):
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
                         has_touch=width < 500, is_mobile=width < 500, accept_downloads=True) as work_context:
                     unsaved_flow(work_context.new_page(), work_url, width < 500)
+                with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
+                        has_touch=width < 500, is_mobile=width < 500, accept_downloads=True) as work_context:
+                    exercise_unsaved_subset(work_context.new_page(), work_url, width < 500)
             assert not errors,errors
             browser.close()
             print("PASS UI: desktop, mobile, retrieval, citations, filtering, review gate, clipboard, export, model fallback, KB modal, no JS errors")
