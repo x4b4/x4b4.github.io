@@ -3731,16 +3731,20 @@ def check_card_tournament_lists(page, url, mobile=False):
             locator.focus()
             page.keyboard.press("Enter")
 
-    def expected(fmt, section, period="all"):
+    def expected(fmt, section, period="all", sort="recent"):
         latest = max(DECK_DATA["events"][d[1]][1] for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == fmt)
         since = "" if period == "all" else (datetime.fromisoformat(latest) - timedelta(days=int(period)-1)).date().isoformat()
         matches = [row for row in records if row[1][2] == fmt and since <= row[1][1] <= latest
                    and (section == "all" or row[2][section])]
+        if sort == "finish":
+            def recorded_place(label):
+                return placing(label) if re.fullmatch(r"(winner|champion|runner-up|finalist|top [1-9]\d*|standing [1-9]\d*|[1-9]\d*(st|nd|rd|th) place)", label, re.I) else float("inf")
+            return sorted(matches, key=lambda row: (recorded_place(row[0][4]), -int(row[1][1].replace("-", "")), row[0][0]))
         return sorted(sorted(matches, key=lambda row: (placing(row[0][4]), row[0][0])),
                       key=lambda row: row[1][1], reverse=True)
 
-    def check_page(fmt, section, index, period="all"):
-        matches = expected(fmt, section, period)
+    def check_page(fmt, section, index, period="all", sort="recent"):
+        matches = expected(fmt, section, period, sort)
         want = matches[index * 8:(index + 1) * 8]
         rows = page.locator("#usage-lists .tile.row")
         assert rows.count() == len(want)
@@ -3757,12 +3761,28 @@ def check_card_tournament_lists(page, url, mobile=False):
     open_screen(page, url, f"#card/{cid}", "#usage-list-panel summary")
     panel = page.locator("#usage-list-panel")
     assert panel.get_attribute("open") is None
+    sort_control = page.locator("#usage-list-sort")
+    assert sort_control.is_hidden()
     assert page.locator("#usage-lists .tile").count() == 0
     activate(panel.locator("summary"))
     page.locator("#usage-lists .tile.row").first.wait_for()
     check_page("TCG", "all", 0)
     activate(page.locator('#usage-lists [data-step="1"]'))
     check_page("TCG", "all", 1)
+    unchanged = [page.locator(sel).inner_text() for sel in ("#usage-stat", "#usage-window", "#usage-copies", "#usage-sections", "#partners")]
+    assert sort_control.input_value() == "recent"
+    if mobile:
+        sort_control.select_option("finish")
+    else:
+        sort_control.focus()
+        sort_control.press("End")
+        sort_control.press("Enter")
+    assert sort_control.input_value() == "finish"
+    check_page("TCG", "all", 0, sort="finish")
+    assert [page.locator(sel).inner_text() for sel in ("#usage-stat", "#usage-window", "#usage-copies", "#usage-sections", "#partners")] == unchanged
+    assert expected("TCG", "all")[0][0][0] != expected("TCG", "all", sort="finish")[0][0][0]
+    sort_control.select_option("recent")
+    check_page("TCG", "all", 0)
     page.locator("#usage-period").select_option("30")
     if expected("TCG", "all", "30"):
         check_page("TCG", "all", 0, "30")
@@ -3770,6 +3790,10 @@ def check_card_tournament_lists(page, url, mobile=False):
         assert not panel.is_visible()
         assert not page.locator("#usage-lists .tile.row").count()
     page.locator("#usage-period").select_option("90")
+    check_page("TCG", "all", 0, "90")
+    sort_control.select_option("finish")
+    check_page("TCG", "all", 0, "90", sort="finish")
+    sort_control.select_option("recent")
     check_page("TCG", "all", 0, "90")
     page.locator("#usage-period").select_option("all")
     check_page("TCG", "all", 0)
@@ -3779,6 +3803,32 @@ def check_card_tournament_lists(page, url, mobile=False):
     check_page("OCG", "side", 0)
     activate(page.locator('#usage-lists [data-step="1"]'))
     check_page("OCG", "side", 1)
+    recent_href = page.locator("#usage-lists .tile.row").first.get_attribute("href")
+    activate(page.locator("#usage-lists .tile.row").first)
+    page.wait_for_url("**" + recent_href)
+    page.locator(".deck-header").wait_for()
+    assert page.locator(".back").inner_text() == "← Card"
+    page.locator(".back").click()
+    page.wait_for_url(f"**#card/{cid}")
+    panel.locator("summary").wait_for()
+    assert panel.get_attribute("open") is not None
+    assert page.locator('[data-usage-fmt="OCG"]').get_attribute("aria-pressed") == "true"
+    assert page.locator('[data-usage-section="side"]').get_attribute("aria-pressed") == "true"
+    assert sort_control.input_value() == "recent"
+    check_page("OCG", "side", 1)
+    sort_control.select_option("finish")
+    check_page("OCG", "side", 0, sort="finish")
+    page.locator("#usage-period").select_option("90")
+    # This card has no OCG Side Deck records in this recent period; don't show an empty sort.
+    assert not expected("OCG", "side", "90", sort="finish")
+    assert panel.is_hidden()
+    assert sort_control.is_hidden()
+    page.locator("#usage-period").select_option("all")
+    assert sort_control.input_value() == "finish"
+    activate(page.locator('[data-usage-section="side"]'))
+    check_page("OCG", "side", 0, sort="finish")
+    activate(page.locator('#usage-lists [data-step="1"]'))
+    check_page("OCG", "side", 1, sort="finish")
     assert page.locator("#usage-lists .tile.row").first.evaluate(
         "e => e.getBoundingClientRect().top >= document.querySelector('.topbar').getBoundingClientRect().bottom - 1")
     if not mobile:
@@ -3794,15 +3844,20 @@ def check_card_tournament_lists(page, url, mobile=False):
     assert panel.get_attribute("open") is not None
     assert page.locator('[data-usage-fmt="OCG"]').get_attribute("aria-pressed") == "true"
     assert page.locator('[data-usage-section="side"]').get_attribute("aria-pressed") == "true"
-    check_page("OCG", "side", 1)
+    assert sort_control.input_value() == "finish"
+    check_page("OCG", "side", 1, sort="finish")
     activate(page.locator('[data-usage-fmt="Genesys"]'))
     assert panel.is_hidden()
     assert page.locator("#usage-lists .tile").count() == 0
+    assert sort_control.is_hidden()
     activate(page.locator('[data-usage-fmt="TCG"]'))
+    check_page("TCG", "all", 0, sort="finish")
+    sort_control.select_option("recent")
     check_page("TCG", "all", 0)
     activate(panel.locator("summary"))
     page.wait_for_function("!document.querySelector('#usage-list-panel').open && !document.querySelector('#usage-lists .tile')")
-    print(f"Verified exact card tournament lists, sections, copy counts, pagination and Back ({'phone' if mobile else 'desktop'})")
+    assert sort_control.is_hidden()
+    print(f"Verified exact card tournament lists, recent/finish sorting, sections, copy counts, pagination and Back ({'phone' if mobile else 'desktop'})")
 
 
 def check_card_finds(page, url, mobile=False):
