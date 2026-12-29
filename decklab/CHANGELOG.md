@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 29, 2026: market snapshot
+
+- Refreshed ranked-printing market prices from the December 28 provider build; unavailable quotes remain unavailable.
+
 ## December 29, 2026: portfolio project navigation
 
 - Added a compact Jump to project disclosure above the showcase. Its links go straight to each shareable project heading without changing the bubble animation.
