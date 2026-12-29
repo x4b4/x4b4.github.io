@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 29, 2026: catalog and news refresh
+
+- Added two new public catalog cards, updated estimated catalog prices and refreshed the latest news previews. The prior verified restriction and point lists stay unchanged.
+
 ## December 29, 2026: portfolio Relay example
 
 - The existing Relay testing details link straight to a fictional MFA safety benchmark, while keeping the offline-only scope and full results link.
