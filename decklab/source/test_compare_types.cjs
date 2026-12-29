@@ -13,4 +13,19 @@ assert.deepEqual(got.onlyB, [{ id: 60, a: 0, b: 1 }, { id: 61, a: 0, b: .8 }]);
 assert.ok(![...got.both, ...got.onlyA, ...got.onlyB].some(r => r.id === 999 || r.id === 77)); // no side cards, no one-offs
 assert.equal(L.compareTypes(a, b.slice(1)), null);                         // too few lists
 assert.equal(L.compareTypes([...a.slice(1), deck([1])], b), null);         // an incomplete list doesn't count
+// The sample count excludes partial/oversized Main Decks and keeps the exact limits.
+assert.deepEqual(L.fullTypeLists([deck(run(1, 13)), deck(run(1, 14)), deck(run(1, 20)), deck(run(1, 21))]).map(d => L.size(d.main)), [42, 60]);
+const exact = n => ({ main: new Map([[1, n]]) });
+assert.deepEqual(L.fullTypeLists([exact(39), exact(40), exact(60), exact(61)]).map(d => L.size(d.main)), [40, 60]);
+// Both names survive special characters; old links and unknown periods keep all recorded.
+const names = ['A/B ? | C', 'D & E %'];
+for (const period of ['all', '30', '90', 'list']) {
+  const link = L.compareTypeLink('TCG', ...names, period);
+  assert.deepEqual(L.readCompareTypeLink(link), { format: 'TCG', names, period });
+  assert.equal(link.includes('?period='), period !== 'all');
+}
+assert.deepEqual(L.readCompareTypeLink('OCG/Sky%20Striker|Branded'), { format: 'OCG', names: ['Sky Striker', 'Branded'], period: 'all' });
+assert.equal(L.readCompareTypeLink('TCG/A|B?period=unknown').period, 'all');
+assert.equal(L.readCompareTypeLink('TCG/A|B|C'), null);
+assert.equal(L.readCompareTypeLink('TCG/%XX|B'), null);
 console.log('compare types: ok');

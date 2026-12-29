@@ -757,28 +757,47 @@
   const typesIn = fmt => new Map(grouped(S.decks.filter(d => ev(d).format === fmt)).map(ds => [ds[0].archetype, ds]));
   const keysFor = new Map(); // format -> each deck type's key cards
   const keysIn = (fmt, types) => { if (!keysFor.has(fmt)) keysFor.set(fmt, new Map([...types].map(([a, ds]) => [a, L.keyCards(ds)]).filter(([, cards]) => cards))); return keysFor.get(fmt); };
-  const compareHref = (fmt, a, b) => `#compare/${fmt}/${encodeURIComponent(a)}|${encodeURIComponent(b)}`;
+  const compareHref = (fmt, a, b, period = 'all') => `#compare/${L.compareTypeLink(fmt, a, b, period)}`;
   /** The most similar deck type, or else the most played one, to compare this one with. */
   function rival(fmt, name) {
     const keys = keysIn(fmt, typesIn(fmt)); if (!keys.has(name)) return null;
     return L.similarDecks(keys, name, { limit: 1 })[0]?.name ?? [...keys.keys()].find(other => other !== name) ?? null;
   }
   /** Two deck types side by side. */
-  function compare(arg) {
-    const i = arg.indexOf('/'), fmt = arg.slice(0, i), names = arg.slice(i + 1).split('|'), types = typesIn(fmt), keys = keysIn(fmt, types);
-    if (names.length !== 2 || names[0] === names[1] || !names.every(n => keys.has(n))) return missing('Nothing to compare', 'types', 'Deck Types');
-    const sides = names.map(n => types.get(n)), cards = L.compareTypes(...sides, nameOf), sample = typePeriod(fmt, '30');
-    const cheapest = sides.map(ds => lowest(ds.filter(d => ev(d).date >= sample.start && ev(d).date <= sample.end))), months = names.map(n => ({ archetype: n, months: L.useByMonth(S.decks, ev, sample.end, fmt, d => d.archetype === n) }));
-    const pct = n => Math.round(n * 100) + '%';
+  function compare() {
+    // Read the raw fragment before decoding the two names so slashes, pipes and
+    // question marks in names cannot be mistaken for link syntax.
+    const link = L.readCompareTypeLink(location.hash.slice('#compare/'.length));
+    if (!link || !FORMATS.includes(link.format)) return missing('Nothing to compare', 'types', 'Deck Types');
+    const { format: fmt, names } = link, types = typesIn(fmt), keys = keysIn(fmt, types);
+    if (names[0] === names[1] || !names.every(n => keys.has(n))) return missing('Nothing to compare', 'types', 'Deck Types');
+    const periods = [['all', 'All recorded'], ['30', '30 days'], ['90', '90 days'], ...(listStart(fmt) ? [SINCE_LIST] : [])];
+    const period = periods.some(([key]) => key === link.period) ? link.period : 'all';
+    const canonical = compareHref(fmt, ...names, period);
+    if (location.hash !== canonical) history.replaceState(history.state, '', canonical);
+    const sample = typePeriod(fmt, period), recent = typePeriod(fmt, '30');
+    if (!sample || !recent) return missing('Nothing to compare', 'types', 'Deck Types');
+    const sides = names.map(n => sample.decks.filter(d => d.archetype === n)), full = sides.map(ds => L.fullTypeLists(ds).length);
+    const cards = L.compareTypes(...sides, nameOf);
+    // Prices only describe the latest 30-day recorded window, as before. Never
+    // present them as estimates for an older selected research period.
+    const cheapest = names.map(n => lowest(recent.decks.filter(d => d.archetype === n)));
+    const months = names.map(n => ({ archetype: n, months: L.useByMonth(S.decks, ev, recent.end, fmt, d => d.archetype === n) }));
+    const pct = n => n > 0 && n < .005 ? '<1%' : n < 1 ? `${Math.min(99, Math.round(n * 100))}%` : '100%';
     const choices = [...keys.keys()].sort((a, b) => a.localeCompare(b));
     const pick = side => `<span class="versus-pick"><b aria-hidden="true">${esc(names[side])}</b><select data-side="${side}" aria-label="${side ? 'Second' : 'First'} deck type">${choices.filter(n => n !== names[1 - side]).map(n => `<option${n === names[side] ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></span>`;
     const row = (label, cells) => cells.every(c => c === '–') ? '' : `<tr><th scope="row">${label}</th>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
-    const group = (title, list) => list.length ? `<h3 class="sub">${title} <span class="caption">${list.length}</span></h3><div class="ygo-grid">${list.map(r => item(r.id, fmt, '', `<span class="usage-label">${pct(r.a)} · ${pct(r.b)}</span>`)).join('')}</div>` : '';
+    const group = (title, list) => list.length ? `<h3 class="sub">${title} <span class="caption">${list.length}</span></h3><div class="ygo-grid">${list.map(r => {
+      const counts = [r.a, r.b].map((share, i) => `${names[i]}: ${Math.round(share * full[i])} of ${count(full[i], 'full list')}`).join(' · ');
+      return item(r.id, fmt, '', `<span class="usage-label" role="img" aria-label="${esc(counts)}" title="${esc(counts)}">${esc(pct(r.a))} · ${esc(pct(r.b))}</span>`);
+    }).join('')}</div>` : '';
+    const keyResults = !cards ? '<p class="caption" role="status">Key cards need at least 5 full lists on each side.</p>' : !cards.onlyA.length && !cards.onlyB.length && !cards.both.length ? '<p class="caption" role="status">No key cards in this period.</p>' : `<p class="caption">Key cards: at least half of 40–60 card Main Deck lists (Main + Extra). Shares: ${esc(names[0])} · ${esc(names[1])}</p>${group(`Key only in ${esc(names[0])}`, cards.onlyA)}${group(`Key only in ${esc(names[1])}`, cards.onlyB)}${group('Key in both', cards.both)}`;
     set(`<div class="type-top"><a class="btn back" href="${typeHref(names[0], fmt)}">← Back</a></div><h2 class="sub">Compare decks</h2>
-      <table class="versus"><thead><tr><td></td><th scope="col">${pick(0)}</th><th scope="col">${pick(1)}</th></tr></thead><tbody>${row('Recorded decks', sides.map(ds => ds.length))}${row('Wins', sides.map(L.wins))}${row('Estimated price from', cheapest.map(p => p < Infinity ? dollars(p) : '–'))}</tbody></table>
-      ${monthTable('By month', fmt, months)}
-      <p class="caption">Key cards are in at least half of the lists. Shares: ${esc(names[0])} · ${esc(names[1])}</p>${group(`Key only in ${esc(names[0])}`, cards.onlyA)}${group(`Key only in ${esc(names[1])}`, cards.onlyB)}${group('Key in both', cards.both)}`);
-    view.querySelectorAll('[data-side]').forEach(s => s.onchange = () => { const next = [...names]; next[+s.dataset.side] = s.value; history.replaceState(history.state, '', compareHref(fmt, ...next)); route(); $(`[data-side="${s.dataset.side}"]`)?.focus(); });
+      <div class="list-head type-range-head compare-period"><p class="caption" id="compare-window" role="status">${fmt} · ${date(sample.start)} – ${date(sample.end)}</p><label class="sort-pick">Period<select id="compare-period">${periods.map(([key, label]) => `<option value="${key}"${key === period ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div>
+      <table class="versus"><thead><tr><td></td><th scope="col">${pick(0)}</th><th scope="col">${pick(1)}</th></tr></thead><tbody>${row('Recorded decks', sides.map(ds => ds.length))}${row('Wins', sides.map(L.wins))}${row('Full lists', full)}${period === 'all' || period === '30' ? row('Est. price from · 30 days', cheapest.map(p => p < Infinity ? dollars(p) : '–')) : ''}</tbody></table>
+      ${monthTable('Share by month · latest six months', fmt, months)}${keyResults}`);
+    $('#compare-period').onchange = e => { history.replaceState(history.state, '', compareHref(fmt, ...names, e.target.value)); route(); $('#compare-period').focus(); };
+    view.querySelectorAll('[data-side]').forEach(s => s.onchange = () => { const next = [...names]; next[+s.dataset.side] = s.value; history.replaceState(history.state, '', compareHref(fmt, ...next, period)); route(); $(`[data-side="${s.dataset.side}"]`)?.focus(); });
   }
   function similarTiles(fmt, name) {
     const types = typesIn(fmt); keysIn(fmt, types);

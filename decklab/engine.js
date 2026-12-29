@@ -185,11 +185,13 @@
     return { lists: full.length, sets: sets.filter(s => s.length > 2).map(s => ({ cards: s.map(([id, lists]) => ({ id, typical: usual(lists) })), used: full.filter((_, i) => s.every(c => c[1].has(i))).length }))
       .sort((a, b) => b.used - a.used || b.cards.length - a.cards.length).slice(0, limit) };
   }
+  // Use the same 40–60 card Main Deck denominator for key cards and comparisons.
+  const fullTypeLists = decks => decks.filter(d => { const n = size(d.main); return n >= 40 && n <= 60; });
   /**
    * The Main and Extra Deck cards at least half of a deck type's lists play. Null under 5 full lists.
    */
   function keyCards(decks) {
-    const full = decks.filter(d => { const n = size(d.main); return n >= 40 && n <= 60; }), seen = new Map();
+    const full = fullTypeLists(decks), seen = new Map();
     if (full.length < 5) return null;
     for (const d of full) for (const id of new Set([...d.main.keys(), ...d.extra.keys()])) seen.set(id, (seen.get(id) || 0) + 1);
     return new Set([...seen].filter(([, n]) => n >= full.length / 2).map(([id]) => id));
@@ -215,12 +217,27 @@
   function compareTypes(a, b, nameOf = String) {
     const keys = [keyCards(a), keyCards(b)]; if (!keys[0] || !keys[1]) return null;
     const share = [a, b].map(decks => {
-      const full = decks.filter(d => { const n = size(d.main); return n >= 40 && n <= 60; });
+      const full = fullTypeLists(decks);
       return id => full.filter(d => d.main.has(id) || d.extra.has(id)).length / full.length;
     });
     const rows = [...new Set([...keys[0], ...keys[1]])].map(id => ({ id, a: share[0](id), b: share[1](id) }));
     const pick = (test, by) => rows.filter(r => test(keys[0].has(r.id), keys[1].has(r.id))).sort((x, y) => by(y) - by(x) || cmp(nameOf(x.id), nameOf(y.id)) || x.id - y.id);
     return { both: pick((x, y) => x && y, r => r.a + r.b), onlyA: pick((x, y) => x && !y, r => r.a - r.b), onlyB: pick((x, y) => !x && y, r => r.b - r.a) };
+  }
+  // Comparison links keep the date window, while legacy links still mean all recorded lists.
+  const comparePeriods = ['all', '30', '90', 'list'];
+  function compareTypeLink(format, a, b, period = 'all') {
+    const suffix = period !== 'all' && comparePeriods.includes(period) ? `?period=${period}` : '';
+    return `${format}/${encodeURIComponent(a)}|${encodeURIComponent(b)}${suffix}`;
+  }
+  function readCompareTypeLink(text) {
+    const i = text.indexOf('/'); if (i < 0) return null;
+    const format = text.slice(0, i), rest = text.slice(i + 1), q = rest.indexOf('?');
+    const encoded = (q < 0 ? rest : rest.slice(0, q)).split('|');
+    if (encoded.length !== 2) return null;
+    let names; try { names = encoded.map(decodeURIComponent); } catch (_) { return null; }
+    const period = new URLSearchParams(q < 0 ? '' : rest.slice(q + 1)).get('period');
+    return { format, names, period: comparePeriods.includes(period) ? period : 'all' };
   }
   // A card search as a link: only what differs from a fresh search, so links stay short.
   const FRESH_SEARCH = { fmt: 'TCG', q: '', searchIn: 'Name', kind: 'All cards', sort: 'Most played', section: 'all', attribute: '', race: '', scale: '', limit: '', pointsCap: '' };
@@ -1046,5 +1063,5 @@
     const inDeck = new Set(ids);
     return [...inDeck].map(id => ({ id, adds: finder.canAdd(id).map(r => r.id).filter(x => x !== id && inDeck.has(x)) })).filter(r => r.adds.length);
   }
-  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, keyCards, cardSets, similarDecks, compareTypes, topByMonth, topByFormat, cardTrends, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, keyCards, cardSets, similarDecks, compareTypes, fullTypeLists, compareTypeLink, readCompareTypeLink, topByMonth, topByFormat, cardTrends, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
