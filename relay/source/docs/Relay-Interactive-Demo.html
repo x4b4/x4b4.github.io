@@ -1000,7 +1000,9 @@ function closingReply(c) {
 }
 const HANDOFF_REPLY = "Thanks for your patience. I've tried what I can from here. The next step is to pass this to someone who can take a closer look. I'll share what we've tried so far.";
 function outcomeReply(c) {
-  return c.solvedBy ? closingReply(c) : stuck(c) ? HANDOFF_REPLY : '';
+  // An immediate escalation already has a specific reply. A generic
+  // late handoff must not replace its safety directions.
+  return c.solvedBy ? closingReply(c) : stuck(c) && c.analysis.decision !== 'escalate' ? HANDOFF_REPLY : '';
 }
 // If a generated outcome no longer matches the checklist, remove its stale claim.
 // Leave even an appended question or a restored/edited draft to the analyst.
@@ -1075,7 +1077,13 @@ function renderProgress(c) {
     add(box, el('strong', '', 'Nice, you fixed it.'), el('p', '', 'Let the person know, then you can close the ticket.'), useReply('Write the closing reply', closingReply(c)));
   } else if (stuck(c)) {
     box.className = 'outcome stuck';
-    add(box, el('strong', '', "That's every step, so it's time to hand it off."), el('p', '', "The note below already says what you tried. That's not failing, it's how support is supposed to work."), useReply('Write handoff reply', HANDOFF_REPLY));
+    if (c.analysis.decision === 'escalate') {
+      // These are checks to do while handing off, not before. Keep the
+      // plan's specific reply (or the analyst's edits) and review gate.
+      add(box, el('strong', '', 'Steps recorded.'), el('p', '', "Hand off right away if you haven't already."));
+    } else {
+      add(box, el('strong', '', "That's every step, so it's time to hand it off."), el('p', '', "The note below already says what you tried. That's not failing, it's how support is supposed to work."), useReply('Write handoff reply', HANDOFF_REPLY));
+    }
     if (panel) panel.open = true;
   }
 }
