@@ -956,7 +956,7 @@
     if (knownReturn) $('.back').onclick = event => { event.preventDefault(); history.back(); };
     for (const b of document.querySelectorAll('.deck-steps button')) b.onclick = () => {
       // Takes this deck's place in the history, so Back still leaves the tournament's decks in one press.
-      const { decklabCostsOpen, decklabLegalOpen, decklabClosest, decklabScrollVisit, ...kept } = history.state || {}, hash = '#deck/' + field[at + +b.dataset.step].id;
+      const { decklabCostsOpen, decklabLegalOpen, decklabClosest, decklabPeerCompareOpen, decklabScrollVisit, ...kept } = history.state || {}, hash = '#deck/' + field[at + +b.dataset.step].id;
       history.replaceState(kept, '', hash); route(true, true);
       ($(`.deck-steps [data-step="${b.dataset.step}"]:not(:disabled)`) || $('.deck-steps button:not(:disabled)')).focus({ preventScroll: true });
     };
@@ -1019,7 +1019,7 @@
       $('.deck-header').insertAdjacentHTML('afterend', `<details class="data-details legal-list"><summary>Closest legal recorded list</summary><p class="caption"><b>${esc(legal.deck.player || 'Unknown player')}</b> · ${esc(finish(legal.deck))}</p><div class="compare-grid">${changes('Only in this list', legal.diff, 'mine')}${changes('Only in recorded alternative', legal.diff, 'theirs')}</div><a class="btn" href="#deck/${legal.deck.id}">Open recorded list</a></details>`);
       keepOpen($('.legal-list'), 'decklabLegalOpen');
     }
-    compare.addEventListener('toggle', () => {
+    const drawPeerComparison = () => {
       if (!compare.open || compare.dataset.ready) return;
       compare.dataset.ready = 'true';
       const result = L.compareDecks(d, S.decks, ev, x => !!L.formatYdk(x.rawParts, S.byId, S.aliases).text, nameOf);
@@ -1028,7 +1028,18 @@
       const sectionLabel = {main: 'Main', extra: 'Extra', side: 'Side'};
       const rows = (title, items, empty, own) => `<div class="compare-group"><h3>${title}</h3>${items.length ? '<ul>' + items.map(r => `<li><a href="#card/${r.id}" data-card="${r.id}" data-img="${r.id}">${esc(nameOf(r.id))}<small>${sectionLabel[r.section]}${own ? ' · ' + r.copies + (r.copies === 1 ? ' copy' : ' copies') + ' here' : ''}</small></a><span><b>${r.lists}/${result.count} · ${Math.round(r.lists * 100 / result.count)}%</b>${r.typical ? '<small>Typical: ' + r.typical + '</small>' : ''}</span></li>`).join('') + '</ul>' : '<p class="caption">' + empty + '</p>'}</div>`;
       box.innerHTML = `<p class="caption peer-cohort">${result.count} other ${esc(e.format)} decks · ${date(result.first)} – ${date(result.last)}<br>Same archetype, prior 90 days through this event · 40–60 main, up to 15 extra/side, verified IDs.</p><div class="compare-grid">${rows('Common cards absent (≥60%)', result.missing, 'No common cards absent.', false)}${rows('Uncommon picks (≤20%)', result.uncommon, 'No uncommon picks.', true)}</div><p class="caption">Up to 6 per group, compared by section. Typical = most frequent copy count.</p>`;
-    });
+    };
+    const peerHash = location.hash;
+    const savePeerComparison = () => {
+      if (!compare.isConnected || location.hash !== peerHash) return;
+      if (history.state?.decklabPeerCompareOpen !== compare.open)
+        history.replaceState({ ...history.state, decklabPeerCompareOpen: compare.open }, '');
+    };
+    compare.addEventListener('toggle', () => { drawPeerComparison(); savePeerComparison(); });
+    // A card link can leave immediately after opening the comparison.
+    compare.addEventListener('click', event => { if (event.target.closest('a[href^="#"]')) savePeerComparison(); });
+    compare.open = history.state?.decklabPeerCompareOpen === true;
+    drawPeerComparison(); // Restore the evidence height before route() restores scrolling.
     const parts = [['Main Deck', d.main], ['Extra Deck', d.extra], ['Side Deck', d.side]], list = parts.filter(p => p[1].size).map(([label, m]) => `${label} (${L.size(m)})\n` + [...m].map(([i, n]) => `${n} ${nameOf(i)}`).join('\n')).join('\n\n');
     $('#copy').onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(list); b.textContent = 'Copied'; } catch (_) { b.textContent = 'Copy failed'; } setTimeout(() => { b.textContent = 'Copy decklist'; }, 2000); };
     $('#ydk').onclick = () => {

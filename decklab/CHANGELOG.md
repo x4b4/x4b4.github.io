@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 29, 2026: keep recorded peer comparison open
+
+- Opening a card from a recorded deck’s peer comparison and coming back restores that visit’s comparison and position. A fresh or arrow-selected deck visit stays folded.
+
 ## December 29, 2026: retire unused personal deck helpers
 
 - Removed the remaining offline personal-deck save, edit, fix, share, suggestion and owned-card planning helpers from the public engine. Recorded-list research and downloads stay the same, and existing browser data is untouched.
