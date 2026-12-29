@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 29, 2026: portfolio Relay test counts
+
+- Updated Relay’s verified Python and browser test counts after the sign-in verification change. The 52 fictional offline cases and testing scope are unchanged.
+
 ## December 29, 2026: catalog and news refresh
 
 - Added two new public catalog cards, updated estimated catalog prices and refreshed the latest news previews. The prior verified restriction and point lists stay unchanged.
