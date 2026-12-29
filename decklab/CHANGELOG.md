@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 29, 2026: retire unused personal deck helpers
+
+- Removed the remaining offline personal-deck save, edit, fix, share, suggestion and owned-card planning helpers from the public engine. Recorded-list research and downloads stay the same, and existing browser data is untouched.
+
 ## December 29, 2026: portfolio Relay test counts
 
 - Updated Relay’s verified Python and browser test counts after the sign-in verification change. The 52 fictional offline cases and testing scope are unchanged.

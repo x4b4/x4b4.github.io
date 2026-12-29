@@ -1,5 +1,4 @@
-/* Browser port of Deck Lab's sample-deck builder (deck_lab.py).
-   source/parity.py checks it against the original Python. */
+/* Deck Lab browser research engine. The optional parity script checks the statistical sample. */
 (function (root, make) {
   if (typeof module === 'object' && module.exports) module.exports = make();
   else root.DeckLab = make();
@@ -564,34 +563,6 @@
       return { text: null, reason: 'Incomplete deck data' };
     return formatYdk(deck.rawParts, known, aliases);
   }
-  /** A deck as short text for a link: 4 bytes per card like ydke://, in the URL-safe base64 alphabet. */
-  function shareCode(rawParts) {
-    return rawParts.map(raw => {
-      let bytes = '';
-      for (let i = 0; i < raw.length; i += 2) bytes += String.fromCharCode(...[0, 8, 16, 24].map(s => raw[i] >>> s & 255)).repeat(raw[i + 1]);
-      return btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    }).join('.');
-  }
-  /** The format and deck in a shared link's "TCG/main.extra.side", or null. */
-  function readShare(arg) {
-    const m = String(arg).match(/^(TCG|OCG|Genesys)\/([\w-]*)\.([\w-]*)\.([\w-]*)$/);
-    return m && m[2] + m[3] + m[4] ? { fmt: m[1], q: 'ydke://' + m.slice(2).map(p => p.replace(/-/g, '+').replace(/_/g, '/') + '!').join('') } : null;
-  }
-  /** Named decks kept in the browser, newest first. Anything that isn't one is dropped. */
-  function readDecks(raw) {
-    let rows; try { rows = JSON.parse(raw); } catch (_) {}
-    const names = new Set();
-    return (Array.isArray(rows) ? rows : []).filter(d => d && typeof d.name === 'string' && d.name.trim() && d.name.length <= 40
-      && typeof d.q === 'string' && d.q.trim() && d.q.length <= 20000 && /^(TCG|OCG|Genesys)$/.test(d.fmt)
-      && !names.has(d.name) && names.add(d.name)).map(({ name, q, fmt }) => ({ name, q, fmt }));
-  }
-  /** Save a deck under its name, replacing the one that has it. */
-  const saveDeck = (decks, deck) => [deck, ...decks.filter(d => d.name !== deck.name)];
-  /** `name`, or "name 2", "name 3" when taken. */
-  function freeName(name, decks) {
-    const taken = new Set(decks.map(d => d.name)), base = name.trim().slice(0, 36) || 'My deck';
-    for (let n = 1; ; n++) { const next = n > 1 ? `${base} ${n}` : base; if (!taken.has(next)) return next; }
-  }
   const FOLLOWS = 24;
   /** Deck types the visitor follows, newest first: `key` is "TCG/Branded", `seen` the newest deck id they've had on screen. */
   function readFollows(raw) {
@@ -604,44 +575,9 @@
   const toggleFollow = (follows, key, seen) => follows.some(f => f.key === key) ? follows.filter(f => f.key !== key) : [{ key, seen }, ...follows].slice(0, FOLLOWS);
   const newestId = decks => decks.reduce((most, d) => Math.max(most, d.id), 0);
   const deckSections = ['main', 'extra', 'side'];
-  const expandParts = rawParts => rawParts.map(raw => { const codes = []; for (let i = 0; i < raw.length; i += 2) for (let n = 0; n < raw[i + 1]; n++) codes.push(raw[i]); return codes; });
-  const deckText = parts => parts.flat().length ? ['#created by Deck Lab', ...['#main', '#extra', '!side'].flatMap((label, i) => [label, ...parts[i]])].join('\n') + '\n' : '';
-  const sameCard = (raw, id, aliases) => raw === id || Object.prototype.hasOwnProperty.call(aliases, raw) && aliases[raw] === id;
-  /** Add (+1) or remove (-1) one copy, as .ydk text. Artwork and card order stay as they were; an empty deck is ''. */
-  function editDeck(rawParts, aliases, section, id, change) {
-    const parts = expandParts(rawParts), same = raw => sameCard(raw, id, aliases);
-    const codes = parts[deckSections.indexOf(section)], last = codes.findLastIndex(same);
-    if (change > 0) codes.splice(last < 0 ? codes.length : last + 1, 0, last < 0 ? parts.flat().find(same) ?? id : codes[last]);
-    else if (last >= 0) codes.splice(last, 1);
-    return deckText(parts);
-  }
-  /** Move one existing copy to/from the Side Deck, keeping its exact input code. */
-  function moveDeck(rawParts, aliases, from, to, id) {
-    if (from === to || !deckSections.includes(from) || !deckSections.includes(to) || (from !== 'side' && to !== 'side')) return null;
-    const parts = expandParts(rawParts), source = parts[deckSections.indexOf(from)], target = parts[deckSections.indexOf(to)];
-    const same = raw => sameCard(raw, id, aliases), last = source.findLastIndex(same);
-    if (last < 0) return null;
-    const [raw] = source.splice(last, 1), at = target.findLastIndex(same);
-    target.splice(at < 0 ? target.length : at + 1, 0, raw);
-    return deckText(parts);
-  }
-  /** Deck text with one problem put right, or null when there's no single way to. Extra copies leave the Side Deck first. */
-  function fixProblem(rawParts, aliases, { id, max, to }) {
-    if (max == null && !to) return null;
-    const parts = expandParts(rawParts), same = raw => sameCard(raw, id, aliases);
-    if (to) {
-      const from = parts[to === 'main' ? 1 : 0], moved = from.filter(same);
-      parts[to === 'main' ? 1 : 0] = from.filter(raw => !same(raw));
-      parts[to === 'main' ? 0 : 1].push(...moved);
-    } else for (let extra = parts.flat().filter(same).length - max; extra > 0; extra--) {
-      const codes = [parts[2], parts[1], parts[0]].find(codes => codes.some(same));
-      codes.splice(codes.findLastIndex(same), 1);
-    }
-    return deckText(parts);
-  }
   /**
    * Checks supported by the saved deck/card data. status(id): copies allowed, or Genesys points; null = unknown.
-   * A problem with one card also says how to fix it: the most copies to keep, or the section it belongs in.
+   * Card-specific diagnostics include the recorded limit or expected section.
    */
   function deckProblems(deck, cards, status, format) {
     const out = [], unsure = [], total = new Map(), main = size(deck.main);
@@ -693,67 +629,6 @@
   function sectionDiff(mine, other) {
     const only = (a, b) => new Map([...a].map(([id, n]) => [id, n - (b.get(id) || 0)]).filter(([, n]) => n > 0));
     return deckSections.map(section => ({ section, mine: only(mine[section], other[section]), theirs: only(other[section], mine[section]) }));
-  }
-  /** Every copy in a parsed list, whatever section it was in. */
-  function copiesOwned(list) {
-    const out = new Map();
-    for (const key of deckSections) for (const [id, n] of list[key]) out.set(id, (out.get(id) || 0) + n);
-    return out;
-  }
-  /** Two lists of cards may be the same cards twice, so keep the larger count of each instead of adding them up. */
-  function mergeOwned(a, b) {
-    const out = new Map(a);
-    for (const [id, n] of b) out.set(id, Math.max(n, out.get(id) || 0));
-    return out;
-  }
-  /** Main and Extra Deck copies still needed to build a deck. */
-  function neededCards(owned, deck) {
-    const total = new Map(), need = new Map();
-    for (const key of ['main', 'extra']) for (const [id, n] of deck[key]) total.set(id, (total.get(id) || 0) + n);
-    for (const [id, n] of total) if (n > (owned.get(id) || 0)) need.set(id, n - (owned.get(id) || 0));
-    return need;
-  }
-  /** Plain shopping list of known cards, not printing prices or purchase recommendations. */
-  function missingCardText(need, cards) {
-    const rows = [];
-    for (const [id, n] of need) {
-      const name = cards.get(id)?.name;
-      if (!Number.isSafeInteger(n) || n < 1 || typeof name !== 'string' || !name.trim() || /[\r\n]/.test(name)) return null;
-      rows.push([id, n, name]);
-    }
-    return rows.length ? rows.sort((a, b) => a[2].localeCompare(b[2], 'en') || a[0] - b[0]).map(([, n, name]) => `${n} ${name}`).join('\n') + '\n' : null;
-  }
-  /** An estimate for missing copies only. Unknown prices never count as free. */
-  function missingCardPrice(need, cards) {
-    let total = 0;
-    for (const [id, n] of need) {
-      const p = cards.get(id)?.price;
-      if (!Number.isFinite(p) || p <= 0 || !Number.isSafeInteger(n) || n < 1) return null;
-      total += p * n;
-    }
-    return Number.isFinite(total) ? Math.round(total * 100) / 100 : null;
-  }
-  /** One recent list per deck type. Skip decks you own less than a quarter of. */
-  function buildableDecks(owned, decks, least = .25, cards = new Map(), sort = '', budget = null) {
-    const best = new Map();
-    const compare = (a, b) => {
-      if (sort === 'price') {
-        if (a.price == null && b.price != null) return 1;
-        if (a.price != null && b.price == null) return -1;
-        if (a.price != null && b.price != null && a.price !== b.price) return a.price - b.price;
-      }
-      return a.left - b.left || b.deck.id - a.deck.id;
-    };
-    for (const d of decks) {
-      const total = size(d.main) + size(d.extra); if (size(d.main) < 40) continue;
-      const need = neededCards(owned, d), left = size(need); if (1 - left / total < least) continue;
-      const candidate = { deck: d, need, left, price: missingCardPrice(need, cards) };
-      // Exclude unknown prices and over-budget lists before picking one per type.
-      if (budget != null && (candidate.price == null || candidate.price > budget)) continue;
-      const key = d.archetype === 'Unknown' ? d.id : d.archetype, old = best.get(key);
-      if (!old || compare(candidate, old) < 0) best.set(key, candidate);
-    }
-    return [...best.values()].sort(compare);
   }
   /** Probability of at least one copy when drawing without replacement. */
   function openingChance(total, copies, draws) {
@@ -860,24 +735,6 @@
       .filter(c => c.share >= .25 && c.extra >= .1).sort((a, b) => b.extra - a.extra || b.decks - a.decks || a.id - b.id)
       .slice(0, limit).sort((a, b) => b.share - a.share || b.extra - a.extra || a.id - b.id);
     return { using, cards };
-  }
-  /**
-   * Cards missing from a deck that the tournament decks most like it play. Rare shared cards count
-   * for more than staples, so three cards of one theme are enough to find it. `seen` says how many
-   * of `decks` play each card.
-   */
-  function suggestCards(deck, decks, seen, allowed = () => true, limit = 8) {
-    const own = new Set([deck.main, deck.extra, deck.side].flatMap(m => [...m.keys()]));
-    if (own.size < 3) return [];
-    const weight = new Map([...own].map(id => [id, Math.log((decks.length + 1) / ((seen.get(id) || 0) + 1))]));
-    const near = decks.map(d => ({ d, score: [...own].reduce((sum, id) => sum + (d.main.has(id) || d.extra.has(id) ? weight.get(id) : 0), 0) }))
-      .filter(x => x.score > 0).sort((a, b) => b.score - a.score || b.d.id - a.d.id).slice(0, 30).filter((x, _, all) => x.score >= all[0].score / 2);
-    if (near.length < 5) return [];
-    const lists = new Map();
-    for (const { d } of near) for (const id of new Set([...d.main.keys(), ...d.extra.keys()])) if (!own.has(id)) lists.set(id, (lists.get(id) || 0) + 1);
-    return [...lists].map(([id, n]) => ({ id, share: n / near.length }))
-      .filter(c => c.share >= .4 && allowed(c.id))
-      .sort((a, b) => b.share - a.share || (seen.get(a.id) || 0) - (seen.get(b.id) || 0) || a.id - b.id).slice(0, limit);
   }
   /** Copies of each card kind, as [kind, copies]. Cards missing from the catalog are left out. */
   /** A deck as a paper list: [label, copies, [[name, n], …]], cards by name. A card the catalog doesn't know goes under Other. */
@@ -1066,5 +923,5 @@
     const inDeck = new Set(ids);
     return [...inDeck].map(id => ({ id, adds: finder.canAdd(id).map(r => r.id).filter(x => x !== id && inDeck.has(x)) })).filter(r => r.adds.length);
   }
-  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, keyCards, cardSets, similarDecks, compareTypes, fullTypeLists, compareTypeLink, readCompareTypeLink, topByMonth, topByFormat, cardTrends, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, keyCards, cardSets, similarDecks, compareTypes, fullTypeLists, compareTypeLink, readCompareTypeLink, topByMonth, topByFormat, cardTrends, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readFollows, toggleFollow, newestId, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
