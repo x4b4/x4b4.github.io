@@ -3388,9 +3388,18 @@ def check_compare_periods(page, url, mobile=False):
     def route(fmt, names, period="all"):
         return f"#compare/{fmt}/" + "|".join(quote(n, safe="") for n in names) + ("?period="+period if period != "all" else "")
     names = ["Angelechy", "Ars Magna Elfnote"]
-    page.goto(url + route("TCG", names))
+    # The portfolio's existing comparison example escaped its separator too.
+    legacy = "#compare/TCG/Angelechy%7CArs%20Magna%20Elfnote"
+    page.goto(url + legacy)
     period = page.get_by_label("Period")
     period.wait_for()
+    check("TCG", "all", names)
+    assert page.evaluate("location.hash") == route("TCG", names)
+    page.goto(url + legacy + "?period=30")
+    period.wait_for()
+    check("TCG", "30", names)
+    assert page.evaluate("location.hash") == route("TCG", names, "30")
+    page.goto(url + route("TCG", names)); period.wait_for()
     for value in ("all", "30", "90", "list"):
         period.focus()
         period.select_option(value)
