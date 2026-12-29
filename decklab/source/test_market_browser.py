@@ -2734,15 +2734,75 @@ def check_peer_compare(page, url, mobile=False):
         for row in rows.locator("li").all():
             assert f"/{len(expected)} ·" in row.locator("b").inner_text()
     fits(page, "Open peer comparison")
+    # Opening a card from this evidence must return to the same expanded panel,
+    # with its exact rows and the position from that history visit.
+    deck_hash = f"#deck/{chosen[0]}"
+    evidence = panel.locator("#peer-compare").inner_text()
+    link = panel.locator(".compare-group li a").first
+    card_hash = link.get_attribute("href")
+    link.scroll_into_view_if_needed()
+    if not mobile:
+        link.focus()
+    offset = page.evaluate("scrollY")
+    if mobile:
+        link.tap()
+    else:
+        page.keyboard.press("Enter")
+    page.wait_for_url("**" + card_hash)
+    page.locator(".card-page h1").wait_for()
+    page.locator(".back").click()
+    page.wait_for_url("**" + deck_hash)
+    panel.locator(".peer-cohort").wait_for(timeout=5000)
+    assert panel.get_attribute("open") is not None
+    assert panel.locator("#peer-compare").inner_text() == evidence
+    page.wait_for_function("y => Math.abs(scrollY - y) <= 3", arg=offset)
+    page.go_forward()
+    page.wait_for_url("**" + card_hash)
+    page.go_back()
+    page.wait_for_url("**" + deck_hash)
+    panel.locator(".peer-cohort").wait_for()
+    assert panel.locator("#peer-compare").inner_text() == evidence
+    # Reload preserves this visit's open state and rebuilds the recorded evidence.
+    page.reload()
+    panel.locator(".peer-cohort").wait_for()
+    assert panel.locator("#peer-compare").inner_text() == evidence
+    # An independent visit to the same recorded list starts folded; Back and
+    # Forward retain their own expanded/folded state.
+    page.goto(url + "#home")
+    page.locator("#find").wait_for()
+    page.goto(url + deck_hash)
+    panel.locator("summary").wait_for()
+    assert panel.get_attribute("open") is None
+    page.go_back()
+    page.wait_for_url("**#home")
+    page.go_back()
+    page.wait_for_url("**" + deck_hash)
+    panel.locator(".peer-cohort").wait_for()
+    assert panel.locator("#peer-compare").inner_text() == evidence
+    page.go_forward()
+    page.wait_for_url("**#home")
+    page.go_forward()
+    page.wait_for_url("**" + deck_hash)
+    panel.locator("summary").wait_for()
+    assert panel.get_attribute("open") is None
+    summary.click()
+    panel.locator(".peer-cohort").wait_for()
     summary.click()
     assert not panel.locator("#peer-compare").is_visible()
+    # Replacing the deck with its event neighbor must not carry the expansion.
+    summary.click()
+    panel.locator(".peer-cohort").wait_for()
+    page.locator(".deck-steps button:not(:disabled)").first.click()
+    page.wait_for_function("hash => location.hash !== hash", arg=deck_hash)
+    panel.locator("summary").wait_for()
+    assert panel.get_attribute("open") is None
     invalid = next(d for d in decks if not valid(d) or d[3] == "Unknown")
     page.goto(url + f"#deck/{invalid[0]}")
     panel.locator("summary").click()
     panel.locator("#peer-compare").get_by_text("verified deck", exact=False).wait_for()
     assert "verified deck" in panel.locator("#peer-compare").inner_text()
     fits(page, "Unavailable peer comparison")
-    print(f"Verified historical peer comparison ({'phone' if mobile else 'desktop'})")
+    print(f"Verified historical peer comparison, card Back, per-visit state and deck navigation ({'phone' if mobile else 'desktop'})")
 
 
 def check_card_sets(page, url, mobile):
