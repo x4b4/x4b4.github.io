@@ -56,12 +56,15 @@ function matchingQueueCases(q, all = orderedCases()) {
   if (state.filter === 'pending' || state.filter === 'unplanned' || state.filter === 'resume' || state.filter === 'handoff') data.sort((a,b) => Number(isUrgent(b)) - Number(isUrgent(a)));
   return data;
 }
-// The two work queues use one contextual shortcut. Finishing troubleshooting
-// is independent of approving a reply; keep the active search and order.
+// Work queues use one contextual shortcut. Finishing troubleshooting or
+// approving a reply does not send a handoff; retain the active search and order.
 function nextWorkTicket(c, matches) {
   if (!c?.analysis || c.busy || !matches.length) return null;
   if (state.filter === 'unplanned' && needsPlan(matches[0])) return matches[0];
   if (state.filter === 'resume' && (c.solvedBy || (c.checkedSteps.size > 0 && stuck(c))) && needsResume(matches[0])) return matches[0];
+  // Browse the visible handoff queue once, not a cycle: nothing here marks a
+  // handoff complete. A selected ticket outside the filter starts at the top.
+  if (state.filter === 'handoff') return matches[matches.indexOf(c) + 1] || null;
   return null;
 }
 function queue(resetScroll = false) {
@@ -97,9 +100,9 @@ function queue(resetScroll = false) {
   const nextTicket = $('nextPlanTicket');
   if (nextTicket) {
     nextTicket.hidden = !nextWorkTicket(selected, data);
-    const resume = state.filter === 'resume';
-    nextTicket.textContent = resume ? 'Next unfinished' : 'Next ticket';
-    nextTicket.setAttribute('aria-label', resume ? 'Next unfinished plan' : 'Next ticket that needs a plan');
+    const resume = state.filter === 'resume', handoff = state.filter === 'handoff';
+    nextTicket.textContent = handoff ? 'Next handoff' : resume ? 'Next unfinished' : 'Next ticket';
+    nextTicket.setAttribute('aria-label', handoff ? 'Next matching handoff plan' : resume ? 'Next unfinished plan' : 'Next ticket that needs a plan');
     if (nextTicket.hidden && document.activeElement === nextTicket) $('planHeading').focus({preventScroll:true});
   }
   const list = $('tickets'), focusedId = document.activeElement?.dataset.ticketId, scrollTop = resetScroll ? 0 : list.scrollTop;
@@ -702,7 +705,7 @@ function showResult(c) {
     if (!active(c) || c.analysis !== data) return;
     const next = nextWorkTicket(c, matchingQueueCases(searchWords($('search').value)));
     if (!next) return;
-    const heading = state.filter === 'resume' ? 'planHeading' : 'ticketHeading';
+    const heading = state.filter === 'resume' || state.filter === 'handoff' ? 'planHeading' : 'ticketHeading';
     choose(next); focusPanel(heading);
   });
   top.append(nextTicket);

@@ -1240,6 +1240,34 @@ async function run(){
  assert.ok(row().textContent.includes('Reviewed · Pass on'));
  assert.equal(row().children[0].className,'ticket-dot urgent');
  assert.equal(hd.getElementById('copyReply').disabled,false);
+ // Navigation begins after the current handoff, never wraps or marks it sent.
+ assert.equal(hd.getElementById('nextPlanTicket').hidden,true);
+ hc.changeFilter('all');
+ await he.tickets.children.find(n=>n.dataset.ticketId==='HD-2401').click();
+ await he.analyze.click();
+ for(const box of descendants(he.result).filter(n=>/^Step \d+ done$/.test(n.attrs['aria-label']||''))){
+   box.checked=true;await box.fire('change');
+ }
+ hc.changeFilter('handoff');
+ assert.equal(hd.getElementById('nextPlanTicket').hidden,true);
+ await row().click();
+ const next=hd.getElementById('nextPlanTicket');
+ assert.equal(next.textContent,'Next handoff');
+ assert.equal(next.hidden,false);
+ he.search.value='no-match';await he.search.fire('input');
+ assert.equal(next.hidden,true);await next.click();
+ assert.equal(he.ticketId.textContent,'HD-2402');
+ he.search.value='Alex';await he.search.fire('input');
+ assert.equal(next.hidden,false);await next.click();
+ assert.equal(he.ticketId.textContent,'HD-2401');
+ assert.equal(he.planHeading.focused,true);
+ assert.equal(he.search.value,'Alex');
+ assert.equal(hd.getElementById('nextPlanTicket').hidden,true);
+ assert.equal(hd.getElementById('stepProgress').textContent,'4 of 4 done');
+ he.search.value='';await he.search.fire('input');await row().click();
+ assert.equal(hd.getElementById('copyReply').disabled,false);
+ assert.equal(hd.getElementById('stepProgress').textContent,'1 of 4 done');
+ assert.equal(he.handoffCount.textContent,'2');
  }
 
  // Save exactly the touched subset of the queue, not the hidden selected case.
