@@ -1393,7 +1393,7 @@ def check_event_cards(page, url, mobile=False):
     decks = [d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][0] == "YCS Bologna"]
     event = decks[0][1]
 
-    def expected(rows, parts):
+    def expected(rows, parts, limit=16):
         played, copies = {}, {}
         for row in rows:
             here = {}
@@ -1404,7 +1404,7 @@ def check_event_cards(page, url, mobile=False):
             for card, n in here.items():
                 played[card] = played.get(card, 0) + 1
                 copies[card] = copies.get(card, 0) + n
-        top = sorted(played, key=lambda c: (-played[c], -copies[c], c))[:16]
+        top = sorted(played, key=lambda c: (-played[c], -copies[c], c))[:limit]
         return [(str(c), f"{played[c]} of {len(rows)} deck{'' if len(rows) == 1 else 's'}") for c in top]
 
     def shown():
@@ -1413,15 +1413,50 @@ def check_event_cards(page, url, mobile=False):
     open_screen(page, url, f"#event/{event}", "#event-cards")
     panel = page.locator("#event-cards")
     assert panel.locator(".ygo-item").count() == 0, "closed until asked for"
+    more = panel.locator("#event-more")
+    assert more.is_hidden()
     panel.locator("summary").click()
     panel.locator(".ygo-item").first.wait_for()
     assert shown() == expected(decks, (8, 9, 10))
+    assert more.inner_text() == "Show 32 more"
+    if mobile:
+        more.tap()
+    else:
+        more.focus()
+        page.keyboard.press("Enter")
+    assert shown() == expected(decks, (8, 9, 10), 48)
+    if not mobile:
+        assert panel.locator(".ygo-item").nth(16).evaluate("e => document.activeElement === e")
+    # A newly revealed card returns to this exact expanded visit.
+    panel.locator(".ygo-item").nth(16).click()
+    page.locator(".card-page").wait_for()
+    page.locator(".btn.back").click()
+    panel.locator(".ygo-item").first.wait_for()
+    assert shown() == expected(decks, (8, 9, 10), 48)
+    assert more.inner_text() == "Show 32 more"
+    # New visit starts at the compact default, older history entry still has 48.
+    open_screen(page, url, "#events", ".tile")
+    open_screen(page, url, f"#event/{event}", "#event-cards")
+    assert shown() == expected(decks, (8, 9, 10))
+    page.go_back()
+    page.wait_for_url("**#events")
+    page.go_back()
+    panel.locator(".ygo-item").first.wait_for()
+    assert shown() == expected(decks, (8, 9, 10), 48)
     panel.get_by_role("button", name="Side", exact=True).click()
     assert shown() == expected(decks, (10,))
+    side_full = expected(decks, (10,), None)
+    for limit in range(48, len(side_full) + 32, 32):
+        before = len(shown())
+        assert more.inner_text() == f"Show {min(32, len(side_full) - before)} more"
+        more.click()
+        assert shown() == side_full[:limit]
+    assert shown() == side_full and more.is_hidden()
     fits(page, "event cards")
     page.locator("#event-placement").select_option("8")
     top8 = [d for d in decks if re.fullmatch(r"(?i)winner|champion|runner-up|finalist|(top|standing) [1-8]|[1-8](st|nd|rd|th) place", d[4] or "")]
-    assert shown() == expected(top8, (10,)), "follows the finish"
+    assert shown() == expected(top8, (10,)), "follows the finish and resets the visible count"
+    assert more.is_visible() == (len(expected(top8, (10,), None)) > 16)
     # Independent oracle: search by known card ID in any recorded section; its
     # matching lists, not only the selected section, determine the denominator.
     def ids(row):
@@ -1449,6 +1484,7 @@ def check_event_cards(page, url, mobile=False):
     assert shown() == expected(matched, (10,)) and panel.get_by_role("button", name="Side", exact=True).get_attribute("aria-pressed") == "true"
     box.fill("zz-no-such-deck-zz")
     assert not shown() and panel.locator(".caption").inner_text() == "No matching decks."
+    assert more.is_hidden()
     assert page.locator("#event-results .tile").count() == 0
     panel.locator("summary").click()
     box.fill("")
@@ -1468,11 +1504,12 @@ def check_event_cards(page, url, mobile=False):
     assert page.locator("#event-results .tile").count() == 1
     panel.get_by_role("button", name="Side", exact=True).click()
     assert not shown() and panel.locator(".caption").inner_text() == "No cards in this section."
+    assert more.is_hidden()
     fits(page, "empty event card section")
     small = next(i for i in range(len(DECK_DATA["events"])) if sum(d[1] == i for d in DECK_DATA["decks"]) == 7)
     open_screen(page, url, f"#event/{small}", "#event-results .tile")
     assert page.locator("#event-cards").count() == 0
-    print(f"Verified a tournament's most played cards ({'phone' if mobile else 'desktop'})")
+    print(f"Verified all tournament card ranks, progressive disclosure, exact counts and visit/filter resets ({'phone' if mobile else 'desktop'})")
 
 
 def check_event_card_search(page, url, mobile=False):

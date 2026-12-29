@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 29, 2026: more tournament cards
+
+- The Most played cards panel can show every ranked card in batches, keeping the exact matching deck counts and returning to the expanded list after opening a card.
+
 ## December 29, 2026: card tournament list sorting
 
 - Card tournament lists can sort by recent date or best recorded finish. The format, period, section and matching deck counts stay unchanged.
