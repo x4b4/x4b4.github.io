@@ -151,6 +151,23 @@
       others: common([...stats.main, ...stats.extra].filter(c => !sample.main.has(c.id) && !sample.extra.has(c.id)).sort((a, b) => b.usage - a.usage || cmp(nameOf(a.id), nameOf(b.id)) || a.id - b.id)),
       side: common(stats.side) };
   }
+  // A tournament research link holds only its visible filters. No stored
+  // workspace or deck data, and a cut must actually exist in this event.
+  function eventResultLink(query, cutoff, section) {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set('q', query.slice(0, 128));
+    if (cutoff) params.set('finish', String(cutoff));
+    if (section) params.set('section', section);
+    return params.toString();
+  }
+  function readEventResultLink(text, cutoffs, hasCards) {
+    const params = new URLSearchParams(text), finish = params.get('finish'), section = params.get('section');
+    return {
+      query: (params.get('q') || '').slice(0, 128),
+      cutoff: cutoffs.find(n => String(n) === finish) || 0,
+      section: hasCards && ['all', 'main', 'extra', 'side'].includes(section) ? section : '',
+    };
+  }
   /**
    * Cards a deck type's newest lists play together or not at all: three or more in the Main or Extra Deck, where
    * every pair shares at least three quarters of its lists. Takes lists newest first. Cards nearly every list
@@ -1029,5 +1046,5 @@
     const inDeck = new Set(ids);
     return [...inDeck].map(id => ({ id, adds: finder.canAdd(id).map(r => r.id).filter(x => x !== id && inDeck.has(x)) })).filter(r => r.adds.length);
   }
-  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, keyCards, cardSets, similarDecks, compareTypes, topByMonth, topByFormat, cardTrends, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, keyCards, cardSets, similarDecks, compareTypes, topByMonth, topByFormat, cardTrends, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readDecks, readFollows, toggleFollow, newestId, saveDeck, freeName, shareCode, readShare, suggestCards, editDeck, moveDeck, fixProblem, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, copiesOwned, mergeOwned, neededCards, missingCardText, missingCardPrice, buildableDecks, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });

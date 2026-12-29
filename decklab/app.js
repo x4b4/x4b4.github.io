@@ -1069,6 +1069,9 @@
   /** A tournament's decks, best finish first. */
   const eventDecks = i => S.decks.filter(d => d.event === i).sort((a, b) => L.recordedPlace(a.placement) - L.recordedPlace(b.placement) || (a.player || '').localeCompare(b.player || ''));
   function eventPage(i) {
+    // Decode the raw query string once, not the already-decoded route argument.
+    const linked = location.hash.match(/^#event\/(\d+)\/filters\?(.*)$/);
+    if (linked) i = linked[1];
     const e = S.events[+i]; if (!e) return missing('Tournament not found', 'events', 'Tournaments');
     const recordedRank = L.recordedPlace;
     const ds = eventDecks(+i), groups = new Map();
@@ -1076,15 +1079,32 @@
     for (const d of ds) { const n = cuts.find(n => recordedRank(d.placement) <= n), k = n ? `Top ${n}` : 'Other results'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
     // Only offer cutoffs that narrow the recorded lists; All includes other and unknown finishes.
     const options = cuts.filter(n => groups.has(`Top ${n}`) && ds.some(d => recordedRank(d.placement) > n));
+    if (linked) {
+      const { query, cutoff, section } = L.readEventResultLink(linked[2], options, ds.length >= EVENT_CARDS_FROM);
+      if (query && ds.length > 1) eventQueries.set(+i, query); else eventQueries.delete(+i);
+      if (cutoff) eventPlacements.set(+i, cutoff); else eventPlacements.delete(+i);
+      if (section) eventCards.set(+i, section); else eventCards.delete(+i);
+      // As with a shared card search, subsequent navigation uses the normal
+      // event route and keeps later edits to its filters on Back.
+      history.replaceState(history.state, '', `#event/${i}`);
+    }
     let cutoff = eventPlacements.get(+i) || 0;
     if (!options.includes(cutoff)) cutoff = 0;
     const place = p => recordedRank(p) === 1 ? 'Winner' : recordedRank(p) === 2 ? 'Runner-Up' : /^(\d+(st|nd|rd|th) place)$/i.test(p) ? p : '';
     const row = d => `<a class="tile row" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${place(d.placement) ? place(d.placement) + ' · ' : ''}${esc(d.player || 'Unknown player')}</b>${esc(d.archetype)}</span></a>`;
-    set(`<a class="btn back" href="#events">← Events</a><div class="event-heading"><h2>${esc(e.name)}</h2><div>${date(e.date)} · ${e.format}</div>${ds.length > 1 ? eventTypes(ds, e.format) : ''}</div>${ds.length > 1 ? `<div class="event-result-filters"><label class="field event-find"><input type="search" id="event-find" aria-label="Find a player, deck or card" placeholder="Player, deck or card" value="${esc(eventQueries.get(+i) || '')}" maxlength="128" autocomplete="off"></label>${options.length ? `<label class="field event-placement"><select id="event-placement" aria-label="Placement"><option value="0">All finishes</option>${options.map(n => `<option value="${n}"${n === cutoff ? ' selected' : ''}>Top ${n}</option>`).join('')}</select></label>` : ''}</div><p class="caption" id="event-matches" role="status"></p>` : ''}${ds.length >= EVENT_CARDS_FROM ? `<details class="data-details" id="event-cards"${eventCards.has(+i) ? ' open' : ''}><summary>Most played cards</summary><div class="seg" role="group" aria-label="Deck section">${['all', 'main', 'extra', 'side'].map(s => `<button data-section="${s}">${sectionName(s)}</button>`).join('')}</div><p class="caption" role="status" hidden></p><div class="ygo-grid home-rising"></div></details>` : ''}<div id="event-results"></div>`);
-    const box = $('#event-find'), placement = $('#event-placement'), cards = $('#event-cards');
+    set(`<a class="btn back" href="#events">← Events</a><div class="event-heading"><h2>${esc(e.name)}</h2><div>${date(e.date)} · ${e.format}</div>${ds.length > 1 ? eventTypes(ds, e.format) : ''}</div>${ds.length > 1 ? `<div class="event-result-filters"><label class="field event-find"><input type="search" id="event-find" aria-label="Find a player, deck or card" placeholder="Player, deck or card" value="${esc(eventQueries.get(+i) || '')}" maxlength="128" autocomplete="off"></label>${options.length ? `<label class="field event-placement"><select id="event-placement" aria-label="Placement"><option value="0">All finishes</option>${options.map(n => `<option value="${n}"${n === cutoff ? ' selected' : ''}>Top ${n}</option>`).join('')}</select></label>` : ''}</div><div class="event-result-status"><p class="caption" id="event-matches" role="status"></p><button class="btn" id="event-link" type="button" aria-live="polite" hidden>Copy link</button></div>` : ''}${ds.length >= EVENT_CARDS_FROM ? `<details class="data-details" id="event-cards"${eventCards.has(+i) ? ' open' : ''}><summary>Most played cards</summary><div class="seg" role="group" aria-label="Deck section">${['all', 'main', 'extra', 'side'].map(s => `<button data-section="${s}">${sectionName(s)}</button>`).join('')}</div><p class="caption" role="status" hidden></p><div class="ygo-grid home-rising"></div></details>` : ''}<div id="event-results"></div>`);
+    const box = $('#event-find'), placement = $('#event-placement'), cards = $('#event-cards'), link = $('#event-link');
+    const linkQuery = () => L.eventResultLink(box?.value || '', cutoff, cards?.open ? eventCards.get(+i) || 'all' : '');
+    const syncLink = () => { if (link) link.hidden = !linkQuery(); };
+    if (link) link.onclick = async () => {
+      try { await navigator.clipboard.writeText(`${location.href.split('#')[0]}#event/${i}/filters?${linkQuery()}`); link.textContent = 'Copied'; }
+      catch (_) { link.textContent = 'Copy failed'; }
+      setTimeout(() => { link.textContent = 'Copy link'; }, 2000);
+    };
     let matchingDecks = [];
     /** Count exactly the shown results, by section; the denominator is the matching recorded lists. */
     const drawCards = () => {
+      syncLink();
       if (!cards?.open) return;
       const section = eventCards.get(+i) || 'all', { ranked, total } = L.mostPlayed(matchingDecks, section);
       for (const b of cards.querySelectorAll('[data-section]')) b.setAttribute('aria-pressed', b.dataset.section === section);

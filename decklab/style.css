@@ -55,6 +55,7 @@ main{padding:22px 0 50px;min-height:75vh}
 .event-find{max-width:520px}
 .event-types{list-style:none;max-width:560px;margin:12px 0 0;padding:0}.event-types a{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 1.6em;align-items:center;gap:12px;min-height:34px;color:#e5f0fc;font:600 .9rem/1.3 Outfit,sans-serif;text-decoration:none}.event-types a:hover span{color:#93c5fd;text-decoration:underline}.event-types span{overflow-wrap:anywhere}.event-types i{height:10px;width:calc(var(--n)*100%);border-radius:3px;background:#4a96e2}.event-types b{color:#9fb8d3;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}.event-heading .data-details{border:0}.event-heading .data-details .spread{margin-top:4px}
 .event-result-filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.event-result-filters .event-find{flex:1 1 220px;min-width:0}.event-placement{flex:0 0 auto;min-width:0}.event-placement select{max-width:100%}
+.event-result-status{display:flex;align-items:center;justify-content:space-between;gap:10px}.event-result-status .btn{flex:none;min-height:44px;padding:8px 12px}.event-result-status .btn[hidden]{display:none}
 .event-heading{margin:6px 0 24px}.event-heading h2{font:700 clamp(1.65rem,2.5vw,2.3rem)/1.2 Sora,sans-serif;margin-bottom:7px}.event-heading div{font-size:1.12rem;color:#b7d5f5;font-weight:700}
 .sub{font:700 1.25rem Outfit,sans-serif;margin:30px 0 16px}
 /* card grids */

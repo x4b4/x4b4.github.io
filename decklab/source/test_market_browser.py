@@ -1077,6 +1077,88 @@ def check_event_result_search(page, url, mobile=False):
     print(f"Verified event-specific player and deck search, cumulative recorded placement cutoffs, Back and clearing ({'phone' if mobile else 'desktop'})")
 
 
+def check_event_result_link(page, url, mobile=False):
+    counts = Counter(d[1] for d in DECK_DATA["decks"])
+    event = counts.most_common(1)[0][0]
+    open_screen(page, url, f"#event/{event}", "#event-find")
+    box = page.locator("#event-find")
+    cut = page.locator("#event-placement")
+    cards = page.locator("#event-cards")
+    link = page.locator("#event-link")
+    # Clear previous in-memory visits, if this test follows other event checks.
+    box.fill("")
+    cut.select_option("0")
+    if cards.evaluate("el => el.open"):
+        cards.locator("summary").click()
+    link.wait_for(state="hidden")
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: async text => { window.__eventCopied = text; }}})")
+    # A query and valid finish produce the exact same result rows and card shares
+    # after opening a copied URL in a fresh page, not just the original state.
+    cut_value = cut.locator("option").nth(1).get_attribute("value")
+    cut.select_option(cut_value)
+    rows = page.locator("#event-results a.tile.row")
+    assert rows.count()
+    query = rows.first.locator("b").inner_text().split(" · ")[-1]
+    box.fill(query)
+    assert rows.count()
+    cards.locator("summary").click()
+    cards.locator('[data-section="extra"]').click()
+    assert cards.locator('[data-section="extra"]').get_attribute("aria-pressed") == "true"
+    expected = rows.evaluate_all("els => els.map(e => e.getAttribute('href'))")
+    expected_cards = cards.locator(".ygo-item").evaluate_all("els => els.map(e => [e.getAttribute('href'), e.innerText])")
+    count_status = page.locator("#event-matches").inner_text()
+    assert link.is_visible() and link.bounding_box()["height"] >= 44
+    fits(page, "share filtered event")
+    if mobile:
+        link.tap()
+    else:
+        link.focus()
+        page.keyboard.press("Enter")
+    page.locator("#event-link", has_text="Copied").wait_for()
+    copied = page.evaluate("window.__eventCopied")
+    assert copied.startswith(url + f"#event/{event}/filters?")
+    fresh = page.context.new_page()
+    errors = []
+    fresh.on("pageerror", lambda error: errors.append(str(error)))
+    fresh.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    try:
+        fresh.goto(copied)
+        fresh.locator("#event-find").wait_for()
+        assert fresh.locator("#event-find").input_value() == query
+        assert fresh.locator("#event-placement").input_value() == cut_value
+        assert fresh.locator("#event-cards").evaluate("el => el.open")
+        assert fresh.locator('#event-cards [data-section="extra"]').get_attribute("aria-pressed") == "true"
+        assert fresh.locator("#event-results a.tile.row").evaluate_all("els => els.map(e => e.getAttribute('href'))") == expected
+        assert fresh.locator("#event-cards .ygo-item").evaluate_all("els => els.map(e => [e.getAttribute('href'), e.innerText])") == expected_cards
+        assert fresh.locator("#event-matches").inner_text() == count_status
+        assert fresh.url.endswith(f"#event/{event}")
+        fresh.locator("#event-results a.tile.row").first.click()
+        fresh.locator(".deck-header").wait_for()
+        fresh.locator(".back").click()
+        fresh.locator("#event-find").wait_for()
+        assert fresh.locator("#event-find").input_value() == query
+        assert fresh.locator("#event-placement").input_value() == cut_value
+        # Untrusted filter values don't silently carry old state or render markup.
+        fresh.goto(url + f"#event/{event}/filters?q=%3Cimg%3E%26%2B%23%2F%25&finish=999&section=bad")
+        fresh.locator("#event-find").wait_for()
+        assert fresh.locator("#event-find").input_value() == "<img>&+#/%"
+        assert fresh.locator("#event-placement").input_value() == "0"
+        assert not fresh.locator("#event-cards").evaluate("el => el.open")
+        assert fresh.locator("#event-results a.tile.row").count() == 0
+        assert fresh.locator("#event-matches").inner_text() == "No matching decks."
+        fresh.locator("#event-find").fill("")
+        assert fresh.locator("#event-link").is_hidden()
+        fits(fresh, "shared event restored")
+        assert not errors, errors
+    finally:
+        fresh.close()
+    box.fill("")
+    cut.select_option("0")
+    cards.locator("summary").click()
+    link.wait_for(state="hidden")
+    print(f"Verified exact shared event filters, fresh visit, Back and invalid link values ({'phone' if mobile else 'desktop'})")
+
+
 def check_event_types(page, url, mobile=False):
     """A big tournament's bars and folded list name every recorded deck type once, with the right counts."""
     names = lambda i: Counter(d[3] for d in DECK_DATA["decks"] if d[1] == i and d[3] != "Unknown")
@@ -4452,6 +4534,7 @@ def main():
                 check_card_link(page, url, mobile)
                 smoke_screens(page, url, mobile)
                 check_event_result_search(page, url, mobile)
+                check_event_result_link(page, url, mobile)
                 check_event_card_search(page, url, mobile)
                 check_event_types(page, url, mobile)
                 check_event_cards(page, url, mobile)

@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 29, 2026: share tournament research
+
+- Copy a link to a tournament’s current search, finish cutoff and open card-usage section. The link restores those filters without changing the recorded lists.
+
 ## December 28, 2026: market printing context
 
 - Opening a ranked Market item now shows that exact product’s matched quotes first, with other printings below. Missing quotes stay unavailable; Back and Forward preserve each card visit.
