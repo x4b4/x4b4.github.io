@@ -233,7 +233,10 @@
   function readCompareTypeLink(text) {
     const i = text.indexOf('/'); if (i < 0) return null;
     const format = text.slice(0, i), rest = text.slice(i + 1), q = rest.indexOf('?');
-    const encoded = (q < 0 ? rest : rest.slice(0, q)).split('|');
+    const pair = q < 0 ? rest : rest.slice(0, q);
+    // Older links (including the portfolio example) encoded the separator too.
+    // Prefer a literal separator so encoded pipes within canonical names stay intact.
+    const encoded = pair.includes('|') ? pair.split('|') : pair.split(/%7c/i);
     if (encoded.length !== 2) return null;
     let names; try { names = encoded.map(decodeURIComponent); } catch (_) { return null; }
     const period = new URLSearchParams(q < 0 ? '' : rest.slice(q + 1)).get('period');

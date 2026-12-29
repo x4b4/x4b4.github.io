@@ -26,6 +26,12 @@ for (const period of ['all', '30', '90', 'list']) {
 }
 assert.deepEqual(L.readCompareTypeLink('OCG/Sky%20Striker|Branded'), { format: 'OCG', names: ['Sky Striker', 'Branded'], period: 'all' });
 assert.equal(L.readCompareTypeLink('TCG/A|B?period=unknown').period, 'all');
+// Legacy shared/portfolio links sometimes escaped the separator as well as each name.
+assert.deepEqual(L.readCompareTypeLink('TCG/Angelechy%7CArs%20Magna%20Elfnote'), { format: 'TCG', names: ['Angelechy', 'Ars Magna Elfnote'], period: 'all' });
+assert.deepEqual(L.readCompareTypeLink('TCG/A%7cB?period=30'), { format: 'TCG', names: ['A', 'B'], period: '30' });
+assert.deepEqual(L.readCompareTypeLink('TCG/A%7CB|C'), { format: 'TCG', names: ['A|B', 'C'], period: 'all' });
+assert.deepEqual(L.readCompareTypeLink('TCG/A%257CB%7CC'), { format: 'TCG', names: ['A%7CB', 'C'], period: 'all' });
+assert.equal(L.readCompareTypeLink('TCG/A%7CB%7CC'), null); // ambiguous legacy separation
 assert.equal(L.readCompareTypeLink('TCG/A|B|C'), null);
 assert.equal(L.readCompareTypeLink('TCG/%XX|B'), null);
 console.log('compare types: ok');
