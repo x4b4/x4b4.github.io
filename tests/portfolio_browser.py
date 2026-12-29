@@ -273,7 +273,9 @@ def exercise(browser, options, base):
     rows = page.locator(".card .nums").evaluate_all("els => els.map(e => new Set([...e.children].map(c => c.offsetTop)).size)")
     assert set(rows) == {1}, rows
     assert page.locator("#card-signal .project-links a[href='https://x4b4.github.io/signal-log-investigator/#example=breach&replay']").count() == 1
-    assert page.locator("#card-signal .nums b").last.inner_text() == "300+"
+    assert page.locator("#card-signal .nums b").last.inner_text() == "450+"
+    formats = page.locator("#card-signal .technical").text_content()
+    assert "Apache and Nginx error logs" in formats, formats
     # Live backdrop blur is what made scrolling slow; the frost is a pre-blurred image.
     assert page.evaluate("""() => [...document.querySelectorAll('.glass, .box')].every(el => {
       const s = getComputedStyle(el); return (s.backdropFilter || s.webkitBackdropFilter || 'none') === 'none'; })""")
