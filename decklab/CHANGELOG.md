@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 29, 2026: tournament filter history
+
+- Back and Forward restore each tournament visit’s own search, finish and card section, even after another visit to the same tournament.
+
 ## December 29, 2026: market snapshot
 
 - Refreshed ranked-printing market prices from the December 28 provider build; unavailable quotes remain unavailable.
