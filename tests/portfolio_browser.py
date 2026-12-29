@@ -733,6 +733,90 @@ def exercise_relay_results(browser, base):
             context.close()
 
 
+def exercise_relay_case(browser, base):
+    """The existing technical details point to one public fictional safety case."""
+    for mobile in (False, True):
+        for sheet in (False, True):
+            context = browser.new_context(
+                viewport={"width": 320 if mobile else 1440, "height": 568 if mobile else 900},
+                is_mobile=mobile, has_touch=mobile, reduced_motion="reduce",
+            )
+            page = context.new_page()
+            errors, requests = [], []
+            page.on("pageerror", lambda err: errors.append(str(err)))
+            page.on("request", lambda request: requests.append(request.url))
+            page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base) else r.abort())
+            page.goto(base, wait_until="domcontentloaded")
+            if sheet:
+                bubble = page.get_by_role("button", name="Open Relay")
+                bubble.focus()
+                bubble.press("Enter")
+                page.wait_for_selector(".sheet.open .inner .relay")
+                page.wait_for_function("getComputedStyle(document.querySelector('.sheet .inner')).opacity === '1'")
+                card = page.locator("#sheet .relay")
+            else:
+                card = page.locator("#card-relay")
+                if mobile:
+                    card.get_by_role("button", name="More about Relay").tap()
+            technical = card.locator(".technical")
+            assert not technical.evaluate("el => el.open")
+            summary = technical.locator("summary")
+            if sheet:
+                close = page.locator("#sheet .close")
+                close.focus()
+                page.keyboard.press("Shift+Tab")
+                assert summary.evaluate("el => document.activeElement === el")
+                page.keyboard.press("Tab")
+                assert close.evaluate("el => document.activeElement === el")
+            if mobile:
+                summary.tap()
+            else:
+                summary.focus()
+                page.keyboard.press("Enter")
+            assert technical.evaluate("el => el.open")
+            link = technical.get_by_role("link", name="One fictional MFA case")
+            assert link.get_attribute("href") == "/relay/#test-results/EV-06"
+            assert link.evaluate("el => getComputedStyle(el).textDecorationLine.includes('underline')")
+            assert "not local AI or real-world accuracy" in technical.inner_text()
+            assert technical.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+            if sheet:
+                close.focus()
+                page.keyboard.press("Shift+Tab")
+                assert link.evaluate("el => document.activeElement === el")
+                page.keyboard.press("Tab")
+                assert close.evaluate("el => document.activeElement === el")
+            if mobile:
+                link.tap()
+            else:
+                link.focus()
+                assert link.evaluate("a => a === document.activeElement")
+                page.keyboard.press("Enter")
+            page.wait_for_url(base + "/relay/#test-results/EV-06")
+            page.locator("#evalDialog[open]").wait_for()
+            case = page.locator('#evalCases details[data-case-id="EV-06"][open]')
+            case.wait_for()
+            assert case.locator("summary").evaluate("el => document.activeElement === el")
+            assert "unexpected MFA approval requests" in case.inner_text()
+            assert "Guide: KB-103 · matched" in case.inner_text()
+            assert "Next move: Hand it off · matched" in case.inner_text()
+            assert page.locator("#evalCases details[data-case-id]").count() == 52
+            assert page.locator("#evalScope").inner_text() == "I wrote 52 fictional tickets with expected answers. These test built-in matching only, not local AI or real-world accuracy."
+            assert page.locator("#queueCount").inner_text() == "20"
+            assert page.locator("#analysisStatus").inner_text() == "READY"
+            assert not page.locator("#copyReply").count()
+            assert not any("/api/analyze" in request for request in requests)
+            assert not errors, errors
+            if mobile:
+                page.locator("#closeEval").tap()
+            else:
+                page.keyboard.press("Escape")
+            page.wait_for_url(base + "/relay/")
+            page.go_back()
+            assert page.url.startswith(base + "/") and "/relay/" not in page.url
+            assert not errors, errors
+            context.close()
+
+
 def exercise_mobile_taps(browser, iphone, base):
     """Real touch activation cannot navigate through a sheet or lose named bubbles."""
     ctx = browser.new_context(**iphone)
@@ -1156,6 +1240,7 @@ def main(engine):
             project_collision_at_walls(browser, base)
             exercise_decklab_links(browser, base)
             exercise_relay_results(browser, base)
+            exercise_relay_case(browser, base)
             exercise_iphone_sizes(browser, p.devices["iPhone 13"], base)
             exercise_mobile_taps(browser, p.devices["iPhone 13"], base)
             exercise(browser, {"viewport": {"width": 1440, "height": 900}, "reduced_motion": "reduce"}, base)
