@@ -756,7 +756,7 @@ function showResult(c) {
     const check = el('p', 'tiny', comparison); check.id = 'practiceComparison';
     root.append(check);
   }
-  const explanation=add(el('details','explanation'),el('summary','','Why did it pick this?'),el('p','quiet',data.reason||data.summary));if(data.related_note)explanation.append(el('p','quiet',data.related_note));explanation.id='planExplanation';explanation.open=Boolean(panels?.explanation);root.append(explanation);
+  const explanation=add(el('details','explanation'),el('summary','','Why did it pick this?'),el('p','quiet',data.reason||data.summary));if(data.related_note)explanation.append(el('p','quiet',data.related_note));explanation.id='planExplanation';explanation.open=panels?.explanation ?? (data.picked_by==='safety' && !data.flags.length);root.append(explanation);
   if(data.picked_by!=='safety')root.append(guidePicker(c));
   if(data.question){
     const block=el('section','question-block');const title=el('div','question-top');
@@ -1012,12 +1012,12 @@ function renderKnowledge() {
     const ticket = current();
     // A library choice uses the same planner and safety checks as the plan picker.
     if (d.id !== 'KB-112' && ticket && ticketText(ticket) && !ticket.busy &&
-        ticket.analysis?.decision !== 'escalate' && ticket.analysis?.sources[0]?.id !== d.id) {
+        ticket.analysis?.decision !== 'escalate' && ticket.analysis?.picked_by !== 'safety' && ticket.analysis?.sources[0]?.id !== d.id) {
       const use = el('button', 'btn subtle', ticket.analysis ? 'Use guide (new plan)' : 'Use this guide');
       use.type = 'button';
       use.addEventListener('click', async () => {
         if (!active(ticket) || ticket.busy || !ticketText(ticket) ||
-            ticket.analysis?.decision === 'escalate') return;
+            (ticket.analysis?.decision === 'escalate' || ticket.analysis?.picked_by === 'safety')) return;
         $('kbDialog').close();
         await requestPlan(d.id, true);
       });
