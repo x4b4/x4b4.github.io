@@ -1222,6 +1222,148 @@ def check_event_visit_history(page, url, mobile=False):
     print(f"Verified independent tournament Back/Forward visits and exact filter cohorts ({'phone' if mobile else 'desktop'})")
 
 
+def check_event_scroll_visits(page, url, mobile=False):
+    """Back and Forward keep the viewport of each visit to the same tournament."""
+    event = Counter(d[1] for d in DECK_DATA["decks"]).most_common(1)[0][0]
+    name = DECK_DATA["events"][event][0]
+    route = f"#event/{event}"
+    other = page.context.new_page()
+    errors = []
+    other.on("pageerror", lambda error: errors.append(str(error)))
+    other.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    def scroll_to(y):
+        other.evaluate("y => scrollTo(0, y)", y)
+        # Let the scroll event run before changing routes.
+        other.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        assert abs(other.evaluate("scrollY") - y) <= 4
+    def at(y):
+        other.wait_for_function("y => Math.abs(scrollY - y) <= 8", arg=y, timeout=5000)
+    try:
+        other.goto(url + route)
+        other.locator("#event-results .tile").last.wait_for(state="attached")
+        scroll_to(800)
+        nav = other.locator('nav a[href="#events"]')
+        nav.tap() if mobile else nav.press("Enter")
+        other.locator("#q").fill(name)
+        link = other.locator(f'a[href="{route}"]').first
+        link.tap() if mobile else link.press("Enter")
+        other.locator("#event-results .tile").last.wait_for(state="attached")
+        at(0)  # A deliberately opened new visit starts at the top.
+        # Move and leave in the same task: WebKit can dispatch popstate
+        # before the pending scroll event. The departing visit still needs 1500.
+        departure = other.evaluate("() => { scrollTo(0, 1500); const y = scrollY; history.back(); return y; }")
+        assert abs(departure - 1500) <= 4
+        other.locator("#q").wait_for()
+        other.go_back(); other.locator("#event-results .tile").last.wait_for(state="attached")
+        at(800)
+        other.go_forward(); other.locator("#q").wait_for()
+        other.go_forward(); other.locator("#event-results .tile").last.wait_for(state="attached")
+        at(1500)
+        # A shared visit can normalize to the exact same hash as its predecessor.
+        other.goto(url + route + "/filters?section=extra")
+        other.locator('#event-cards [data-section="extra"][aria-pressed="true"]').wait_for()
+        assert other.url.endswith(route)
+        scroll_to(300)
+        other.go_back()
+        other.wait_for_function("!document.getElementById('event-cards').open")
+        at(1500)
+        other.go_forward()
+        other.locator('#event-cards [data-section="extra"][aria-pressed="true"]').wait_for()
+        at(300)
+        fits(other, "tournament visit scroll")
+        assert not errors, errors
+    finally:
+        other.close()
+    print(f"Verified independent same-tournament scroll history ({'phone' if mobile else 'desktop'})")
+
+
+def check_card_scroll_visits(page, url, mobile=False):
+    """A fresh card starts at the top, and deeper and zero offsets stay separate."""
+    ash = next(c for c in CATALOG if c[1] == "Ash Blossom & Joyous Spring")
+    route = f"#card/{ash[0]}"
+    other = page.context.new_page()
+    errors = []
+    other.on("pageerror", lambda error: errors.append(str(error)))
+    other.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    activate = lambda el: el.tap() if mobile else el.press("Enter")
+    def loaded():
+        other.wait_for_url("**" + route)
+        other.locator(".card-page h1").wait_for()
+        other.wait_for_function("document.getElementById('t').textContent !== 'Loading card text…'")
+        other.locator("#market-card-current").wait_for()
+    def at(y):
+        other.wait_for_function("y => Math.abs(scrollY - y) <= 8", arg=y, timeout=5000)
+    try:
+        other.goto(url + "#cards")
+        other.locator("#q").fill(ash[1])
+        item = other.locator(f'#out [data-card="{ash[0]}"]')
+        activate(item)
+        loaded()
+        at(0)
+        activate(other.locator('nav a[href="#cards"]'))
+        other.locator("#q").wait_for()
+        activate(item)
+        loaded()
+        at(0)
+        other.evaluate("scrollTo(0, 900)")
+        other.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        at(900)
+        other.go_back(); other.locator("#q").wait_for()
+        other.go_back(); loaded(); at(0)
+        other.go_forward(); other.locator("#q").wait_for()
+        other.go_forward(); loaded(); at(900)
+        fits(other, "card visit scroll")
+        assert not errors, errors
+    finally:
+        other.close()
+    print(f"Verified zero and deep scroll history for repeated card visits ({'phone' if mobile else 'desktop'})")
+
+
+def check_deck_step_scroll_visits(page, url, mobile=False):
+    """Replacing a deck with an arrow does not erase an older visit to that deck."""
+    event = Counter(d[1] for d in DECK_DATA["decks"]).most_common(1)[0][0]
+    name = DECK_DATA["events"][event][0]
+    route = f"#event/{event}"
+    other = page.context.new_page()
+    errors = []
+    other.on("pageerror", lambda error: errors.append(str(error)))
+    other.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    activate = lambda el: el.tap() if mobile else el.press("Enter")
+    def at(y):
+        other.wait_for_function("y => Math.abs(scrollY - y) <= 8", arg=y, timeout=5000)
+    def scroll_to(y):
+        other.evaluate("y => scrollTo(0, y)", y)
+        other.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        at(y)
+    def deck_ready(href):
+        other.wait_for_url("**" + href)
+        other.locator(".deck-header").wait_for()
+    try:
+        other.goto(url + route)
+        rows = other.locator("#event-results .tile.row")
+        rows.first.wait_for()
+        first, second = (rows.nth(i).get_attribute("href") for i in (0, 1))
+        activate(rows.first); deck_ready(first); scroll_to(700)
+        activate(other.locator('nav a[href="#events"]'))
+        other.locator("#q").fill(name)
+        activate(other.locator(f'a[href="{route}"]').first)
+        rows.nth(1).wait_for()
+        activate(rows.nth(1)); deck_ready(second)
+        activate(other.locator('.deck-steps [data-step="-1"]'))
+        deck_ready(first); at(0); scroll_to(1200)
+        other.go_back(); rows.first.wait_for()
+        other.go_back(); other.locator("#q").wait_for()
+        other.go_back(); deck_ready(first); at(700)
+        other.go_forward(); other.locator("#q").wait_for()
+        other.go_forward(); rows.first.wait_for()
+        other.go_forward(); deck_ready(first); at(1200)
+        fits(other, "deck arrow history")
+        assert not errors, errors
+    finally:
+        other.close()
+    print(f"Verified arrow replacement keeps older deck visits ({'phone' if mobile else 'desktop'})")
+
+
 def check_event_types(page, url, mobile=False):
     """A big tournament's bars and folded list name every recorded deck type once, with the right counts."""
     names = lambda i: Counter(d[3] for d in DECK_DATA["decks"] if d[1] == i and d[3] != "Unknown")
@@ -4599,6 +4741,9 @@ def main():
                 check_event_result_search(page, url, mobile)
                 check_event_result_link(page, url, mobile)
                 check_event_visit_history(page, url, mobile)
+                check_event_scroll_visits(page, url, mobile)
+                check_card_scroll_visits(page, url, mobile)
+                check_deck_step_scroll_visits(page, url, mobile)
                 check_event_card_search(page, url, mobile)
                 check_event_types(page, url, mobile)
                 check_event_cards(page, url, mobile)
