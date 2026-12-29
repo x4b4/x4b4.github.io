@@ -792,7 +792,9 @@ function showResult(c) {
     next.li.scrollIntoView({block:'center'});
   });
   const stepActions = add(el('div','step-actions'), progress, nextStep);
-  add(root,add(el('div','steps-head'),el('h3','',data.decision==='escalate'?'Do this while you hand it off':'Do these in order'),stepActions),el('p','tiny',data.decision==='triage'?'Check off each step as you go. If one fixes it, say so and you can stop there.':'Check off each step as you go.'));
+  const stepsHeading = el('h3','',data.decision==='escalate'?'Do this while you hand it off':'Do these in order');
+  const stepsHint = el('p','tiny',data.decision==='triage'?'Check off each step as you go. If one fixes it, say so and you can stop there.':'Check off each step as you go.');
+  add(root,add(el('div','steps-head'),stepsHeading,stepActions),stepsHint);
   const syncDetails = r => {
     const done = c.checkedSteps.has(r.step.id), expanded = !done || r.expanded;
     r.instructions.hidden = !expanded;
@@ -803,15 +805,28 @@ function showResult(c) {
   };
   const sync = () => {
     progress.textContent = c.checkedSteps.size + ' of ' + data.steps.length + ' done';
-    const next = unfinished();
-    nextStep.hidden = !c.checkedSteps.size || !!c.solvedBy || !next;
+    const next = unfinished(), solved = Boolean(c.solvedBy);
+    nextStep.hidden = !c.checkedSteps.size || solved || !next;
     if (next) nextStep.setAttribute('aria-label', 'Next step: step ' + (next.index + 1) + ', ' + next.step.title);
+    stepsHeading.textContent = solved ? 'Steps tried' : data.decision==='escalate'?'Do this while you hand it off':'Do these in order';
+    stepsHint.hidden = solved;
+    let focusUndo = false;
     for (const r of rows) {
       const done = c.checkedSteps.has(r.step.id), fix = c.solvedBy === r.step.id;
+      // A fix ends troubleshooting, not evidence: retain completed steps and
+      // restore the original ordered checklist if the analyst undoes the fix.
+      const hide = solved && !done;
+      if (hide && r.li.contains(document.activeElement)) focusUndo = true;
+      r.li.hidden = r.checkbox.disabled = hide;
       r.checkbox.checked = done; r.li.className = fix ? 'fix' : done ? 'done' : '';
       syncDetails(r);
-      if (r.fixed) { r.fixed.textContent = fix ? '✓ This fixed it' : 'This fixed it'; r.fixed.setAttribute('aria-pressed', String(fix)); r.fixed.hidden = !!c.solvedBy && !fix; }
+      if (r.fixed) {
+        r.fixed.textContent = fix ? '✓ This fixed it · Undo' : 'This fixed it';
+        r.fixed.setAttribute('aria-label', 'Step ' + (r.index + 1) + ' fixed it' + (fix ? ' — undo' : ''));
+        r.fixed.setAttribute('aria-pressed', String(fix)); r.fixed.hidden = solved && !fix;
+      }
     }
+    if (focusUndo) rows.find(r => r.step.id === c.solvedBy)?.fixed?.focus({preventScroll:true});
     renderProgress(c);
   };
   data.steps.forEach((step, i) => {
@@ -834,6 +849,10 @@ function showResult(c) {
     checkbox.setAttribute('aria-label','Step '+(i+1)+' done');
     checkbox.addEventListener('change',()=>{
       if (!active(c) || c.analysis !== data) return;
+      if (c.solvedBy && !c.checkedSteps.has(step.id)) {
+        checkbox.checked = false;
+        return;
+      }
       const previous = outcomeReply(c);
       if(checkbox.checked)c.checkedSteps.add(step.id);else c.checkedSteps.delete(step.id);
       row.expanded = false;
@@ -844,7 +863,7 @@ function showResult(c) {
     if(data.decision==='triage'&&step.fixed){
       const fixed=el('button','btn subtle fixed','This fixed it');fixed.setAttribute('aria-label','Step '+(i+1)+' fixed it');
       fixed.addEventListener('click',()=>{
-        if (!active(c) || c.analysis !== data) return;
+        if (!active(c) || c.analysis !== data || (c.solvedBy && c.solvedBy !== step.id)) return;
         const previous = outcomeReply(c);
         c.solvedBy=c.solvedBy===step.id?'':step.id;
         if(c.solvedBy){c.checkedSteps.add(step.id);row.expanded=false;}

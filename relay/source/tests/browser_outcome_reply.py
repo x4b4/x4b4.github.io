@@ -54,24 +54,40 @@ def exercise(page, url, touch):
     expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')
     original = draft.input_value()
 
+    use(checkbox(1), 'Space')
     fix(2)
+    expect(page.get_by_role('heading', name='Steps tried')).to_be_visible()
+    expect(checkbox(1)).to_be_checked()
+    expect(checkbox(2)).to_be_checked()
+    for number in (3, 4):
+        expect(page.locator(f'[aria-label="Step {number} done"]')).to_be_hidden()
+        expect(page.locator(f'[aria-label="Step {number} done"]')).to_be_disabled()
+    expect(page.get_by_role('button', name='Step 2 fixed it — undo')).to_be_visible()
     closing()
     first = draft.input_value()
     assert first.startswith("I'm glad it's working again.")
     approve()
     use(checkbox(2), 'Space')
     expect(draft).to_have_value(original)
+    expect(page.get_by_role('heading', name='Do these in order')).to_be_visible()
+    for number in (3, 4):
+        expect(checkbox(number)).to_be_visible()
+        expect(checkbox(number)).to_be_enabled()
+        expect(checkbox(number)).not_to_be_checked()
+    expect(checkbox(1)).to_be_checked()
     expect(page.locator('#reviewStatus')).to_have_text('Outcome changed. Plan reply restored.')
     reset_review()
 
-    # A different successful step generates a different reply. Checking a
-    # separate step doesn't change that outcome, but still requires a review.
+    # A different successful step generates a different reply. Correcting an
+    # already recorded step doesn't change the fix, but requires a new review.
     fix(3)
     closing()
     second = draft.input_value()
     assert second != first and second.startswith("I'm glad it's working again.")
     approve()
     use(checkbox(1), 'Space')
+    expect(page.locator('[aria-label="Step 1 done"]')).to_be_hidden()
+    expect(page.get_by_role('button', name='Step 3 fixed it — undo')).to_be_focused()
     expect(draft).to_have_value(second)
     reset_review()
     # An analyst's edited outcome must remain exact.
@@ -79,6 +95,9 @@ def exercise(page, url, touch):
     draft.fill(edited)
     approve()
     fix(3)
+    expect(checkbox(1)).to_be_visible()
+    expect(checkbox(1)).not_to_be_checked()
+    expect(checkbox(3)).to_be_checked()
     expect(draft).to_have_value(edited)
     expect(page.locator('#reviewStatus')).to_have_text('Outcome changed. Check your reply.')
     reset_review()
@@ -145,7 +164,7 @@ def main():
                 browser = getattr(p, engine).launch(**options)
                 try:
                     for url in urls:
-                        for width, height in ((1440, 1060), (390, 844)):
+                        for width, height in ((1440, 1060), (390, 844), (320, 844)):
                             with browser.new_context(viewport={'width': width, 'height': height},
                                 reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500) as context:
                                 exercise(context.new_page(), url, width < 500)

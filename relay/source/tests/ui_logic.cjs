@@ -584,6 +584,11 @@ async function run(){
  assert.ok(document.getElementById('outcome').textContent.includes('you fixed it'));
  assert.equal(document.getElementById('nextStep').hidden,true);
  assert.ok(document.getElementById('handoffText').value.includes('(this fixed it)'));
+ assert.equal(label('Step 2 fixed it — undo').textContent,'✓ This fixed it · Undo');
+ const remaining=label('Step 3 done');
+ assert.equal(remaining.parentNode.hidden,true);assert.equal(remaining.disabled,true);
+ remaining.checked=true;await remaining.fire('change');
+ assert.equal(remaining.checked,false);assert.equal(document.getElementById('stepProgress').textContent,'1 of 4 done');
  await find(e.result,'button','Write the closing reply').click();
  assert.ok(document.getElementById('draft').value.includes('clearing the error on the printer'));
  assert.equal(find(e.result,'button','Copy reply').disabled,true);
@@ -610,7 +615,8 @@ async function run(){
  assert.equal(document.getElementById('reviewCheck').checked,false);
  assert.equal(label('Step 1 fixed it'),undefined,'asking a question cannot be the fix');
  // Undo it, then run out of steps: Relay says to hand it off and the note lists what was tried.
- await label('Step 2 fixed it').click();
+ await label('Step 2 fixed it — undo').click();
+ assert.equal(remaining.parentNode.hidden,false);assert.equal(remaining.disabled,false);
  assert.equal(document.getElementById('draft').value,originalPlanReply);
  assert.equal(document.getElementById('reviewStatus').textContent,'Outcome changed. Plan reply restored.');
  assert.equal(find(e.result,'button','Copy reply').disabled,true);
