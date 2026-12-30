@@ -446,6 +446,13 @@ function planProvenance(a) {
   const engine = new Map([['offline','Offline'],['ollama','Local AI-assisted']]).get(a.mode);
   return pickedBy && engine ? 'Guide selected by: '+pickedBy+' | Plan engine: '+engine : '';
 }
+// A curated question carries only a citation that actually belongs to this
+// plan. Share the text with handoffs and reviewed reports.
+function planQuestion(a) {
+  if (!a.question?.text) return null;
+  const source = a.sources.find(s => s.id === a.question.source);
+  return { text: a.question.text + (source ? ' (' + source.id + ')' : ''), source: source?.id };
+}
 /* A note the next person can use without asking the same questions again. */
 function handoffNote(c) {
   const a = c.analysis, tried = a.steps.filter(s => c.checkedSteps.has(s.id)), left = a.steps.filter(s => !c.checkedSteps.has(s.id));
@@ -456,12 +463,17 @@ function handoffNote(c) {
   lines.push("What I've done:", ...(tried.length ? tried.map(s => citedStep(s) + (c.solvedBy === s.id ? ' (this fixed it)' : '')) : ['- Nothing yet']));
   if (left.length && !c.solvedBy) lines.push('', 'Not done yet:', ...left.map(citedStep));
   if (c.notes.trim()) lines.push('', 'What I found:', c.notes.trim());
+  // A question is a suggestion, not a claim that it was already asked.
+  // After a recorded fix it need not be repeated in a handoff.
+  const question = c.solvedBy ? null : planQuestion(a);
+  if (question) lines.push('', 'Question (if still unanswered):', question.text);
   lines.push('', 'When to pass this on: ' + a.escalation);
   const provenance = planProvenance(a);
   if (provenance) lines.push('', provenance);
-  // List only guides cited by steps present in the note, not related
-  // matches or the unfinished steps omitted when a fix is recorded.
+  // List only guides cited by steps or the question present in the note,
+  // not related matches or unfinished steps omitted after a recorded fix.
   const cited = new Set([...tried, ...(c.solvedBy ? [] : left)].map(s => s.source));
+  if (question?.source) cited.add(question.source);
   const guides = a.sources.filter(s => cited.has(s.id));
   if (guides.length) lines.push('Guides: ' + guides.map(s => s.id + ': ' + s.title).join('; '));
   return lines.join('\n');
@@ -634,9 +646,7 @@ function reportMarkdown(report) {
   if (warnings.length) lines.push('## Watch out', ...warnings.map(text => '- '+text), '');
   lines.push('## Plan',a.headline,'',a.reason||'','');
   for (const step of a.steps) lines.push('- ['+(report.checked_step_ids.includes(step.id)?'x':' ')+'] '+step.title+' ('+step.source+')'+(fix?.id===step.id?' **This fixed it.**':''));
-  const question = a.question?.text
-    ? a.question.text + (a.sources.some(source => source.id === a.question.source) ? ' ('+a.question.source+')' : '')
-    : 'None.';
+  const question = planQuestion(a)?.text || 'None.';
   lines.push('','## Question to ask',question,'','## When to hand it off',a.escalation,'','## Guides used',...a.sources.map(s=>'- '+s.id+': '+s.title),'','## Notes',report.analyst_notes||'None.','','## Reply',report.reviewed_reply,'','Relay did not send or change anything.');
   return lines.join('\n');
 }

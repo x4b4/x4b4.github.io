@@ -230,6 +230,24 @@ async function run(){
  const handoff=()=>context.handoffNote(handoffCase);
  assert.ok(handoff().includes('Watch out:\n- Possible security incident\n- Local model skipped, because this ticket needs a person.'));
  assert.ok(handoff().includes('What I found:\nFictional notes'));
+ assert.ok(handoff().includes('Question (if still unanswered):\nDid you start the sign-in? (KB-103)'));
+ handoffCase.solvedBy='one';
+ assert.ok(!handoff().includes('Question (if still unanswered):'));
+ handoffCase.solvedBy=null;
+ report.analysis.sources.push({id:'KB-104',title:'Fictional question guide'},{id:'KB-105',title:'Unrelated guide'});
+ report.analysis.question.source='KB-104';
+ assert.ok(handoff().includes('Did you start the sign-in? (KB-104)'));
+ assert.ok(handoff().includes('Guides: KB-103: Sign-in guide; KB-104: Fictional question guide'));
+ assert.ok(!handoff().includes('KB-105'));
+ report.analysis.question.source='unknown';
+ assert.ok(handoff().includes('Question (if still unanswered):\nDid you start the sign-in?\n'));
+ assert.ok(!handoff().includes('(unknown)'));
+ assert.ok(!handoff().includes('KB-104'));
+ report.analysis.question=null;
+ assert.ok(!handoff().includes('Question (if still unanswered):'));
+ report.analysis.sources.splice(1);
+ report.analysis.question={text:'Did you start the sign-in?',source:'KB-103'};
+
  report.checked_step_ids=['one'];report.solved_by_step_id='two'; // an unsupported fix must not be reported
  assert.ok(markdown().includes('Recorded outcome: 1 of 2 steps marked done. No fix recorded.'));
  assert.ok(!markdown().includes('**This fixed it.**'));

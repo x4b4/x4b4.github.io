@@ -61,6 +61,15 @@ def exercise(page, url, touch, scenario='outcomes'):
         else:
             assert 'Not done yet:' not in handoff
         cited = {step['source'] for step in tried + ([] if report['solved_by_step_id'] else left)}
+        if plan['question'] and not report['solved_by_step_id']:
+            q = plan['question']
+            assert f"Question (if still unanswered):\n{q['text']} ({q['source']})" in handoff
+            cited.add(q['source'])
+            # The note does not claim anyone answered or sent the question.
+            assert report['external_action_taken'] is False
+        else:
+            assert 'Question (if still unanswered):' not in handoff
+
         expected_guides = '; '.join(f"{source['id']}: {source['title']}" for source in plan['sources'] if source['id'] in cited)
         assert handoff.splitlines()[-1] == 'Guides: ' + expected_guides
         if plan['question']:
