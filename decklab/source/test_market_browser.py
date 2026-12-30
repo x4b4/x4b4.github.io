@@ -2836,6 +2836,93 @@ def check_rapid_type_return(page, url, mobile=False):
     print(f"Verified rapid Back before hashchange and card visit provenance ({'phone' if mobile else 'desktop'})")
 
 
+def check_type_visit_history(page, url, mobile=False):
+    """Separate visits to one deck type retain their own research views and filters."""
+    other = page.context.new_page()
+    errors = []
+    other.on("pageerror", lambda error: errors.append(str(error)))
+    other.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    activate = lambda el: el.tap() if mobile else el.press("Enter")
+    route = "#type/TCG/Angelechy"
+    copies = other.locator(".sample-view").get_by_role("button", name="Copies")
+    searches = other.locator(".sample-view").get_by_role("button", name="Searches")
+    period, order = other.locator("#type-result-period"), other.get_by_label("Sort by")
+    query = other.locator("#type-find")
+    finish = other.locator('#type-finishes [data-finish="Top 8"]')
+    def ready():
+        other.wait_for_url("**" + route)
+        period.wait_for()
+    def snapshot():
+        return other.evaluate("""() => ({
+          view: document.querySelector('[data-view][aria-pressed=true]').dataset.view,
+          period: document.querySelector('#type-result-period').value,
+          sort: document.querySelector('#sort').value,
+          query: document.querySelector('#type-find').value,
+          finish: document.querySelector('[data-finish][aria-pressed=true]')?.dataset.finish || '',
+          legal: document.querySelector('#type-legal')?.checked || false,
+          page: document.querySelector('#out .pager')?.innerText || '',
+          count: document.querySelector('#type-matches').innerText,
+          ids: [...document.querySelectorAll('#out a.tile')].map(a => a.hash)
+        })""")
+    try:
+        other.goto(url + route)
+        ready()
+        activate(copies)
+        other.locator(".copy-rows li").first.wait_for()
+        period.select_option("90")
+        order.select_option("wins")
+        query.fill("Angelechy")
+        activate(finish)
+        activate(other.locator('#out [data-step="1"]'))
+        first = snapshot()
+        assert first["view"] == "copies" and first["finish"] == "Top 8" and "Page 2 of" in first["page"], first
+        visit1 = other.evaluate("history.state.decklabScrollVisit")
+
+        # A fresh ordinary link starts with the last view as before, but its
+        # later edits must not overwrite the earlier history entry.
+        activate(other.locator(".type-top .back"))
+        other.wait_for_url("**#types")
+        other.locator("#type-period").select_option("all")
+        other.locator("#q").fill("Angelechy")
+        activate(other.locator('#out a[href="' + route + '"]'))
+        ready()
+        assert snapshot() == first
+        visit2 = other.evaluate("history.state.decklabScrollVisit")
+        assert visit2 != visit1
+
+        activate(searches)
+        other.locator(".search-rows > li").first.wait_for()
+        period.select_option("all")
+        order.select_option("")
+        query.fill("")
+        activate(finish)  # remove the first visit's finish filter
+        legal = other.locator("#type-legal")
+        if legal.count():
+            legal.check()
+        second = snapshot()
+        assert second["view"] == "searches" and not second["finish"] and second != first
+
+        other.go_back()
+        other.wait_for_url("**#types")
+        other.go_back()
+        ready()
+        assert snapshot() == first
+        assert other.evaluate("history.state.decklabScrollVisit") == visit1
+        other.locator(".copy-rows li").first.wait_for()
+        other.go_forward()
+        other.wait_for_url("**#types")
+        other.go_forward()
+        ready()
+        assert snapshot() == second
+        assert other.evaluate("history.state.decklabScrollVisit") == visit2
+        other.locator(".search-rows > li").first.wait_for()
+        fits(other, "deck type visit history")
+        assert not errors, errors
+    finally:
+        other.close()
+    print(f"Verified independent deck type views, filters and exact result pages on Back/Forward ({'phone' if mobile else 'desktop'})")
+
+
 def check_finishes(page, url, mobile=False):
     """Finish counts on a deck type page add up, filter its lists, follow the period and survive Back."""
     route = "#type/TCG/Angelechy"
@@ -5356,6 +5443,7 @@ def main():
                 check_copy_split(page, url, mobile)
                 check_deck_searches(page, url, mobile)
                 check_rapid_type_return(page, url, mobile)
+                check_type_visit_history(page, url, mobile)
                 check_finishes(page, url, mobile)
                 check_legal_today(page, url, mobile)
                 check_closest_legal(page, url, mobile)
