@@ -615,6 +615,7 @@ const needsResume = c => Boolean(c.analysis) && !c.busy && !c.solvedBy && c.chec
 const needsHandoff = c => Boolean(c.analysis) && !c.busy && !c.solvedBy &&
   (c.analysis.decision === 'escalate' || stuck(c));
 const isUrgent = c => c.urgency === 'urgent' || c.analysis?.priority === 'urgent';
+const queuePriority = c => c.urgency === 'urgent' ? 'Urgent' : isUrgent(c) ? 'Urgent plan' : '';
 const orderedCases = () => [...state.cases.values()].sort((a,b)=>Number(b.custom)-Number(a.custom) || (a.custom&&b.custom ? b.ticket.id.localeCompare(a.ticket.id,undefined,{numeric:true}) : 0));
 // Remember only the portable fields from each explicit download/open, in this
 // tab's memory. No autosave, no restored approvals, and no new file format.
@@ -671,7 +672,7 @@ function queueSearchFields(c) {
   // Include only the guide actually used by the current plan, not alternatives.
   const guide = c.analysis?.sources[0];
   return [c.ticket.id, c.title, c.description, c.ticket.team, c.ticket.requester, c.notes,
-    guide?.id, guide?.title, c.analysis?.route, ticketQueueStatus(c)];
+    guide?.id, guide?.title, c.analysis?.route, ticketQueueStatus(c), queuePriority(c)];
 }
 function matchingQueueCases(q, all = orderedCases()) {
   const data = all.filter(c => matchesWords(q, queueSearchFields(c))
@@ -745,7 +746,7 @@ function queue(resetScroll = false) {
     const copy = el('span', 'ticket-copy');
     const top = el('small');
     add(top, el('span', 'ticket-ref', t.id), el('span', '', ticketQueueStatus(c)));
-    add(copy, top, el('strong', '', c.title.trim() || t.practiceLabel || 'Untitled ticket'), el('small', '', t.team + (isUrgent(c) ? (c.urgency === 'urgent' ? ' · Urgent' : ' · Urgent plan') : '')));
+    add(copy, top, el('strong', '', c.title.trim() || t.practiceLabel || 'Untitled ticket'), el('small', '', t.team + (queuePriority(c) ? ' · ' + queuePriority(c) : '')));
     add(button, dot, copy);
     button.addEventListener('click', () => openTicket(c));
     button.addEventListener('keydown', event => queueRowKey(event, button));
