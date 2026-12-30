@@ -123,6 +123,63 @@ def check_market_navigation_error(page, url, mobile=False):
         other.close()
 
 
+def check_market_price_recovery(page, url, mobile=False):
+    """Unavailable snapshots recover on a new visit, not by falling back to old prices."""
+    other = page.context.new_page()
+    requests = []
+    errors = []
+    other.on("pageerror", lambda e: errors.append(str(e)))
+    other.clock.set_fixed_time(datetime.fromisoformat(SNAPSHOT["updated_at"]) + timedelta(hours=6))
+
+    def snapshot(route):
+        requests.append(route.request.url)
+        if len(requests) == 1:
+            route.fulfill(status=200, content_type="application/json", body="{")
+        elif len(requests) == 2:
+            route.fulfill(status=200, content_type="application/json", body='{"version":0,"rows":[]}')
+        else:
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(SNAPSHOT))
+
+    other.route("**/data/market_prices.json?*", snapshot)
+    def visit_market():
+        other.locator('nav a[href="#cards"]').click()
+        other.locator("#view input[type=search]").wait_for()
+        link = other.locator('nav a[href="#market"]')
+        if mobile:
+            link.tap()
+        else:
+            link.focus()
+            link.press("Enter")
+        other.locator(".sales .sale").first.wait_for()
+    try:
+        other.goto(url + "#market")
+        other.locator(".sales .sale").first.wait_for()
+        assert "snapshot unavailable" in other.locator(".market-snapshot").inner_text()
+        assert "Unavailable" in other.locator(".sale-price").first.inner_text()
+        assert other.locator(".historical-price").first.is_visible()
+        assert len(requests) == 1
+        visit_market()
+        assert "snapshot unavailable" in other.locator(".market-snapshot").inner_text()
+        assert len(requests) == 2
+        visit_market()
+        assert "Daily snapshot (not live)" in other.locator(".market-snapshot").inner_text()
+        assert len(requests) == 3
+        sale = other.locator(".sale").filter(has=other.locator(".market-value")).first
+        sale.wait_for()
+        product, set_name = sale.get_attribute("data-sale-product"), sale.get_attribute("data-sale-set")
+        assert [read_price(node) for node in sale.locator(".market-value").all()] == [
+            maybe_usd(r["market_price"]) for r in exact_rows(product, set_name)
+        ]
+        sale.click()
+        other.locator(".selected-printings").wait_for()
+        assert len(requests) == 3
+        assert not errors, errors
+        fits(other, "market price snapshot recovery")
+        print(f"Verified price snapshot recovery ({'phone' if mobile else 'desktop'})")
+    finally:
+        other.close()
+
+
 def check_market(page, url, mobile=False):
     page.goto(url + "#market")
     page.locator(".sales .sale").first.wait_for()
@@ -5121,6 +5178,7 @@ def main():
                 check_text_search(page, url, mobile)
                 check_card_id_search(page, url, mobile)
                 check_market_navigation_error(page, url, mobile)
+                check_market_price_recovery(page, url, mobile)
                 check_market(page, url, mobile)
                 check_market_search(page, url, mobile)
                 check_market_printing_context(page, url, mobile)

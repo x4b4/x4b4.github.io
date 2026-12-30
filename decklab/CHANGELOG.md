@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 30, 2026: market snapshot recovery
+
+- Returning to Market after a failed price load tries the saved daily snapshot again. Historical averages still stay separate.
+
 ## December 30, 2026: market snapshot
 
 - Refreshed the exact ranked printing prices from the December 29 TCGCSV build. Missing prices stay unavailable; historical sales are unchanged.
