@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 30, 2026: related-card format badges
+
+- Switching a card’s Usage format now updates its related search cards’ restrictions and point badges without collapsing the expanded list.
+
 ## December 29, 2026: more tournament cards
 
 - The Most played cards panel can show every ranked card in batches, keeping the exact matching deck counts and returning to the expanded list after opening a card.
