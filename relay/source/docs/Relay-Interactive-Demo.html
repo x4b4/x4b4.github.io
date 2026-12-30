@@ -1651,7 +1651,10 @@ function renderKnowledge() {
   }
   body.replaceChildren();
   const query=searchWords($('kbSearch').value);
-  const matches = state.kb.filter(d=>matchesWords(query, [d.id,d.title,d.area,d.summary,...(d.tags||[]),...d.steps.map(s=>s[1]),...Object.values(d.guide?.steps||{}).flatMap(g=>[g.title,g.how])]));
+  // Search the full guide people can read, including why to act and when to hand off.
+  const matches = state.kb.filter(d => matchesWords(query, [d.id, d.title, d.area, d.summary,
+    d.guide?.summary, d.escalate, ...(d.tags || []), ...d.steps.map(s => s[1]),
+    ...Object.values(d.guide?.steps || {}).flatMap(g => [g.title, g.how, g.means])]));
   const count = query.length ? matches.length + ' of ' + state.kb.length + ' guides' : state.kb.length + ' guides';
   if ($('kbMatchCount').textContent !== count) $('kbMatchCount').textContent = count;
   for (const d of matches) {

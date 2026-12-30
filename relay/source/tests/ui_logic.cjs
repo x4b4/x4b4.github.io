@@ -409,6 +409,13 @@ async function run(){
  await second.click();
  await e.kbButton.click();assert.equal(e.kbDialog.open,true);
  assert.equal(e.kbArticles.children.length,21);
+ for (const [query,id] of [['surprise prompts','KB-103'],['catch fire','KB-119'],['169.254 means','KB-101'],['BURNT smells','KB-119'],['fails twice','KB-116'],['backups are failing','KB-115']]) {
+   e.kbSearch.value=query; await e.kbSearch.fire('input');
+   assert.deepEqual(e.kbArticles.children.map(node=>node.dataset.guideId),[id]);
+   assert.equal(e.kbMatchCount.textContent,'1 of 21 guides');
+   assert.equal(descendants(e.kbArticles).filter(node=>node.tagName==='button').length,0);
+   assert.equal(e.ticketId.textContent,'HD-2402');
+ }
  e.kbSearch.value='KB-103';await e.kbSearch.fire('input');
  assert.equal(e.kbArticles.children.length,1);
  assert.ok(e.kbArticles.textContent.includes('Multi-factor authentication'));

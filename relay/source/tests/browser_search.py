@@ -88,6 +88,17 @@ def exercise(page, url):
     page.keyboard.press('Home')
     page.keyboard.press('ArrowUp')
     expect(guide_search).to_be_focused()
+    # Exact wording from summary, step meanings and handoff conditions is searchable.
+    for query, guide_id in (('surprise prompts','KB-103'), ('catch fire','KB-119'),
+                            ('169.254 means','KB-101'), ('BURNT smells','KB-119'),
+                            ('fails twice','KB-116'), ('backups are failing','KB-115')):
+        guide_search.fill(query)
+        expect(guides).to_have_count(1)
+        expect(guides.first).to_have_attribute('data-guide-id', guide_id)
+        expect(page.locator('#kbMatchCount')).to_have_text('1 of 21 guides')
+        expect(guide_search).to_be_focused()
+        expect(page.locator('#ticketId')).to_have_text('HD-2406')
+        expect(page.locator('#analysisStatus')).to_have_text('READY')
     guide_search.fill('  spooler  KB-106 ')
     expect(guides).to_have_count(1)
     expect(guides.first).to_contain_text('KB-106')
