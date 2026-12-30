@@ -363,7 +363,7 @@
     }
     const previous = cardUsage.get(c.id);
     const state = cardVisits.get(visit.key) || (() => {
-      const next = previous ? { ...previous, lists: { ...previous.lists } } : { fmt: preferred, page: 0, section: 'all', period: 'all', lists: { page: 0, open: false, sort: 'recent' } };
+      const next = previous ? { ...previous, lists: { ...previous.lists } } : { fmt: preferred, page: 0, section: 'all', period: 'all', lists: { page: 0, open: false, sort: 'recent', q: '' } };
       if (FORMATS.includes(visit.fmt) && visit.fmt !== next.fmt) {
         next.fmt = visit.fmt; next.section = 'all'; next.page = 0; next.lists.page = 0;
       }
@@ -378,7 +378,7 @@
     set(`<a class="btn back" href="${esc(knownReturn ? returnHash : '#cards')}">← ${knownReturn ? backLabels[returnRoute] : 'Cards'}</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614"><div class="detail-price">${priceLabel('Catalog estimate (USD)', c.price != null ? money(c.price) : 'Unavailable')}</div></div>
       <div><h1>${esc(c.name)}</h1><p class="caption">${esc(facts)}</p><p class="card-text" id="t">Loading card text…</p>
       <div class="card-statuses">${FORMATS.map(f => `<div class="card-status">${f} ${badge(c, f, true) || 'Not available'}</div>`).join('')}</div></div></div>
-      <section id="finds" hidden></section><section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><section class="card-usage"><h2 class="sub">Tournament usage</h2>${using.length ? `<div class="seg usage-formats" role="group" aria-label="Usage format">${FORMATS.map(f => `<button data-usage-fmt="${f}" aria-pressed="${f === state.fmt}">${f}</button>`).join('')}</div><div class="list-head"><p id="usage-window" class="caption"></p><label class="sort-pick">Period<select id="usage-period">${periods.map(([key, label]) => `<option value="${key}"${key === state.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div>` : ''}<p id="usage-stat" class="caption" role="status"></p><div id="usage-sections"></div><div id="usage-copies" hidden></div><details class="data-details card-tournament-lists" id="usage-list-panel" hidden${state.lists.open ? ' open' : ''}><summary>Tournament lists</summary><div class="list-head" id="usage-list-controls" hidden><label class="sort-pick">Sort<select id="usage-list-sort"><option value="recent">Recent</option><option value="finish">Best finish</option></select></label></div><div id="usage-lists" class="list-target"></div></details><div id="partners"></div><div id="usage-trend"></div><h3 class="sub" id="usage-decks" hidden>Played in</h3><div id="out"></div></section>`);
+      <section id="finds" hidden></section><section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><section class="card-usage"><h2 class="sub">Tournament usage</h2>${using.length ? `<div class="seg usage-formats" role="group" aria-label="Usage format">${FORMATS.map(f => `<button data-usage-fmt="${f}" aria-pressed="${f === state.fmt}">${f}</button>`).join('')}</div><div class="list-head"><p id="usage-window" class="caption"></p><label class="sort-pick">Period<select id="usage-period">${periods.map(([key, label]) => `<option value="${key}"${key === state.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div>` : ''}<p id="usage-stat" class="caption" role="status"></p><div id="usage-sections"></div><div id="usage-copies" hidden></div><details class="data-details card-tournament-lists" id="usage-list-panel" hidden${state.lists.open ? ' open' : ''}><summary>Tournament lists</summary><div class="list-head" id="usage-list-controls" hidden><label class="field card-list-find"><input type="search" id="usage-list-find" aria-label="Filter tournament lists" placeholder="Player, deck, event or card" value="${esc(state.lists.q || '')}" maxlength="128" autocomplete="off"></label><label class="sort-pick">Sort<select id="usage-list-sort"><option value="recent">Recent</option><option value="finish">Best finish</option></select></label></div><p class="caption" id="usage-list-matches" role="status" hidden></p><div id="usage-lists" class="list-target"></div></details><div id="partners"></div><div id="usage-trend"></div><h3 class="sub" id="usage-decks" hidden>Played in</h3><div id="out"></div></section>`);
     const drawGroups = groups => {
       const out = $('#out');
       $('#usage-decks').hidden = !groups.length;
@@ -387,13 +387,21 @@
     };
     const listPanel = $('#usage-list-panel'), listBox = $('#usage-lists');
     const listSort = $('#usage-list-sort'), listControls = $('#usage-list-controls');
+    const listFind = $('#usage-list-find'), listMatches = $('#usage-list-matches');
     listSort.value = state.lists.sort === 'finish' ? 'finish' : 'recent';
     let matchingLists = [], listDecks = [];
-    const orderLists = () => { listDecks = L.sortCardLists(matchingLists, ev, state.lists.sort); };
+    const orderLists = () => {
+      const q = state.lists.q || '', results = L.normalize(q) ? matchingLists.filter(L.deckSearchMatcher(q, S.byId, S.aliases)) : matchingLists;
+      listDecks = L.sortCardLists(results, ev, state.lists.sort);
+    };
     const drawLists = () => {
-      listControls.hidden = !listPanel.open || listPanel.hidden || listDecks.length < 2;
-      if (!listPanel.open || listPanel.hidden) { listBox.innerHTML = ''; return; }
-      const per = 8, st = state.lists;
+      const st = state.lists, searching = !!L.normalize(st.q), active = listPanel.open && !listPanel.hidden;
+      listControls.hidden = !active || (matchingLists.length < 2 && !searching);
+      listSort.closest('label').hidden = matchingLists.length < 2;
+      listMatches.hidden = !active || !searching;
+      listMatches.textContent = searching ? listDecks.length ? `${listDecks.length.toLocaleString('en-US')} of ${count(matchingLists.length, 'deck')}` : 'No matching decks.' : '';
+      if (!active) { listBox.innerHTML = ''; return; }
+      const per = 8;
       st.page = Math.min(st.page, Math.max(0, Math.ceil(listDecks.length / per) - 1));
       const rows = listDecks.slice(st.page * per, (st.page + 1) * per).map(d => {
         const event = ev(d);
@@ -409,6 +417,9 @@
     };
     listSort.onchange = () => {
       state.lists.sort = listSort.value; state.lists.page = 0; orderLists(); drawLists();
+    };
+    listFind.oninput = () => {
+      state.lists.q = listFind.value; state.lists.page = 0; hidePeek(); orderLists(); drawLists();
     };
     listPanel.ontoggle = () => {
       if (!listPanel.isConnected || listPanel.hidden) return;
@@ -449,7 +460,7 @@
       $('#usage-trend').innerHTML = n ? monthBars(fmt, matches, ds, state.period === 'all' ? '' : since, sample.end) : '';
       const matchingDecks = ds.filter(matches);
       matchingLists = matchingDecks; orderLists();
-      listPanel.hidden = !listDecks.length;
+      listPanel.hidden = !matchingLists.length;
       drawLists();
       const groups = grouped(matchingDecks);
       state.page = Math.min(state.page, Math.max(0, Math.ceil(groups.length / 12) - 1));
@@ -1513,7 +1524,8 @@
   addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k' && !quickOpen.hidden) { e.preventDefault(); openQuick(); return; }
     if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input,select,textarea')) return;
-    const box = $('input[type=search]'); if (box) { e.preventDefault(); box.focus(); box.select(); } else if (!quickOpen.hidden) { e.preventDefault(); openQuick(); }
+    // The card's optional list filter must not replace the global page shortcut.
+    const box = $('input[type=search]:not(#usage-list-find)'); if (box) { e.preventDefault(); box.focus(); box.select(); } else if (!quickOpen.hidden) { e.preventDefault(); openQuick(); }
   });
 
   (async () => {

@@ -4533,6 +4533,135 @@ def check_card_tournament_lists(page, url, mobile=False):
     print(f"Verified exact card tournament lists, recent/finish sorting, sections, copy counts, pagination and Back ({'phone' if mobile else 'desktop'})")
 
 
+def check_card_tournament_search(page, url, mobile=False):
+    """Search only the inspected card's recorded format, period and section lists."""
+    ash, droll = 14558127, 94145021
+    aliases, events, decks = CARD_DATA["aliases"], DECK_DATA["events"], DECK_DATA["decks"]
+    def ids(d, section="all"):
+        parts = d[8:11] if section == "all" else [d[8 + ("main", "extra", "side").index(section)]]
+        return {aliases.get(str(code), code) for part in parts for code in part[::2]}
+    def cohort(fmt, period="all", section="all"):
+        latest = max(events[d[1]][1] for d in decks if events[d[1]][2] == fmt)
+        start = "" if period == "all" else (datetime.fromisoformat(latest) - timedelta(days=int(period)-1)).date().isoformat()
+        return [d for d in decks if events[d[1]][2] == fmt and start <= events[d[1]][1] <= latest and ash in ids(d, section)]
+    def placing(p):
+        text = str(p or "").lower()
+        if text in ("winner", "champion", "1st place"): return 1
+        if text in ("runner-up", "finalist"): return 2
+        m = re.search(r"\d+", text)
+        return int(m.group()) if m else 9999
+    def ordered(rows, sort="recent"):
+        if sort == "finish":
+            return sorted(rows, key=lambda d: (placing(d[4]) if re.fullmatch(r"(winner|champion|runner-up|finalist|top [1-9]\d*|standing [1-9]\d*|[1-9]\d*(st|nd|rd|th) place)", str(d[4]), re.I) else float("inf"), -int(events[d[1]][1].replace("-", "")), d[0]))
+        return sorted(sorted(rows, key=lambda d: (placing(d[4]), d[0])), key=lambda d: events[d[1]][1], reverse=True)
+    def activate(el):
+        el.tap() if mobile else el.press("Enter")
+    fresh = page.context.new_page()
+    errors = []
+    fresh.on("pageerror", lambda e: errors.append(str(e)))
+    fresh.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    try:
+        open_screen(fresh, url, f"#card/{ash}", "#usage-list-panel summary")
+        activate(fresh.locator('[data-usage-fmt="TCG"]'))
+        panel, search = fresh.locator("#usage-list-panel"), fresh.get_by_label("Filter tournament lists")
+        rows, status = fresh.locator("#usage-lists .tile.row"), fresh.locator("#usage-list-matches")
+        assert search.is_hidden() and status.is_hidden()
+        activate(panel.locator("summary"))
+        search.wait_for()
+        assert status.is_hidden()
+        usage_sels = ("#usage-stat", "#usage-window", "#usage-copies", "#usage-sections", "#partners", "#out")
+        usage = lambda: [fresh.locator(sel).inner_text() for sel in usage_sels]
+        unchanged = usage()
+        def check(fmt, period="all", section="all", sort="recent", index=0, predicate=lambda d: droll in ids(d)):
+            base = cohort(fmt, period, section)
+            matches = ordered([d for d in base if predicate(d)], sort)
+            assert rows.evaluate_all("els => els.map(e => Number(e.hash.slice(6)))") == [d[0] for d in matches[index*8:(index+1)*8]]
+            if matches:
+                assert status.inner_text() == f"{len(matches):,} of {len(base):,} deck{'s' if len(base) != 1 else ''}"
+            else:
+                assert status.inner_text() == "No matching decks."
+                assert search.is_visible() and status.is_visible()
+            fits(fresh, "card tournament list search")
+            return matches
+        search.fill("Droll & Lock Bird")
+        assert len(check("TCG")) > 8
+        assert usage() == unchanged
+        if not mobile:
+            # The page's existing / shortcut still opens global quick search
+            # while the new local filter is open, not the list search field.
+            fresh.locator("#view").focus()
+            fresh.keyboard.press("/")
+            assert fresh.locator("#quick").is_visible()
+            assert fresh.evaluate("document.activeElement.id") == "quick-find"
+            fresh.keyboard.press("Escape")
+            assert not fresh.locator("#quick").is_visible()
+            assert search.input_value() == "Droll & Lock Bird"
+            check("TCG")
+        search.fill(str(droll))
+        check("TCG")
+        search.fill("Droll & Lock Bird + YCS Bologna")
+        check("TCG", predicate=lambda d: droll in ids(d) and events[d[1]][0] == "YCS Bologna")
+        search.fill("not-a-real-card-123456789")
+        check("TCG", predicate=lambda d: False)
+        assert usage() == unchanged
+        search.fill("")
+        assert status.is_hidden()
+        base = ordered(cohort("TCG"))
+        assert rows.evaluate_all("els => els.map(e => Number(e.hash.slice(6)))") == [d[0] for d in base[:8]]
+        query = "Droll & Lock Bird"
+        search.fill(query)
+        activate(fresh.locator('#usage-lists [data-step="1"]'))
+        check("TCG", index=1)
+        fresh.locator("#usage-list-sort").select_option("finish")
+        check("TCG", sort="finish")
+        fresh.locator("#usage-period").select_option("30")
+        check("TCG", "30", sort="finish")
+        fresh.locator("#usage-period").select_option("all")
+        activate(fresh.locator('[data-usage-section="side"]'))
+        check("TCG", section="side", sort="finish")
+        activate(fresh.locator('[data-usage-fmt="OCG"]'))
+        check("OCG", sort="finish")
+        activate(fresh.locator('[data-usage-section="side"]'))
+        assert len(check("OCG", section="side", sort="finish")) > 8
+        activate(fresh.locator('#usage-lists [data-step="1"]'))
+        check("OCG", section="side", sort="finish", index=1)
+        href = rows.first.get_attribute("href")
+        activate(rows.first)
+        fresh.wait_for_url("**" + href)
+        fresh.locator(".deck-header").wait_for()
+        activate(fresh.locator(".back"))
+        search.wait_for()
+        assert search.input_value() == query
+        assert fresh.locator("#usage-list-sort").input_value() == "finish"
+        assert fresh.locator('[data-usage-section="side"]').get_attribute("aria-pressed") == "true"
+        check("OCG", section="side", sort="finish", index=1)
+        # A later visit to the same card can change its search without overwriting
+        # the older history entry. Navigate through ordinary card search links.
+        fresh.locator('nav a[href="#cards"]').click()
+        fresh.locator("#q").wait_for()
+        fresh.locator("#q").fill(str(ash))
+        activate(fresh.locator(f'#out a[data-card="{ash}"]'))
+        search.wait_for()
+        search.fill("no-such-card-7654321")
+        assert status.inner_text() == "No matching decks."
+        fresh.go_back()
+        fresh.locator("#q").wait_for()
+        fresh.go_back()
+        search.wait_for()
+        assert search.input_value() == query
+        check("OCG", section="side", sort="finish", index=1)
+        fresh.go_forward()
+        fresh.locator("#q").wait_for()
+        fresh.go_forward()
+        search.wait_for()
+        assert search.input_value() == "no-such-card-7654321"
+        assert status.inner_text() == "No matching decks."
+        assert not errors, errors
+        print(f"Verified same-card list search, exact co-occurrences and independent visits ({'phone' if mobile else 'desktop'})")
+    finally:
+        fresh.close()
+
+
 def check_card_finds(page, url, mobile=False):
     # Cards that search this one: named first, more on request, and kept open after Back.
     other = page.context.new_page()
@@ -5753,6 +5882,7 @@ def main():
                 check_follow(page, url, mobile)
                 check_card_usage_format(page, url, mobile)
                 check_card_tournament_lists(page, url, mobile)
+                check_card_tournament_search(page, url, mobile)
                 check_card_finds(page, url, mobile)
                 check_card_finder_navigation_race(page, url, mobile)
                 check_card_format_context(page, url, mobile)

@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 30, 2026: search a card’s tournament lists
+
+- Find recorded lists containing a card by player, deck, event or another card. Searches keep the selected format, period, section and sort.
+
 ## December 30, 2026: multi-term tournament search
 
 - Search several cards, players, deck names or events together with + between terms. Every term must match the same recorded list.

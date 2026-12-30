@@ -272,6 +272,9 @@ ul.selected-printings{border-left:2px solid #87bfff;padding-left:8px}
 @media(max-width:480px){.banlist-type .ygo-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.banlist-type .ygo-name{font-size:.68rem}.list-type-jumps .list-jump{padding-inline:8px}}
 /* The numbers sit under the name, so the name is never cut short. */
 .sort-pick[hidden],#usage-list-controls[hidden]{display:none}
+#usage-list-controls{flex-wrap:wrap;align-items:flex-end}
+.card-list-find{flex:1 1 210px;min-width:0;max-width:520px}
+#usage-list-matches{margin:0 0 10px}
 .banlist-drops .ygo-name{display:block;overflow:visible}.banlist-drops .usage-label{white-space:nowrap}
 @media(max-width:480px){.banlist-drops .ygo-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:350px){.banlist-type .ygo-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.banlist-type .ygo-art{max-width:64px;margin-inline:auto}}
