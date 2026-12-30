@@ -273,9 +273,9 @@ def exercise(browser, options, base):
     rows = page.locator(".card .nums").evaluate_all("els => els.map(e => new Set([...e.children].map(c => c.offsetTop)).size)")
     assert set(rows) == {1}, rows
     assert page.locator("#card-signal .project-links a[href='https://x4b4.github.io/signal-log-investigator/#example=breach&replay']").count() == 1
-    assert page.locator("#card-signal .nums b").last.inner_text() == "450+"
+    assert page.locator("#card-signal .nums b").all_inner_texts() == ["75", "42", "450+"]
     formats = page.locator("#card-signal .technical").text_content()
-    assert "Apache and Nginx error logs" in formats, formats
+    assert all(name in formats for name in ("Apache and Nginx error logs", "MikroTik")), formats
     # Live backdrop blur is what made scrolling slow; the frost is a pre-blurred image.
     assert page.evaluate("""() => [...document.querySelectorAll('.glass, .box')].every(el => {
       const s = getComputedStyle(el); return (s.backdropFilter || s.webkitBackdropFilter || 'none') === 'none'; })""")
@@ -522,11 +522,14 @@ def exercise_gallery(browser, options, base):
     # Reopening the gallery uses the last viewed image, and image-click closes.
     page.keyboard.press("Space")
     selected(3, "TRACE DODGE breach")
+    dialog.evaluate("d => d.addEventListener('close', () => { window.__lbClosed = true; }, { once: true })")
     if options.get("has_touch"):
         dialog.locator("img").tap()
     else:
         dialog.locator("img").click()
     assert not dialog.evaluate("d => d.open")
+    # The close event returns focus a moment later. Wait, or it takes focus from the next picture.
+    page.wait_for_function("window.__lbClosed")
     closed_overlays(page)
     # A standalone screenshot opened after a gallery has no stale arrows.
     standalone = page.locator("#card-gh .peeks .zoom").first

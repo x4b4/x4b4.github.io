@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 30, 2026: portfolio facts
+
+- Signal's card lists MikroTik logs and 42 practice cases. ECHO.EXE's shows 900+ tests.
+
 ## December 30, 2026: restriction list differences
 
 - Compare saved TCG and OCG restrictions by card and category. Cards without an entry on the other list are labeled Not listed, not confirmed legal.
