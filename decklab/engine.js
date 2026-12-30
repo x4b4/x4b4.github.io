@@ -66,6 +66,15 @@
   function deckSearchMatcher(value, cards, aliases = {}) {
     const q = normalize(value);
     if (!q) return () => true;
+    // Only a plus surrounded by whitespace asks for multiple independent terms.
+    // Keep the following space to recognize consecutive delimiters; empty terms must not
+    // become a match-everything filter. Ordinary card-name punctuation is unchanged.
+    const terms = String(value ?? '').split(/\s+\+(?=\s)/);
+    if (terms.length > 1) {
+      if (terms.some(term => !normalize(term))) return () => false;
+      const matches = [...new Set(terms.map(term => term.trim()))].map(term => deckSearchMatcher(term, cards, aliases));
+      return deck => matches.every(match => match(deck));
+    }
     const matchesCard = cardNameMatcher(value, cards, aliases);
     const ids = new Set([...cards.values()].filter(matchesCard).map(c => c.id));
     return deck => deck.search.includes(q) || ['main', 'extra', 'side'].some(k =>
