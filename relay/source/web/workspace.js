@@ -2,7 +2,7 @@
 /* Explicit portable fictional work snapshots. Imported approvals and analysis are
    never trusted. No file is written until the user clicks Save workspace. */
 const WorkspaceCodec = (() => {
-  const FORMAT = 'relay-workspace', VERSION=1, MAX_CASES=100, MAX_BYTES=500000;
+  const FORMAT = 'relay-workspace', VERSION=1, MAX_CASES=100, MAX_BYTES=500000, MAX_NOTE_DRAFT_CHARS=8000;
   const validText=(v,max)=>typeof v==='string' && v.length<=max;
   const bytes=text=>new TextEncoder().encode(text).length;
   const touched=c=>c.custom || !!c.analysis || !!c.notes || !!c.reply || !!c.pendingReply
@@ -15,7 +15,7 @@ const WorkspaceCodec = (() => {
   function entryError(item, seen){
     if(!item||typeof item!=='object'||!validText(item.original_id,32)||!/^HD-(?:C\d{1,5}|\d{4})$/.test(item.original_id)||seen.has(item.original_id))
       return 'Invalid or duplicate ticket';
-    for(const [field,limit] of [['title',120],['description',4000],['notes',8000],['draft',8000]]){
+    for(const [field,limit] of [['title',120],['description',4000],['notes',MAX_NOTE_DRAFT_CHARS],['draft',MAX_NOTE_DRAFT_CHARS]]){
       if(!validText(item[field],limit)) return item.original_id+': '+field+' must be text of '+limit+' characters or fewer';
     }
     if(!['normal','urgent'].includes(item.urgency)) return item.original_id+': invalid urgency';
@@ -48,6 +48,6 @@ const WorkspaceCodec = (() => {
       return {title:item.title,description:item.description,urgency:item.urgency,notes:item.notes,draft:item.draft};
     });
   }
-  return {encode,decode,touched,reviewSafeEntry,MAX_CASES,MAX_BYTES};
+  return {encode,decode,touched,reviewSafeEntry,MAX_CASES,MAX_BYTES,MAX_NOTE_DRAFT_CHARS};
 })();
 if(typeof module!=='undefined')module.exports=WorkspaceCodec;

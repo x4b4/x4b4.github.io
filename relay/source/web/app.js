@@ -482,6 +482,7 @@ function reconcileOutcomeReply(c, previous) {
   if (c.editedReply || c.restoredDraft || c.reply !== previous) return 'Outcome changed. Check your reply.';
   c.reply = c.analysis.reply;
   $('draft').value = c.reply;
+  updateWorkspaceFieldNotice($('draftWorkspaceLimit'), c.reply);
   updateQuestionAction(c);
   return 'Outcome changed. Plan reply restored.';
 }
@@ -499,6 +500,7 @@ function applyOutcomeReply(c, text) {
   if (c.reply !== text) {
     c.reply = text; c.restoredDraft = false; c.editedReply = false;
     if (draft) draft.value = text;
+    updateWorkspaceFieldNotice($('draftWorkspaceLimit'), c.reply);
     invalidateReview(c);
     updateQuestionAction(c);
   }
@@ -636,10 +638,24 @@ function reportMarkdown(report) {
   return lines.join('\n');
 }
 
+// Keep long text intact; only portable workspace files have this field limit.
+function updateWorkspaceFieldNotice(notice, value) {
+  if (!notice) return;
+  const text = value.length > WorkspaceCodec.MAX_NOTE_DRAFT_CHARS
+    ? 'Shorten to ' + WorkspaceCodec.MAX_NOTE_DRAFT_CHARS.toLocaleString('en-US') + ' characters for a workspace file.' : '';
+  notice.hidden = !text;
+  if (notice.textContent !== text) notice.textContent = text;
+}
+function workspaceFieldNotice(id, value) {
+  const notice = el('p', 'tiny'); notice.id = id; notice.setAttribute('role', 'status');
+  updateWorkspaceFieldNotice(notice, value);
+  return notice;
+}
 function makeReview(c) {
   const data = c.analysis;
   const review = el('div', 'review');
   const draft = el('textarea'); draft.id = 'draft'; draft.value = c.reply; draft.setAttribute('aria-label', 'Editable reply draft');
+  const draftLimit = workspaceFieldNotice('draftWorkspaceLimit', c.reply); draft.setAttribute('aria-describedby', draftLimit.id);
   const label = el('label', 'review-label');
   const check = el('input'); check.type = 'checkbox'; check.id = 'reviewCheck'; check.checked = c.reviewed;
   add(label, check, el('span', '', 'I read this reply and it\'s right.'));
@@ -661,7 +677,7 @@ function makeReview(c) {
   else if(c.restoredDraft) info.textContent='Your saved reply is back. Check that it still fits the new plan.';
   function resetApproval() { invalidateReview(c); }
   check.addEventListener('change', () => { if (!check.checked) resetApproval(); else { mark.disabled = !c.reply.trim(); if(!c.reply.trim()) info.textContent='Add a reply before reviewing.'; } });
-  draft.addEventListener('input', () => { c.reply = draft.value; c.editedReply = Boolean(c.reply.trim()) && c.reply !== data.reply; resetApproval(); updateQuestionAction(c); });
+  draft.addEventListener('input', () => { c.reply = draft.value; c.editedReply = Boolean(c.reply.trim()) && c.reply !== data.reply; updateWorkspaceFieldNotice(draftLimit, c.reply); resetApproval(); updateQuestionAction(c); });
   mark.addEventListener('click', () => {
     if (c.reviewed || mark.disabled || !check.checked || !c.reply.trim() || !active(c) || c.analysis !== data) return;
     const wasFocused = document.activeElement === mark;
@@ -690,14 +706,16 @@ function makeReview(c) {
   const actions = add(el('div', 'review-actions'), mark, copy, exportBtn, markdown, next);
   const heading = el('h3', '', 'Reply to the person');
   heading.id = 'replyHeading'; heading.setAttribute('tabindex', '-1');
-  return add(review, heading, el('p', '', 'Approve your reply to copy or save it. Relay never sends it.'), draft, label, actions, info);
+  return add(review, heading, el('p', '', 'Approve your reply to copy or save it. Relay never sends it.'), draft, draftLimit, label, actions, info);
 }
 function notesPanel(c) {
   const notes = el('textarea', 'notes'); notes.id = 'analystNotes'; notes.value = c.notes;
   notes.placeholder = 'What did you find?'; notes.setAttribute('aria-label', 'Your notes');
+  const notesLimit = workspaceFieldNotice('notesWorkspaceLimit', c.notes); notes.setAttribute('aria-describedby', notesLimit.id);
   notes.addEventListener('input', () => {
     if (!active(c) || $('analystNotes') !== notes) return;
     c.notes = notes.value;
+    updateWorkspaceFieldNotice(notesLimit, c.notes);
     if (c.analysis) { invalidateReview(c); renderProgress(c); }
     else {
       // A canceled or failed replacement may restore its old plan, but
@@ -706,7 +724,7 @@ function notesPanel(c) {
       queue(); // Notes alone do not start a plan or permit review.
     }
   });
-  return add(el('details', 'notes-details'), el('summary', '', 'Your notes'), notes);
+  return add(el('details', 'notes-details'), el('summary', '', 'Your notes'), notes, notesLimit);
 }
 function download(content, type, name) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -795,6 +813,7 @@ function showResult(c) {
       c.reply=(c.reply.trim()?c.reply.trim()+'\n\n':'')+data.question.text;
       c.editedReply = Boolean(c.reply.trim()) && c.reply !== data.reply;
       const draft=$('draft');if(draft)draft.value=c.reply;
+      updateWorkspaceFieldNotice($('draftWorkspaceLimit'), c.reply);
       updateQuestionAction(c);invalidateReview(c);
     });
     add(block,title,question,button);root.append(block);
