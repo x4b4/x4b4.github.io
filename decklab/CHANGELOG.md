@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 30, 2026: rapid Back
+
+- Returning quickly from a card no longer resets the previous screen’s scroll position. Forward keeps the card’s original research context.
+
 ## December 30, 2026: Market scroll history
 
 - Returning from a ranked product restores the previous Market scroll position once the rankings load. Separate visits keep their own positions.

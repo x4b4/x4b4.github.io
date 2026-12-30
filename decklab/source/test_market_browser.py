@@ -2760,6 +2760,82 @@ def check_deck_searches(page, url, mobile=False):
     print(f"Verified a deck's searches and Back ({'phone' if mobile else 'desktop'})")
 
 
+
+def check_rapid_type_return(page, url, mobile=False):
+    """A rapid Back before hashchange must not reset Searches or lose the card's source."""
+    other = page.context.new_page()
+    errors = []
+    other.on("pageerror", lambda error: errors.append(str(error)))
+    other.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    activate = lambda el: el.tap() if mobile else el.press("Enter")
+    route = "#type/TCG/Angelechy"
+    def at(y):
+        other.wait_for_function("y => Math.abs(scrollY - y) <= 8", arg=y, timeout=5000)
+    def type_ready():
+        other.wait_for_url("**" + route)
+        other.locator(".search-rows > li").first.wait_for()
+    # Observe before the site's own listeners, regardless of target-phase
+    # listener ordering in the browser.
+    other.add_init_script("""(() => {
+      const hold = event => {
+        if (!window.__rapidArmed) return;
+        window.__rapidArmed = false;
+        event.stopImmediatePropagation();
+        const delayed = {oldURL: event.oldURL, newURL: event.newURL};
+        const replay = () => {
+          removeEventListener('hashchange', replay, true);
+          dispatchEvent(new HashChangeEvent('hashchange', delayed));
+          window.__rapidReturned = true;
+        };
+        addEventListener('hashchange', replay, true);
+        history.back();
+      };
+      addEventListener('hashchange', hold, true);
+    })()""")
+    try:
+        other.goto(url + route)
+        other.locator(".sample-deck .ygo-item").first.wait_for()
+        activate(other.locator(".sample-view").get_by_role("button", name="Searches"))
+        rows = other.locator(".search-rows > li")
+        rows.first.wait_for()
+        target = rows.last.locator(".ygo-grid .ygo-item").last
+        target.scroll_into_view_if_needed()
+        card_route = target.get_attribute("href")
+        visit = other.evaluate("history.state.decklabScrollVisit")
+        # Reproduce an observed mobile race deterministically: postpone the
+        # first real hashchange until Back has reached the original history
+        # entry. Native click and history traversal still drive the page.
+        other.evaluate("window.__rapidArmed = true")
+        target.evaluate("el => el.addEventListener('click', () => {window.__rapidY = scrollY;}, {once:true})")
+        activate(target)
+        other.wait_for_function("window.__rapidReturned === true")
+        type_ready()
+        y = other.evaluate("window.__rapidY")
+        assert y > 100, y
+        at(y)
+        assert other.evaluate("history.state.decklabScrollVisit") == visit
+        assert other.locator(".sample-view").get_by_role("button", name="Searches").get_attribute("aria-pressed") == "true"
+
+        other.go_forward()
+        other.wait_for_url("**" + card_route)
+        other.locator(".card-page h1").wait_for()
+        assert other.evaluate("history.state.decklabCardVisit.fmt") == "TCG"
+        assert other.locator(".back").get_attribute("href") == route
+        other.locator("#t").wait_for()
+        at(0)
+
+        # An ordinary successful visit still restores the same entry.
+        other.go_back()
+        type_ready()
+        at(y)
+        assert other.evaluate("history.state.decklabScrollVisit") == visit
+        fits(other, "rapid deck type return")
+        assert not errors, errors
+    finally:
+        other.close()
+    print(f"Verified rapid Back before hashchange and card visit provenance ({'phone' if mobile else 'desktop'})")
+
+
 def check_finishes(page, url, mobile=False):
     """Finish counts on a deck type page add up, filter its lists, follow the period and survive Back."""
     route = "#type/TCG/Angelechy"
@@ -5279,6 +5355,7 @@ def main():
                 check_type_result_period(page, url, mobile)
                 check_copy_split(page, url, mobile)
                 check_deck_searches(page, url, mobile)
+                check_rapid_type_return(page, url, mobile)
                 check_finishes(page, url, mobile)
                 check_legal_today(page, url, mobile)
                 check_closest_legal(page, url, mobile)
