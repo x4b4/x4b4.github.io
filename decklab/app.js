@@ -455,10 +455,12 @@
       state.page = Math.min(state.page, Math.max(0, Math.ceil(groups.length / 12) - 1));
       drawGroups(groups);
     };
+    const redrawFinds = [];
     view.querySelectorAll('[data-usage-fmt]').forEach(b => b.onclick = () => {
       state.fmt = b.dataset.usageFmt; state.section = 'all'; state.page = 0; state.lists.page = 0;
       view.querySelectorAll('[data-usage-fmt]').forEach(x => x.setAttribute('aria-pressed', x === b));
       drawUsage();
+      redrawFinds.forEach(draw => draw());
     });
     const period = $('#usage-period');
     if (period) period.onchange = e => {
@@ -525,7 +527,7 @@
           const more = box.querySelector('[data-more]');
           if (more) more.onclick = () => { findsShown.set(at, shown + 40); draw(); box.querySelectorAll('.ygo-item')[shown]?.focus({ preventScroll: true }); };
         };
-        draw(); findsBox.append(box);
+        redrawFinds.push(draw); draw(); findsBox.append(box);
       }
       findsBox.hidden = !findsBox.childElementCount;
     }).catch(() => {}); // The rest of the page works without it.

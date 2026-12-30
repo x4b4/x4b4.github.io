@@ -3919,7 +3919,31 @@ def check_card_finds(page, url, mobile=False):
         other.go_back()
         other.wait_for_function("n => document.querySelector('h1')?.textContent === 'Dark Magician' && document.querySelectorAll('#finds .ygo-item').length === n", arg=total)
         assert other.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        print(f"Verified cards that search a card, show more and Back ({'phone' if mobile else 'desktop'})")
+        # Changing the Usage format must update the existing finder badges
+        # without collapsing Show more or changing the related-card order.
+        card_ids = found.evaluate_all("links => links.map(a => +a.dataset.card)")
+        def expected_badge(cid, fmt):
+            row = CARD_BY_ID[cid]
+            if fmt == "Genesys":
+                if any(kind in row[2] for kind in ("Link", "Pendulum", "Token")):
+                    return "Not allowed in Genesys"
+                points = FORMAT_VALUES[fmt].get(cid, row[11])
+                return f"{points} Genesys points per copy" if points is not None and points > 0 else None
+            limit = FORMAT_VALUES[fmt].get(cid, row[10] if fmt == "OCG" else row[9])
+            return f"{['Banned', 'Limited', 'Semi-Limited'][limit]} in {fmt}" if limit in (0, 1, 2) else None
+        for fmt in ("Genesys", "OCG", "TCG"):
+            button = other.locator(f'[data-usage-fmt="{fmt}"]')
+            if mobile:
+                button.tap()
+            else:
+                button.press("Enter")
+                assert button.evaluate("el => el === document.activeElement")
+            assert button.get_attribute("aria-pressed") == "true"
+            assert found.evaluate_all("links => links.map(a => +a.dataset.card)") == card_ids
+            actual = found.evaluate_all("links => links.map(a => a.querySelector('.ban-badge')?.getAttribute('aria-label') ?? null)")
+            assert actual == [expected_badge(cid, fmt) for cid in card_ids], (fmt, actual)
+            fits(other, "related-card format badges")
+        print(f"Verified cards that search a card, show more, Back and format badges ({'phone' if mobile else 'desktop'})")
         # Real printed series can be embedded in words. These sources formerly
         # showed no Can search section at all, despite their actual card text.
         ids = {c[1]: c[0] for c in CATALOG}
