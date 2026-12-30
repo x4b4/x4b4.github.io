@@ -67,6 +67,28 @@ async function run(){
  await refresh;assert.equal(me.localModel.children[0].textContent,'Default (new:1b)');
  assert.equal(me.refreshModels.disabled,false);
  }
+ // Guide availability follows the newly completed plan without replacing the open article.
+ {
+ const {context:kc,elements:ke,document:kd}=createHarness(); await new Promise(r=>setImmediate(r));
+ const original=kc.fetch; let finish;
+ kc.fetch=(url,options)=>url==='/api/analyze'?new Promise(resolve=>{finish=async()=>resolve(await original(url,options));}):original(url,options);
+ const exercise=async(id, expected)=>{
+   await ke.tickets.children.find(n=>n.dataset.ticketId===id).click();
+   const analysis=ke.analyze.click(); await new Promise(r=>setImmediate(r));
+   assert.equal(ke.analysisStatus.textContent,'ANALYZING');
+   await ke.kbButton.click();ke.kbSearch.value='KB-120';await ke.kbSearch.fire('input');
+   const article=ke.kbArticles.children[0], buttons=()=>descendants(article).filter(n=>n.tagName==='button');
+   article.open=true; assert.equal(buttons().length,0);
+   await finish(); await analysis;
+   assert.equal(ke.analysisStatus.textContent,'REVIEW NEEDED');
+   assert.equal(ke.kbArticles.children[0],article);assert.equal(article.open,true);
+   assert.equal(ke.kbSearch.value,'KB-120');assert.equal(kd.getElementById('copyReply').disabled,true);
+   assert.deepEqual(buttons().map(n=>n.textContent),expected);
+   await ke.closeKb.click();
+ };
+ await exercise('HD-2401',['Use guide (new plan)']);
+ await exercise('HD-2402',[]); // safety plan never offers an override
+ }
  const {context,elements:e,document,clipboard,files,lastBlob}=createHarness();
  // Allow the app's Promise.all and init() to complete.
  await new Promise(r=>setImmediate(r));

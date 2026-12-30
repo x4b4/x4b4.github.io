@@ -33,8 +33,33 @@ def exercise(page, url, touch=False):
 
     page.goto(url)
     expect(page.locator('#ticketId')).to_have_text('HD-2401')
+    page.evaluate('''() => {
+      const original = window.fetch;
+      window.fetch = (url, options) => url === '/api/analyze' ? new Promise(resolve => {
+        window.finishPlan = async () => { window.fetch = original; resolve(await original(url, options)); };
+      }) : original(url, options);
+    }''')
     activate(page.locator('#analyze'))
+    expect(page.locator('#analysisStatus')).to_have_text('ANALYZING')
+    open_tool('kbButton')
+    page.locator('#kbSearch').fill('KB-120')
+    guide = page.locator('#kbArticles details')
+    summary = guide.locator('summary')
+    activate(summary); summary.focus()
+    expect(guide).to_have_js_property('open', True)
+    expect(guide.locator('button')).to_have_count(0)
+    guide.evaluate('node => { window.guideBefore = node; }')
+    page.evaluate('window.finishPlan()')
     expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')
+    expect(guide.get_by_role('button', name='Use guide (new plan)')).to_be_visible()
+    assert guide.evaluate('node => node === window.guideBefore')
+    expect(summary).to_be_focused()
+    expect(guide).to_have_js_property('open', True)
+    expect(page.locator('#kbSearch')).to_have_value('KB-120')
+    # Reset the fixture for the existing independent dismissal checks.
+    activate(summary)
+    page.locator('#kbSearch').fill('')
+    activate(page.locator('#closeKb'))
     activate(page.get_by_role('checkbox', name='Step 1 done'), 'Space')
     page.locator('#draft').fill('Fictional reviewed reply')
     activate(page.locator('#reviewCheck'), 'Space')
