@@ -44,6 +44,26 @@ function createHarness(){
 function find(parent,tag,text){const node=descendants(parent).find(x=>x.tagName===tag&&x.textContent===text);assert.ok(node,'Missing '+tag+' '+text);return node;}
 async function run(){
  {
+ const {context:jc,elements:je,document:jd}=createHarness();await new Promise(r=>setImmediate(r));
+ const jump=je.jumpToReply, original=jc.fetch;let finish;
+ assert.equal(jump.hidden,true);await jump.click();assert.equal(jd.getElementById('replyHeading'),null);
+ jc.fetch=(url,opts)=>url==='/api/analyze'?new Promise(resolve=>{finish=async()=>resolve(await original(url,opts));}):original(url,opts);
+ const work=je.analyze.click();await new Promise(r=>setImmediate(r));
+ assert.equal(je.analysisStatus.textContent,'ANALYZING');assert.equal(jump.hidden,true);await jump.click();
+ await finish();await work;assert.equal(jump.hidden,false);
+ const draft=jd.getElementById('draft').value;
+ await jump.click();assert.equal(jd.getElementById('replyHeading').focused,true);assert.equal(jd.getElementById('draft').value,draft);
+ assert.equal(jd.getElementById('copyReply').disabled,true);assert.equal(jd.getElementById('reviewCheck').checked,false);
+ assert.equal(jd.getElementById('stepProgress').textContent,'0 of 4 done');
+ const check=jd.getElementById('reviewCheck');check.checked=true;await check.fire('change');await jd.getElementById('markReview').click();
+ await jump.click();assert.equal(jd.getElementById('replyHeading').focused,true);assert.equal(jd.getElementById('copyReply').disabled,false);
+ assert.equal(jd.getElementById('draft').value,draft);
+ await je.tickets.children.find(n=>n.dataset.ticketId==='HD-2402').click();assert.equal(jump.hidden,true);await jump.click();
+ await je.tickets.children.find(n=>n.dataset.ticketId==='HD-2401').click();assert.equal(jump.hidden,false);
+ assert.equal(jd.getElementById('copyReply').disabled,false);assert.equal(jd.getElementById('draft').value,draft);
+ je.title.value='Corrected fictional title';await je.title.fire('input');assert.equal(jump.hidden,true);await jump.click();assert.equal(jd.getElementById('copyReply'),null);
+ }
+ {
  const {elements:we,document:wd,files}=createHarness();await new Promise(r=>setImmediate(r));
  const note=()=>wd.getElementById('analystNotes'), draft=()=>wd.getElementById('draft');
  const noteLimit=()=>wd.getElementById('notesWorkspaceLimit'), draftLimit=()=>wd.getElementById('draftWorkspaceLimit');

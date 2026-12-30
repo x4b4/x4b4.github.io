@@ -230,6 +230,7 @@ dialog::backdrop { background: #000b; }
 .plan-nav { display: none; }
 @media(max-width:1200px){.plan-nav{display:flex;gap:6px;margin-left:auto}.copilot .panel-head{flex-wrap:wrap}.copilot .chip{margin-left:0}}
 @media(max-width:760px){.plan-nav .btn{font-size:12px;padding:7px 8px}.new-ticket{min-height:40px}}
+@media(max-width:400px){.copilot .plan-nav{order:1;flex-basis:100%;margin-left:0}.copilot .chip{margin-left:auto}}
 
 .workspace-actions { display:grid; gap:10px; margin:14px 0; }
 .workspace-actions > label.btn { cursor:pointer; }
@@ -341,7 +342,7 @@ dialog::backdrop { background: #000b; }
           </div>
         </section>
         <section class="panel copilot" aria-label="Plan">
-          <div class="panel-head"><h2 id="planHeading" tabindex="-1">Your plan</h2><div class="plan-nav"><button id="backToQueue" class="btn subtle" type="button" aria-label="Back to ticket list">Tickets</button><button id="backToTicket" class="btn subtle" aria-label="Ticket details">Details</button></div><span class="chip" id="analysisStatus" role="status" aria-live="polite">READY</span></div>
+          <div class="panel-head"><h2 id="planHeading" tabindex="-1">Your plan</h2><div class="plan-nav"><button id="backToQueue" class="btn subtle" type="button" aria-label="Back to ticket list">Tickets</button><button id="backToTicket" class="btn subtle" aria-label="Ticket details">Details</button><button id="jumpToReply" class="btn subtle" type="button" aria-label="Jump to reply" hidden>Reply</button></div><span class="chip" id="analysisStatus" role="status" aria-live="polite">READY</span></div>
           <div id="result" class="result" aria-busy="false"><div class="empty"><span class="empty-logo" aria-hidden="true"></span><h3>Ready when you are</h3><p>Press Get a plan and the steps will show up here.</p></div></div>
         </section>
       </div>
@@ -853,6 +854,7 @@ function renderPlan(c) {
   $('result').setAttribute('aria-busy',String(c.busy));
   $('analyze').disabled = c.busy;
   $('cancelAnalysis').hidden = !c.busy;
+  $('jumpToReply').hidden = c.busy || !c.analysis;
   $('analyze').textContent = c.busy ? 'Working on it…' : c.analysis ? 'Get a new plan' : 'Get a plan';
   showError(c.error);
   if (c.busy) {
@@ -2184,6 +2186,11 @@ $('replaceReplyDialog').addEventListener('cancel', e => { e.preventDefault(); ke
 $('cancelAnalysis').addEventListener('click',stopWaiting);
 $('backToQueue').addEventListener('click', returnToQueue);
 $('backToTicket').addEventListener('click',()=>focusPanel('ticketHeading'));
+$('jumpToReply').addEventListener('click', () => {
+  const c = current();
+  if (!c?.analysis || c.busy || !$('replyHeading')) return;
+  focusPanel('replyHeading');
+});
 $('workspaceButton').addEventListener('click',openWorkspace);
 $('closeWorkspace').addEventListener('click', closeWorkspace);
 $('workspaceDialog').addEventListener('cancel', e => { e.preventDefault(); closeWorkspace(); });

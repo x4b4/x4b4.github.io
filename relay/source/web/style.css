@@ -222,6 +222,7 @@ dialog::backdrop { background: #000b; }
 .plan-nav { display: none; }
 @media(max-width:1200px){.plan-nav{display:flex;gap:6px;margin-left:auto}.copilot .panel-head{flex-wrap:wrap}.copilot .chip{margin-left:0}}
 @media(max-width:760px){.plan-nav .btn{font-size:12px;padding:7px 8px}.new-ticket{min-height:40px}}
+@media(max-width:400px){.copilot .plan-nav{order:1;flex-basis:100%;margin-left:0}.copilot .chip{margin-left:auto}}
 
 .workspace-actions { display:grid; gap:10px; margin:14px 0; }
 .workspace-actions > label.btn { cursor:pointer; }
