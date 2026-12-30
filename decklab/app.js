@@ -21,9 +21,9 @@
   // Market prices are a daily server-generated TCGCSV snapshot, never fetched from TCGCSV by the browser.
   let pricesJob;
   const currentPrices = () => pricesJob ||= json('data/market_prices.json').then(p => {
-    if (p.version !== 1 || !Array.isArray(p.rows) || !Number.isFinite(Date.parse(p.updated_at))) return null;
+    if (p?.version !== 1 || !Array.isArray(p.rows) || !Number.isFinite(Date.parse(p.updated_at))) throw Error('Invalid market snapshot');
     return S.marketPrices = p;
-  }).catch(() => null);
+  }).catch(() => { pricesJob = null; return null; });
   const priceNorm = value => String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
   const marketRows = (full, setName) => (S.marketPrices?.rows || []).filter(r =>
     priceNorm(r.product_name) === priceNorm(full) && priceNorm(r.set_name) === priceNorm(setName));
