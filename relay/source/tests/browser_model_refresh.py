@@ -5,10 +5,15 @@ from playwright.sync_api import expect
 def exercise(page, url, touch=False):
     models = {"available": True, "models": ["demo-a:1b", "demo-b:1b"], "default": "demo-b:1b"}
     payloads = []
+    pending = []
+    hold = False
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     def list_models(route):
-        route.fulfill(json=models)
+        if hold:
+            pending.append(route)
+        else:
+            route.fulfill(json=models)
     def analyze(route):
         payload = route.request.post_data_json
         payloads.append(payload.copy())
@@ -45,6 +50,38 @@ def exercise(page, url, touch=False):
     page.locator("#reviewCheck").check()
     activate(page.locator("#markReview"))
     expect(page.locator("#copyReply")).to_be_enabled()
+    # An explicit refresh is still running when another ticket selects Local AI.
+    # Both need the same discovery result; the original approval must stay intact.
+    hold = True
+    open_engine()
+    activate(page.locator("#refreshModels"))
+    expect(page.locator("#modelStatus")).to_contain_text("Checking Ollama")
+    for _ in range(50):
+        if pending:
+            break
+        page.wait_for_timeout(20)
+    assert len(pending) == 1
+    if page.locator("#queueBody").get_attribute("data-collapsed") == "true":
+        activate(page.locator("#queueToggle"))
+    activate(page.locator('[data-ticket-id="HD-2402"]'))
+    open_engine()
+    page.locator("#mode").select_option("ollama")
+    page.wait_for_timeout(100)
+    expect(page.locator("#refreshModels")).to_be_disabled()
+    assert len(pending) == 1, "the model discovery is shared"
+    pending.pop().fulfill(json=models)
+    expect(page.locator("#modelStatus")).to_contain_text("2 installed")
+    expect(page.locator("#refreshModels")).to_be_enabled()
+    assert model.input_value() == ""
+    if page.locator("#queueBody").get_attribute("data-collapsed") == "true":
+        activate(page.locator("#queueToggle"))
+    activate(page.locator('[data-ticket-id="HD-2401"]'))
+    open_engine()
+    expect(model).to_have_value("demo-b:1b")
+    expect(page.locator("#draft")).to_have_value("A fictional reviewed reply")
+    expect(page.locator("#copyReply")).to_be_enabled()
+    assert len(payloads) == 1
+    hold = False
     # The selected model disappears. Keep the exact plan, reply and review.
     models.update(models=["demo-a:1b"], default="demo-a:1b")
     open_engine()
