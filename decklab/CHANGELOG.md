@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 30, 2026: filter lists by exact copies
+
+- Tap a card’s recorded copy count to see matching tournament lists. The selected format, period and section still define the counts.
+
 ## December 30, 2026: jump to recorded deck sections
 
 - Jump straight to Main, Extra or Side Deck from a recorded list. Counts match the list, and Back still returns to the original research screen.

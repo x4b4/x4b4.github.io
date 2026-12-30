@@ -4710,6 +4710,59 @@ def check_card_tournament_search(page, url, mobile=False):
                 assert search.is_visible() and status.is_visible()
             fits(fresh, "card tournament list search")
             return matches
+        # Click an existing copy-count tile to filter only the recorded lists.
+        # Recalculate counts from raw printed IDs, including aliases and sections.
+        def copies_in(d, section="all"):
+            parts = d[8:11] if section == "all" else [d[8 + ("main", "extra", "side").index(section)]]
+            return sum(qty for part in parts for code, qty in zip(part[::2], part[1::2])
+                       if aliases.get(str(code), code) == ash)
+        base = cohort("TCG")
+        dist = Counter(copies_in(d) for d in base)
+        qty = max(dist, key=dist.get)
+        assert len(dist) > 1
+        choice = fresh.locator(f'[data-usage-qty="{qty}"]')
+        if mobile:
+            fresh.set_viewport_size({"width": 320, "height": 720})
+        activate(choice)
+        assert panel.locator("summary").inner_text() == f"Tournament lists · {qty}×"
+        assert panel.locator("summary").evaluate("e => e.getBoundingClientRect().top >= document.querySelector('.topbar').getBoundingClientRect().bottom - 1")
+        assert choice.get_attribute("aria-pressed") == "true"
+        assert int(choice.locator("span.copy-exact").inner_text().split()[0].replace(",", "")) == dist[qty]
+        assert len(check("TCG", predicate=lambda d: copies_in(d) == qty)) == dist[qty]
+        assert usage() == unchanged
+        search.fill("Droll & Lock Bird")
+        assert len(check("TCG", predicate=lambda d: copies_in(d) == qty and droll in ids(d))) > 0
+        href = rows.first.get_attribute("href")
+        activate(rows.first)
+        fresh.wait_for_url("**" + href)
+        fresh.locator(".deck-header").wait_for()
+        activate(fresh.locator(".back"))
+        search.wait_for()
+        assert choice.get_attribute("aria-pressed") == "true"
+        assert search.input_value() == "Droll & Lock Bird"
+        check("TCG", predicate=lambda d: copies_in(d) == qty and droll in ids(d))
+        activate(fresh.locator("#usage-clear-qty"))
+        assert choice.get_attribute("aria-pressed") == "false"
+        assert fresh.locator("#usage-clear-qty").is_hidden()
+        check("TCG")
+        search.fill("")
+        activate(choice)
+        activate(fresh.locator('[data-usage-section="side"]'))
+        assert fresh.locator("#usage-clear-qty").is_hidden()
+        side = cohort("TCG", section="side")
+        side_dist = Counter(copies_in(d, "side") for d in side)
+        assert len(side_dist) > 1
+        side_qty = max(side_dist, key=side_dist.get)
+        activate(fresh.locator(f'[data-usage-qty="{side_qty}"]'))
+        assert len(check("TCG", section="side", predicate=lambda d: copies_in(d, "side") == side_qty)) == side_dist[side_qty]
+        fresh.locator("#usage-period").select_option("30")
+        assert fresh.locator("#usage-clear-qty").is_hidden()
+        fresh.locator("#usage-period").select_option("all")
+        activate(fresh.locator('[data-usage-section="all"]'))
+        assert usage() == unchanged
+        assert status.is_hidden()
+        if mobile:
+            fresh.set_viewport_size({"width": 390, "height": 844})
         search.fill("Droll & Lock Bird")
         assert len(check("TCG")) > 8
         assert usage() == unchanged
