@@ -292,8 +292,12 @@ function rememberPlanPanels(c) {
     const sources = new Set(c.analysis.sources.filter(source =>
       $('source-' + source.id)?.open
     ).map(source => source.id));
+    const picker = $('guidePicker');
     planPanels.set(c.analysis, {notes: notes.open, handoff: handoff.open,
-      explanation: $('planExplanation')?.open, steps, sources});
+      explanation: $('planExplanation')?.open, steps, sources,
+      // An unsubmitted choice is UI state of this exact plan, not a guide
+      // override for a different ticket or a new plan.
+      picker: picker ? {open: picker.open, choice: $('guideChoice').value} : null});
   } else if (c && notes) {
     c.readyNotesOpen = notes.open;
   }
@@ -707,14 +711,15 @@ function download(content, type, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 /* Matching words can get it wrong, so the person can always choose another guide. */
-function guidePicker(c) {
+function guidePicker(c, saved) {
   const data = c.analysis, unsure = data.decision === 'clarify', used = data.sources[0].id;
-  const box = el('details', 'explanation guide-picker'); box.id = 'guidePicker'; box.open = unsure;
+  const box = el('details', 'explanation guide-picker'); box.id = 'guidePicker'; box.open = saved?.open ?? unsure;
   const select = el('select'); select.id = 'guideChoice'; select.setAttribute('aria-label', 'Choose a guide');
   const first = el('option', '', 'Choose a guide…'); first.value = ''; select.append(first);
-  for (const d of state.kb.filter(d => d.id !== 'KB-112' && d.id !== used).sort((a, b) => a.title.localeCompare(b.title))) { const o = el('option', '', d.title); o.value = d.id; select.append(o); }
-  select.value = '';
-  const go = el('button', 'btn subtle', 'Use this guide'); go.id = 'useGuide'; go.disabled = true;
+  const guides = state.kb.filter(d => d.id !== 'KB-112' && d.id !== used).sort((a, b) => a.title.localeCompare(b.title));
+  for (const d of guides) { const o = el('option', '', d.title); o.value = d.id; select.append(o); }
+  select.value = guides.some(d => d.id === saved?.choice) ? saved.choice : '';
+  const go = el('button', 'btn subtle', 'Use this guide'); go.id = 'useGuide'; go.disabled = !select.value;
   select.addEventListener('change', () => { go.disabled = !select.value; });
   go.addEventListener('click', () => { if (select.value && active(c) && c.analysis === data) return requestPlan(select.value); });
   return add(box, el('summary', '', unsure ? 'Know what it is? Pick a guide' : 'Not the right guide? Pick another'),
@@ -768,7 +773,7 @@ function showResult(c) {
     root.append(check);
   }
   const explanation=add(el('details','explanation'),el('summary','','Why did it pick this?'),el('p','quiet',data.reason||data.summary));if(data.related_note)explanation.append(el('p','quiet',data.related_note));explanation.id='planExplanation';explanation.open=panels?.explanation ?? (data.picked_by==='safety' && !data.flags.length);root.append(explanation);
-  if(data.picked_by!=='safety')root.append(guidePicker(c));
+  if(data.picked_by!=='safety')root.append(guidePicker(c, panels?.picker));
   if(data.question){
     const block=el('section','question-block');const title=el('div','question-top');
     add(title,el('strong','','Good question to ask'));

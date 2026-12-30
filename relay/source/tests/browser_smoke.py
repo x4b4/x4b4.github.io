@@ -634,6 +634,12 @@ def main():
                     with browser.new_context(viewport={"width":width,"height":height},
                             reduced_motion="reduce", accept_downloads=True) as report_context:
                         report_flow(report_context.new_page(), report_url, False, scenario)
+            from browser_guide_picker_resume import exercise as guide_picker_flow
+            for picker_url in (url, (ROOT.parent/"index.html").as_uri()):
+                for width, height, scheme in ((1440,1060,'light'),(320,720,'dark')):
+                    with browser.new_context(viewport={"width":width,"height":height}, color_scheme=scheme,
+                            reduced_motion="reduce", has_touch=width < 500, is_mobile=width < 500) as picker_context:
+                        guide_picker_flow(picker_context.new_page(), picker_url, width < 500)
             from browser_handoff_queue import exercise as handoff_queue_flow
             for handoff_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),390,844)):
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
