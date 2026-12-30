@@ -1280,8 +1280,13 @@
     return { print, name, id: byName.get(L.normalize(name)) };
   }
   async function market() {
-    const here = location.hash; if (!S.home) set('<p class="caption">Loading rankings…</p>');
-    try { const [{ market: m }] = await Promise.all([S.home || home(), currentPrices()]); if (here !== location.hash) return;
+    const here = location.hash;
+    set('<p class="caption" role="status">Loading rankings…</p>');
+    const loading = $('[role="status"]');
+    let rendering = false;
+    const active = () => here === location.hash && (loading.isConnected || rendering);
+    try { const [{ market: m }] = await Promise.all([S.home || home(), currentPrices()]); if (!active()) return;
+      rendering = true;
       const byName = new Map(S.cards.map(c => [c.norm, c.id]));
       if (!m.bands[S.ui.band]) S.ui.band = 0;
       set(`<h2 class="sub" style="margin-top:6px">Best sellers</h2><p class="caption market-snapshot">${esc(priceSnapshot().note)} · USD</p><p class="caption historical-caption">Ranked by copies sold · ${esc(m.period)}</p><label class="field market-search">Search rankings<input id="market-search" type="search" placeholder="Card, set or rarity" value="${esc(S.ui.marketQuery)}" maxlength="128"></label><div class="bands" role="group" aria-label="Historical average sale price range"><span class="caption band-label">Report avg.</span>${m.bands.map((b, i) => `<button class="btn" data-band="${i}">${esc(b.label)}</button>`).join('')}</div><div id="out"></div>`);
@@ -1308,7 +1313,7 @@
       };
       $('#market-search').oninput = e => { S.ui.marketQuery = e.target.value; draw(); };
       view.querySelectorAll('[data-band]').forEach(x => x.onclick = () => { S.ui.band = +x.dataset.band; draw(); }); draw();
-    } catch (_) { set('<p class="caption">Rankings could not be loaded. Reload the page to try again.</p>'); }
+    } catch (_) { if (active()) set('<p class="caption" role="status">Rankings could not be loaded. Reload the page to try again.</p>'); }
   }
   function missing(title, route, label) { set(`<h2 class="sub">${title}</h2><a class="btn" href="#${route}">Go to ${label}</a>`); }
 

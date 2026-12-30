@@ -72,6 +72,57 @@ def fits(page, route):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), route
 
 
+def check_market_navigation_error(page, url, mobile=False):
+    """A delayed ranking failure must not replace the research page now open."""
+    other = page.context.new_page()
+    pending, errors = [], []
+    other.on("pageerror", lambda e: errors.append(str(e)))
+    other.route("**/data/home.json?*", lambda route: pending.append(route))
+    try:
+        other.goto(url + "#market")
+        other.get_by_text("Loading rankings…", exact=True).wait_for()
+        for _ in range(50):
+            if pending:
+                break
+            other.wait_for_timeout(20)
+        assert len(pending) == 1
+        cards = other.locator('nav a[href="#cards"]')
+        if mobile:
+            cards.tap()
+        else:
+            cards.focus()
+            cards.press("Enter")
+        other.locator("#view input[type=search]").wait_for()
+        # Malformed JSON is an intentional simulated offline cache failure.
+        pending[0].fulfill(status=200, content_type="application/json", body="{")
+        other.wait_for_timeout(150)
+        assert other.locator("#view input[type=search]").is_visible()
+        assert other.get_by_text("Rankings could not be loaded. Reload the page to try again.").count() == 0
+        assert other.locator('nav a[href="#cards"]').get_attribute("aria-current") == "page"
+
+        # A failure on the active Market view must still be explained.
+        other.locator('nav a[href="#market"]').click()
+        for _ in range(50):
+            if len(pending) == 2:
+                break
+            other.wait_for_timeout(20)
+        assert len(pending) == 2
+        pending[1].fulfill(status=200, content_type="application/json", body="{")
+        other.get_by_text("Rankings could not be loaded. Reload the page to try again.").wait_for()
+
+        # Retrying by returning to Market should fetch the ranking snapshot.
+        other.unroute("**/data/home.json?*")
+        cards.click()
+        other.locator("#view input[type=search]").wait_for()
+        other.locator('nav a[href="#market"]').click()
+        other.locator(".sales .sale").first.wait_for()
+        assert not errors, errors
+        fits(other, "market recovery after failed load")
+        print(f"Verified market navigation and failure recovery ({'phone' if mobile else 'desktop'})")
+    finally:
+        other.close()
+
+
 def check_market(page, url, mobile=False):
     page.goto(url + "#market")
     page.locator(".sales .sale").first.wait_for()
@@ -5069,6 +5120,7 @@ def main():
                 page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
                 check_text_search(page, url, mobile)
                 check_card_id_search(page, url, mobile)
+                check_market_navigation_error(page, url, mobile)
                 check_market(page, url, mobile)
                 check_market_search(page, url, mobile)
                 check_market_printing_context(page, url, mobile)
