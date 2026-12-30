@@ -1007,7 +1007,10 @@
     const e = ev(d), all = [d.main, d.extra, d.side].flatMap(m => [...m]); let total = 0, priced = 0, copies = 0, points = 0, partial = false;
     for (const [i, n] of all) { const c = S.byId.get(i); copies += n; if (c?.price != null) { total += c.price * n; priced += n; } const p = statusValue(c, 'Genesys'); if (p != null) points += p * n; else partial = true; }
     const ydk = L.formatYdk(d.rawParts, S.byId, S.aliases);
-    const pill = (k, v) => v ? `<span><b>${k}:</b> ${esc(v)}</span>` : '', sec = (label, m) => m.size ? `<section class="deck-section"><h3 class="section-heading">${label} · ${L.size(m)} cards</h3>${m === d.main ? mixBar(m) : ''}${deckGrid(m, e.format, d.images)}</section>` : '';
+    const sections = [['main', d.main], ['extra', d.extra], ['side', d.side]].filter(([, cards]) => cards.size);
+    const pill = (k, v) => v ? `<span><b>${k}:</b> ${esc(v)}</span>` : '';
+    const sec = (key, m) => `<section class="deck-section"><h3 id="deck-section-${key}" class="section-heading deck-section-target" tabindex="-1">${sectionName(key)} Deck · ${L.size(m)} cards</h3>${m === d.main ? mixBar(m) : ''}${deckGrid(m, e.format, d.images)}</section>`;
+    const jumps = sections.length > 1 ? `<div class="deck-jumps" role="group" aria-label="Jump to deck section">${sections.map(([key, cards]) => `<button class="btn" type="button" data-deck-jump="${key}" aria-controls="deck-section-${key}" aria-label="Jump to ${sectionName(key)} Deck, ${L.size(cards)} cards">${sectionName(key)} <b>${L.size(cards)}</b></button>`).join('')}</div>` : '';
     const returnHash = history.state?.decklabDeckReturn;
     const returnRoute = typeof returnHash === 'string' ? returnHash.slice(1).split('/')[0] : '';
     const backLabels = { home: 'Home', types: 'Decks', type: 'Deck type', events: 'Events', event: 'Tournament', deck: 'Previous deck', card: 'Card' };
@@ -1020,8 +1023,16 @@
     const field = filtered ? matching : tournament, at = field.indexOf(d);
     const step = (way, sign, label) => { const x = field[at + way]; return `<button class="btn" data-step="${way}" aria-label="${label} deck${x ? `: ${esc([x.placement, x.player || 'Unknown player', x.archetype].filter(Boolean).join(', '))}` : ''}"${x ? '' : ' disabled'}>${sign}</button>`; };
     set(`<div class="type-top"><a class="btn back" href="${esc(knownReturn ? returnHash : '#event/' + d.event)}">← ${knownReturn ? backLabels[returnRoute] : 'Tournament'}</a>${field.length > 1 ? `<div class="deck-steps" role="group" aria-label="${filtered ? 'Matching decks at this event' : 'Decks at this event'}">${step(-1, '←', 'Previous')}<span>${at + 1} of ${field.length}${filtered ? ' matches' : '<i> at this event</i>'}</span>${step(1, '→', 'Next')}</div>` : filtered ? '<span class="caption">1 match</span>' : ''}</div><div class="deck-header"${art(d.headArt)}><h2>${esc(d.player || 'Unknown player')} — ${esc(d.archetype)} · ${e.format}</h2>
-      <div class="deck-meta">${pill('Event', e.name)}${pill('Date', date(e.date))}${pill('Placement', d.placement)}${e.format === 'Genesys' ? pill('Genesys points', points + (partial ? ' (partial)' : '')) : ''}${pill('Catalog estimate (USD)', priced ? money(total) + (priced < copies ? ' (partial)' : '') : 'Unavailable')}</div>${legalLine(d)}
-      <div class="links"><a class="btn" href="${typeHref(d.archetype, e.format)}">Similar decks</a>${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">YGOPRODeck ↗</a>` : ''}<button class="btn" id="copy">Copy decklist</button><button class="btn" id="ydk"${ydk.text ? '' : ' disabled aria-describedby="ydk-note"'}>Download .ydk</button><button class="btn" id="print">Print list</button></div>${ydk.text ? '' : '<p class="caption" id="ydk-note">Download unavailable: ' + esc(ydk.reason) + '.</p>'}</div>${sec('Main Deck', d.main)}${sec('Extra Deck', d.extra)}${sec('Side Deck', d.side)}`);
+      <div class="deck-meta">${pill('Event', e.name)}${pill('Date', date(e.date))}${pill('Placement', d.placement)}${e.format === 'Genesys' ? pill('Genesys points', points + (partial ? ' (partial)' : '')) : ''}${pill('Catalog estimate (USD)', priced ? money(total) + (priced < copies ? ' (partial)' : '') : 'Unavailable')}</div>${legalLine(d)}${jumps}
+      <div class="links"><a class="btn" href="${typeHref(d.archetype, e.format)}">Similar decks</a>${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">YGOPRODeck ↗</a>` : ''}<button class="btn" id="copy">Copy decklist</button><button class="btn" id="ydk"${ydk.text ? '' : ' disabled aria-describedby="ydk-note"'}>Download .ydk</button><button class="btn" id="print">Print list</button></div>${ydk.text ? '' : '<p class="caption" id="ydk-note">Download unavailable: ' + esc(ydk.reason) + '.</p>'}</div>${sections.map(([key, cards]) => sec(key, cards)).join('')}`);
+    // These are in-page jumps, not route or history changes. Focus the heading
+    // so keyboard and touch users reach the same recorded section.
+    for (const button of document.querySelectorAll('[data-deck-jump]')) button.onclick = () => {
+      const heading = document.getElementById(button.getAttribute('aria-controls'));
+      if (!heading) return;
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'start' });
+    };
     if (knownReturn) $('.back').onclick = event => { event.preventDefault(); history.back(); };
     for (const b of document.querySelectorAll('.deck-steps button')) b.onclick = () => {
       // Takes this deck's place in the history, so Back still leaves the tournament's decks in one press.

@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 30, 2026: jump to recorded deck sections
+
+- Jump straight to Main, Extra or Side Deck from a recorded list. Counts match the list, and Back still returns to the original research screen.
+
 ## December 30, 2026: daily news refresh
 
 - Refresh the latest public card news preview; the card catalog version remains unchanged.

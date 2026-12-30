@@ -5934,6 +5934,53 @@ def check_card_clear(page, url, mobile=False):
     print(f"Verified clear filters across both formats, stacked filters and focus ({'phone' if mobile else 'desktop'})")
 
 
+def check_deck_section_jumps(page, url, mobile=False):
+    """Read-only shortcuts expose exact section counts without a new history entry."""
+    # Use a known recorded list with all three sections and a list with one.
+    full = next(d for d in DECK_DATA["decks"] if d[0] == 2254)
+    single = next(d for d in DECK_DATA["decks"] if sum(bool(d[i]) for i in (8, 9, 10)) == 1)
+    page.goto(url + "#event/" + str(full[1]))
+    link = page.locator(f'#event-results [href="#deck/{full[0]}"]')
+    link.wait_for()
+    link.click()
+    group = page.get_by_role("group", name="Jump to deck section")
+    group.wait_for()
+    before = page.evaluate("({hash:location.hash, length:history.length, state:JSON.stringify(history.state)})")
+    for section, index in (("main", 8), ("extra", 9), ("side", 10)):
+        n = sum(full[index][1::2])
+        label = section.capitalize()
+        jump = group.get_by_role("button", name=f"Jump to {label} Deck, {n} cards")
+        assert jump.bounding_box()["height"] >= 44
+        if mobile:
+            jump.tap()
+        else:
+            jump.focus()
+            page.keyboard.press("Enter")
+        target = page.locator(f"#deck-section-{section}")
+        assert target.inner_text() == f"{label} Deck · {n} cards"
+        assert page.evaluate("document.activeElement.id") == f"deck-section-{section}"
+        page.wait_for_function("""key => {
+            const heading = document.getElementById('deck-section-' + key);
+            const r = heading.getBoundingClientRect();
+            const sticky = document.querySelector('.topbar').getBoundingClientRect();
+            return r.top >= sticky.bottom - 2 && r.bottom <= innerHeight;
+        }""", arg=section)
+        assert page.evaluate("({hash:location.hash, length:history.length, state:JSON.stringify(history.state)})") == before
+        fits(page, "section jump")
+    # Jumping cannot add a route/history entry; the original event is one Back away.
+    page.locator(".back").click()
+    page.wait_for_function("h => location.hash === h", arg=f"#event/{full[1]}")
+    page.locator("#event-results").wait_for()
+    page.go_forward()
+    group.wait_for()
+    # A one-section list needs no duplicate navigation.
+    page.goto(url + "#deck/" + str(single[0]))
+    page.locator(".deck-header").wait_for()
+    assert group.count() == 0
+    fits(page, "one-section deck")
+    print(f"Verified exact section jumps and original return route ({'phone' if mobile else 'desktop'})")
+
+
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -6041,6 +6088,7 @@ def main():
                 check_deck_costs(research_page, url, mobile)
                 check_type_price(research_page, url, mobile)
                 check_deck_steps(research_page, url, mobile)
+                check_deck_section_jumps(research_page, url, mobile)
                 check_closest_lists(research_page, url, mobile)
                 check_compare_event_result(research_page, url, mobile)
                 check_removed_builder(research_page, url, mobile)
