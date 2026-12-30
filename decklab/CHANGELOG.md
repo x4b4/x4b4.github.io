@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 30, 2026: Market loading
+
+- A failed Market request stays on its own page instead of replacing another research screen.
+
 ## December 30, 2026: card loading
 
 - Switching cards before their text loads no longer mixes related search cards from different pages.
