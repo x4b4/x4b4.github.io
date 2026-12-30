@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 30, 2026: card loading
+
+- Switching cards before their text loads no longer mixes related search cards from different pages.
+
 ## December 30, 2026: related-card format badges
 
 - Switching a card’s Usage format now updates its related search cards’ restrictions and point badges without collapsing the expanded list.

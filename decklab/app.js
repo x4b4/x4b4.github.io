@@ -512,8 +512,9 @@
       salesBox.innerHTML = `<details class="data-details sales-details"><summary>Historical sales</summary><p class="caption">Average sale · ${esc(m.period)} · USD (not current offers)</p><ul class="card-sales">${rows.map(([, full, setName, price]) => `<li><span><b>${esc(setName)}</b>${marketProduct(full, byName).print ? '<small>' + esc(marketProduct(full, byName).print) + '</small>' : ''}</span><strong>${esc(saleMoney(price))}</strong></li>`).join('')}</ul><a class="btn" href="#market">Sales rankings →</a></details>`;
       salesBox.hidden = false;
     }).catch(() => {}); // Catalog details remain usable if rankings are unavailable.
-    const t = $('#t'); try { t.textContent = (await texts())[c.id] || 'No card text recorded.'; } catch (_) { t.textContent = 'Card text could not be loaded.'; }
-    const findsBox = $('#finds');
+    // Capture this visit's elements before loading the shared card text.
+    const t = $('#t'), findsBox = $('#finds');
+    try { t.textContent = (await texts())[c.id] || 'No card text recorded.'; } catch (_) { t.textContent = 'Card text could not be loaded.'; }
     const findsReady = finder().then(f => {
       if (!findsBox.isConnected) return;
       const played = id => FORMATS.reduce((n, fmt) => n + (popular(fmt).seen.get(id) || 0), 0);
