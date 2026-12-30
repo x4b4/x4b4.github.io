@@ -44,6 +44,34 @@ function createHarness(){
 function find(parent,tag,text){const node=descendants(parent).find(x=>x.tagName===tag&&x.textContent===text);assert.ok(node,'Missing '+tag+' '+text);return node;}
 async function run(){
  {
+ const {elements:we,document:wd,files}=createHarness();await new Promise(r=>setImmediate(r));
+ const note=()=>wd.getElementById('analystNotes'), draft=()=>wd.getElementById('draft');
+ const noteLimit=()=>wd.getElementById('notesWorkspaceLimit'), draftLimit=()=>wd.getElementById('draftWorkspaceLimit');
+ const edit=async(field,text)=>{field.value=text;await field.fire('input');};
+ const choose=async(id)=>we.tickets.children.find(n=>n.dataset.ticketId===id).click();
+ const text='x'.repeat(8000), longer=text+'x';
+ assert.equal(noteLimit().hidden,true);assert.equal(note().attrs['aria-describedby'],'notesWorkspaceLimit');
+ await edit(note(),longer);assert.equal(noteLimit().hidden,false);assert.match(noteLimit().textContent,/8,000 characters for a workspace file/);
+ await choose('HD-2402');assert.equal(noteLimit().hidden,true);
+ await choose('HD-2401');assert.equal(noteLimit().hidden,false);assert.equal(note().value,longer);
+ await edit(note(),text);assert.equal(noteLimit().hidden,true);
+ await we.analyze.click();assert.equal(noteLimit().hidden,true);assert.equal(draftLimit().hidden,true);
+ assert.equal(draft().attrs['aria-describedby'],'draftWorkspaceLimit');
+ await edit(draft(),text);assert.equal(draftLimit().hidden,true);
+ await wd.getElementById('addQuestion').click();assert.equal(draftLimit().hidden,false);assert.ok(draft().value.length>8000);
+ const appended=draft().value;
+ const check=wd.getElementById('reviewCheck');check.checked=true;await check.fire('change');await wd.getElementById('markReview').click();
+ assert.equal(wd.getElementById('copyReply').disabled,false);assert.equal(draftLimit().hidden,false);
+ await choose('HD-2402');await we.analyze.click();assert.equal(draftLimit().hidden,true);
+ await choose('HD-2401');assert.equal(draftLimit().hidden,false);assert.equal(draft().value,appended);assert.equal(wd.getElementById('copyReply').disabled,false);
+ await we.workspaceButton.click();await we.saveWorkspace.click();assert.match(we.workspaceStatus.textContent,/draft must be text of 8000 characters or fewer/);assert.equal(files(),0);await we.closeWorkspace.click();
+ await edit(draft(),'Shorter fictional reply');assert.equal(draftLimit().hidden,true);assert.equal(wd.getElementById('copyReply').disabled,true);
+ await edit(draft(),longer);assert.equal(draftLimit().hidden,false);
+ await descendants(we.result).find(n=>n.attrs['aria-label']==='Step 2 fixed it').click();
+ await find(we.result,'button','Write the closing reply').click();await we.confirmReplaceReply.click();
+ assert.equal(draftLimit().hidden,true);assert.equal(wd.getElementById('copyReply').disabled,true);
+ }
+ {
  const {elements:qe,document:qd}=createHarness();await new Promise(r=>setImmediate(r));
  await qe.analyze.click();
  const original=qd.getElementById('draft').value;
