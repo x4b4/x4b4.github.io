@@ -740,12 +740,14 @@ async function run(){
  assert.equal(document.getElementById('analystNotes').value,'Fictional note');
  assert.equal(e.queueCount.textContent,'2/22');
  await e.removeTicket.click();await e.confirmRemove.click();
- assert.equal(e.queueCount.textContent,'21');
+ assert.equal(e.queueCount.textContent,'1/21');
  assert.equal(e.ticketId.textContent,'HD-C01');
+ assert.equal(vm.runInContext('state.filter',context),'custom');
  assert.ok(!e.tickets.textContent.includes('HD-C02'));
  const saved=JSON.parse(vm.runInContext('WorkspaceCodec.encode(state.cases.values())',context));
  assert.ok(saved.cases.some(c=>c.original_id==='HD-C01'));
  assert.ok(!saved.cases.some(c=>c.original_id==='HD-C02'));
+ context.changeFilter('all');
  await e.tickets.children.find(n=>n.textContent.includes('HD-2401')).click();
  assert.equal(e.removeTicket.hidden,false);
  assert.equal(e.removeTicket.textContent,'Reset sample');
