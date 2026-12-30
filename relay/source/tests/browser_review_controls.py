@@ -33,11 +33,15 @@ def exercise(page, url, touch=False):
 
     page.goto(url)
     expect(page.locator('#ticketId')).to_have_text('HD-2401')
+    jump = page.locator('#jumpToReply')
+    expect(jump).to_have_js_property('hidden', True)
+    expect(jump).to_be_hidden()
     # Prepare a second pending plan so Next review is contextual.
     choose('HD-2402')
     use(page.locator('#analyze'))
     expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')
     choose('HD-2401')
+    expect(jump).to_have_js_property('hidden', True)
     use(page.locator('#analyze'))
     expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')
     check = page.locator('#reviewCheck')
@@ -88,6 +92,28 @@ def exercise(page, url, touch=False):
         }});
     }""")
     locked()
+    expect(jump).to_have_js_property('hidden', False)
+    suggestion = page.locator('#draft').input_value()
+    if page.evaluate('innerWidth <= 1200'):
+        expect(jump).to_be_visible()
+        jump.focus()
+        page.keyboard.press('Enter')
+        expect(page.locator('#replyHeading')).to_be_focused()
+        expect(page.locator('#replyHeading')).to_be_in_viewport()
+        expect(page.locator('#draft')).to_have_value(suggestion)
+        locked()
+        expect(page.locator('#stepProgress')).to_have_text('0 of 4 done')
+        if page.evaluate('innerWidth <= 400'):
+            panel = page.locator('.copilot .panel-head').bounding_box()
+            nav = page.locator('.copilot .plan-nav').bounding_box()
+            title = page.locator('#planHeading').bounding_box()
+            status = page.locator('#analysisStatus').bounding_box()
+            assert nav['y'] >= max(title['y'] + title['height'], status['y'] + status['height'])
+            buttons = [page.locator('#'+name).bounding_box() for name in ('backToQueue','backToTicket','jumpToReply')]
+            assert max(b['y'] for b in buttons) - min(b['y'] for b in buttons) <= 1
+            assert all(b['x'] >= panel['x'] and b['x'] + b['width'] <= panel['x'] + panel['width'] for b in buttons)
+    else:
+        expect(jump).to_be_hidden()
     page.evaluate("""() => {
         for (const id of ['markReview','copyReply','exportJson','exportMd','nextReview'])
             document.getElementById(id).dispatchEvent(new MouseEvent('click',{bubbles:true}));
@@ -98,6 +124,12 @@ def exercise(page, url, touch=False):
     page.locator('#draft').fill(draft)
     approve()
     assert page.evaluate('window.reviewActionsTaken') == []  # approval never copies/saves
+    if page.evaluate('innerWidth <= 1200'):
+        use(jump)
+        expect(page.locator('#replyHeading')).to_be_focused()
+        expect(page.locator('#draft')).to_have_value(draft)
+        approved()
+        assert page.evaluate('window.reviewActionsTaken') == []
     use(copy)
     assert page.evaluate('window.reviewActionsTaken') == ['copy']
     with page.expect_download() as result:
@@ -138,6 +170,10 @@ def exercise(page, url, touch=False):
     use(page.get_by_role('checkbox',name='Step 1 done'),'Space')
     locked()
     expect(page.get_by_role('checkbox',name='Step 1 done')).to_be_checked()
+    page.locator('#title').fill('Revised fictional ticket')
+    expect(page.locator('#analysisStatus')).to_have_text('READY')
+    expect(jump).to_have_js_property('hidden', True)
+    expect(copy).to_have_count(0)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors, errors
     assert not outgoing, outgoing
@@ -159,7 +195,7 @@ def main():
                 browser=getattr(p,engine).launch(**opts)
                 try:
                     for url in urls:
-                        for width,height in ((1440,1060),(390,844)):
+                        for width,height in ((1440,1060),(390,844),(320,650)):
                             with browser.new_context(viewport={'width':width,'height':height},
                                 reduced_motion='reduce',has_touch=width<500,is_mobile=width<500,
                                 accept_downloads=True) as context:
