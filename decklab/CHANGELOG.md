@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 30, 2026: multi-term tournament search
+
+- Search several cards, players, deck names or events together with + between terms. Every term must match the same recorded list.
+
 ## December 30, 2026: portfolio facts
 
 - Signal's card lists MikroTik logs and 42 practice cases. ECHO.EXE's shows 900+ tests.

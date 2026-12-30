@@ -1793,6 +1793,95 @@ def check_event_cards(page, url, mobile=False):
     print(f"Verified all tournament card ranks, progressive disclosure, exact counts and visit/filter resets ({'phone' if mobile else 'desktop'})")
 
 
+def check_multi_term_deck_search(page, url, mobile=False):
+    """Search terms must match the same recorded list, even across sections."""
+    from urllib.parse import urlencode
+    aliases = CARD_DATA["aliases"]
+    ids = lambda d: {aliases.get(str(code), code) for part in d[8:11] for code in part[::2]}
+    ash, droll = 14558127, 94145021
+    query = "Ash Blossom + Droll & Lock Bird"
+    decks, events = DECK_DATA["decks"], DECK_DATA["events"]
+    event = next(i for i, e in enumerate(events) if e == ["YCS Bologna", "2026-12-05", "TCG"])
+    all_rows = [d for d in decks if d[1] == event]
+    matching = {d[0] for d in all_rows if {ash, droll} <= ids(d)}
+    assert 0 < len(matching) < len(all_rows)
+    fresh = page.context.new_page()
+    errors = []
+    fresh.on("pageerror", lambda error: errors.append(str(error)))
+    fresh.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    def activate(el):
+        el.tap() if mobile else el.press("Enter")
+    def check_hint(box):
+        assert box.get_attribute("aria-describedby") == "multi-search-hint"
+        assert fresh.locator("#multi-search-hint").inner_text() == "Join terms: Ash + Droll"
+        fits(fresh, "multi-term search")
+    try:
+        open_screen(fresh, url, "#events", "#q")
+        activate(fresh.locator('[data-fmt="TCG"]'))
+        box = fresh.get_by_label("Search events", exact=True)
+        check_hint(box)
+        q = "YCS Bologna + " + query
+        box.fill(q)
+        tile = fresh.locator(f'#out a.tile[href="#event/{event}"]')
+        assert f"{len(matching)} of {len(all_rows)} decks" in tile.inner_text()
+        activate(tile)
+        fresh.wait_for_url(f"**#event/{event}")
+        box = fresh.locator("#event-find")
+        check_hint(box)
+        assert box.input_value() == q
+        rows = fresh.locator("#event-results a.tile.row")
+        list_ids = lambda: set(rows.evaluate_all("els => els.map(e => Number(e.hash.slice(6)))"))
+        assert list_ids() == matching
+        for term in [query, f"{ash} + {droll}", f"{droll} + {ash}", q]:
+            box.fill(term)
+            assert list_ids() == matching
+            assert fresh.locator("#event-matches").inner_text() == f"{len(matching)} of {len(all_rows)} decks"
+        box.fill("Ash Blossom + + Droll")
+        assert not list_ids()
+        box.fill("Ash Blossom + no-such-term-123456")
+        assert not list_ids()
+        box.fill("")
+        assert len(list_ids()) == len(all_rows)
+        box.fill(query)
+        activate(rows.first)
+        fresh.locator(".deck-header").wait_for()
+        activate(fresh.locator(".back"))
+        box.wait_for()
+        assert box.input_value() == query and list_ids() == matching
+        # Existing shared links must preserve the literal plus, not confuse it with
+        # URL-encoded spaces. Open the same query independently from a direct link.
+        fresh.goto(url + f"#event/{event}/filters?" + urlencode({"q": query}))
+        box.wait_for()
+        assert box.input_value() == query and list_ids() == matching
+
+        # A deck-type search combines an archetype/event/player term with cards in
+        # that same list; keep the original ordering and exact recorded denominator.
+        type_name = next(d[3] for d in all_rows if d[0] in matching and d[3] not in ("Unknown", ""))
+        route = "#type/TCG/" + quote(type_name, safe="")
+        ds = sorted([d for d in decks if events[d[1]][2] == "TCG" and d[3] == type_name],
+                    key=lambda d: (events[d[1]][1], d[0]), reverse=True)
+        expected = [d[0] for d in ds if {ash, droll} <= ids(d)]
+        assert expected
+        open_screen(fresh, url, route, "#type-find")
+        box = fresh.locator("#type-find")
+        check_hint(box)
+        fresh.locator("#type-result-period").select_option("all")
+        box.fill(query)
+        assert fresh.locator("#out .tile").evaluate_all("els => els.map(e => Number(e.hash.slice(6)))") == expected[:12]
+        assert fresh.locator("#type-matches").inner_text() == f"{len(expected)} of {len(ds)} decks"
+        box.fill(f"{ash} + {droll} + no-such-player-123")
+        assert not fresh.locator("#out .tile").count()
+        box.fill(query)
+        fresh.goto(url + route + "/filters?" + urlencode({"q": query}))
+        box.wait_for()
+        assert box.input_value() == query
+        assert fresh.locator("#out .tile").evaluate_all("els => els.map(e => Number(e.hash.slice(6)))") == expected[:12]
+        assert not errors, errors
+        print(f"Verified same-list multi-term event and deck-type search ({'mobile' if mobile else 'desktop'})")
+    finally:
+        fresh.close()
+
+
 def check_event_card_search(page, url, mobile=False):
     aliases = CARD_DATA["aliases"]
     event_lists = {}
@@ -5643,6 +5732,7 @@ def main():
                 check_card_scroll_visits(page, url, mobile)
                 check_deck_step_scroll_visits(page, url, mobile)
                 check_event_card_search(page, url, mobile)
+                check_multi_term_deck_search(page, url, mobile)
                 check_event_types(page, url, mobile)
                 check_event_cards(page, url, mobile)
                 check_deck_trends(page, url, mobile)
