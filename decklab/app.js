@@ -75,7 +75,7 @@
     const n = statusValue(c, fmt); if (n == null || (n === 3 && !all)) return '';
     return statusBadge('b' + n, `${['Banned', 'Limited', 'Semi-Limited', 'Unlimited'][n]} in ${fmt}`, n || '⊘');
   }
-  const item = (id, fmt, mark, label = '', image = id) => `<a class="ygo-item" href="#card/${id}" data-card="${id}" data-img="${image}"><span class="ygo-art"><img src="${IMG}cards_small/${image}.jpg" alt="" width="168" height="246" loading="lazy" decoding="async">${badge(S.byId.get(id), fmt)}${mark}</span><span class="ygo-name">${esc(nameOf(id))}${label}</span></a>`;
+  const item = (id, fmt, mark, label = '', image = id, note = '') => `<a class="ygo-item" href="#card/${id}" data-card="${id}" data-img="${image}"><span class="ygo-art"><img src="${IMG}cards_small/${image}.jpg" alt="" width="168" height="246" loading="lazy" decoding="async">${badge(S.byId.get(id), fmt)}${mark}</span><span class="ygo-name">${esc(nameOf(id))}${label}</span>${note}</a>`;
   const shareLabel = share => share == null ? '' : `<span class="usage-label">${share < 1 ? Math.min(99, Math.round(share * 100)) : 100}%</span>`;
   const trendLabel = ({ before, after, change }, part = share => share ? `${Math.max(1, Math.round(share * 100))}%` : '0%') => `<span class="usage-label">${part(before)} → <b class="${change > 0 ? 'up' : 'down'}">${part(after)}</b></span>`;
   const deckGrid = (m, fmt, images, shares) => `<div class="ygo-grid">${[...m].map(([id, n]) => item(id, fmt, `<span class="ygo-qty">${n}x</span>`, shareLabel(shares?.get(id)), images?.get(id))).join('')}</div>`;
@@ -547,6 +547,17 @@
     $('#sort').onchange = e => { st.sort = e.target.value; $('#q').dispatchEvent(new Event('input')); };
     bind(st, () => {
       const out = $('#out'), fmt = st.fmt, source = S.formatLists?.formats?.[fmt];
+      const otherFmt = fmt === 'TCG' ? 'OCG' : fmt === 'OCG' ? 'TCG' : null;
+      const otherSource = otherFmt && S.formatLists?.formats?.[otherFmt];
+      const differences = otherSource && L.restrictionDifferences(S.formatLimits?.[fmt], S.formatLimits?.[otherFmt]);
+      const sort = $('#sort'), compareOption = sort.querySelector('[value="compare"]');
+      if (differences && !compareOption) sort.add(new Option('Format differences', 'compare'));
+      if (!differences) {
+        compareOption?.remove();
+        if (st.sort === 'compare') st.sort = '';
+      }
+      sort.value = st.sort;
+      const comparing = st.sort === 'compare';
       const [official, feed] = FORMAT_SOURCES[fmt];
       const officialLink = fmt === 'Genesys' && source?.effective === '2026-12-21' ?
         'https://yugiohblog.konami.com/2026/genesys/december-genesys-points-update/' :
@@ -559,7 +570,7 @@
       const rows = source.rows.filter(([id]) => S.byId.has(id));
       const missing = source.rows.length - rows.length;
       for (const [id, val] of rows) {
-        if (!matchName(S.byId.get(id))) continue;
+        if (!matchName(S.byId.get(id)) || (comparing && !differences.has(id))) continue;
         if (!groups.has(val)) groups.set(val, []);
         groups.get(val).push(id);
       }
@@ -576,8 +587,19 @@
       const groupNav = fmt === 'Genesys'
         ? `<select class="list-point-picker" aria-label="Jump to point group"><option value="">Jump to points</option>${ordered.map(([val]) => `<option value="${groupId(val)}">${groupLabel(val)}</option>`).join('')}</select>`
         : `<div class="list-jumps list-limit-jumps" role="group" aria-label="Jump to restriction">${ordered.map(([val]) => jumpButton(groupId(val), groupLabel(val))).join('')}</div>`;
-      const about = `<details class="list-about"><summary>${source.effective ? esc(date(source.effective)) : 'Date unverified'} · ${count(source.rows.length, 'card')} <span>Sources</span></summary><p class="caption">${esc(effective)} · ${esc(checked)}<br>${links}${fmt === 'Genesys' ? '<br>Positive points only; Links and Pendulums excluded.' : ''}</p></details>${missing ? '<p class="caption">Art unavailable for ' + count(missing, 'card') + '. See sources.</p>' : ''}`;
-      out.innerHTML = about + (st.sort === 'played' ? playedOnList(fmt, [...groups.values()].flat()) : st.sort === 'drops' ? droppedOnList(fmt, source.effective, [...groups.values()].flat(), !st.q.trim()) : `${ordered.length ? groupNav + ordered.map(([val, ids]) => {
+      const otherEffective = comparing && /^\d{4}-\d{2}-\d{2}$/.test(otherSource.effective || '') ? otherSource.effective : '';
+      const otherDate = otherEffective ? date(otherEffective) : 'Date unverified';
+      const compareOfficial = comparing && (otherFmt === 'OCG' && otherEffective ? FORMAT_SOURCES[otherFmt][0] + '?list=' + otherEffective.slice(0, 7).replace('-', '') : FORMAT_SOURCES[otherFmt][0]);
+      const compareNote = comparing ? `<br><a href="${esc(compareOfficial)}" target="_blank" rel="noopener">${otherFmt} official list ↗</a> · ${esc(otherDate)}<br>Not listed means no entry in the saved list, not confirmed legal.` : '';
+      const comparedIds = comparing ? [...groups.values()].flat() : [];
+      const compareSummary = comparing ? `<p class="caption list-samples" role="status">${otherFmt} · ${esc(otherDate)} · ${count(comparedIds.length, 'difference')}${comparedIds.some(id => differences.get(id) == null) ? '<br>Not listed ≠ confirmed legal.' : ''}</p>` : '';
+      const compareCard = id => {
+        if (!comparing) return item(id, fmt, '');
+        const n = differences.get(id);
+        return item(id, fmt, '', '', id, `<span class="list-compare-status" data-other-limit="${n ?? 'unlisted'}">${otherFmt} · ${n == null ? 'Not listed' : labels[n]}</span>`);
+      };
+      const about = `<details class="list-about"><summary>${source.effective ? esc(date(source.effective)) : 'Date unverified'} · ${count(source.rows.length, 'card')} <span>Sources</span></summary><p class="caption">${esc(effective)} · ${esc(checked)}<br>${links}${compareNote}${fmt === 'Genesys' ? '<br>Positive points only; Links and Pendulums excluded.' : ''}</p></details>${missing ? '<p class="caption">Art unavailable for ' + count(missing, 'card') + '. See sources.</p>' : ''}`;
+      out.innerHTML = about + compareSummary + (st.sort === 'played' ? playedOnList(fmt, [...groups.values()].flat()) : st.sort === 'drops' ? droppedOnList(fmt, source.effective, [...groups.values()].flat(), !st.q.trim()) : `${ordered.length ? groupNav + ordered.map(([val, ids]) => {
         const byType = new Map();
         for (const id of ids) {
           const kind = L.listTypeRank(S.byId.get(id)?.type);
@@ -587,9 +609,9 @@
         const kinds = typeOrder.filter(kind => byType.has(kind));
         return `<section class="banlist-group" data-limit="${val}" aria-labelledby="${groupId(val)}"><h2 class="sub list-target" id="${groupId(val)}" tabindex="-1">${groupLabel(val)} <small>${ids.length}</small></h2><div class="list-jumps list-type-jumps" role="group" aria-label="Jump within ${groupLabel(val)}">${kinds.map(kind => jumpButton(typeId(val, kind), typeLabels[kind].replace(' Monsters', ''))).join('')}</div>${kinds.map(kind => {
           const cards = byType.get(kind).sort((a,b) => nameOf(a).localeCompare(nameOf(b), 'en', {sensitivity:'base'}) || a-b);
-          return `<section class="banlist-type" data-kind="${kind}" aria-labelledby="${typeId(val, kind)}"><h3 class="list-target" id="${typeId(val, kind)}" tabindex="-1">${typeLabels[kind]} <small>${cards.length}</small></h3><div class="ygo-grid">${cards.map(id => item(id, fmt, '')).join('')}</div></section>`;
+          return `<section class="banlist-type" data-kind="${kind}" aria-labelledby="${typeId(val, kind)}"><h3 class="list-target" id="${typeId(val, kind)}" tabindex="-1">${typeLabels[kind]} <small>${cards.length}</small></h3><div class="ygo-grid">${cards.map(compareCard).join('')}</div></section>`;
         }).join('')}</section>`;
-      }).join('') : '<p class="caption" role="status">No matching cards.</p>'}`);
+      }).join('') : `<p class="caption" role="status">${comparing ? 'No matching differences.' : 'No matching cards.'}</p>`}`);
       const jump = target => {
         const heading = document.getElementById(target);
         if (!heading || !out.contains(heading)) return;
