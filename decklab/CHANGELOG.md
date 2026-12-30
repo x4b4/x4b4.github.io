@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 30, 2026: compare an event result
+
+- Choose another complete recorded list from the same tournament to compare exact Main, Extra and Side Deck copies. Closest lists stay available.
+
 ## December 30, 2026: search a card’s tournament lists
 
 - Find recorded lists containing a card by player, deck, event or another card. Searches keep the selected format, period, section and sort.

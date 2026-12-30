@@ -3766,6 +3766,133 @@ def check_closest_lists(page, url, mobile=False):
     print(f"Verified the closest lists to a deck ({'phone' if mobile else 'desktop'})")
 
 
+def check_compare_event_result(page, url, mobile=False):
+    """Compare explicitly chosen verified records from the same actual event."""
+    decks = {d[0]: d for d in DECK_DATA["decks"]}
+    aliases = CARD_DATA["aliases"]
+    sections = ("Main", "Extra", "Side")
+    def parts(d):
+        result = []
+        for codes in d[8:11]:
+            counts = Counter()
+            for code, qty in zip(codes[::2], codes[1::2]):
+                counts[aliases.get(str(code), code)] += qty
+            result.append(counts)
+        return result
+    def valid(d):
+        if len(d[8:]) != 3 or not all(len(p) % 2 == 0 for p in d[8:]):
+            return False
+        if not all(isinstance(code, int) and 0 < code <= 0xffffffff and
+                   (code in CARD_BY_ID or aliases.get(str(code)) in CARD_BY_ID) and isinstance(qty, int) and qty > 0
+                   for p in d[8:] for code, qty in zip(p[::2], p[1::2])):
+            return False
+        sizes = [sum(p.values()) for p in parts(d)]
+        return 40 <= sizes[0] <= 60 and sizes[1] <= 15 and sizes[2] <= 15
+    def activate(el):
+        el.tap() if mobile else el.press("Enter")
+    fresh = page.context.new_page()
+    errors = []
+    fresh.on("pageerror", lambda e: errors.append(str(e)))
+    fresh.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    panel = fresh.locator(".closest-lists")
+    select, result = fresh.locator("#event-peer-select"), fresh.locator("#event-peer-diff")
+    nearest = panel.locator("[data-closest-id]")
+    def open_panel(did):
+        fresh.goto(url + f"#deck/{did}")
+        panel.locator("> summary").wait_for()
+        activate(panel.locator("> summary"))
+        nearest.first.wait_for()
+    def options(did):
+        return {d[0] for d in decks.values() if d[1] == decks[did][1] and d[0] != did and valid(d)}
+    def check_options(did):
+        assert {int(v) for v in select.locator("option").evaluate_all("els => els.slice(1).map(e=>e.value)")} == options(did)
+    def check_result(target, peer):
+        assert select.input_value() == str(peer) and result.is_visible()
+        left, right = parts(decks[target]), parts(decks[peer])
+        expected = [{(sections[i], card): qty for i, (a,b) in enumerate(zip(left,right)) for card,qty in (a-b).items()},
+                    {(sections[i], card): qty for i, (a,b) in enumerate(zip(left,right)) for card,qty in (b-a).items()}]
+        groups = result.locator(".compare-group")
+        total = max(sum(x.values()) for x in expected)
+        assert result.locator('[role="status"]').inner_text() == f"{decks[peer][3]} · {decks[peer][2] or 'Unknown player'} · " + (f"{total} changed" if total else "Same list")
+        if total:
+            assert groups.count() == 2
+            for group, want in zip(groups.all(), expected):
+                rows = group.locator("li")
+                actual = {(row.locator("small").inner_text().removesuffix(" Deck"), int(row.locator("a").get_attribute("data-card"))):
+                          int(row.locator("span").inner_text().rstrip("×")) for row in rows.all()}
+                assert actual == want
+        else:
+            assert groups.count() == 0
+        assert result.locator("a.btn").get_attribute("href") == f"#deck/{peer}"
+        fits(fresh, "same-event list comparison")
+    try:
+        target, peer = 2700, 2699 # YCS Bologna recorded winner and runner-up
+        open_panel(target)
+        assert len(options(target)) == 53
+        check_options(target)
+        assert select.input_value() == "0" and result.is_hidden()
+        initial = nearest.evaluate_all("els=>els.map(e=>[e.dataset.closestId,e.querySelector('summary').innerText])")
+        assert len(initial) == 5 and str(peer) not in [r[0] for r in initial]
+        if mobile:
+            select.select_option(str(peer))
+        else:
+            select.focus()
+            select.press("Home")
+            select.press("ArrowDown")
+            select.press("Enter")
+            assert select.input_value() == str(peer) # runner-up is first eligible event result
+        check_result(target, peer)
+        assert nearest.evaluate_all("els=>els.map(e=>[e.dataset.closestId,e.querySelector('summary').innerText])") == initial
+        # Nearest-list disclosures and selected event result are independent.
+        activate(nearest.first.locator("summary"))
+        card_link = result.locator(".compare-group a").first
+        card_target = card_link.get_attribute("href")
+        activate(card_link)
+        fresh.wait_for_url("**" + card_target)
+        fresh.locator(".card-page").wait_for()
+        activate(fresh.locator(".back"))
+        fresh.wait_for_url(f"**#deck/{target}")
+        select.wait_for()
+        check_result(target, peer)
+        assert nearest.first.get_attribute("open") is not None
+        activate(result.locator("a.btn"))
+        fresh.wait_for_url(f"**#deck/{peer}")
+        fresh.locator(".deck-header").wait_for()
+        assert panel.get_attribute("open") is None
+        activate(fresh.locator(".back"))
+        select.wait_for()
+        check_result(target, peer)
+        select.select_option("0")
+        assert result.is_hidden() and not result.locator("a").count()
+        select.select_option(str(peer))
+        # Arrow navigation replaces the deck and must not carry this choice.
+        activate(fresh.locator('.deck-steps [data-step="1"]'))
+        fresh.wait_for_url(f"**#deck/{peer}")
+        assert panel.get_attribute("open") is None
+        activate(panel.locator("> summary"))
+        select.wait_for()
+        assert select.input_value() == "0" and result.is_hidden()
+        # Filter unverified records even when other complete records share the event.
+        open_panel(837)
+        check_options(837)
+        assert not valid(decks[848]) and "848" not in select.locator("option").evaluate_all("els=>els.map(e=>e.value)")
+        # An untrusted history value cannot choose an unverified or other-event list.
+        for wrong in (848, target):
+            fresh.evaluate("(wrong)=>history.replaceState({...history.state,decklabClosest:{open:true,rows:[],peer:wrong}},'')", wrong)
+            fresh.reload()
+            select.wait_for()
+            assert select.input_value() == "0" and result.is_hidden()
+        fresh.goto(url + "#deck/2040")
+        panel.locator("> summary").wait_for()
+        activate(panel.locator("> summary"))
+        panel.get_by_text("A complete, verified list is needed.", exact=True).wait_for()
+        assert not select.count() and not result.count()
+        assert not errors, errors
+        print(f"Verified exact selected same-event recorded list differences, guards and history ({'phone' if mobile else 'desktop'})")
+    finally:
+        fresh.close()
+
+
 def check_hand_panel(page, mobile=False):
     panel = page.locator(".test-hand")
     assert panel.count() == 1 and panel.get_attribute("open") is None
@@ -5915,6 +6042,7 @@ def main():
                 check_type_price(research_page, url, mobile)
                 check_deck_steps(research_page, url, mobile)
                 check_closest_lists(research_page, url, mobile)
+                check_compare_event_result(research_page, url, mobile)
                 check_removed_builder(research_page, url, mobile)
                 research_context.close()
             stale = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
