@@ -1116,10 +1116,24 @@ function updateWorkspaceActions(){
   if (remaining.hidden && remainingFocused) $('saveWorkspace').focus({preventScroll:true});
   return {matching, unsaved};
 }
+// A file read belongs to the Save / open visit that started it. Closing
+// the dialog cancels that import, even if File.text() resolves later.
+let workspaceImport = null;
+function cancelWorkspaceImport(){
+  workspaceImport = null;
+  $('workspaceFile').value = '';
+  $('importWorkspaceButton').disabled = false;
+}
 function openWorkspace(){
+  if ($('workspaceDialog').open) return;
+  cancelWorkspaceImport();
   updateWorkspaceActions();
   $('workspaceStatus').textContent='';
   $('workspaceDialog').showModal();
+}
+function closeWorkspace(){
+  cancelWorkspaceImport();
+  dismissToolDialog('workspaceDialog', 'workspaceButton');
 }
 function downloadWorkspace(cases, filename, label){
   try{
@@ -1160,11 +1174,18 @@ function saveUnsavedWorkspace(){
 }
 async function importWorkspace(){
   const input=$('workspaceFile');
-  const file=input.files?.[0];if(!file)return;
+  const file=input.files?.[0];
+  if (!file || !$('workspaceDialog').open || workspaceImport) return;
+  const operation = {};
+  workspaceImport = operation;
+  const activeImport = () => workspaceImport === operation && $('workspaceDialog').open;
+  $('importWorkspaceButton').disabled = true;
   $('workspaceStatus').textContent='Opening your file…';
   try{
     if(file.size>WorkspaceCodec.MAX_BYTES)throw Error('Workspace file must be 500 KB or smaller.');
-    const entries=WorkspaceCodec.decode(await file.text());
+    const text = await file.text();
+    if (!activeImport()) return;
+    const entries=WorkspaceCodec.decode(text);
     if(!entries.length)throw Error('This workspace has no saved cases.');
     if(state.cases.size+entries.length>200)throw Error('Workspace limit: 200 total cases. Start a fresh session before importing more.');
     let first;
@@ -1180,8 +1201,8 @@ async function importWorkspace(){
     $('search').value='';changeFilter('custom');choose(first);
     $('workspaceStatus').textContent=entries.length+(entries.length===1?' ticket':' tickets')+' added. Get a new plan for each one.';
     updateWorkspaceActions();
-  }catch(err){$('workspaceStatus').textContent=err.message;}
-  finally{input.value='';}
+  }catch(err){if (activeImport()) $('workspaceStatus').textContent=err.message;}
+  finally{if (workspaceImport === operation) cancelWorkspaceImport();}
 }
 function knowledge() {
   renderKnowledge();$('kbDialog').showModal();$('kbSearch').focus();
@@ -1529,8 +1550,9 @@ $('cancelAnalysis').addEventListener('click',stopWaiting);
 $('backToQueue').addEventListener('click', returnToQueue);
 $('backToTicket').addEventListener('click',()=>focusPanel('ticketHeading'));
 $('workspaceButton').addEventListener('click',openWorkspace);
-$('closeWorkspace').addEventListener('click', () => dismissToolDialog('workspaceDialog', 'workspaceButton'));
-$('workspaceDialog').addEventListener('cancel', e => { e.preventDefault(); dismissToolDialog('workspaceDialog', 'workspaceButton'); });
+$('closeWorkspace').addEventListener('click', closeWorkspace);
+$('workspaceDialog').addEventListener('cancel', e => { e.preventDefault(); closeWorkspace(); });
+$('workspaceDialog').addEventListener('close', () => { if (!$('workspaceDialog').open) cancelWorkspaceImport(); });
 $('saveWorkspace').addEventListener('click',saveWorkspace);
 $('saveTicketWorkspace').addEventListener('click',saveTicketWorkspace);
 $('saveMatchingWorkspace').addEventListener('click',saveMatchingWorkspace);

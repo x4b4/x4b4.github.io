@@ -1080,11 +1080,65 @@ async function run(){
  // Imported draft survives corrections before it has ever had a plan.
  const importedCorrection=createHarness();await new Promise(r=>setImmediate(r));
  const ie=importedCorrection.elements,idoc=importedCorrection.document;
+ await ie.workspaceButton.click();
  ie.workspaceFile.files=[{size:10,text:async()=>JSON.stringify({format:'relay-workspace',version:1,cases:[{original_id:'HD-C01',title:'Imported question',description:'Printer queue stuck',urgency:'normal',notes:'',draft:'Imported fictional draft'}]})}];
  await ie.workspaceFile.fire('change');
+ await ie.closeWorkspace.click();
  ie.title.value='Updated imported question';await ie.title.fire('input');
  await ie.analyze.click();assert.equal(idoc.getElementById('draft').value,'Imported fictional draft');
  assert.equal(idoc.getElementById('copyReply').disabled,true);
+ }
+ // An imported file belongs to the dialog visit, not to whichever ticket
+ // happens to be selected when an older asynchronous file read finishes.
+ {
+ const h=createHarness();await new Promise(r=>setImmediate(r));
+ const e=h.elements,d=h.document,ctx=h.context;
+ const snapshot=title=>JSON.stringify({format:'relay-workspace',version:1,cases:[{original_id:'HD-C22',title,description:'Fictional printer jam',urgency:'normal',notes:'Fictional note',draft:'Fictional draft',reviewed:true,analysis:{fake:true}}]});
+ const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
+ const start=(pending)=>{e.workspaceFile.files=[{size:200,text:()=>pending.promise}];return e.workspaceFile.fire('change');};
+ // Dismissing a read leaves the selected case and filters alone.
+ await e.workspaceButton.click();
+ const first=deferred(), firstRead=start(first);
+ assert.equal(e.importWorkspaceButton.disabled,true);
+ assert.equal(e.workspaceStatus.textContent,'Opening your file…');
+ await e.closeWorkspace.click();
+ await e.tickets.children.find(n=>n.dataset.ticketId==='HD-2402').click();
+ ctx.changeFilter('urgent');e.search.value='Operations';await e.search.fire('input');
+ const count=e.queueCount.textContent;
+ first.resolve(snapshot('Discarded fictional import'));
+ await firstRead;
+ assert.equal(e.ticketId.textContent,'HD-2402');
+ assert.equal(e.search.value,'Operations');
+ assert.equal(e.queueCount.textContent,count);
+ assert.equal(e.filters.children.find(n=>n.dataset.filter==='urgent').attrs['aria-pressed'],'true');
+ assert.equal(e.importWorkspaceButton.disabled,false);
+ // A stale failure from one visit cannot replace another visit's status,
+ // reset its input, enable its button, or consume its active import.
+ await e.workspaceButton.click();
+ const second=deferred(), secondRead=start(second);
+ await e.closeWorkspace.click();await e.workspaceButton.click();
+ const fresh=deferred(), freshRead=start(fresh);
+ e.workspaceFile.value='fresh.json';
+ let duplicateReads=0;
+ e.workspaceFile.files=[{size:200,text:async()=>{duplicateReads++;return snapshot('Unexpected duplicate');}}];
+ await e.workspaceFile.fire('change');
+ assert.equal(duplicateReads,0);
+ second.reject(Error('Stale read failed'));await secondRead;
+ assert.equal(e.workspaceStatus.textContent,'Opening your file…');
+ assert.equal(e.workspaceFile.value,'fresh.json');
+ assert.equal(e.importWorkspaceButton.disabled,true);
+ assert.equal(e.ticketId.textContent,'HD-2402');
+ fresh.resolve(snapshot('Fresh fictional import'));await freshRead;
+ assert.equal(e.workspaceStatus.textContent,'1 ticket added. Get a new plan for each one.');
+ assert.equal(e.ticketId.textContent,'HD-C01');
+ assert.equal(e.title.value,'Fresh fictional import');
+ assert.equal(e.analysisStatus.textContent,'READY');
+ assert.equal(d.getElementById('draft'),null);
+ assert.equal(e.importWorkspaceButton.disabled,false);
+ assert.equal(e.workspaceFile.value,'');
+ await e.closeWorkspace.click();
+ ctx.changeFilter('custom');
+ assert.equal(e.tickets.children.length,1);
  }
  // Try a fictional evaluation ticket without changing another ticket or preselecting a guide.
  const bench=createHarness();await new Promise(r=>setImmediate(r));
