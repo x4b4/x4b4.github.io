@@ -2923,6 +2923,109 @@ def check_type_visit_history(page, url, mobile=False):
     print(f"Verified independent deck type views, filters and exact result pages on Back/Forward ({'phone' if mobile else 'desktop'})")
 
 
+def check_type_research_link(page, url, mobile=False):
+    """A copied research URL restores the sample view and exact tournament result page."""
+    from urllib.parse import parse_qs, urlsplit
+    source = page.context.new_page()
+    errors = []
+    source.on("pageerror", lambda error: errors.append(str(error)))
+    source.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    activate = lambda el: el.tap() if mobile else el.press("Enter")
+    route = "#type/TCG/Angelechy"
+    def ready(p):
+        p.wait_for_url("**" + route)
+        p.locator("#type-result-period").wait_for()
+    def snapshot(p):
+        return p.evaluate("""() => ({
+          view: document.querySelector('[data-view][aria-pressed=true]').dataset.view,
+          period: document.querySelector('#type-result-period').value,
+          sort: document.querySelector('#sort').value,
+          q: document.querySelector('#type-find').value,
+          finish: document.querySelector('[data-finish][aria-pressed=true]')?.dataset.finish || '',
+          legal: document.querySelector('#type-legal')?.checked || false,
+          page: document.querySelector('#out .pager')?.innerText || '',
+          window: document.querySelector('#type-result-window').innerText,
+          count: document.querySelector('#type-matches').innerText,
+          ids: [...document.querySelectorAll('#out a.tile')].map(a => a.hash)
+        })""")
+    fresh = None
+    try:
+        source.goto(url + route)
+        ready(source)
+        link = source.locator("#type-link")
+        link.wait_for(state="hidden")
+        activate(source.locator('[data-view="copies"]'))
+        source.locator(".copy-rows li").first.wait_for()
+        source.locator("#type-result-period").select_option("90")
+        source.locator("#sort").select_option("wins")
+        source.locator("#type-find").fill("Angelechy")
+        activate(source.locator('[data-finish="Top 8"]'))
+        activate(source.locator('#out [data-step="1"]'))
+        expected = snapshot(source)
+        assert "Page 2 of" in expected["page"] and expected["ids"], expected
+        assert link.is_visible() and link.bounding_box()["height"] >= 44
+        fits(source, "share deck type")
+        source.evaluate("Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: async text => {window.__typeCopied = text;}}})")
+        activate(link)
+        source.locator("#type-link", has_text="Copied").wait_for()
+        copied = source.evaluate("window.__typeCopied")
+        assert copied.startswith(url + route + "/filters?")
+        assert parse_qs(urlsplit(copied).fragment.split("?", 1)[1]) == {
+            "view": ["copies"], "period": ["90"], "sort": ["wins"],
+            "q": ["Angelechy"], "finish": ["Top 8"], "page": ["2"]
+        }
+        assert source.url.endswith(route)
+
+        fresh = page.context.new_page()
+        fresh.on("pageerror", lambda error: errors.append(str(error)))
+        fresh.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        fresh.goto(copied)
+        ready(fresh)
+        assert snapshot(fresh) == expected
+        fresh.locator(".copy-rows li").first.wait_for()
+        visit = fresh.evaluate("history.state.decklabScrollVisit")
+        activate(fresh.locator("#out a.tile").first)
+        fresh.locator(".deck-header").wait_for()
+        activate(fresh.locator(".back"))
+        ready(fresh)
+        assert snapshot(fresh) == expected and fresh.evaluate("history.state.decklabScrollVisit") == visit
+
+        # A valid legal-only link applies on its own entry, even after a
+        # differently filtered visit of this same deck type.
+        if fresh.locator("#type-legal").count():
+            fresh.goto(url + route + "/filters?legal=1")
+            ready(fresh)
+            assert fresh.locator("#type-legal").is_checked()
+            assert snapshot(fresh)["view"] == "cards"
+            fresh.go_back()
+            ready(fresh)
+            assert snapshot(fresh) == expected
+
+        # Unknown fields are discarded, query text is literal, and an
+        # out-of-range page is clamped. A fresh link must not inherit old filters.
+        fresh.goto(url + route + "/filters?view=bad&period=999&sort=bad&finish=bad&legal=true&page=10000&q=%3Cimg%3E%26%2B%23%2F%25")
+        ready(fresh)
+        invalid = snapshot(fresh)
+        assert invalid["q"] == "<img>&+#/%" and invalid["view"] == "cards" and invalid["period"] == "all"
+        assert not invalid["sort"] and not invalid["finish"] and not invalid["legal"] and not invalid["ids"]
+        assert invalid["count"] == "No matching decks." and not invalid["page"]
+        fresh.locator("#type-find").fill("")
+        fresh.locator("#type-link").wait_for(state="hidden")
+        fresh.go_back()
+        ready(fresh)
+        assert snapshot(fresh) == expected
+        fresh.go_forward()
+        ready(fresh)
+        assert fresh.locator("#type-link").is_hidden() and snapshot(fresh)["q"] == ""
+        fits(fresh, "shared deck type restored")
+        assert not errors, errors
+    finally:
+        if fresh:
+            fresh.close()
+        source.close()
+    print(f"Verified shareable deck type view, exact results, independent history and invalid fields ({'phone' if mobile else 'desktop'})")
+
+
 def check_finishes(page, url, mobile=False):
     """Finish counts on a deck type page add up, filter its lists, follow the period and survive Back."""
     route = "#type/TCG/Angelechy"
@@ -5444,6 +5547,7 @@ def main():
                 check_deck_searches(page, url, mobile)
                 check_rapid_type_return(page, url, mobile)
                 check_type_visit_history(page, url, mobile)
+                check_type_research_link(page, url, mobile)
                 check_finishes(page, url, mobile)
                 check_legal_today(page, url, mobile)
                 check_closest_legal(page, url, mobile)

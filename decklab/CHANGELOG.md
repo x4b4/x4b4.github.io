@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 30, 2026: share deck type research
+
+- Copy a link to a deck type’s selected research view and tournament result filters, including the page. Plain links keep working.
+
 ## December 30, 2026: deck type visit history
 
 - Back and Forward keep each deck type visit’s own view, search, period, sort, finish and page.
