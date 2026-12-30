@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 30, 2026: deck type visit history
+
+- Back and Forward keep each deck type visit’s own view, search, period, sort, finish and page.
+
 ## December 30, 2026: rapid Back
 
 - Returning quickly from a card no longer resets the previous screen’s scroll position. Forward keeps the card’s original research context.

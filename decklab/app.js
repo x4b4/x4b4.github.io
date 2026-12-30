@@ -834,7 +834,9 @@
     button.onclick = () => { if (storeFollows(L.toggleFollow(follows(), key, seen))) show(); else button.textContent = "Couldn't save"; };
     show();
   }
-  const typeState = new Map(); // Keep each deck type's period, search, order and page when returning.
+  // Ordinary links keep the last view of a deck type, while Back and Forward
+  // restore the filters of that individual visit.
+  const typeLast = new Map(), typeVisits = new Map();
   /** A recorded deck against today's saved list. Null when the list or the deck can't be read in full. */
   const checks = new WeakMap();
   function today(d) {
@@ -862,12 +864,19 @@
     const ds = decksOf(arg);
     if (!ds.length) return missing('Deck type not found', 'types', 'Deck Types');
     const cap = id => { const c = S.byId.get(id), n = statusValue(c, fmt); if (fmt === 'Genesys') return !c || n == null || /Link|Pendulum|Token/.test(c.type) ? 0 : 3; return n ?? 3; };
-    const s = L.sampleDeck(ds, cap, nameOf), title = esc(name) + (fmt === 'TCG' ? '' : ' · ' + fmt), state = typeState.get(arg) || { page: 0, sort: ['wins', 'price'].includes(S.ui.types.sort) ? S.ui.types.sort : '', q: '', period: 'all', legal: false, view: 'cards', finish: '' };
+    let visit = history.state?.decklabTypeVisit;
+    if (visit?.type !== arg || typeof visit.key !== 'string') {
+      visit = { type: arg, key: `${visitPrefix}:${++visitSerial}` };
+      history.replaceState({ ...history.state, decklabTypeVisit: visit }, '');
+    }
+    const defaults = { page: 0, sort: ['wins', 'price'].includes(S.ui.types.sort) ? S.ui.types.sort : '', q: '', period: 'all', legal: false, view: 'cards', finish: '' };
+    const state = typeVisits.get(visit.key) || { ...(typeLast.get(arg) || defaults) };
+    const s = L.sampleDeck(ds, cap, nameOf), title = esc(name) + (fmt === 'TCG' ? '' : ' · ' + fmt);
     const illegal = new Set(ds.filter(d => today(d)?.problems.length)), canHide = illegal.size && illegal.size < ds.length;
     const periods = [['all', 'All recorded'], ['30', '30 days'], ['90', '90 days'], ...(listStart(fmt) ? [SINCE_LIST] : [])];
     if (!periods.some(([key]) => state.period === key)) state.period = 'all';
     const first = ev(ds[ds.length - 1]).date;
-    typeState.set(arg, state);
+    typeVisits.set(visit.key, state); typeLast.set(arg, state);
     // Older lists can hold cards that are banned now, so only this month's are ranked by price.
     const recent = typePeriod(fmt, '30'), priceSince = recent.start, cheap = ds.filter(d => ev(d).date >= priceSince && ev(d).date <= recent.end && deckPrice(d) != null).sort((a, b) => deckPrice(a) - deckPrice(b));
     if (!cheap.length && state.sort === 'price') state.sort = '';
