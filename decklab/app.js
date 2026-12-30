@@ -1355,10 +1355,12 @@
     if (view.dataset.route !== 'market' || !view.contains(a) || !a?.matches('a.sale[data-sale-product][data-sale-set]')) return null;
     return { product: a.dataset.saleProduct, set: a.dataset.saleSet };
   }
-  let clicked = false, clickedScroll = 0, clickedCardFormat = '', clickedPrinting = null;
+  let clicked = false, clickedHash = '', clickedScroll = 0, clickedCardFormat = '', clickedPrinting = null;
+  const clearClick = () => { clicked = false; clickedHash = clickedCardFormat = ''; clickedPrinting = null; };
   document.addEventListener('click', e => {
     const a = e.target.closest?.('a[href^="#"]');
     clicked = !!a && !a.matches('.back') && !e.defaultPrevented && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && (!a.target || a.target === '_self') && a.hash !== location.hash;
+    clickedHash = clicked ? a.hash : '';
     clickedCardFormat = clicked ? sourceCardFormat(a) : '';
     clickedPrinting = clicked ? sourceMarketPrinting(a) : null;
     if (clicked) clickedScroll = scrollY;
@@ -1366,6 +1368,7 @@
   let restoreController = null;
   function route(moved, resetScroll = false) {
     restoreController?.abort(); restoreController = null;
+    if (clickedHash !== location.hash) clearClick();
     hidePeek();
     // Legacy builder links go to research without loading their drafts or adding history.
     if (/^#(?:check|owned)(?:\/|$)/.test(location.hash)) history.replaceState(null, '', '#types');
@@ -1414,7 +1417,7 @@
     // Record even a zero offset: the browser may not emit a scroll event if
     // both pages were already at the top.
     rememberScroll(moved ? offset : scrollY);
-    clicked = false; clickedCardFormat = ''; clickedPrinting = null;
+    clearClick();
   }
 
   /* ---- search from any page ---- */
@@ -1503,17 +1506,22 @@
       const foot = document.getElementById('snap');
       foot.textContent = `${count(S.cards.length, 'card')} · ${count(S.decks.length, 'deck')} · ${cardDate} · ${formatDate} · Tournaments through ${date(S.latest)}.`;
       foot.title = `Catalog and format content dates, not live availability. ${provenance.catalog_version ? 'YGOPRODeck catalog version ' + provenance.catalog_version + '. ' : ''}${provenance.prior_fields_retained ? 'Some unverified prior fields retained. ' : ''}Tournament dataset remains its separate saved export.`;
-      addEventListener('hashchange', () => route(true));
+      const currentEntry = () => location.hash === current && history.state?.decklabScrollVisit === currentScrollVisit;
+      addEventListener('hashchange', event => {
+        // Back can arrive before the earlier hashchange. Never let that stale
+        // event rerender the returned visit or reset its position.
+        if (event.newURL === location.href && !currentEntry()) route(true);
+      });
       addEventListener('popstate', () => {
-        const visit = history.state?.decklabScrollVisit;
-        if (location.hash === current && visit === currentScrollVisit) return;
+        if (clickedHash !== location.hash) clearClick();
+        if (currentEntry()) { clearClick(); return; }
         // With manual scroll restoration, popstate still sees the departing
-        // view, before the browser's hash change can move it. A quick Back may
-        // arrive before WebKit delivers the last scroll event.
+        // view, before the browser's hash change can move it.
         if (!clicked) rememberScroll(scrollY);
-        // Shared links can normalize adjacent visits to the same hash, so
-        // traversal between those entries has no hashchange to render them.
-        if (location.hash === current && visit) route(true);
+        // Render this entry now, so a rapid Back/Forward still has the
+        // clicked route's own format, printing and return state. Same-hash
+        // visits without a hashchange are handled here too.
+        route(true);
       });
       route(); quickOpen.hidden = false;
     } catch (e) { console.error(e); set('<h2 class="sub">Deck Lab couldn\'t load</h2><p class="caption">The card data didn\'t download. Check your connection and reload the page.</p>'); }
