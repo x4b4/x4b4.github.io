@@ -1769,7 +1769,11 @@ async function importWorkspace(){
 function knowledge() {
   renderKnowledge();$('kbDialog').showModal();$('kbSearch').focus();
 }
+let refreshingModels = false;
 async function refreshModels() {
+  // Model discovery is shared across tickets; do not start overlapping requests.
+  if (refreshingModels) return;
+  refreshingModels = true;
   state.modelStatus = 'Checking Ollama at localhost…'; $('refreshModels').disabled = true;
   if (current()) updateEngine(current());
   try {
@@ -1781,7 +1785,7 @@ async function refreshModels() {
     // Discovery updates the list only. A change of model is a ticket edit
     // only when the analyst actually selects one.
   } catch { state.models = []; state.modelDefault = ''; state.modelStatus = 'Local model list unavailable.'; }
-  finally { if (current()) updateEngine(current()); $('refreshModels').disabled = false; }
+  finally { refreshingModels = false; if (current()) updateEngine(current()); $('refreshModels').disabled = false; }
 }
 const evaluationMoves = {triage: 'Try these steps', escalate: 'Hand it off', clarify: 'Ask for more info'};
 const evaluationMoveGroup = item => Object.hasOwn(evaluationMoves, item.decision_expected) ? item.decision_expected : 'other';

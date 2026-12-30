@@ -43,6 +43,30 @@ function createHarness(){
 }
 function find(parent,tag,text){const node=descendants(parent).find(x=>x.tagName===tag&&x.textContent===text);assert.ok(node,'Missing '+tag+' '+text);return node;}
 async function run(){
+ // Model discovery is shared across tickets. A second mode change must
+ // neither issue another request nor replace checked work.
+ {
+ const modelHarness=createHarness();await new Promise(r=>setImmediate(r));
+ const {context:mc,elements:me}=modelHarness;
+ const pending=[];const original=mc.fetch;
+ mc.fetch=(url,options)=>url==='/api/models'?new Promise(resolve=>pending.push(resolve)):original(url,options);
+ me.mode.value='ollama';await me.mode.fire('change');
+ assert.equal(pending.length,1);assert.equal(me.refreshModels.disabled,true);
+ me.mode.value='offline';await me.mode.fire('change');
+ me.mode.value='ollama';await me.mode.fire('change');
+ assert.equal(pending.length,1,'model discovery should be shared');
+ assert.equal(me.refreshModels.disabled,true);
+ pending.shift()({ok:true,json:async()=>({available:true,models:['demo:1b'],default:'demo:1b'})});
+ await new Promise(r=>setImmediate(r));
+ assert.equal(me.refreshModels.disabled,false);
+ assert.match(me.modelStatus.textContent,/1 installed/);
+ assert.equal(me.localModel.children[0].textContent,'Default (demo:1b)');
+ const refresh=me.refreshModels.click();
+ assert.equal(pending.length,1);
+ pending.shift()({ok:true,json:async()=>({available:true,models:['new:1b'],default:'new:1b'})});
+ await refresh;assert.equal(me.localModel.children[0].textContent,'Default (new:1b)');
+ assert.equal(me.refreshModels.disabled,false);
+ }
  const {context,elements:e,document,clipboard,files,lastBlob}=createHarness();
  // Allow the app's Promise.all and init() to complete.
  await new Promise(r=>setImmediate(r));
