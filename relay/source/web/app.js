@@ -1007,6 +1007,7 @@ async function analyze(guide = '', retainedDraft = '') {
         const notes = $('analystNotes');
         const resumeTyping = notes && document.activeElement === notes;
         const selection = resumeTyping ? [notes.selectionStart, notes.selectionEnd, notes.selectionDirection] : null;
+        const readingGuide = $('kbDialog').open;
         renderPlan(c);
         // The visible error is already a live alert. Keep the analyst's
         // cursor if they are writing notes, including on a failed request.
@@ -1015,8 +1016,9 @@ async function analyze(guide = '', retainedDraft = '') {
           nextNotes.focus({preventScroll:true});
           nextNotes.setSelectionRange?.(...selection);
           nextNotes.scrollIntoView({block:'nearest'});
-        } else if (c.error) focusPanel('error');
-        else if (stackedLayout() && c.analysis) focusPanel('planHeading');
+        } else if (!readingGuide && c.error) focusPanel('error');
+        else if (!readingGuide && stackedLayout() && c.analysis) focusPanel('planHeading');
+        if (readingGuide) refreshKnowledgeActions();
       }
       queue();
     }
@@ -1025,6 +1027,39 @@ async function analyze(guide = '', retainedDraft = '') {
 
 // Preserve reading position by guide ID, rather than keeping stale ticket actions.
 const openGuides = new Set();
+// Keep guide availability current without rebuilding the article being read.
+function canUseKnowledgeGuide(ticket, d) {
+  return d.id !== 'KB-112' && ticket && ticketText(ticket) && !ticket.busy &&
+    ticket.analysis?.decision !== 'escalate' && ticket.analysis?.picked_by !== 'safety' && ticket.analysis?.sources[0]?.id !== d.id;
+}
+function syncKnowledgeGuideAction(item, d) {
+  const ticket = current(), info = item.children[1];
+  const existing = [...info.children].find(node => node.dataset.guideAction === d.id);
+  if (!canUseKnowledgeGuide(ticket, d)) {
+    if (existing) {
+      if (document.activeElement === existing) item.querySelector('summary').focus({preventScroll:true});
+      existing.remove();
+    }
+    return;
+  }
+  const label = ticket.analysis ? 'Use guide (new plan)' : 'Use this guide';
+  if (existing) { existing.textContent = label; return; }
+  const use = el('button', 'btn subtle', label);
+  use.type = 'button'; use.dataset.guideAction = d.id;
+  use.addEventListener('click', async () => {
+    if (!$('kbDialog').open || !$('kbArticles').contains(use) || !active(ticket) || !canUseKnowledgeGuide(ticket, d)) return;
+    $('kbDialog').close();
+    await requestPlan(d.id, true);
+  });
+  info.append(use);
+}
+function refreshKnowledgeActions() {
+  if (!$('kbDialog').open) return;
+  for (const item of $('kbArticles').children) {
+    const guide = state.kb.find(d => d.id === item.dataset.guideId);
+    if (guide) syncKnowledgeGuideAction(item, guide);
+  }
+}
 function renderKnowledge() {
   const body = $('kbArticles');
   for (const article of body.children) {
@@ -1044,21 +1079,7 @@ function renderKnowledge() {
     head.setAttribute('aria-keyshortcuts', 'ArrowDown ArrowUp Home End');
     const list=el('ol');for(const step of d.steps)list.append(guideStep(d,step));
     const info=add(el('div','info'),el('p','',d.guide?.summary||d.summary),list,el('p','','When to hand it off: '+d.escalate));
-    const ticket = current();
-    // A library choice uses the same planner and safety checks as the plan picker.
-    if (d.id !== 'KB-112' && ticket && ticketText(ticket) && !ticket.busy &&
-        ticket.analysis?.decision !== 'escalate' && ticket.analysis?.picked_by !== 'safety' && ticket.analysis?.sources[0]?.id !== d.id) {
-      const use = el('button', 'btn subtle', ticket.analysis ? 'Use guide (new plan)' : 'Use this guide');
-      use.type = 'button';
-      use.addEventListener('click', async () => {
-        if (!active(ticket) || ticket.busy || !ticketText(ticket) ||
-            (ticket.analysis?.decision === 'escalate' || ticket.analysis?.picked_by === 'safety')) return;
-        $('kbDialog').close();
-        await requestPlan(d.id, true);
-      });
-      info.append(use);
-    }
-    add(item,head,info);body.append(item);
+    add(item,head,info); syncKnowledgeGuideAction(item, d); body.append(item);
   }
   if(!body.children.length)body.append(el('p','quiet','No guides match that. Try a simpler word.'));
 }
