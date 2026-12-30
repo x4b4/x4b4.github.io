@@ -1399,10 +1399,10 @@
     const offset = clicked || resetScroll ? 0 : scrolls.get(visit) ?? lastScrolls.get(hash) ?? 0;
     if (moved) {
       view.focus({ preventScroll: true }); scrollTo(0, offset);
-      // Text, prices and searches can change a page's height after the
+      // Text, prices, rankings and searches can change a page's height after the
       // first scroll (especially on phones). Restore again after they settle,
       // unless the person has already interacted or gone somewhere else.
-      if ((name === 'card' || name === 'type') && !clicked && offset > 0) {
+      if ((name === 'card' || name === 'type' || name === 'market') && !clicked && offset > 0) {
         const controller = restoreController = new AbortController();
         for (const event of ['pointerdown', 'touchstart', 'wheel', 'keydown']) addEventListener(event, () => controller.abort(), { once: true, passive: true, signal: controller.signal });
         Promise.resolve(rendered).then(() => {

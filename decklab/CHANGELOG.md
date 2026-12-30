@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 30, 2026: Market scroll history
+
+- Returning from a ranked product restores the previous Market scroll position once the rankings load. Separate visits keep their own positions.
+
 ## December 30, 2026: market snapshot recovery
 
 - Returning to Market after a failed price load tries the saved daily snapshot again. Historical averages still stay separate.

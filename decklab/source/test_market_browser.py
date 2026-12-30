@@ -386,6 +386,74 @@ def check_market_printing_context(page, url, mobile=False):
     print(f"Verified exact market printing and visit history ({'phone' if mobile else 'desktop'})")
 
 
+def check_market_scroll_visits(page, url, mobile=False):
+    """Returning from a product restores each Market visit after rankings load."""
+    other = page.context.new_page()
+    errors = []
+    other.on("pageerror", lambda error: errors.append(str(error)))
+    other.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    activate = lambda el: el.tap() if mobile else el.press("Enter")
+
+    def loaded_market():
+        other.wait_for_url("**#market")
+        other.locator("#market-search").wait_for()
+        other.locator("a.sale[data-card]").last.wait_for()
+
+    def at(y):
+        other.wait_for_function("y => Math.abs(scrollY - y) <= 8", arg=y, timeout=5000)
+
+    def open_product(product):
+        product.scroll_into_view_if_needed()
+        product.evaluate("el => el.addEventListener('click', () => { window.__marketBackY = scrollY; }, {once:true})")
+        route = product.get_attribute("href")
+        printing = product.get_attribute("data-sale-product")
+        activate(product)
+        other.wait_for_url("**" + route)
+        other.locator(".card-page h1").wait_for()
+        other.locator("#market-card-current").wait_for()
+        assert other.locator(".market-choice-label").count() or other.locator(".market-choice-unavailable").count(), printing
+        y = other.evaluate("window.__marketBackY")
+        assert y > 100, y
+        return route, y
+
+    try:
+        other.goto(url + "#market")
+        loaded_market()
+        first, first_y = open_product(other.locator("a.sale[data-card]").last)
+
+        # A fresh explicit visit starts at the top. Its offset must be independent
+        # of the first Market visit, not copied from its last rendered viewport.
+        activate(other.locator('nav a[href="#market"]'))
+        loaded_market()
+        at(0)
+        second, second_y = open_product(other.locator("a.sale[data-card]").nth(other.locator("a.sale[data-card]").count() // 2))
+        assert abs(first_y - second_y) > 8, (first_y, second_y)
+
+        other.go_back()
+        loaded_market(); at(second_y)
+        other.go_back()
+        other.wait_for_url("**" + first)
+        other.locator(".card-page h1").wait_for()
+        other.go_back()
+        loaded_market(); at(first_y)
+        other.go_forward()
+        other.wait_for_url("**" + first)
+        other.locator(".card-page h1").wait_for()
+        other.go_forward()
+        loaded_market(); at(second_y)
+        other.go_forward()
+        other.wait_for_url("**" + second)
+        other.locator(".card-page h1").wait_for()
+        other.go_back()
+        loaded_market(); at(second_y)
+
+        fits(other, "market visit scroll")
+        assert not errors, errors
+    finally:
+        other.close()
+    print(f"Verified independent deep Market scroll visits ({'phone' if mobile else 'desktop'})")
+
+
 def check_market_printing_fixtures(browser, url, mobile=False):
     # Use a real ranked source identity, then replace only the offline response.
     # The generated public data itself stays byte-for-byte unchanged.
@@ -5182,6 +5250,7 @@ def main():
                 check_market(page, url, mobile)
                 check_market_search(page, url, mobile)
                 check_market_printing_context(page, url, mobile)
+                check_market_scroll_visits(page, url, mobile)
                 check_market_printing_fixtures(browser, url, mobile)
                 check_catalog_overlay(page, url)
                 check_card_badges(page, url)
