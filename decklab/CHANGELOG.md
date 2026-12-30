@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 30, 2026: daily news refresh
+
+- Refresh the latest public card news preview; the card catalog version remains unchanged.
+
 ## December 30, 2026: compare an event result
 
 - Choose another complete recorded list from the same tournament to compare exact Main, Extra and Side Deck copies. Closest lists stay available.
