@@ -43,6 +43,29 @@ function createHarness(){
 }
 function find(parent,tag,text){const node=descendants(parent).find(x=>x.tagName===tag&&x.textContent===text);assert.ok(node,'Missing '+tag+' '+text);return node;}
 async function run(){
+ {
+ const {elements:qe,document:qd}=createHarness();await new Promise(r=>setImmediate(r));
+ await qe.analyze.click();
+ const original=qd.getElementById('draft').value;
+ await qd.getElementById('addQuestion').click();
+ const appended=qd.getElementById('draft').value;
+ assert.notEqual(appended,original);assert.equal(qd.getElementById('copyReply').disabled,true);
+ const approve=async()=>{const check=qd.getElementById('reviewCheck');check.checked=true;await check.fire('change');await qd.getElementById('markReview').click();};
+ await approve();assert.equal(qd.getElementById('copyReply').disabled,false);
+ await qd.getElementById('addQuestion').click();assert.equal(qd.getElementById('draft').value,appended);assert.equal(qd.getElementById('copyReply').disabled,false);
+ await qe.analyze.click();assert.equal(qe.replacePlanDialog.open,true);assert.equal(qe.keepEditedPlanReplyRow.hidden,false);assert.equal(qe.keepEditedPlanReply.checked,false);
+ await qe.keepPlan.click();assert.equal(qd.getElementById('draft').value,appended);assert.equal(qd.getElementById('copyReply').disabled,false);
+ await qe.analyze.click();qe.keepEditedPlanReply.checked=true;await qe.confirmReplacePlan.click();
+ assert.equal(qd.getElementById('draft').value,appended);assert.equal(qd.getElementById('copyReply').disabled,true);assert.equal(qd.getElementById('reviewCheck').checked,false);
+ assert.ok(qd.getElementById('reviewStatus').textContent.includes('still fits the new plan'));
+ await qe.analyze.click();assert.equal(qe.keepEditedPlanReply.checked,false);await qe.confirmReplacePlan.click();
+ assert.equal(qd.getElementById('draft').value,original);
+ await qd.getElementById('addQuestion').click();assert.equal(qd.getElementById('draft').value,appended);
+ qe.title.value='Corrected fictional network ticket';await qe.title.fire('input');
+ assert.equal(qe.analysisStatus.textContent,'READY');assert.equal(qd.getElementById('copyReply'),null);assert.ok(qe.result.textContent.includes('review your kept draft'));
+ await qe.analyze.click();assert.equal(qd.getElementById('draft').value,appended);assert.equal(qd.getElementById('copyReply').disabled,true);assert.equal(qd.getElementById('reviewCheck').checked,false);
+ }
+
  // The same status text shown on a queue row is searchable as work changes.
  {
  const {context:qc,elements:qe,document:qd}=createHarness(); await new Promise(r=>setImmediate(r));

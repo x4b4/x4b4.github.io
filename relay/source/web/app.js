@@ -793,6 +793,7 @@ function showResult(c) {
         return;
       }
       c.reply=(c.reply.trim()?c.reply.trim()+'\n\n':'')+data.question.text;
+      c.editedReply = Boolean(c.reply.trim()) && c.reply !== data.reply;
       const draft=$('draft');if(draft)draft.value=c.reply;
       updateQuestionAction(c);invalidateReview(c);
     });
