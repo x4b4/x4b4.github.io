@@ -228,6 +228,8 @@ dialog::backdrop { background: #000b; }
 /* Keep the common path obvious; stack ticket and plan with quick return on smaller screens. */
 .new-ticket { white-space: nowrap; padding: 8px 11px; color: var(--accent); background: var(--accent-dark); border-color: #4a6b58; }
 .plan-nav { display: none; }
+.return-to-plan { display: none; }
+@media(max-width:1200px){.return-to-plan:not([hidden]){display:inline-flex;margin-left:auto}}
 @media(max-width:1200px){.plan-nav{display:flex;gap:6px;margin-left:auto}.copilot .panel-head{flex-wrap:wrap}.copilot .chip{margin-left:0}}
 @media(max-width:760px){.plan-nav .btn{font-size:12px;padding:7px 8px}.new-ticket{min-height:40px}}
 @media(max-width:400px){.copilot .plan-nav{order:1;flex-basis:100%;margin-left:0}.copilot .chip{margin-left:auto}}
@@ -326,7 +328,7 @@ dialog::backdrop { background: #000b; }
       </section>
       <div class="case-workspace">
         <section class="panel ticket-panel" aria-label="Selected ticket">
-          <div class="panel-head"><h2 id="ticketHeading" tabindex="-1">Ticket</h2><span id="ticketId" class="mono chip">—</span></div>
+          <div class="panel-head"><h2 id="ticketHeading" tabindex="-1">Ticket</h2><button id="returnToPlan" class="btn subtle return-to-plan" type="button" hidden>View plan</button><span id="ticketId" class="mono chip">—</span></div>
           <div class="ticket-main">
             <div id="ticketMeta" class="ticket-meta"></div>
             <label for="title">What's the problem?</label><input id="title" maxlength="120" placeholder="Like: My laptop won't turn on">
@@ -855,6 +857,7 @@ function renderPlan(c) {
   $('analyze').disabled = c.busy;
   $('cancelAnalysis').hidden = !c.busy;
   $('jumpToReply').hidden = c.busy || !c.analysis;
+  $('returnToPlan').hidden = c.busy || !c.analysis;
   $('analyze').textContent = c.busy ? 'Working on it…' : c.analysis ? 'Get a new plan' : 'Get a plan';
   showError(c.error);
   if (c.busy) {
@@ -2186,6 +2189,10 @@ $('replaceReplyDialog').addEventListener('cancel', e => { e.preventDefault(); ke
 $('cancelAnalysis').addEventListener('click',stopWaiting);
 $('backToQueue').addEventListener('click', returnToQueue);
 $('backToTicket').addEventListener('click',()=>focusPanel('ticketHeading'));
+$('returnToPlan').addEventListener('click', () => {
+  const c = current();
+  if (c?.analysis && !c.busy) focusPanel('planHeading');
+});
 $('jumpToReply').addEventListener('click', () => {
   const c = current();
   if (!c?.analysis || c.busy || !$('replyHeading')) return;
