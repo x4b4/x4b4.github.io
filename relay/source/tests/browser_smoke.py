@@ -675,6 +675,11 @@ def main():
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
                         has_touch=width < 500, is_mobile=width < 500) as tool_context:
                     tool_dialog_flow(tool_context.new_page(), tool_url, width < 500)
+            from browser_workspace_import import exercise as workspace_import_flow
+            for workspace_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),320,844)):
+                with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
+                        has_touch=width < 500, is_mobile=width < 500) as workspace_context:
+                    workspace_import_flow(workspace_context.new_page(), workspace_url, width < 500)
             from browser_certificate_guide import exercise as certificate_flow
             for cert_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),320,650)):
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
