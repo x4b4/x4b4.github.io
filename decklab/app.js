@@ -860,28 +860,38 @@
     return `<div class="deck-legal ${state[0]}"><p><b>${state[1]}</b><small>${list}</small></p>${bad.length ? `<ul>${shown.map(x => `<li>${x}</li>`).join('')}</ul>${more}` : ''}</div>`;
   }
   function type(arg) {
+    // Read the encoded name and filters separately; names may contain slashes.
+    const linked = location.hash.match(/^#type\/(TCG|OCG|Genesys)\/([^/]+)\/filters\?(.*)$/);
+    if (linked) {
+      try { arg = linked[1] + '/' + decodeURIComponent(linked[2]); }
+      catch (_) { return missing('Deck type not found', 'types', 'Deck Types'); }
+    }
     const i = arg.indexOf('/'), fmt = arg.slice(0, i), name = arg.slice(i + 1);
     const ds = decksOf(arg);
     if (!ds.length) return missing('Deck type not found', 'types', 'Deck Types');
     const cap = id => { const c = S.byId.get(id), n = statusValue(c, fmt); if (fmt === 'Genesys') return !c || n == null || /Link|Pendulum|Token/.test(c.type) ? 0 : 3; return n ?? 3; };
-    let visit = history.state?.decklabTypeVisit;
-    if (visit?.type !== arg || typeof visit.key !== 'string') {
-      visit = { type: arg, key: `${visitPrefix}:${++visitSerial}` };
-      history.replaceState({ ...history.state, decklabTypeVisit: visit }, '');
-    }
-    const defaults = { page: 0, sort: ['wins', 'price'].includes(S.ui.types.sort) ? S.ui.types.sort : '', q: '', period: 'all', legal: false, view: 'cards', finish: '' };
-    const state = typeVisits.get(visit.key) || { ...(typeLast.get(arg) || defaults) };
     const s = L.sampleDeck(ds, cap, nameOf), title = esc(name) + (fmt === 'TCG' ? '' : ' · ' + fmt);
     const illegal = new Set(ds.filter(d => today(d)?.problems.length)), canHide = illegal.size && illegal.size < ds.length;
     const periods = [['all', 'All recorded'], ['30', '30 days'], ['90', '90 days'], ...(listStart(fmt) ? [SINCE_LIST] : [])];
-    if (!periods.some(([key]) => state.period === key)) state.period = 'all';
     const first = ev(ds[ds.length - 1]).date;
-    typeVisits.set(visit.key, state); typeLast.set(arg, state);
     // Older lists can hold cards that are banned now, so only this month's are ranked by price.
     const recent = typePeriod(fmt, '30'), priceSince = recent.start, cheap = ds.filter(d => ev(d).date >= priceSince && ev(d).date <= recent.end && deckPrice(d) != null).sort((a, b) => deckPrice(a) - deckPrice(b));
-    if (!cheap.length && state.sort === 'price') state.sort = '';
     const best = [...ds].sort((a, b) => rank(a.placement) - rank(b.placement));
-    const use = L.cardShares(ds, s, cap, nameOf), other = rival(fmt, name);
+    const use = L.cardShares(ds, s, cap, nameOf), other = rival(fmt, name), cost = L.typicalCost({ main: s?.main, extra: s?.extra }, S.byId);
+    let visit = history.state?.decklabTypeVisit;
+    if (linked || visit?.type !== arg || typeof visit.key !== 'string') {
+      visit = { type: arg, key: `${visitPrefix}:${++visitSerial}` };
+      history.replaceState({ ...history.state, decklabTypeVisit: visit }, '', linked ? typeHref(name, fmt) : location.href);
+    }
+    const defaults = { page: 0, sort: ['wins', 'price'].includes(S.ui.types.sort) ? S.ui.types.sort : '', q: '', period: 'all', legal: false, view: 'cards', finish: '' };
+    const state = linked ? L.readTypeResearchLink(linked[3], {
+      view: ['cards', ...(use ? ['copies', 'searches', ...(cost.total ? ['price'] : [])] : [])],
+      period: periods.map(([key]) => key), sort: ds.length > 1 ? ['', 'wins', ...(cheap.length ? ['price'] : [])] : [''],
+      finish: L.finishCounts(ds).map(([f]) => f), query: ds.length > 1, legal: canHide,
+    }) : typeVisits.get(visit.key) || { ...(typeLast.get(arg) || defaults) };
+    if (!periods.some(([key]) => state.period === key)) state.period = 'all';
+    if (!cheap.length && state.sort === 'price') state.sort = '';
+    typeVisits.set(visit.key, state); typeLast.set(arg, state);
     const sec = (label, m, key) => m.size ? `<div class="sample-section"><div class="sample-label">${label}<span>${L.size(m)} cards</span></div>${key === 'main' ? mixBar(m) : ''}${deckGrid(m, fmt, null, use?.shares[key])}</div>` : '';
     const more = (label, cards) => cards?.length ? `<div class="sample-section"><div class="sample-label">${label}</div>${deckGrid(cards.map(c => [c.id, c.typical]), fmt, null, new Map(cards.map(c => [c.id, c.usage])))}</div>` : '';
     const split = (label, cards) => cards.length ? `<div class="sample-section"><h3 class="sample-label">${label}</h3><ul class="copy-rows">${cards.map(([id, parts]) => {
@@ -897,7 +907,6 @@
     }).then(rows => rows.length ? `<ul class="search-rows">${rows.map(r => `<li>${item(r.id, fmt, '')}<div class="ygo-grid" role="group" aria-label="${esc(nameOf(r.id))} can add">${r.adds.map(id => item(id, fmt, '')).join('')}</div></li>`).join('')}</ul>` : '<p class="caption" role="status">No searches found in this deck’s card text.</p>', () => '<p class="caption" role="status">Card text could not be loaded.</p>')
       .then(html => { const box = $('#searches'); if (box && location.hash === shownAt) box.innerHTML = html; });
     const shownAt = location.hash;
-    const cost = L.typicalCost({ main: s?.main, extra: s?.extra }, S.byId);
     /** What the typical list costs, and where the money goes. */
     const priceView = () => `<div class="price-pair"><p><b>${dollars(cost.total)}</b>Typical list</p>${cheap.length ? `<a href="#deck/${cheap[0].id}"><b>${dollars(deckPrice(cheap[0]))}</b>Cheapest this month →</a>` : ''}</div>
       <ol class="event-types cost-rows">${cost.top.map(r => `<li><a href="#card/${r.id}" data-card="${r.id}" data-img="${r.id}"><span>${r.copies}× ${esc(nameOf(r.id))}</span><i style="--n:${r.cost / cost.top[0].cost}"></i><b>${money(r.cost)}</b></a></li>`).join('')}</ol>
@@ -909,11 +918,19 @@
       const rows = (ids, ...keys) => ids.map(id => [id, use.copies[keys.find(k => use.copies[k].has(id))].get(id)]);
       return `<div class="sample-bar"><p class="caption">Copies in ${s.lists} recorded lists</p></div>${split('Main Deck', rows([...s.main.keys()], 'main'))}${split('Extra Deck', rows([...s.extra.keys()], 'extra'))}${split('Also played', rows(use.others.map(c => c.id), 'main', 'extra'))}${split('Side Deck picks', rows(use.side.map(c => c.id), 'side'))}`;
     };
-    set(`<div class="type-top"><a class="btn back" href="#types">← Decks</a><span>${other ? `<a class="btn" href="${compareHref(fmt, name, other)}">Compare</a> ` : ''}<button class="btn" id="follow" aria-live="polite"></button></span></div>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div>${use ? `<div class="seg sample-view" role="group" aria-label="Show">${[['cards', 'Cards'], ['copies', 'Copies'], ['searches', 'Searches'], ...(cost.total ? [['price', 'Price']] : [])].map(([key, label]) => `<button data-view="${key}" aria-pressed="${key === state.view}">${label}</button>`).join('')}</div>` : ''}<div id="sample-list">${listView()}</div></section>` : `<h2 class="sub">${title}</h2>`}${cardSets(ds, cap)}${cardMoves(ds)}${rarePicks(ds)}${monthBars(fmt, d => d.archetype === name)}${similarTiles(fmt, name)}<h3 class="sub">Tournament decks</h3><div class="list-head type-range-head"><p class="caption" id="type-result-window" role="status"></p><div class="type-range-controls"><label class="sort-pick">Period<select id="type-result-period">${periods.map(([key, label]) => `<option value="${key}"${key === state.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${ds.length > 1 ? sortPick(state.sort, [['', 'Newest'], ['wins', 'Best finish'], ...(cheap.length ? [['price', 'Lowest price']] : [])]) : ''}</div></div><div class="finishes" id="type-finishes" role="group" aria-label="Finish"></div>${ds.length > 1 ? `<label class="field event-find"><input type="search" id="type-find" aria-label="Find a tournament deck" placeholder="Player, event or card" value="${esc(state.q)}" maxlength="128" autocomplete="off"></label><p class="caption" id="type-matches" role="status"></p>` : ''}${canHide ? `<label class="legal-pick"><input type="checkbox" id="type-legal"${state.legal ? ' checked' : ''}> Hide decks illegal today</label>` : ''}<div id="out"></div>`);
+    set(`<div class="type-top"><a class="btn back" href="#types">← Decks</a><span>${other ? `<a class="btn" href="${compareHref(fmt, name, other)}">Compare</a> ` : ''}<button class="btn" id="follow" aria-live="polite"></button></span></div>${s ? `<section class="sample-deck"><div class="sample-top"><h2>${title}</h2><div class="sample-info">Avg. main · ${Math.floor(s.average + .5)}</div></div>${use ? `<div class="seg sample-view" role="group" aria-label="Show">${[['cards', 'Cards'], ['copies', 'Copies'], ['searches', 'Searches'], ...(cost.total ? [['price', 'Price']] : [])].map(([key, label]) => `<button data-view="${key}" aria-pressed="${key === state.view}">${label}</button>`).join('')}</div>` : ''}<div id="sample-list">${listView()}</div></section>` : `<h2 class="sub">${title}</h2>`}${cardSets(ds, cap)}${cardMoves(ds)}${rarePicks(ds)}${monthBars(fmt, d => d.archetype === name)}${similarTiles(fmt, name)}<h3 class="sub">Tournament decks</h3><div class="list-head type-range-head"><p class="caption" id="type-result-window" role="status"></p><div class="type-range-controls"><label class="sort-pick">Period<select id="type-result-period">${periods.map(([key, label]) => `<option value="${key}"${key === state.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${ds.length > 1 ? sortPick(state.sort, [['', 'Newest'], ['wins', 'Best finish'], ...(cheap.length ? [['price', 'Lowest price']] : [])]) : ''}</div></div><div class="finishes" id="type-finishes" role="group" aria-label="Finish"></div>${ds.length > 1 ? `<label class="field event-find"><input type="search" id="type-find" aria-label="Find a tournament deck" placeholder="Player, event or card" value="${esc(state.q)}" maxlength="128" autocomplete="off"></label>` : ''}<div class="event-result-status">${ds.length > 1 ? '<p class="caption" id="type-matches" role="status"></p>' : '<span></span>'}<button class="btn" id="type-link" type="button" aria-live="polite" hidden>Copy link</button></div>${canHide ? `<label class="legal-pick"><input type="checkbox" id="type-legal"${state.legal ? ' checked' : ''}> Hide decks illegal today</label>` : ''}<div id="out"></div>`);
     followButton(arg, ds);
+    const link = $('#type-link'), linkQuery = () => L.typeResearchLink(state);
+    const syncLink = () => { link.hidden = !linkQuery(); };
+    link.onclick = async () => {
+      try { await navigator.clipboard.writeText(`${location.href.split('#')[0]}${typeHref(name, fmt)}/filters?${linkQuery()}`); link.textContent = 'Copied'; }
+      catch (_) { link.textContent = 'Copy failed'; }
+      setTimeout(() => { link.textContent = 'Copy link'; }, 2000);
+    };
     for (const b of document.querySelectorAll('.sample-view button')) b.onclick = () => {
       state.view = b.dataset.view; hidePeek(); $('#sample-list').innerHTML = listView();
       for (const x of document.querySelectorAll('.sample-view button')) x.setAttribute('aria-pressed', x === b);
+      syncLink();
       if (state.view === 'searches') showSearches();
     };
     const draw = () => {
@@ -931,7 +948,7 @@
       if (matches) matches.textContent = q ? list.length ? `${list.length} of ${base.length} decks` : 'No matching decks.' : '';
       state.page = Math.min(state.page, Math.max(0, Math.ceil(list.length / 12) - 1));
       $('#out').innerHTML = (byPrice ? `<p class="caption">Estimated, Side Deck included</p>` : '') + `<div class="tiles">${list.slice(state.page * 12, state.page * 12 + 12).map(d => `<a class="tile" href="#deck/${d.id}"${art(d.tileArt)}><span><b>${byPrice ? `${dollars(deckPrice(d))} · ` : ''}${esc(d.player || 'Unknown player')}</b>${esc(d.placement || '')}${d.placement ? ' · ' : ''}${esc(ev(d).name)}<br>${date(ev(d).date)}</span></a>`).join('')}</div>` + pager(state, list.length, 12) + (!base.length ? `<p class="caption">No ${state.legal ? 'legal ' : ''}decks in this period.</p>` : '');
-      step($('#out'), state, draw);
+      syncLink(); step($('#out'), state, draw);
     };
     $('#type-finishes').onclick = e => {
       const f = e.target.closest('[data-finish]')?.dataset.finish; if (!f) return;
