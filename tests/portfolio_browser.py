@@ -522,11 +522,14 @@ def exercise_gallery(browser, options, base):
     # Reopening the gallery uses the last viewed image, and image-click closes.
     page.keyboard.press("Space")
     selected(3, "TRACE DODGE breach")
+    dialog.evaluate("d => d.addEventListener('close', () => { window.__lbClosed = true; }, { once: true })")
     if options.get("has_touch"):
         dialog.locator("img").tap()
     else:
         dialog.locator("img").click()
     assert not dialog.evaluate("d => d.open")
+    # The close event returns focus a moment later. Wait, or it takes focus from the next picture.
+    page.wait_for_function("window.__lbClosed")
     closed_overlays(page)
     # A standalone screenshot opened after a gallery has no stale arrows.
     standalone = page.locator("#card-gh .peeks .zoom").first
