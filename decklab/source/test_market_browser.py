@@ -3994,6 +3994,44 @@ def check_card_finds(page, url, mobile=False):
 
 
 
+def check_card_finder_navigation_race(page, url, mobile=False):
+    """An unfinished card-text request must never render into a later card."""
+    other = page.context.new_page()
+    pending, errors = [], []
+    other.on("pageerror", lambda e: errors.append(str(e)))
+    other.route("**/data/text.json?*", lambda route: pending.append(route))
+    ids = {c[1]: c[0] for c in CATALOG}
+    def open_card(name):
+        other.goto(f"{url}#card/{ids[name]}")
+        other.get_by_role("heading", name=name, exact=True).wait_for()
+    try:
+        open_card("Dark Magician")
+        # The first visit starts a shared, deliberately stalled text request.
+        for _ in range(50):
+            if pending:
+                break
+            other.wait_for_timeout(20)
+        assert len(pending) == 1
+        open_card("Geargiarmor")
+        pending[0].continue_()
+        other.locator("#finds .ygo-item").first.wait_for()
+        other.wait_for_function("document.querySelector('#t')?.textContent.includes('Geargia')")
+        assert other.locator("#finds a[data-card='%s']" % ids["Geargiaccelerator"]).count() == 1
+        assert other.locator("#finds a[data-card='%s']" % ids["Illusion of Chaos"]).count() == 0
+        actual = other.locator("#finds").inner_html()
+        # A fresh visit to the same card must render exactly the same results.
+        open_card("Dark Magician")
+        other.locator("#finds .ygo-item").first.wait_for()
+        open_card("Geargiarmor")
+        other.locator("#finds .ygo-item").first.wait_for()
+        assert other.locator("#finds").inner_html() == actual
+        assert not errors, errors
+        fits(other, "related card navigation while loading")
+        print(f"Verified rapid card navigation with delayed card text ({'phone' if mobile else 'desktop'})")
+    finally:
+        other.close()
+
+
 def check_card_format_context(page, url, mobile=False):
     """A card opens in the research format it came from, without losing history."""
     ctx = page.context
@@ -5072,6 +5110,7 @@ def main():
                 check_card_usage_format(page, url, mobile)
                 check_card_tournament_lists(page, url, mobile)
                 check_card_finds(page, url, mobile)
+                check_card_finder_navigation_race(page, url, mobile)
                 check_card_format_context(page, url, mobile)
                 check_card_chain_back(page, url, mobile)
                 context.close()
