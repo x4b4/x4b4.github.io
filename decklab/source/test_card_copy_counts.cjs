@@ -21,4 +21,8 @@ assert.deepEqual(L.cardCopyCounts(id, decks, 'side'), [[1, 1], [2, 1], [15, 1]])
 assert.deepEqual(L.cardCopyCounts(id, []), []);
 assert.deepEqual(L.cardCopyCounts(100, decks), []);
 assert.deepEqual(L.cardCopyCounts(id, decks.slice(6), 'main'), []);
+assert.deepEqual(decks.filter(d => L.recordedCardCopies(id, d) === 3), [decks[0], decks[2]]);
+assert.deepEqual(decks.filter(d => L.recordedCardCopies(id, d, 'side') === 2), [decks[0]]);
+assert.equal(L.recordedCardCopies(id, decks[5], 'side'), 15);
+assert.equal(L.recordedCardCopies(id, decks[6]), 0);
 console.log('recorded card-copy distribution: exact section and total counts, including unusual recorded copies');
