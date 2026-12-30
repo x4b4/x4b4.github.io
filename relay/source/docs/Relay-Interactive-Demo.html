@@ -950,6 +950,12 @@ function removeTicket() {
   if (!$('removeDialog').open || !canDiscard(c) || !active(c)) return;
   $('removeDialog').close();
   removalTarget = null;
+  // Capture the visible queue before retiring the case. Keep a neighboring
+  // match when removing a ticket from a search or filtered work queue.
+  const words = searchWords($('search').value);
+  const visible = c.custom && (state.filter !== 'all' || words.length) ? matchingQueueCases(words) : [];
+  const position = visible.indexOf(c);
+  const neighbor = position < 0 ? null : visible[position + 1] || visible[position - 1];
   // Retire the revision before aborting: even a late non-abortable response
   // cannot render or reinsert this case.
   c.revision++; c.controller?.abort(); c.controller = null; c.busy = false;
@@ -964,6 +970,11 @@ function removeTicket() {
     return;
   }
   state.cases.delete(c.ticket.id);
+  if (neighbor) {
+    choose(neighbor);
+    focusPanel(neighbor.analysis || neighbor.busy ? 'planHeading' : 'ticketHeading');
+    return;
+  }
   const remaining = [...state.cases.values()];
   const next = remaining.filter(ticket => ticket.custom).at(-1) || remaining[0];
   $('search').value = '';

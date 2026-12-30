@@ -660,6 +660,11 @@ def main():
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
                         has_touch=width < 500, is_mobile=width < 500) as queue_context:
                     queue_keyboard_flow(queue_context.new_page(), queue_url, width < 500)
+            from browser_remove_filtered import exercise as remove_filtered_flow
+            for remove_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),320,650)):
+                with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
+                        has_touch=width < 500, is_mobile=width < 500) as remove_context:
+                    remove_filtered_flow(remove_context.new_page(), remove_url, width < 500)
             from browser_review_controls import exercise as review_controls_flow
             for review_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),390,844)):
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
