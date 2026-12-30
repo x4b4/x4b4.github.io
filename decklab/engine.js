@@ -455,6 +455,18 @@
     const sides = aroundList(decks, eventOf, effective, format, days);
     return sides ? { before: sides[0].length, after: sides[1].length } : null;
   }
+  /** Compare two explicit restriction vectors, not a catalog's implied card pool.
+   * A null counterpart means no entry in that list, never confirmed unlimited.
+   */
+  function restrictionDifferences(list, other) {
+    const valid = m => m instanceof Map && m.size > 0 && [...m].every(([id, n]) =>
+      Number.isSafeInteger(id) && id > 0 && [0, 1, 2].includes(n));
+    if (!valid(list) || !valid(other)) return null;
+    return new Map([...list].flatMap(([id, n]) => {
+      const opposite = other.has(id) ? other.get(id) : null;
+      return opposite === n ? [] : [[id, opposite]];
+    }));
+  }
   /** Deck types whose share moved by 2 points or more once a list began, biggest move first. Unnamed decks count in the total. */
   function listMoves(decks, eventOf, effective, format, limit = 5, days = 60) {
     const sides = aroundList(decks, eventOf, effective, format, days); if (!sides || Math.min(...sides.map(side => side.length)) < 10) return null;
@@ -957,5 +969,5 @@
     const inDeck = new Set(ids);
     return [...inDeck].map(id => ({ id, adds: finder.canAdd(id).map(r => r.id).filter(x => x !== id && inDeck.has(x)) })).filter(r => r.adds.length);
   }
-  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, sortCardLists, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, typeResearchLink, readTypeResearchLink, keyCards, cardSets, similarDecks, compareTypes, fullTypeLists, compareTypeLink, readCompareTypeLink, topByMonth, topByFormat, cardTrends, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readFollows, toggleFollow, newestId, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, sortCardLists, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, typeResearchLink, readTypeResearchLink, keyCards, cardSets, similarDecks, compareTypes, fullTypeLists, compareTypeLink, readCompareTypeLink, topByMonth, topByFormat, cardTrends, restrictionDifferences, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readFollows, toggleFollow, newestId, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });

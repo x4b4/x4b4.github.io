@@ -700,6 +700,111 @@ def expected_list_type(type_name):
     return 2
 
 
+def check_restriction_differences(page, url, mobile=False):
+    """Compare explicit saved lists without inferring unlimited status from absence."""
+    other = page.context.new_page()
+    errors = []
+    other.on("pageerror", lambda error: errors.append(str(error)))
+    other.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    activate = lambda el: el.tap() if mobile else el.press("Enter")
+    labels = ["Forbidden", "Limited", "Semi-Limited"]
+    sort = other.locator("#sort")
+    query = other.locator("#q")
+
+    def verify(fmt, opposite):
+        expected = {cid: n for cid, n in FORMAT_VALUES[fmt].items()
+                    if cid in CARD_BY_ID and FORMAT_VALUES[opposite].get(cid) != n}
+        rows = other.locator("#out .ygo-item").evaluate_all("""els => els.map(a => {
+          const note = a.querySelector('.list-compare-status'), rect = note.getBoundingClientRect();
+          return {id: Number(a.dataset.card), current: Number(a.closest('[data-limit]').dataset.limit),
+                  kind: Number(a.closest('[data-kind]').dataset.kind), other: note.dataset.otherLimit,
+                  label: note.textContent, href: a.hash, asset: a.querySelector('img').getAttribute('src'),
+                  visible: rect.height > 0 && note.scrollWidth <= note.clientWidth + 1 &&
+                    rect.bottom <= a.getBoundingClientRect().bottom + 1,
+                  badge: a.querySelector('.ban-badge').getAttribute('aria-label')};
+        })""")
+        assert len(rows) == len(expected) and {r["id"] for r in rows} == set(expected)
+        for row in rows:
+            cid, n = row["id"], expected[row["id"]]
+            value = FORMAT_VALUES[opposite].get(cid)
+            assert row["current"] == n and row["kind"] == expected_list_type(CARD_BY_ID[cid][2])
+            assert row["other"] == ("unlisted" if value is None else str(value))
+            assert row["label"] == f"{opposite} · {'Not listed' if value is None else labels[value]}"
+            assert row["badge"] == f"{'Banned' if n == 0 else labels[n]} in {fmt}"
+            assert row["visible"] and row["href"] == f"#card/{cid}" and row["asset"].endswith(f"/cards_small/{cid}.jpg")
+        counts = Counter(expected.values())
+        actual = other.locator(".banlist-group").evaluate_all("els => els.map(s => [Number(s.dataset.limit), Number(s.querySelector('h2 small').textContent)])")
+        assert actual == [[n, counts[n]] for n in (1, 2, 0) if counts[n]]
+        summary = other.locator(".list-samples").inner_text()
+        effective = datetime.fromisoformat(FORMAT_LISTS[opposite]["effective"]).strftime("%b %d, %Y").replace(" 0", " ")
+        assert f"{opposite} · {effective} · {len(expected):,} differences" in summary
+        assert "Not listed ≠ confirmed legal" in summary
+        assert all("Unlimited" not in r["label"] for r in rows)
+        fits(other, f"{fmt} restriction differences")
+        return expected
+
+    try:
+        other.goto(url + "#banlist")
+        sort.wait_for()
+        assert sort.input_value() == "" and other.locator(".list-compare-status").count() == 0
+        sort.select_option("compare")
+        expected = verify("TCG", "OCG")
+        # Exact category jump and accessible card link still work in this view.
+        jump = other.locator(".list-limit-jumps button").last
+        heading = other.locator("#" + jump.get_attribute("data-list-jump"))
+        activate(jump)
+        assert heading.evaluate("h => h === document.activeElement")
+        explicit = next(cid for cid in expected if cid in FORMAT_VALUES["OCG"] and FORMAT_VALUES["OCG"][cid] != expected[cid])
+        query.fill(str(explicit))
+        card = other.locator(f'#out a[data-card="{explicit}"]')
+        card.wait_for()
+        assert other.locator("#out .ygo-item").count() == 1
+        assert card.locator(".list-compare-status").inner_text() == f"OCG · {labels[FORMAT_VALUES['OCG'][explicit]]}"
+        activate(card)
+        other.locator(".card-page h1").wait_for()
+        activate(other.locator(".back"))
+        other.wait_for_url("**#banlist")
+        assert sort.input_value() == "compare" and query.input_value() == str(explicit)
+        assert card.is_visible()
+        absent = next(cid for cid in expected if cid not in FORMAT_VALUES["OCG"])
+        query.fill(str(absent))
+        assert other.locator(".list-compare-status").inner_text() == "OCG · Not listed"
+        assert "not confirmed legal" in other.locator(".list-about").text_content()
+        same = next(cid for cid, n in FORMAT_VALUES["TCG"].items() if FORMAT_VALUES["OCG"].get(cid) == n and cid in CARD_BY_ID)
+        query.fill(str(same))
+        assert other.locator("#out .ygo-item").count() == 0
+        assert other.get_by_text("No matching differences.", exact=True).is_visible()
+        query.fill("")
+        activate(other.locator('[data-fmt="OCG"]'))
+        assert sort.input_value() == "compare"
+        verify("OCG", "TCG")
+        activate(other.locator('[data-fmt="Genesys"]'))
+        assert sort.input_value() == "" and sort.locator('[value="compare"]').count() == 0
+        assert other.locator(".list-compare-status").count() == 0
+        assert other.locator("#out .ygo-item").count() == len(FORMAT_VALUES["Genesys"])
+        activate(other.locator('[data-fmt="TCG"]'))
+        assert sort.input_value() == "" and other.locator("#out .ygo-item").count() == len(FORMAT_VALUES["TCG"])
+        assert not errors, errors
+    finally:
+        other.close()
+
+    # An unavailable opposite snapshot cannot be treated as an empty list.
+    missing = page.context.new_page()
+    missing.on("pageerror", lambda error: errors.append(str(error)))
+    body = json.loads((ROOT / "decklab/data/format_lists.json").read_text())
+    del body["formats"]["OCG"]
+    missing.route("**/data/format_lists.json?*", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(body)))
+    try:
+        missing.goto(url + "#banlist")
+        missing.locator(".banlist-group").first.wait_for()
+        assert missing.locator('#sort [value="compare"]').count() == 0
+        assert missing.locator("#out .ygo-item").count() == len(FORMAT_VALUES["TCG"])
+        assert not errors, errors
+    finally:
+        missing.close()
+    print(f"Verified exact TCG/OCG restriction differences, absent entries, search, Back and unavailable list ({'phone' if mobile else 'desktop'})")
+
+
 def check_banlists(page, url, mobile=False):
     page.goto(url + "#home")
     link = page.locator('nav a[href="#banlist"]')
@@ -5521,6 +5626,7 @@ def main():
                 check_catalog_overlay(page, url)
                 check_card_badges(page, url)
                 check_banlists(page, url, mobile)
+                check_restriction_differences(page, url, mobile)
                 check_monster_filters(page, url, mobile)
                 check_card_section(page, url, mobile)
                 check_recent_card_popularity(page, url, mobile)

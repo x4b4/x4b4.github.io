@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 30, 2026: restriction list differences
+
+- Compare saved TCG and OCG restrictions by card and category. Cards without an entry on the other list are labeled Not listed, not confirmed legal.
+
 ## December 30, 2026: share deck type research
 
 - Copy a link to a deck type’s selected research view and tournament result filters, including the page. Plain links keep working.
