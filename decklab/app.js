@@ -1053,23 +1053,46 @@
     if (L.size(d.main) >= 40) $('.deck-header').after(closest);
     const closestHash = location.hash, savedClosest = history.state?.decklabClosest;
     const openRows = Array.isArray(savedClosest?.rows) ? savedClosest.rows : [];
+    let peerId = Number.isSafeInteger(savedClosest?.peer) ? savedClosest.peer : 0;
     const drawClosest = () => {
       const box = closest.lastElementChild; if (!closest.open || box.childElementCount) return;
       const verified = x => x === d ? !!ydk.text : !!L.formatYdk(x.rawParts, S.byId, S.aliases).text;
       if (!L.completeRecordedDeck(d, verified)) {
+        peerId = 0;
         box.innerHTML = '<p class="caption">A complete, verified list is needed.</p>'; return;
       }
-      box.innerHTML = L.closestLists(d, S.decks, ev, verified).map(({ deck: x, diff, changed }) => {
+      // Offer only other complete records at this actual event. The global
+      // nearest-list ranking below stays independent of this optional choice.
+      const peers = tournament.filter(x => x.id !== d.id && L.completeRecordedDeck(x, verified));
+      if (!peers.some(x => x.id === peerId)) peerId = 0;
+      const picker = peers.length ? `<label class="field event-peer-pick">Compare event result<select id="event-peer-select"><option value="0">Choose a recorded list</option>${peers.map(x => `<option value="${x.id}"${x.id === peerId ? ' selected' : ''}>${esc([x.placement, x.player || 'Unknown player', x.archetype].filter(Boolean).join(' · '))}</option>`).join('')}</select></label><div id="event-peer-diff" hidden></div>` : '';
+      const nearest = L.closestLists(d, S.decks, ev, verified).map(({ deck: x, diff, changed }) => {
         const who = x.player || 'Unknown player', where = [x.archetype === d.archetype ? '' : x.archetype, finish(x)].filter(Boolean).join(' · ');
         return `<details data-closest-id="${x.id}"${openRows.includes(x.id) ? ' open' : ''}><summary><span><b>${esc(who)}</b><small>${esc(where)}</small></span><i>${changed ? `${changed} changed` : 'Same list'}</i></summary>${changed ? `<div class="compare-grid">${changes('Only in this deck', diff, 'mine')}${changes('Only in the other', diff, 'theirs')}</div>` : ''}<a class="btn" href="#deck/${x.id}">Open list</a></details>`;
       }).join('') || '<p class="caption">No other verified lists in this format.</p>';
+      box.innerHTML = picker + nearest;
+      const select = box.querySelector('#event-peer-select'), result = box.querySelector('#event-peer-diff');
+      if (!select) return;
+      const drawPeer = () => {
+        const peer = peers.find(x => x.id === peerId);
+        result.hidden = !peer;
+        if (!peer) { result.innerHTML = ''; return; }
+        const diff = L.sectionDiff(d, peer), sum = side => diff.reduce((n, part) => n + L.size(part[side]), 0);
+        const changed = Math.max(sum('mine'), sum('theirs'));
+        result.innerHTML = `<p class="caption" role="status"><b>${esc(peer.archetype)}</b> · ${esc(peer.player || 'Unknown player')} · ${changed ? changed + ' changed' : 'Same list'}</p>${changed ? `<div class="compare-grid">${changes('Only in this deck', diff, 'mine')}${changes('Only in the other', diff, 'theirs')}</div>` : ''}<a class="btn" href="#deck/${peer.id}">Open list</a>`;
+      };
+      select.onchange = () => {
+        peerId = peers.find(x => x.id === +select.value)?.id || 0;
+        drawPeer(); saveClosest();
+      };
+      drawPeer();
     };
     const saveClosest = () => {
       if (!closest.isConnected || location.hash !== closestHash) return;
       const rows = closest.lastElementChild.childElementCount
         ? [...closest.querySelectorAll('[data-closest-id][open]')].map(row => +row.dataset.closestId)
         : openRows;
-      const next = { open: closest.open, rows };
+      const next = { open: closest.open, rows, peer: peerId };
       if (JSON.stringify(history.state?.decklabClosest) !== JSON.stringify(next))
         history.replaceState({ ...history.state, decklabClosest: next }, '');
     };

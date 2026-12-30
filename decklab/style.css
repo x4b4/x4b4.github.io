@@ -208,6 +208,10 @@ ul.selected-printings{border-left:2px solid #87bfff;padding-left:8px}
 .deck-compare summary,.closest-lists summary,.test-hand summary,.deck-costs summary,.legal-list summary{font-size:.9rem;padding:9px 2px}
 .deck-costs .event-types{margin:0 0 6px}.deck-costs .event-types a{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 4.6em}
 .deck-compare .peer-cohort{margin-bottom:5px}
+.event-peer-pick{max-width:520px;margin:0 0 12px}
+.event-peer-pick select{max-width:100%;min-width:0;text-overflow:ellipsis}
+#event-peer-diff{padding:0 0 12px}
+#event-peer-diff>.caption{margin:0 0 8px;overflow-wrap:anywhere}
 .closest-lists details{border-top:1px solid #355473;padding:0}
 .closest-lists details[open]{padding-bottom:12px}
 .legal-list[open]{padding-bottom:12px}.legal-list .caption b{color:#e5f0fc}
