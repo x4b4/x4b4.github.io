@@ -1372,6 +1372,20 @@ function showResult(c) {
     choose(next); focusPanel(heading);
   });
   top.append(nextTicket);
+  // A safety escalation can be handed off before any checks are recorded.
+  // This shortcut only opens the existing note; it never sends or approves it.
+  const jumpHandoff = el('button', 'btn subtle', 'Handoff note');
+  jumpHandoff.id = 'jumpHandoff'; jumpHandoff.type = 'button'; jumpHandoff.hidden = true;
+  jumpHandoff.setAttribute('aria-controls', 'handoff');
+  jumpHandoff.addEventListener('click', () => {
+    if (!active(c) || c.analysis !== data || !needsHandoff(c)) return;
+    const handoff = $('handoff');
+    handoff.open = true;
+    const heading = handoff.querySelector('summary');
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:'start'});
+  });
+  top.append(jumpHandoff);
   add(root, top, el('h3', 'plan-title', data.sources[0].title), el('p', 'summary', data.headline), el('p', 'tiny', 'Team: ' + data.route));
   for (const flag of data.flags) root.append(el('div', 'warning', flag));
   if (data.warning) root.append(el('div', 'warning', data.warning));
@@ -1454,6 +1468,8 @@ function showResult(c) {
       }
     }
     if (focusUndo) rows.find(r => r.step.id === c.solvedBy)?.fixed?.focus({preventScroll:true});
+    jumpHandoff.hidden = !needsHandoff(c);
+    if (jumpHandoff.hidden && document.activeElement === jumpHandoff) $('planHeading').focus({preventScroll:true});
     renderProgress(c);
   };
   data.steps.forEach((step, i) => {
