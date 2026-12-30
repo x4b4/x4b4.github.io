@@ -45,12 +45,12 @@ function find(parent,tag,text){const node=descendants(parent).find(x=>x.tagName=
 async function run(){
  {
  const {context:jc,elements:je,document:jd}=createHarness();await new Promise(r=>setImmediate(r));
- const jump=je.jumpToReply, original=jc.fetch;let finish;
- assert.equal(jump.hidden,true);await jump.click();assert.equal(jd.getElementById('replyHeading'),null);
+ const jump=je.jumpToReply, view=je.returnToPlan, original=jc.fetch;let finish;
+ assert.equal(jump.hidden,true);assert.equal(view.hidden,true);await jump.click();await view.click();assert.equal(jd.getElementById('replyHeading'),null);assert.notEqual(je.planHeading.focused,true);
  jc.fetch=(url,opts)=>url==='/api/analyze'?new Promise(resolve=>{finish=async()=>resolve(await original(url,opts));}):original(url,opts);
  const work=je.analyze.click();await new Promise(r=>setImmediate(r));
- assert.equal(je.analysisStatus.textContent,'ANALYZING');assert.equal(jump.hidden,true);await jump.click();
- await finish();await work;assert.equal(jump.hidden,false);
+ assert.equal(je.analysisStatus.textContent,'ANALYZING');assert.equal(jump.hidden,true);assert.equal(view.hidden,true);await jump.click();await view.click();assert.notEqual(je.planHeading.focused,true);
+ await finish();await work;assert.equal(jump.hidden,false);assert.equal(view.hidden,false);await view.click();assert.equal(je.planHeading.focused,true);
  const draft=jd.getElementById('draft').value;
  await jump.click();assert.equal(jd.getElementById('replyHeading').focused,true);assert.equal(jd.getElementById('draft').value,draft);
  assert.equal(jd.getElementById('copyReply').disabled,true);assert.equal(jd.getElementById('reviewCheck').checked,false);
@@ -58,10 +58,10 @@ async function run(){
  const check=jd.getElementById('reviewCheck');check.checked=true;await check.fire('change');await jd.getElementById('markReview').click();
  await jump.click();assert.equal(jd.getElementById('replyHeading').focused,true);assert.equal(jd.getElementById('copyReply').disabled,false);
  assert.equal(jd.getElementById('draft').value,draft);
- await je.tickets.children.find(n=>n.dataset.ticketId==='HD-2402').click();assert.equal(jump.hidden,true);await jump.click();
- await je.tickets.children.find(n=>n.dataset.ticketId==='HD-2401').click();assert.equal(jump.hidden,false);
+ await je.tickets.children.find(n=>n.dataset.ticketId==='HD-2402').click();assert.equal(jump.hidden,true);assert.equal(view.hidden,true);await jump.click();
+ await je.tickets.children.find(n=>n.dataset.ticketId==='HD-2401').click();assert.equal(jump.hidden,false);assert.equal(view.hidden,false);await view.click();
  assert.equal(jd.getElementById('copyReply').disabled,false);assert.equal(jd.getElementById('draft').value,draft);
- je.title.value='Corrected fictional title';await je.title.fire('input');assert.equal(jump.hidden,true);await jump.click();assert.equal(jd.getElementById('copyReply'),null);
+ je.title.value='Corrected fictional title';await je.title.fire('input');assert.equal(jump.hidden,true);assert.equal(view.hidden,true);await jump.click();assert.equal(jd.getElementById('copyReply'),null);
  }
  {
  const {elements:we,document:wd,files}=createHarness();await new Promise(r=>setImmediate(r));

@@ -220,6 +220,8 @@ dialog::backdrop { background: #000b; }
 /* Keep the common path obvious; stack ticket and plan with quick return on smaller screens. */
 .new-ticket { white-space: nowrap; padding: 8px 11px; color: var(--accent); background: var(--accent-dark); border-color: #4a6b58; }
 .plan-nav { display: none; }
+.return-to-plan { display: none; }
+@media(max-width:1200px){.return-to-plan:not([hidden]){display:inline-flex;margin-left:auto}}
 @media(max-width:1200px){.plan-nav{display:flex;gap:6px;margin-left:auto}.copilot .panel-head{flex-wrap:wrap}.copilot .chip{margin-left:0}}
 @media(max-width:760px){.plan-nav .btn{font-size:12px;padding:7px 8px}.new-ticket{min-height:40px}}
 @media(max-width:400px){.copilot .plan-nav{order:1;flex-basis:100%;margin-left:0}.copilot .chip{margin-left:auto}}

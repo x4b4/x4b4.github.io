@@ -271,6 +271,7 @@ function renderPlan(c) {
   $('analyze').disabled = c.busy;
   $('cancelAnalysis').hidden = !c.busy;
   $('jumpToReply').hidden = c.busy || !c.analysis;
+  $('returnToPlan').hidden = c.busy || !c.analysis;
   $('analyze').textContent = c.busy ? 'Working on it…' : c.analysis ? 'Get a new plan' : 'Get a plan';
   showError(c.error);
   if (c.busy) {
@@ -1602,6 +1603,10 @@ $('replaceReplyDialog').addEventListener('cancel', e => { e.preventDefault(); ke
 $('cancelAnalysis').addEventListener('click',stopWaiting);
 $('backToQueue').addEventListener('click', returnToQueue);
 $('backToTicket').addEventListener('click',()=>focusPanel('ticketHeading'));
+$('returnToPlan').addEventListener('click', () => {
+  const c = current();
+  if (c?.analysis && !c.busy) focusPanel('planHeading');
+});
 $('jumpToReply').addEventListener('click', () => {
   const c = current();
   if (!c?.analysis || c.busy || !$('replyHeading')) return;
