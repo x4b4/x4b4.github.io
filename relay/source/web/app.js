@@ -72,11 +72,20 @@ function matchesWords(words, fields) {
   const text = fields.join(' ').toLowerCase();
   return words.every(word => text.includes(word));
 }
+function ticketQueueStatus(c) {
+  let status = c.reviewed ? 'Reviewed' : c.busy ? 'Analyzing' : needsReview(c) ? 'To review' : c.ticket.age;
+  if (c.analysis && !c.busy) {
+    if (c.solvedBy) status += ' · Fixed';
+    else if (needsHandoff(c)) status += ' · Pass on';
+    else if (c.checkedSteps.size) status += ' · ' + c.checkedSteps.size + '/' + c.analysis.steps.length;
+  }
+  return status;
+}
 function queueSearchFields(c) {
   // Include only the guide actually used by the current plan, not alternatives.
   const guide = c.analysis?.sources[0];
   return [c.ticket.id, c.title, c.description, c.ticket.team, c.ticket.requester, c.notes,
-    guide?.id, guide?.title, c.analysis?.route];
+    guide?.id, guide?.title, c.analysis?.route, ticketQueueStatus(c)];
 }
 function matchingQueueCases(q, all = orderedCases()) {
   const data = all.filter(c => matchesWords(q, queueSearchFields(c))
@@ -149,13 +158,7 @@ function queue(resetScroll = false) {
     dot.setAttribute('aria-hidden', 'true');
     const copy = el('span', 'ticket-copy');
     const top = el('small');
-    let status = c.reviewed ? 'Reviewed' : c.busy ? 'Analyzing' : needsReview(c) ? 'To review' : t.age;
-    if (c.analysis && !c.busy) {
-      if (c.solvedBy) status += ' · Fixed';
-      else if (needsHandoff(c)) status += ' · Pass on';
-      else if (c.checkedSteps.size) status += ' · ' + c.checkedSteps.size + '/' + c.analysis.steps.length;
-    }
-    add(top, el('span', 'ticket-ref', t.id), el('span', '', status));
+    add(top, el('span', 'ticket-ref', t.id), el('span', '', ticketQueueStatus(c)));
     add(copy, top, el('strong', '', c.title.trim() || t.practiceLabel || 'Untitled ticket'), el('small', '', t.team + (isUrgent(c) ? (c.urgency === 'urgent' ? ' · Urgent' : ' · Urgent plan') : '')));
     add(button, dot, copy);
     button.addEventListener('click', () => openTicket(c));

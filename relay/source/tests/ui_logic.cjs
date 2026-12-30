@@ -43,6 +43,34 @@ function createHarness(){
 }
 function find(parent,tag,text){const node=descendants(parent).find(x=>x.tagName===tag&&x.textContent===text);assert.ok(node,'Missing '+tag+' '+text);return node;}
 async function run(){
+ // The same status text shown on a queue row is searchable as work changes.
+ {
+ const {context:qc,elements:qe,document:qd}=createHarness(); await new Promise(r=>setImmediate(r));
+ const ids=()=>qe.tickets.children.filter(n=>n.dataset.ticketId).map(n=>n.dataset.ticketId);
+ const query=async(value,expected)=>{qe.search.value=value;await qe.search.fire('input');assert.deepEqual(ids(),expected);};
+ await qe.analyze.click();
+ const step=descendants(qe.result).find(n=>n.attrs['aria-label']==='Step 1 done');
+ await query('Alex 1/4',[]);step.checked=true;await step.fire('change');assert.deepEqual(ids(),['HD-2401']);
+ const fix=descendants(qe.result).find(n=>n.attrs['aria-label']==='Step 2 fixed it');
+ await fix.click();assert.deepEqual(ids(),[]);assert.equal(qe.ticketId.textContent,'HD-2401');
+ await query('Alex FIXED',['HD-2401']);
+ qc.changeFilter('resume');assert.deepEqual(ids(),[]);qc.changeFilter('all');assert.deepEqual(ids(),['HD-2401']);
+ await query('reviewed fixed Alex',[]);
+ const review=qd.getElementById('reviewCheck');review.checked=true;await review.fire('change');
+ await qd.getElementById('markReview').click();assert.deepEqual(ids(),['HD-2401']);
+ assert.equal(qd.getElementById('copyReply').disabled,false);
+ await fix.click();assert.deepEqual(ids(),[]);assert.equal(qe.ticketId.textContent,'HD-2401');
+ assert.equal(qd.getElementById('copyReply').disabled,true);
+ await query('2/4 Alex',['HD-2401']);
+ await query('',Array.from({length:20},(_,i)=>'HD-'+String(2401+i)));
+ await qe.tickets.children.find(n=>n.dataset.ticketId==='HD-2402').click();await qe.analyze.click();
+ await query('pass on',['HD-2402']);qc.changeFilter('reviewed');assert.deepEqual(ids(),[]);
+ qc.changeFilter('all');assert.deepEqual(ids(),['HD-2402']);
+ const check=qd.getElementById('reviewCheck');check.checked=true;await check.fire('change');await qd.getElementById('markReview').click();
+ await query('reviewed pass on',['HD-2402']);qc.changeFilter('handoff');assert.deepEqual(ids(),['HD-2402']);
+ assert.equal(qe.ticketId.textContent,'HD-2402');
+ }
+
  // Model discovery is shared across tickets. A second mode change must
  // neither issue another request nor replace checked work.
  {
