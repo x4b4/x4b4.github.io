@@ -235,6 +235,40 @@
     if (/^[1-9]\d{0,3}$/.test(page) || page === '10000') state.page = +page - 1;
     return state;
   }
+  // Share only recorded tournament research settings, never private deck data.
+  function cardUsageLink(state, preferred) {
+    const params = new URLSearchParams(), lists = state.lists || {};
+    if (['30', '90', 'list'].includes(state.period)) params.set('period', state.period);
+    if (['main', 'extra', 'side'].includes(state.section)) params.set('section', state.section);
+    const page = (key, n) => { if (Number.isInteger(n) && n > 0 && n < 10000) params.set(key, String(n + 1)); };
+    page('page', state.page);
+    if (Number.isInteger(lists.qty) && lists.qty > 0 && lists.qty <= 999) params.set('qty', String(lists.qty));
+    if (lists.open === true) {
+      params.set('open', '1');
+      if (lists.sort === 'finish') params.set('sort', 'finish');
+      if (typeof lists.q === 'string' && lists.q.trim()) params.set('q', lists.q.slice(0, 128));
+      page('listPage', lists.page);
+    }
+    if (params.toString() || state.fmt !== preferred) {
+      if (['TCG', 'OCG', 'Genesys'].includes(state.fmt)) params.set('fmt', state.fmt);
+    }
+    return params.toString();
+  }
+  function readCardUsageLink(text, preferred) {
+    const params = new URLSearchParams(text);
+    const choose = (key, values, fallback) => values.includes(params.get(key)) ? params.get(key) : fallback;
+    const page = key => /^(?:[1-9]\d{0,3}|10000)$/.test(params.get(key) || '') ? +params.get(key) - 1 : 0;
+    const open = params.get('open') === '1', qty = params.get('qty') || '';
+    return {
+      fmt: choose('fmt', ['TCG', 'OCG', 'Genesys'], preferred),
+      period: choose('period', ['all', '30', '90', 'list'], 'all'),
+      section: choose('section', ['all', 'main', 'extra', 'side'], 'all'),
+      page: page('page'),
+      lists: { open, qty: /^[1-9]\d{0,2}$/.test(qty) ? +qty : null, page: open ? page('listPage') : 0,
+        sort: open && params.get('sort') === 'finish' ? 'finish' : 'recent',
+        q: open ? (params.get('q') || '').slice(0, 128) : '' },
+    };
+  }
   // A deck-type research link contains only its displayed view and filters.
   // Page numbers in the link are one-based, bounded, and clamped to the results.
   function typeResearchLink(state) {
@@ -1042,5 +1076,5 @@
     const inDeck = new Set(ids);
     return [...inDeck].map(id => ({ id, adds: finder.canAdd(id).map(r => r.id).filter(x => x !== id && inDeck.has(x)) })).filter(r => r.adds.length);
   }
-  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, sortCardLists, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, banlistResearchLink, readBanlistResearchLink, researchListLink, readResearchListLink, typeResearchLink, readTypeResearchLink, keyCards, cardSets, similarDecks, compareTypes, fullTypeLists, compareTypeLink, readCompareTypeLink, topByMonth, topByFormat, cardTrends, restrictionDifferences, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readFollows, toggleFollow, newestId, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, cardTextMatcher, monsterScale, hasMonsterStat, monsterStat, compareMonsterStats, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, recordedCardCopies, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, sortCardLists, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, banlistResearchLink, readBanlistResearchLink, researchListLink, readResearchListLink, cardUsageLink, readCardUsageLink, typeResearchLink, readTypeResearchLink, keyCards, cardSets, similarDecks, compareTypes, fullTypeLists, compareTypeLink, readCompareTypeLink, topByMonth, topByFormat, cardTrends, restrictionDifferences, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readFollows, toggleFollow, newestId, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, cardTextMatcher, monsterScale, hasMonsterStat, monsterStat, compareMonsterStats, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, recordedCardCopies, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });

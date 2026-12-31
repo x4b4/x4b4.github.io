@@ -4903,6 +4903,79 @@ def check_card_tournament_lists(page, url, mobile=False):
     print(f"Verified exact card tournament lists, recent/finish sorting, sections, copy counts, pagination and Back ({'phone' if mobile else 'desktop'})")
 
 
+def check_card_usage_link(page, url, mobile=False):
+    """A shared card research link opens the exact recorded filters, independently."""
+    cid = 14558127  # Ash Blossom & Joyous Spring
+    source = page.context.new_page()
+    source.add_init_script("Object.defineProperty(navigator, 'clipboard', {value:{writeText:async text=>{window.__copied=text}}})")
+    errors = []
+    source.on("pageerror", lambda e: errors.append(str(e)))
+    shared = None
+    activate = lambda node: node.tap() if mobile else node.press("Enter")
+    def ready(p):
+        p.wait_for_url(f"**#card/{cid}")
+        p.locator("#usage-list-panel").wait_for()
+    def snapshot(p):
+        return (p.locator('[data-usage-fmt][aria-pressed="true"]').inner_text(),
+                p.locator("#usage-period").input_value(),
+                p.locator('[data-usage-section][aria-pressed="true"]').get_attribute("data-usage-section"),
+                p.locator("#usage-stat").inner_text(), p.locator("#usage-window").inner_text(),
+                p.locator("#usage-copies").inner_text(),
+                p.locator('[data-usage-qty][aria-pressed="true"]').get_attribute("data-usage-qty"),
+                p.locator("#usage-list-find").input_value(), p.locator("#usage-list-sort").input_value(),
+                p.locator("#usage-list-panel").get_attribute("open"),
+                p.locator("#usage-lists .tile.row").evaluate_all("rows => rows.map(r => r.hash)"))
+    try:
+        source.goto(url + f"#card/{cid}")
+        ready(source)
+        assert source.locator("#usage-link").is_hidden()
+        activate(source.locator('[data-usage-fmt="TCG"]'))
+        source.locator("#usage-period").select_option("90")
+        activate(source.locator('[data-usage-section="main"]'))
+        activate(source.locator('[data-usage-qty="3"]'))
+        source.locator("#usage-list-find").fill("Droll")
+        source.locator("#usage-list-sort").select_option("finish")
+        activate(source.locator('#usage-lists [data-step="1"]'))
+        first = snapshot(source)
+        assert len(first[-1]) == 8
+        activate(source.locator("#usage-link"))
+        source.locator("#usage-link", has_text="Copied").wait_for()
+        copied = source.evaluate("window.__copied")
+        assert copied.startswith(url + f"#card/{cid}/usage?")
+        assert "qty=3" in copied and "listPage=2" in copied and "q=Droll" in copied
+        shared = page.context.new_page()
+        shared.on("pageerror", lambda e: errors.append(str(e)))
+        shared.goto(copied)
+        ready(shared)
+        assert snapshot(shared) == first
+        fits(shared, "shared card research")
+        href = shared.locator("#usage-lists .tile.row").first.get_attribute("href")
+        activate(shared.locator("#usage-lists .tile.row").first)
+        shared.wait_for_url("**" + href)
+        shared.go_back()
+        ready(shared)
+        assert snapshot(shared) == first
+        # A separate direct link must not overwrite the first shared visit.
+        shared.goto(url + "#home")
+        shared.goto(url + f"#card/{cid}/usage?fmt=OCG&period=all&section=bad&open=1&qty=999&q=%3Cimg%3E&listPage=10000")
+        ready(shared)
+        assert shared.locator('[data-usage-fmt="OCG"]').get_attribute("aria-pressed") == "true"
+        assert shared.locator("#usage-list-find").input_value() == "<img>"
+        assert shared.locator("#usage-lists .tile.row").count() == 0
+        assert not shared.locator('[data-usage-qty][aria-pressed="true"]').count()
+        shared.go_back()
+        shared.wait_for_url("**#home")
+        shared.go_back()
+        ready(shared)
+        assert snapshot(shared) == first
+        assert not errors, errors
+    finally:
+        if shared:
+            shared.close()
+        source.close()
+    print(f"Verified shareable card tournament usage, exact filters and independent history ({'phone' if mobile else 'desktop'})")
+
+
 def check_card_tournament_search(page, url, mobile=False):
     """Search only the inspected card's recorded format, period and section lists."""
     ash, droll = 14558127, 94145021
@@ -6593,6 +6666,7 @@ def main():
                 check_card_usage_format(page, url, mobile)
                 check_card_tournament_lists(page, url, mobile)
                 check_card_tournament_search(page, url, mobile)
+                check_card_usage_link(page, url, mobile)
                 check_card_finds(page, url, mobile)
                 check_card_finder_navigation_race(page, url, mobile)
                 check_card_format_context(page, url, mobile)

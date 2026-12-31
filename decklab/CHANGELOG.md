@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 31, 2026: share card usage
+
+- Copy a link to a card’s selected recorded tournament format, period, section and list filters. The default card view stays unchanged.
+
 ## December 31, 2026: share tournament and deck-type searches
 
 - Copy a link to a filtered Events or Decks list, including the selected result page. Default views stay uncluttered.
