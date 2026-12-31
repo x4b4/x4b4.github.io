@@ -792,15 +792,27 @@
   }
   const researchListVisits = new Map();
   function researchListState(name) {
+    const prefix = '#' + name + '/filters?';
+    const linked = location.hash.startsWith(prefix) ? location.hash.slice(prefix.length) : null;
     let visit = history.state?.decklabResearchListVisit;
-    if (visit?.name !== name || !researchListVisits.has(visit.key)) {
+    if (linked !== null || visit?.name !== name || !researchListVisits.has(visit.key)) {
       visit = { name, key: `${visitPrefix}:${++visitSerial}` };
-      history.replaceState({ ...history.state, decklabResearchListVisit: visit }, '');
+      history.replaceState({ ...history.state, decklabResearchListVisit: visit }, '', '#' + name);
     }
-    const st = researchListVisits.get(visit.key) || { ...S.ui[name] };
+    const st = linked !== null ? L.readResearchListLink(name, linked) : researchListVisits.get(visit.key) || { ...S.ui[name] };
     researchListVisits.set(visit.key, st);
     S.ui[name] = st;
     return st;
+  }
+  function researchListShare(name, state) {
+    $('#out').insertAdjacentHTML('beforebegin', '<div class="list-share" hidden><button class="btn" id="research-list-link" type="button" aria-live="polite">Copy link</button></div>');
+    const link = $('#research-list-link'), row = link.parentElement;
+    link.onclick = async () => {
+      try { await navigator.clipboard.writeText(`${location.href.split('#')[0]}#${name}/filters?${L.researchListLink(name, state)}`); link.textContent = 'Copied'; }
+      catch (_) { link.textContent = 'Copy failed'; }
+      setTimeout(() => { link.textContent = 'Copy link'; }, 2000);
+    };
+    return () => { row.hidden = !L.researchListLink(name, state); };
   }
   function types() {
     const st = researchListState('types'), periods = [['30', '30 days'], ['90', '90 days'], SINCE_LIST, ['all', 'All recorded']];
@@ -810,6 +822,7 @@
     $('.filters').after(months);
     let tableFormat = null;
     $('#out').insertAdjacentHTML('beforebegin', `<div class="list-head type-range-head"><p class="caption" id="type-window"></p><div class="type-range-controls"><label class="sort-pick">Period<select id="type-period">${periods.map(([key, label]) => `<option value="${key}"${key === st.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>${sortPick(st.sort, [['', 'Most played'], ['rising', 'Rising'], ['falling', 'Falling'], ['new', 'New first'], ['wins', 'Most wins'], ['price', 'Lowest price']])}</div></div>`);
+    const updateShare = researchListShare('types', st);
     bind(st, function draw() {
       syncListPeriod($('#type-period'), st, '30');
       const all = st.fmt === 'All', shown = all ? st.period : st.fmt, sample = typePeriod(st.fmt, st.period);
@@ -839,6 +852,7 @@
       sort.onchange = e => { st.sort = e.target.value; st.page = 0; draw(); };
       $('#type-period').onchange = e => { st.period = e.target.value; st.page = 0; draw(); };
       st.page = Math.min(st.page, Math.max(0, Math.ceil(gs.length / 24) - 1));
+      updateShare();
       out.innerHTML = (near.length ? '<p class="caption" role="status">Did you mean</p>' : '') + (gs.length ? typeTiles(gs.slice(st.page * 24, st.page * 24 + 24), !moved, !moved && recent, moved && (ds => trendLabel(move(ds), fineShare))) + pager(st, gs.length, 24) : `<p class="caption" role="status">${moved && !moved.enough ? `Not enough recent ${all ? '' : st.fmt + ' '}decks.` : moved && !moved.ranked.size ? 'No deck types moved by a point.' : 'No deck types match your filters.'}</p>`); step(out, st, draw);
     });
   }
@@ -1232,6 +1246,7 @@
     if (!periods.some(([key]) => key === st.period)) st.period = 'all';
     set(filters(st, 'Search events', 'Player, deck, event or card', true, true));
     $('#out').insertAdjacentHTML('beforebegin', `<div class="list-head type-range-head"><p class="caption" id="event-window" role="status"></p><div class="type-range-controls"><label class="sort-pick">Event<select id="event-kind"><option value="">All events</option>${L.EVENT_KINDS.map(([key, label]) => `<option value="${key}"${key === st.kind ? ' selected' : ''}>${label}</option>`).join('')}</select></label><label class="sort-pick">Period<select id="event-period">${periods.map(([key, label]) => `<option value="${key}"${key === st.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div></div>`);
+    const updateShare = researchListShare('events', st);
     bind(st, function draw() {
       // Use the same recorded calendar and verified list date as Deck Types.
       // Search and event kind don't shift the selected period.
@@ -1243,6 +1258,7 @@
       $('#event-kind').onchange = e => { st.kind = e.target.value; st.page = 0; draw(); };
       $('#event-period').onchange = e => { st.period = e.target.value; st.page = 0; draw(); };
       st.page = Math.min(st.page, Math.max(0, Math.ceil(list.length / 24) - 1));
+      updateShare();
       out.innerHTML = list.length ? `<div class="tiles">${list.slice(st.page * 24, st.page * 24 + 24).map(([i, all, n]) => eventTile(i, all, n, q ? st.q : '')).join('')}</div>` + pager(st, list.length, 24) : '<p class="caption">No tournaments match your filters.</p>'; step(out, st, draw);
     });
   }

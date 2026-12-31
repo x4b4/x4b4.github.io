@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 31, 2026: share tournament and deck-type searches
+
+- Copy a link to a filtered Events or Decks list, including the selected result page. Default views stay uncluttered.
+
 ## December 31, 2026: restore tournament and deck-type searches
 
 - Back and Forward restore each Events and Decks list visit’s own search, format, date range, sort or event kind and result page, even after a new Home search.

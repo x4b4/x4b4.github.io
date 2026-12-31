@@ -6217,13 +6217,14 @@ def check_card_link(page, url, mobile=False):
 
 
 def check_research_list_visits(page, url, mobile=False):
-    """A later Home search must not overwrite an earlier list history entry."""
+    """Share list filters and paging without overwriting independent history."""
     activate = lambda locator: locator.tap() if mobile else locator.press("Enter")
     for route, period_id, selector_id, first_value, query, second_value in (
         ("events", "event-period", "event-kind", "regional", "YCS", "ycs"),
         ("types", "type-period", "sort", "wins", "dragon", "new"),
     ):
         other = page.context.new_page()
+        other.add_init_script("Object.defineProperty(navigator, 'clipboard', {value:{writeText:async text => {window.__copied=text}}})")
         errors = []
         other.on("pageerror", lambda error: errors.append(str(error)))
         period = other.locator("#" + period_id)
@@ -6240,11 +6241,16 @@ def check_research_list_visits(page, url, mobile=False):
         try:
             other.goto(url + "#" + route)
             ready()
+            assert other.locator("#research-list-link").is_hidden()
             activate(other.locator('[data-fmt="TCG"]'))
             period.select_option("all")
             selector.select_option(first_value)
             activate(other.locator('#out [data-step="1"]'))
             first = snapshot()
+            activate(other.locator("#research-list-link"))
+            other.locator("#research-list-link", has_text="Copied").wait_for()
+            copied = other.evaluate("window.__copied")
+            assert copied.startswith(url + "#" + route + "/filters?") and "page=2" in copied, copied
             assert len(first[-1]) == 24, first
             href = first[-1][0]
             activate(tiles.first)
@@ -6276,10 +6282,24 @@ def check_research_list_visits(page, url, mobile=False):
             other.go_forward()
             ready()
             assert snapshot() == second
+            other.goto(url + "#home")
+            other.locator("#find").wait_for()
+            other.goto(copied)
+            ready()
+            assert snapshot() == first, (route, snapshot(), first)
+            fits(other, route + " shared page")
+            other.goto(url + "#home")
+            other.goto(url + "#" + route + "/filters?fmt=bad&period=bogus&kind=bad&sort=bad&q=%3Cimg%3E&page=10000")
+            ready()
+            assert other.locator("#q").input_value() == "<img>"
+            assert other.locator('[data-fmt="TCG"]').get_attribute("aria-pressed") == "true"
+            assert period.input_value() == ("all" if route == "events" else "30")
+            assert selector.input_value() == ""
+            assert tiles.count() == 0 and other.locator("#out img").count() == 0
             assert not errors, errors
         finally:
             other.close()
-    print(f"Verified independent Events and Decks list history ({'phone' if mobile else 'desktop'})")
+    print(f"Verified shareable Events and Decks lists and independent history ({'phone' if mobile else 'desktop'})")
 
 
 def check_card_search_visits(page, url, mobile=False):

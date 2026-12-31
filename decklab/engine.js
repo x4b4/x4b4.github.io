@@ -207,6 +207,34 @@
     const sort = ['played', 'drops'].includes(rawSort) || rawSort === 'compare' && fmt !== 'Genesys' ? rawSort : '';
     return { fmt, sort, q: (params.get('q') || '').slice(0, 128) };
   }
+  // List links carry only public research filters and a bounded result page.
+  const listChoices = name => ({
+    fmt: ['TCG', 'OCG', 'Genesys', 'All'],
+    period: ['all', '30', '90', 'list'],
+    ...(name === 'events' ? {kind: ['', ...EVENT_KINDS.map(([key]) => key)]}
+      : {sort: ['', 'rising', 'falling', 'new', 'wins', 'price']}),
+  });
+  const freshList = name => ({fmt: 'TCG', q: '', period: name === 'events' ? 'all' : '30', page: 0,
+    ...(name === 'events' ? {kind: ''} : {sort: ''})});
+  function researchListLink(name, state) {
+    const params = new URLSearchParams(), fresh = freshList(name);
+    for (const [key, values] of Object.entries(listChoices(name))) {
+      if (values.includes(state[key]) && state[key] !== fresh[key]) params.set(key, state[key]);
+    }
+    if (typeof state.q === 'string' && state.q.trim()) params.set('q', state.q.slice(0, 128));
+    if (Number.isInteger(state.page) && state.page > 0 && state.page < 10000) params.set('page', String(state.page + 1));
+    return params.toString();
+  }
+  function readResearchListLink(name, text) {
+    const params = new URLSearchParams(text), state = freshList(name);
+    for (const [key, values] of Object.entries(listChoices(name))) {
+      if (values.includes(params.get(key))) state[key] = params.get(key);
+    }
+    state.q = (params.get('q') || '').slice(0, 128);
+    const page = params.get('page') || '';
+    if (/^[1-9]\d{0,3}$/.test(page) || page === '10000') state.page = +page - 1;
+    return state;
+  }
   // A deck-type research link contains only its displayed view and filters.
   // Page numbers in the link are one-based, bounded, and clamped to the results.
   function typeResearchLink(state) {
@@ -1014,5 +1042,5 @@
     const inDeck = new Set(ids);
     return [...inDeck].map(id => ({ id, adds: finder.canAdd(id).map(r => r.id).filter(x => x !== id && inDeck.has(x)) })).filter(r => r.adds.length);
   }
-  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, sortCardLists, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, banlistResearchLink, readBanlistResearchLink, typeResearchLink, readTypeResearchLink, keyCards, cardSets, similarDecks, compareTypes, fullTypeLists, compareTypeLink, readCompareTypeLink, topByMonth, topByFormat, cardTrends, restrictionDifferences, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readFollows, toggleFollow, newestId, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, cardTextMatcher, monsterScale, hasMonsterStat, monsterStat, compareMonsterStats, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, recordedCardCopies, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, sortCardLists, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, banlistResearchLink, readBanlistResearchLink, researchListLink, readResearchListLink, typeResearchLink, readTypeResearchLink, keyCards, cardSets, similarDecks, compareTypes, fullTypeLists, compareTypeLink, readCompareTypeLink, topByMonth, topByFormat, cardTrends, restrictionDifferences, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readFollows, toggleFollow, newestId, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, cardTextMatcher, monsterScale, hasMonsterStat, monsterStat, compareMonsterStats, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, recordedCardCopies, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
