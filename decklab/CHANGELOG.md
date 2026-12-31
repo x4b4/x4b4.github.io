@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 31, 2026: complete format comparison
+
+- Format differences now includes cards listed only in the other format, grouped as Not listed in the selected format. Absence never implies legal status.
+
 ## December 31, 2026: lowest ATK and DEF
 
 - Sort monsters from lowest to highest printed ATK or DEF, with unknown values last and no DEF for Link Monsters.
