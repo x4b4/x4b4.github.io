@@ -29,6 +29,8 @@ const needsResume = c => Boolean(c.analysis) && !c.busy && !c.solvedBy && c.chec
 const needsHandoff = c => Boolean(c.analysis) && !c.busy && !c.solvedBy &&
   (c.analysis.decision === 'escalate' || stuck(c));
 // A clarification reply can be approved before the requester supplies details.
+// A fixed outcome is recorded by the person, separately from reply approval.
+const isFixed = c => Boolean(c.analysis && !c.busy && c.solvedBy);
 const needsInfo = c => Boolean(c.analysis) && !c.busy && !c.solvedBy &&
   c.analysis.decision === 'clarify' && !needsHandoff(c);
 const isUrgent = c => c.urgency === 'urgent' || c.analysis?.priority === 'urgent';
@@ -94,7 +96,7 @@ function queueSearchFields(c) {
 }
 function matchingQueueCases(q, all = orderedCases()) {
   const data = all.filter(c => matchesWords(q, queueSearchFields(c))
-    && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && isUrgent(c)) || (state.filter === 'unplanned' && needsPlan(c)) || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'resume' && needsResume(c)) || (state.filter === 'handoff' && needsHandoff(c)) || (state.filter === 'info' && needsInfo(c)) || (state.filter === 'reviewed' && c.reviewed)));
+    && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && isUrgent(c)) || (state.filter === 'unplanned' && needsPlan(c)) || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'resume' && needsResume(c)) || (state.filter === 'handoff' && needsHandoff(c)) || (state.filter === 'info' && needsInfo(c)) || (state.filter === 'fixed' && isFixed(c)) || (state.filter === 'reviewed' && c.reviewed)));
   // Work queues show urgent tickets first, keeping the usual order within each priority.
   if (state.filter === 'pending' || state.filter === 'unplanned' || state.filter === 'resume' || state.filter === 'handoff' || state.filter === 'info') data.sort((a,b) => Number(isUrgent(b)) - Number(isUrgent(a)));
   return data;
@@ -132,7 +134,7 @@ function queue(resetScroll = false) {
   $('resumeCount').textContent = all.filter(needsResume).length;
   // Show extra work filters only when needed. Keep the selected one
   // reachable if its last matching ticket changes.
-  for (const [filter, countId, predicate] of [['handoff', 'handoffCount', needsHandoff], ['info', 'infoCount', needsInfo]]) {
+  for (const [filter, countId, predicate] of [['handoff', 'handoffCount', needsHandoff], ['info', 'infoCount', needsInfo], ['fixed', 'fixedCount', isFixed]]) {
     const count = all.filter(predicate).length;
     const pill = [...$('filters').querySelectorAll('button')].find(p => p.dataset.filter === filter);
     $(countId).textContent = count;
@@ -174,7 +176,7 @@ function queue(resetScroll = false) {
     button.addEventListener('keydown', event => queueRowKey(event, button));
     list.append(button);
   }
-  if (!data.length) list.append(el('span', 'placeholder', state.filter === 'pending' && !q.length ? 'No plans need review.' : state.filter === 'unplanned' && !q.length ? 'No tickets need a plan.' : state.filter === 'resume' && !q.length ? 'No started plans to resume.' : state.filter === 'handoff' && !q.length ? 'No plans to hand off.' : state.filter === 'info' && !q.length ? 'No tickets need more info.' : 'No tickets match this filter.'));
+  if (!data.length) list.append(el('span', 'placeholder', state.filter === 'pending' && !q.length ? 'No plans need review.' : state.filter === 'unplanned' && !q.length ? 'No tickets need a plan.' : state.filter === 'resume' && !q.length ? 'No started plans to resume.' : state.filter === 'handoff' && !q.length ? 'No plans to hand off.' : state.filter === 'info' && !q.length ? 'No tickets need more info.' : state.filter === 'fixed' && !q.length ? 'No tickets marked fixed.' : 'No tickets match this filter.'));
   list.scrollTop = scrollTop;
   if (focusedId) (replacement || $('search')).focus({preventScroll:true});
   // A running plan may change the filtered queue while the dialog is open.

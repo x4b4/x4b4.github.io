@@ -67,6 +67,8 @@ def exercise(page, url, touch):
     count = page.locator('#resumeCount')
     expect(count).to_have_text('0')
     expose_queue()
+    fixed = page.locator('[data-filter="fixed"]')
+    expect(fixed).to_be_hidden()
     expect(page.get_by_role('button', name='Resume unfinished plans')).to_have_accessible_description('0')
     filter('resume')
     expect(page.get_by_role('button', name='Resume unfinished plans')).to_have_attribute('aria-pressed', 'true')
@@ -136,6 +138,10 @@ def exercise(page, url, touch):
     filter('all')
     choose('HD-2401')
     expect(row('HD-2401')).to_contain_text('To review · Fixed')
+    filter('fixed')
+    ids(['HD-2401'])
+    expect(fixed).to_have_text('Fixed 1')
+    expect(page.locator('#copyReply')).to_be_disabled()
     expose_queue()
     search.fill('FIXED Alex')
     ids(['HD-2401'])
@@ -150,12 +156,17 @@ def exercise(page, url, touch):
     search.fill('')
     ids(['HD-2402'])
 
-    # Undoing the fix returns the plan to the unfinished queue and locks review.
-    filter('all')
-    search.fill('FIXED Alex')
+    # Undoing the fix removes it from the exact fixed queue and locks review.
+    filter('fixed')
+    search.fill('')
     ids(['HD-2401'])
     use(page.get_by_role('button', name='Step 2 fixed it'))
     ids([])
+    expect(fixed).to_have_text('Fixed 0')
+    expect(page.locator('#tickets')).to_contain_text('No tickets marked fixed.')
+    expect(fixed).to_be_visible()
+    filter('all')
+    expect(fixed).to_be_hidden()
     expect(page.locator('#ticketId')).to_have_text('HD-2401')
     expect(page.locator('#copyReply')).to_be_disabled()
     search.fill('2/4 Alex')
@@ -237,7 +248,7 @@ def main():
                 try:
                     for url in urls:
                         for width, height in ((1440, 1060), (390, 844), (320, 720)):
-                            with browser.new_context(viewport={'width': width, 'height': height},
+                            with browser.new_context(viewport={'width': width, 'height': height}, color_scheme='dark' if width == 320 else 'light',
                                 reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500) as context:
                                 exercise(context.new_page(), url, width < 500)
                 finally:
