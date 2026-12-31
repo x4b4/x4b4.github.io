@@ -5997,6 +5997,30 @@ def check_card_link(page, url, mobile=False):
     page.locator("#sort").select_option("ATK: high to low")
     stats = [int(t[4:]) for t in page.locator("#out .usage-label").all_text_contents() if t != "ATK ?"]
     assert len(stats) > 50 and stats == sorted(stats, reverse=True), stats
+    for stat in ("ATK", "DEF"):
+        page.locator("#sort").select_option(f"{stat}: low to high")
+        labels = page.locator("#out .usage-label").all_text_contents()
+        values = [int(t[4:]) for t in labels if t != f"{stat} ?"]
+        assert len(values) > 50 and values == sorted(values) and values[0] == 0, labels
+        assert labels == [f"{stat} {v}" for v in values] + [f"{stat} ?"] * (len(labels) - len(values))
+    page.locator("#out .ygo-item").first.click()
+    page.locator(".card-page").wait_for()
+    page.locator(".back").click()
+    page.wait_for_url("**#cards")
+    assert page.locator("#sort").input_value() == "DEF: low to high"
+    assert page.locator("#out .usage-label").first.inner_text() == "DEF 0"
+    page.locator("#card-link").click()
+    copied_stats = page.evaluate("window.__copied")
+    assert "DEF%3A+low+to+high" in copied_stats, copied_stats
+    page.goto(url + "#home")
+    page.goto(copied_stats)
+    page.locator("#sort").wait_for()
+    assert page.locator("#sort").input_value() == "DEF: low to high"
+    assert page.locator("#out .usage-label").first.inner_text() == "DEF 0"
+    page.locator("#kind").select_option("Link")
+    page.get_by_text("No TCG matches.", exact=False).wait_for()
+    page.locator("#sort").select_option("ATK: low to high")
+    assert page.locator("#out .usage-label").first.inner_text().startswith("ATK ")
     page.locator("#kind").select_option("Quick-Play Spells")
     page.get_by_text("No TCG matches.", exact=False).wait_for()
     assert page.locator(".monster-filters").is_hidden()

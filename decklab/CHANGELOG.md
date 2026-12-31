@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 31, 2026: lowest ATK and DEF
+
+- Sort monsters from lowest to highest printed ATK or DEF, with unknown values last and no DEF for Link Monsters.
+
 ## December 31, 2026: combine card text phrases
 
 - Join separate effect phrases with a plus sign, such as `banish + draw 2 cards`. All phrases must appear in the card text; type and format filters still apply.

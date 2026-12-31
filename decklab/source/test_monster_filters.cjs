@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { monsterScale, monsterStat, matchesMonsterFilters, CARD_KINDS } = require('../engine.js');
+const { monsterScale, hasMonsterStat, monsterStat, compareMonsterStats, matchesMonsterFilters, CARD_KINDS } = require('../engine.js');
 const effect = {type:'Effect Monster', attribute:'DARK', race:'Dragon', level:4};
 const xyz = {...effect, type:'XYZ Pendulum Effect Monster'};
 const link = {...effect,type:'Link Monster'};
@@ -36,6 +36,14 @@ assert(!matchesMonsterFilters({...zero,atk:-1}, {atk:'0'}));
 assert(!matchesMonsterFilters({...zero,type:'Link Monster',def:0}, {def:'0'}));
 assert(matchesMonsterFilters({...zero,type:'Link Monster'}, {atk:'0'}));
 assert(!matchesMonsterFilters({...spell,atk:0}, {atk:'0'}));
+// Low or high sort never treats ? as zero, and absent/Link DEF don't participate.
+const statRows = [1000, -1, 0, 500, -1].map((atk, id) => ({...effect, atk, id}));
+assert.deepEqual([...statRows].sort((a,b) => compareMonsterStats(a,b,'atk',true)).map(c=>c.id), [2,3,0,1,4]);
+assert.deepEqual([...statRows].sort((a,b) => compareMonsterStats(a,b,'atk',false)).map(c=>c.id), [0,3,2,1,4]);
+assert(hasMonsterStat({...effect,def:-1}, 'def'));
+assert(!hasMonsterStat({...link,def:0}, 'def'));
+assert(!hasMonsterStat({...spell,atk:0}, 'atk'));
+assert(!hasMonsterStat({...effect,atk:null}, 'atk'));
 // Card type: every kind finds real cards, and only cards from its own group.
 const cards = require('../data/cards.json').cards.map(([id, name, type, race]) => ({ id, name, type, race }));
 const is = Object.fromEntries(CARD_KINDS.map(([, name, test]) => [name, test]));

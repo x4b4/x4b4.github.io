@@ -102,9 +102,17 @@
     ...['Normal', 'Quick-Play', 'Continuous', 'Equip', 'Field', 'Ritual'].map(k => ['Spell', `${k} Spells`, c => c.type === 'Spell Card' && c.race === k]),
     ...['Normal', 'Continuous', 'Counter'].map(k => ['Trap', `${k} Traps`, c => c.type === 'Trap Card' && c.race === k])
   ];
+  /** A recorded stat can be unknown (negative); a missing stat or Link DEF is not a value. */
+  const hasMonsterStat = (c, key) => /Monster/.test(c.type) && ['atk', 'def'].includes(key) &&
+    !(key === 'def' && /Link/i.test(c.type)) && Number.isInteger(c[key]);
   /** Known printed combat value; unknown values and Link DEF aren't zero. */
-  const monsterStat = (c, key) => /Monster/.test(c.type) && ['atk', 'def'].includes(key) &&
-    !(key === 'def' && /Link/i.test(c.type)) && Number.isInteger(c[key]) && c[key] >= 0 ? String(c[key]) : '';
+  const monsterStat = (c, key) => hasMonsterStat(c, key) && c[key] >= 0 ? String(c[key]) : '';
+  const compareMonsterStats = (a, b, key, ascending) => {
+    const x = monsterStat(a, key), y = monsterStat(b, key);
+    // Unknown values stay at the end in either direction; preserve ties.
+    if (!x || !y) return Number(!x) - Number(!y);
+    return ascending ? Number(x) - Number(y) : Number(y) - Number(x);
+  };
   const matchesMonsterFilters = (c, f) => {
     if (!f.attribute && !f.race && !f.scale && !f.atk && !f.def) return true;
     return /Monster/.test(c.type) && (!f.attribute || c.attribute === f.attribute) &&
@@ -991,5 +999,5 @@
     const inDeck = new Set(ids);
     return [...inDeck].map(id => ({ id, adds: finder.canAdd(id).map(r => r.id).filter(x => x !== id && inDeck.has(x)) })).filter(r => r.adds.length);
   }
-  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, sortCardLists, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, typeResearchLink, readTypeResearchLink, keyCards, cardSets, similarDecks, compareTypes, fullTypeLists, compareTypeLink, readCompareTypeLink, topByMonth, topByFormat, cardTrends, restrictionDifferences, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readFollows, toggleFollow, newestId, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, cardTextMatcher, monsterScale, monsterStat, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, recordedCardCopies, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, sortCardLists, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, typeResearchLink, readTypeResearchLink, keyCards, cardSets, similarDecks, compareTypes, fullTypeLists, compareTypeLink, readCompareTypeLink, topByMonth, topByFormat, cardTrends, restrictionDifferences, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readFollows, toggleFollow, newestId, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, cardTextMatcher, monsterScale, hasMonsterStat, monsterStat, compareMonsterStats, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, recordedCardCopies, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
