@@ -256,6 +256,21 @@ async function run(){
  assert.ok(markdown().includes('- [x] First check (KB-103) **This fixed it.**'));
  report.checked_step_ids=['one','two'];report.solved_by_step_id=null;
  assert.ok(markdown().includes('Recorded outcome: 2 of 2 steps marked done. No fix recorded.'));
+ // Show the next action without treating a reviewed draft as sent.
+ report.analysis.decision='escalate';
+ assert.ok(markdown().includes('No fix recorded. Hand off now.'));
+ report.analysis.decision='triage';
+ assert.ok(markdown().includes('No fix recorded. All steps tried; hand off.'));
+ report.checked_step_ids=['two'];
+ assert.ok(markdown().includes('No fix recorded. Next unchecked step: First check.'));
+ report.analysis.decision='clarify';
+ assert.ok(markdown().includes('No fix recorded. Ask for more information.'));
+ report.checked_step_ids=['one'];report.solved_by_step_id='one';
+ assert.ok(!markdown().includes('Ask for more information.'));
+ report.analysis.decision='escalate';
+ assert.ok(markdown().includes('Marked fixed: First check. Hand off now.'));
+ report.checked_step_ids=['one','two'];report.solved_by_step_id=null;
+
  assert.ok(markdown().includes('Relay did not send or change anything.'));
  report.analysis.flags=[];report.analysis.warning=null;
  assert.ok(!markdown().includes('## Watch out'));

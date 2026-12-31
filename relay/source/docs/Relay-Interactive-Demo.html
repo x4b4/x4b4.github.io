@@ -1223,11 +1223,18 @@ function reportMarkdown(report) {
   const fix = done.find(step => step.id === report.solved_by_step_id);
   const outcome = done.length+' of '+a.steps.length+' steps marked done. '+
     (fix ? 'Marked fixed: '+fix.title+'.' : 'No fix recorded.');
+  // Reviewing a reply is not the same as carrying out its next action.
+  // Safety handoffs take precedence over progress or reply approval.
+  const remaining = a.steps.find(step => !report.checked_step_ids.includes(step.id));
+  const next = a.decision === 'escalate' ? 'Hand off now.' :
+    fix ? '' : !remaining && a.steps.length ? 'All steps tried; hand off.' :
+    a.decision === 'clarify' ? 'Ask for more information.' :
+    remaining ? 'Next unchecked step: '+remaining.title+'.' : '';
   const lines=['# Ticket '+report.ticket_id,'','Reviewed: '+report.reviewed_at,'',
     'Team: '+a.route+' | Priority: '+a.priority];
   const provenance = planProvenance(a);
   if (provenance) lines.push(provenance);
-  lines.push('Recorded outcome: '+outcome,'','## What happened',a.ticket_text,'');
+  lines.push('Recorded outcome: '+outcome+(next ? ' '+next : ''),'','## What happened',a.ticket_text,'');
   // Keep the same safety context as the reviewed plan, without claiming
   // that Relay verified the fix or carried out a handoff.
   const warnings = planWarnings(a);

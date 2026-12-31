@@ -156,6 +156,16 @@ def exercise(page, url, touch, scenario='outcomes'):
         expect(page.locator('.plan-title')).to_contain_text('Printer')
         md, report = exports()
         assert report['analysis']['picked_by'] == 'you' and report['analysis']['mode'] == 'offline'
+    elif scenario == 'clarify':
+        # A reviewed request for more information is not a diagnosis or a fix.
+        page.locator('#title').fill('Help')
+        page.locator('#description').fill('It is broken.')
+        use(page.locator('#analyze'))
+        expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')
+        md, report = exports()
+        assert report['analysis']['decision'] == 'clarify'
+        assert 'No fix recorded. Ask for more information.' in md
+        assert 'Next unchecked step:' not in md and 'Marked fixed:' not in md
     elif scenario == 'urgent':
         # Urgent sample: an approval does not mean an incident was resolved.
         if page.locator('#queueBody').get_attribute('data-collapsed') == 'true':
@@ -165,7 +175,7 @@ def exercise(page, url, touch, scenario='outcomes'):
         md, report = exports()
         assert 'Possible security incident' in report['analysis']['flags']
         assert '## Watch out\n- Possible security incident' in md
-        assert 'No fix recorded.' in md
+        assert 'No fix recorded. Hand off now.' in md
     else:
         use(page.locator('#analyze'))
         expect(page.locator('#analysisStatus')).to_have_text('REVIEW NEEDED')
@@ -180,14 +190,14 @@ def exercise(page, url, touch, scenario='outcomes'):
                 "Thanks for your patience. I've tried what I can from here. The next step is to pass this to someone who can take a closer look. I'll share what we've tried so far.")
             md, report = exports()
             assert report['reviewed_reply'] in md
-            assert f'Recorded outcome: {count} of {count} steps marked done. No fix recorded.' in md
+            assert f'Recorded outcome: {count} of {count} steps marked done. No fix recorded. All steps tried; hand off.' in md
         else:
             md, report = exports()
             count = len(report['analysis']['steps'])
-            assert f'Recorded outcome: 0 of {count} steps marked done. No fix recorded.' in md
+            assert f"Recorded outcome: 0 of {count} steps marked done. No fix recorded. Next unchecked step: {report['analysis']['steps'][0]['title']}." in md
             use(page.get_by_role('checkbox', name='Step 1 done'), 'Space')
             md, _ = exports()
-            assert f'Recorded outcome: 1 of {count} steps marked done. No fix recorded.' in md
+            assert f"Recorded outcome: 1 of {count} steps marked done. No fix recorded. Next unchecked step: {report['analysis']['steps'][1]['title']}." in md
             use(page.get_by_role('button', name='Step 2 fixed it'))
             md, report = exports()
             step = report['analysis']['steps'][1]
@@ -195,7 +205,7 @@ def exercise(page, url, touch, scenario='outcomes'):
             # Undoing the recorded fix invalidates approval and cannot export a stale report.
             use(page.get_by_role('checkbox', name='Step 2 done'), 'Space')
             md, _ = exports()
-            assert 'No fix recorded.' in md and 'Marked fixed:' not in md
+            assert 'No fix recorded. Next unchecked step:' in md and 'Marked fixed:' not in md
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors, errors
     assert not outgoing, outgoing
@@ -221,7 +231,7 @@ def main():
                         for width, height in ((1440, 1060), (320, 740)):
                             # Separate sessions avoid Chromium's multiple-download
                             # limiter, without relaxing or bypassing the download test.
-                            scenarios = ['outcomes', 'exhausted', 'urgent', 'manual']
+                            scenarios = ['outcomes', 'exhausted', 'urgent', 'manual', 'clarify']
                             if url.startswith('http:'):
                                 scenarios += ['mock-model', 'mock-fallback', 'mock-safety', 'mock-ai-guide-only']
                             for scenario in scenarios:
