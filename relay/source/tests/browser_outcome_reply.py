@@ -56,6 +56,8 @@ def exercise(page, url, touch):
 
     use(checkbox(1), 'Space')
     fix(2)
+    expect(page.locator('#outcome strong')).to_have_text('Fixed in step 2')
+    expect(page.locator('#outcome p')).to_have_text('Review the reply before closing.')
     expect(page.get_by_role('heading', name='Steps tried')).to_be_visible()
     expect(checkbox(1)).to_be_checked()
     expect(checkbox(2)).to_be_checked()
@@ -81,6 +83,7 @@ def exercise(page, url, touch):
     # A different successful step generates a different reply. Correcting an
     # already recorded step doesn't change the fix, but requires a new review.
     fix(3)
+    expect(page.locator('#outcome strong')).to_have_text('Fixed in step 3')
     closing()
     second = draft.input_value()
     assert second != first and second.startswith("I'm glad it's working again.")
@@ -107,6 +110,8 @@ def exercise(page, url, touch):
         item = checkbox(number)
         if not item.is_checked():
             use(item, 'Space')
+    expect(page.locator('#outcome strong')).to_have_text('All steps tried')
+    expect(page.locator('#outcome p')).to_have_text('Use the note below to hand off.')
     use(page.get_by_role('button', name="Write handoff reply"))
     expect(page.locator('#replaceReplyDialog')).to_be_visible()
     use(page.locator('#confirmReplaceReply'))

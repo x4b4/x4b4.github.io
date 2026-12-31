@@ -751,7 +751,8 @@ async function run(){
  const originalPlanReply=document.getElementById('draft').value;
  await label('Step 2 fixed it').click();
  assert.equal(document.getElementById('stepProgress').textContent,'1 of 4 done');
- assert.ok(document.getElementById('outcome').textContent.includes('you fixed it'));
+ assert.equal(document.getElementById('outcome').children[0].textContent,'Fixed in step 2');
+ assert.equal(document.getElementById('outcome').children[1].textContent,'Review the reply before closing.');
  assert.equal(document.getElementById('nextStep').hidden,true);
  assert.ok(document.getElementById('handoffText').value.includes('(this fixed it)'));
  assert.equal(label('Step 2 fixed it — undo').textContent,'✓ This fixed it · Undo');
@@ -793,7 +794,8 @@ async function run(){
  assert.equal(document.getElementById('nextStep').hidden,false);
  assert.ok(document.getElementById('nextStep').attrs['aria-label'].includes('step 1'),'earliest unfinished step is always next');
  for(let i=1;i<=4;i++){const b=label('Step '+i+' done');b.checked=true;await b.fire('change');}
- assert.ok(document.getElementById('outcome').textContent.includes('time to hand it off'));
+ assert.equal(document.getElementById('outcome').children[0].textContent,'All steps tried');
+ assert.equal(document.getElementById('outcome').children[1].textContent,'Use the note below to hand off.');
  assert.equal(document.getElementById('nextStep').hidden,true);
  assert.equal(document.getElementById('handoff').open,true);
  const note=document.getElementById('handoffText').value;
