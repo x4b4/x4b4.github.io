@@ -2104,8 +2104,8 @@ def check_monster_filters(page, url, mobile=False):
         panel.locator("summary").focus()
         page.keyboard.press("Enter")
     attr, race, scale = (page.locator("#monster-" + key) for key in ("attribute", "race", "scale"))
-    assert attr.is_visible() and race.is_visible() and scale.is_visible()
-    assert all(c.bounding_box()["height"] >= 44 for c in (attr, race, scale))
+    atk, defense = (page.locator("#monster-" + key) for key in ("atk", "def"))
+    assert all(c.is_visible() and c.bounding_box()["height"] >= 44 for c in (attr, race, scale, atk, defense))
     page.locator('[data-fmt="TCG"]').click()
     attr.select_option("DARK"); race.select_option("Dragon")
     scale.select_option("Level 4")
@@ -2125,16 +2125,33 @@ def check_monster_filters(page, url, mobile=False):
     matching = expected("TCG", "Level 4")
     assert 0 < len(matching) <= 80 and ids() == matching
     assert "3 active" in panel.locator("summary").inner_text()
+    # Use a real zero-ATK group: missing combat values must not act like zero.
+    atk.select_option("0"); defense.select_option("2100")
+    exact = {cid for cid in matching if CARD_BY_ID[cid][6:8] == [0, 2100]}
+    assert exact and ids() == exact and "5 active" in panel.locator("summary").inner_text()
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: async text => {window.__statSearch = text;}}})")
+    page.locator("#card-link").click()
+    page.locator("#card-link", has_text="Copied").wait_for()
+    copied = page.evaluate("window.__statSearch")
+    assert "atk=0" in copied and "def=2100" in copied
+    page.locator("#card-clear").click()
+    page.goto(url + "#home"); page.goto(copied)
+    panel.wait_for()
+    assert panel.get_attribute("open") is not None and ids() == exact
+    assert atk.input_value() == "0" and defense.input_value() == "2100"
     panel.locator("summary").click()
-    assert panel.get_attribute("open") is None and ids() == matching
+    assert panel.get_attribute("open") is None and ids() == exact
     page.locator("#out .ygo-item").first.click()
     page.locator(".card-page").wait_for()
     page.locator(".back").click()
     page.wait_for_url("**#cards")
     panel.wait_for()
-    assert ids() == matching and panel.get_attribute("open") is None
+    assert ids() == exact and panel.get_attribute("open") is None
     panel.locator("summary").click()
     assert (attr.input_value(), race.input_value(), scale.input_value()) == ("DARK","Dragon","Level 4")
+    assert atk.input_value() == "0" and defense.input_value() == "2100"
+    atk.select_option(""); defense.select_option("")
+    assert ids() == matching
     page.locator('[data-fmt="OCG"]').click()
     assert ids() == expected("OCG", "Level 4")
     page.locator("#kind").select_option("Extra Deck")
@@ -2146,14 +2163,24 @@ def check_monster_filters(page, url, mobile=False):
     page.locator("#q").fill("")
     fits(page, "monster filters")
     page.locator("#monster-clear").click()
-    assert attr.input_value() == race.input_value() == scale.input_value() == ""
+    assert attr.input_value() == race.input_value() == scale.input_value() == atk.input_value() == defense.input_value() == ""
     assert page.evaluate("document.activeElement.id === 'monster-attribute'")
-    attr.select_option("DARK")
+    attr.select_option("DARK"); atk.select_option("0"); defense.select_option("0")
     page.locator("#kind").select_option("Spells")
     assert not panel.is_visible() and ids() and all("Spell" in CARD_BY_ID[i][2] for i in ids())
     page.locator("#kind").select_option("All cards")
     assert panel.is_visible() and panel.get_attribute("open") is None
-    assert attr.input_value() == ""
+    assert attr.input_value() == atk.input_value() == defense.input_value() == ""
+    panel.locator("summary").click()
+    page.locator("#kind").select_option("Link")
+    atk.select_option("0")
+    assert ids() and all("Link" in CARD_BY_ID[i][2] and CARD_BY_ID[i][6] == 0 for i in ids())
+    defense.select_option("0")
+    assert not ids()  # Link monsters have no DEF, not zero DEF.
+    page.locator("#monster-clear").click()
+    page.locator("#kind").select_option("All cards")
+    panel.locator("summary").click()
+    assert panel.get_attribute("open") is None
     page.locator("#sort").select_option("Most played")
     assert page.locator(".ygo-rank").count() == 32
     print(f"Verified monster filters, combined search and Back ({'phone' if mobile else 'desktop'})")
@@ -5970,6 +5997,8 @@ def check_card_clear(page, url, mobile=False):
     page.locator("#monster-attribute").select_option("DARK")
     page.locator("#monster-race").select_option("Dragon")
     page.locator("#monster-scale").select_option("Level 4")
+    page.locator("#monster-atk").select_option("0")
+    page.locator("#monster-def").select_option("2500")
     page.locator("#search-in").select_option("Card text")
     q.fill("missing phrase zzzzz")
     page.get_by_text("No Genesys matches.", exact=False).wait_for()
@@ -5990,7 +6019,7 @@ def check_card_clear(page, url, mobile=False):
     assert page.locator("#section").input_value() == "all"
     assert page.locator("#genesys-points").input_value() == ""
     assert panel.get_attribute("open") is None
-    for key in ("attribute", "race", "scale"):
+    for key in ("attribute", "race", "scale", "atk", "def"):
         assert page.locator("#monster-" + key).input_value() == ""
     assert page.locator("#out h2").inner_text() == "Most played · Genesys"
     assert page.locator(".ygo-rank").count() == 32

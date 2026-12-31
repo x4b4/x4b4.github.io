@@ -97,10 +97,14 @@
     ...['Normal', 'Quick-Play', 'Continuous', 'Equip', 'Field', 'Ritual'].map(k => ['Spell', `${k} Spells`, c => c.type === 'Spell Card' && c.race === k]),
     ...['Normal', 'Continuous', 'Counter'].map(k => ['Trap', `${k} Traps`, c => c.type === 'Trap Card' && c.race === k])
   ];
+  /** Known printed combat value; unknown values and Link DEF aren't zero. */
+  const monsterStat = (c, key) => /Monster/.test(c.type) && ['atk', 'def'].includes(key) &&
+    !(key === 'def' && /Link/i.test(c.type)) && Number.isInteger(c[key]) && c[key] >= 0 ? String(c[key]) : '';
   const matchesMonsterFilters = (c, f) => {
-    if (!f.attribute && !f.race && !f.scale) return true;
+    if (!f.attribute && !f.race && !f.scale && !f.atk && !f.def) return true;
     return /Monster/.test(c.type) && (!f.attribute || c.attribute === f.attribute) &&
-      (!f.race || c.race === f.race) && (!f.scale || monsterScale(c) === f.scale);
+      (!f.race || c.race === f.race) && (!f.scale || monsterScale(c) === f.scale) &&
+      (!f.atk || monsterStat(c, 'atk') === f.atk) && (!f.def || monsterStat(c, 'def') === f.def);
   };
   /** Match only an explicit TCG/OCG restriction value, never infer Unlimited. */
   const matchesCardLimit = (value, limit) => Number.isInteger(limit) && limit >= 0 && limit <= 3 && value === limit;
@@ -278,7 +282,7 @@
     return { format, names, period: comparePeriods.includes(period) ? period : 'all' };
   }
   // A card search as a link: only what differs from a fresh search, so links stay short.
-  const FRESH_SEARCH = { fmt: 'TCG', q: '', searchIn: 'Name', kind: 'All cards', sort: 'Most played', section: 'all', attribute: '', race: '', scale: '', limit: '', pointsCap: '' };
+  const FRESH_SEARCH = { fmt: 'TCG', q: '', searchIn: 'Name', kind: 'All cards', sort: 'Most played', section: 'all', attribute: '', race: '', scale: '', atk: '', def: '', limit: '', pointsCap: '' };
   function cardSearchLink(search) {
     const unused = search.fmt === 'Genesys' ? 'limit' : 'pointsCap', params = new URLSearchParams();
     for (const [key, fresh] of Object.entries(FRESH_SEARCH)) { const value = search[key] ?? fresh; if (value !== fresh && key !== unused) params.set(key, value); }
@@ -982,5 +986,5 @@
     const inDeck = new Set(ids);
     return [...inDeck].map(id => ({ id, adds: finder.canAdd(id).map(r => r.id).filter(x => x !== id && inDeck.has(x)) })).filter(r => r.adds.length);
   }
-  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, sortCardLists, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, typeResearchLink, readTypeResearchLink, keyCards, cardSets, similarDecks, compareTypes, fullTypeLists, compareTypeLink, readCompareTypeLink, topByMonth, topByFormat, cardTrends, restrictionDifferences, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readFollows, toggleFollow, newestId, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, recordedCardCopies, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, sortCardLists, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, typeResearchLink, readTypeResearchLink, keyCards, cardSets, similarDecks, compareTypes, fullTypeLists, compareTypeLink, readCompareTypeLink, topByMonth, topByFormat, cardTrends, restrictionDifferences, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readFollows, toggleFollow, newestId, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, monsterScale, monsterStat, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, recordedCardCopies, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });

@@ -16,7 +16,7 @@ A name that matches nothing offers the closest ones. Test it with `node decklab/
 
 **Played in** ranks cards by how many recorded decks play them in the Main, Extra or Side Deck, and leaves out the rest. Test it with `node decklab/source/test_most_played.cjs`.
 
-**Card type** narrows to one kind, such as Tuners or Counter Traps. Test it with `node decklab/source/test_monster_filters.cjs`.
+**Card type** narrows to one kind, such as Tuners or Counter Traps. Test it with `node decklab/source/test_monster_filters.cjs`. **Monster filters** also match exact printed ATK and DEF, including 0 (Link Monsters have no DEF).
 
 **Most played · 30 days** ranks cards in the latest 30 calendar days of recorded decks for the chosen format, with the dates and sample size. It includes catalog cards played in that period and follows the selected deck section. Recorded use never implies a restriction status.
 

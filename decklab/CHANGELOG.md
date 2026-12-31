@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 31, 2026: exact monster ATK and DEF filters
+
+- Find cards by their printed ATK or DEF alongside the existing Monster filters. Zero is distinct from an unknown stat; Link Monsters have no DEF. Filters survive Back and copied searches.
+
 ## December 31, 2026: browse more most-played cards
 
 - Show more ranked cards without changing their recorded ranks, format or deck section. Returning from a card keeps the expanded list.

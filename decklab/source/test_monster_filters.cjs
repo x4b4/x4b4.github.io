@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { monsterScale, matchesMonsterFilters, CARD_KINDS } = require('../engine.js');
+const { monsterScale, monsterStat, matchesMonsterFilters, CARD_KINDS } = require('../engine.js');
 const effect = {type:'Effect Monster', attribute:'DARK', race:'Dragon', level:4};
 const xyz = {...effect, type:'XYZ Pendulum Effect Monster'};
 const link = {...effect,type:'Link Monster'};
@@ -20,6 +20,22 @@ assert(!matchesMonsterFilters(xyz, {scale:'Level 4'}));
 assert(matchesMonsterFilters(xyz, {scale:'Rank 4'}));
 assert(matchesMonsterFilters(link, {scale:'Link 4'}));
 assert(!matchesMonsterFilters(unknown, {scale:'Level 4'}));
+// Exact printed combat stats: zero is known, unknown and Link DEF never are.
+const zero = {...effect, atk:0, def:2500};
+assert.equal(monsterStat(zero, 'atk'), '0');
+assert.equal(monsterStat(zero, 'def'), '2500');
+assert.equal(monsterStat({...zero, atk:-1}, 'atk'), '');
+assert.equal(monsterStat({...zero, atk:null}, 'atk'), '');
+assert.equal(monsterStat({...zero, atk:'0'}, 'atk'), '');
+assert.equal(monsterStat({...zero, type:'Link Monster', def:0}, 'def'), '');
+assert.equal(monsterStat({...spell, atk:0}, 'atk'), '');
+assert(matchesMonsterFilters(zero, {atk:'0',def:'2500',attribute:'DARK'}));
+assert(!matchesMonsterFilters(zero, {atk:'2500'}));
+assert(!matchesMonsterFilters({...zero,atk:null}, {atk:'0'}));
+assert(!matchesMonsterFilters({...zero,atk:-1}, {atk:'0'}));
+assert(!matchesMonsterFilters({...zero,type:'Link Monster',def:0}, {def:'0'}));
+assert(matchesMonsterFilters({...zero,type:'Link Monster'}, {atk:'0'}));
+assert(!matchesMonsterFilters({...spell,atk:0}, {atk:'0'}));
 // Card type: every kind finds real cards, and only cards from its own group.
 const cards = require('../data/cards.json').cards.map(([id, name, type, race]) => ({ id, name, type, race }));
 const is = Object.fromEntries(CARD_KINDS.map(([, name, test]) => [name, test]));
