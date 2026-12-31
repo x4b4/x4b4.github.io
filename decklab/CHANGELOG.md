@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 31, 2026: share a ban list view
+
+- Copy a link to a selected ban list format, sort or card search. Separate visits preserve their own filters when going Back and Forward.
+
 ## December 31, 2026: complete format comparison
 
 - Format differences now includes cards listed only in the other format, grouped as Not listed in the selected format. Absence never implies legal status.

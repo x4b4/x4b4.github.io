@@ -823,6 +823,74 @@ def check_restriction_differences(page, url, mobile=False):
     print(f"Verified exact TCG/OCG restriction differences, absent entries, search, Back and unavailable list ({'phone' if mobile else 'desktop'})")
 
 
+def check_banlist_research_link(page, url, mobile=False):
+    """Copy a public list view, restore its exact filters, and keep separate visits."""
+    other = page.context.new_page()
+    errors = []
+    other.on("pageerror", lambda error: errors.append(str(error)))
+    other.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    activate = lambda el: el.tap() if mobile else el.press("Enter")
+    try:
+        other.goto(url + "#banlist")
+        sort, query, share = other.locator("#sort"), other.locator("#q"), other.locator("#banlist-link")
+        sort.wait_for()
+        assert share.is_hidden()
+        # Share a card listed only in TCG while researching OCG differences.
+        id1 = next(cid for cid in FORMAT_VALUES["TCG"] if cid not in FORMAT_VALUES["OCG"] and cid in CARD_BY_ID)
+        activate(other.locator('[data-fmt="OCG"]'))
+        sort.select_option("compare")
+        query.fill(str(id1))
+        card = other.locator(f'#out a[data-card="{id1}"]')
+        card.wait_for()
+        assert other.locator("#out .ygo-item").count() == 1
+        assert other.locator('.banlist-group[data-limit="unlisted"]').is_visible()
+        assert share.bounding_box()["height"] >= 44
+        fits(other, "filtered ban-list link")
+        other.evaluate("Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: async text => { window.__copied = text; }}})")
+        activate(share)
+        other.locator("#banlist-link", has_text="Copied").wait_for()
+        copied = other.evaluate("window.__copied")
+        assert copied == url + f"#banlist/filters?fmt=OCG&sort=compare&q={id1}"
+        expected = other.locator("#out").inner_text()
+        other.goto(url + "#home")
+        other.goto(copied)
+        other.wait_for_url("**#banlist")
+        assert query.input_value() == str(id1) and sort.input_value() == "compare"
+        assert other.locator("#out").inner_text() == expected
+        activate(card)
+        other.locator(".card-page h1").wait_for()
+        activate(other.locator(".back"))
+        other.wait_for_url("**#banlist")
+        assert card.is_visible() and query.input_value() == str(id1)
+        # Open a new visit to a different format, then use browser history.
+        id2 = next(cid for cid in FORMAT_VALUES["Genesys"] if cid in CARD_BY_ID)
+        other.goto(url + "#home")
+        other.goto(url + f"#banlist/filters?fmt=Genesys&q={id2}")
+        other.wait_for_url("**#banlist")
+        assert other.locator('[data-fmt="Genesys"]').get_attribute("aria-pressed") == "true"
+        assert query.input_value() == str(id2) and sort.input_value() == ""
+        assert other.locator(f'#out a[data-card="{id2}"]').is_visible()
+        other.go_back()
+        other.wait_for_url("**#home")
+        other.go_back()
+        other.wait_for_url("**#banlist")
+        assert query.input_value() == str(id1) and sort.input_value() == "compare" and card.is_visible()
+        other.go_forward()
+        other.wait_for_url("**#home")
+        other.go_forward()
+        other.wait_for_url("**#banlist")
+        assert query.input_value() == str(id2) and sort.input_value() == ""
+        other.goto(url + "#home")
+        other.goto(url + "#banlist/filters?fmt=Genesys&sort=compare&q=%3Cimg%3E")
+        other.wait_for_url("**#banlist")
+        assert sort.input_value() == "" and query.input_value() == "<img>"
+        assert other.locator("#out .ygo-item").count() == 0
+        assert not errors, errors
+        print(f"Verified shareable ban-list format, comparison, search and independent visits ({'phone' if mobile else 'desktop'})")
+    finally:
+        other.close()
+
+
 def check_banlists(page, url, mobile=False):
     page.goto(url + "#home")
     link = page.locator('nav a[href="#banlist"]')
@@ -6192,6 +6260,7 @@ def main():
                 check_card_badges(page, url)
                 check_banlists(page, url, mobile)
                 check_restriction_differences(page, url, mobile)
+                check_banlist_research_link(page, url, mobile)
                 check_monster_filters(page, url, mobile)
                 check_card_section(page, url, mobile)
                 check_recent_card_popularity(page, url, mobile)

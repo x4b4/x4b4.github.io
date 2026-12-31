@@ -244,6 +244,7 @@ ul.selected-printings{border-left:2px solid #87bfff;padding-left:8px}
 .banlist-title{margin:0 0 8px}
 .banlist-filters{margin-bottom:5px;gap:8px}
 @media(min-width:751px){.banlist-filters{grid-template-columns:auto minmax(0,1fr) auto}}
+.list-share{display:flex;justify-content:flex-end;margin:0 0 7px}.list-share[hidden]{display:none}.list-share .btn{min-height:44px;padding:8px 12px}
 .banlist-filters .sort-pick{flex-direction:row;align-items:center}.banlist-filters .sort-pick select{flex:1;min-width:0}
 .banlist-filters .seg{margin-top:0;height:46px}
 .banlist-filters input,.list-point-picker{width:100%;min-width:0;min-height:44px;padding:8px 12px;background:#16263b;border:1px solid #334962;border-radius:9px}

@@ -193,6 +193,20 @@
       section: hasCards && ['all', 'main', 'extra', 'side'].includes(section) ? section : '',
     };
   }
+  // Ban-list links contain only the public format, sort and card search.
+  function banlistResearchLink(state) {
+    const params = new URLSearchParams();
+    if (['OCG', 'Genesys'].includes(state.fmt)) params.set('fmt', state.fmt);
+    if (['played', 'drops'].includes(state.sort) || state.sort === 'compare' && state.fmt !== 'Genesys') params.set('sort', state.sort);
+    if (typeof state.q === 'string' && state.q.trim()) params.set('q', state.q.slice(0, 128));
+    return params.toString();
+  }
+  function readBanlistResearchLink(text) {
+    const params = new URLSearchParams(text), rawFormat = params.get('fmt'), rawSort = params.get('sort');
+    const fmt = ['TCG', 'OCG', 'Genesys'].includes(rawFormat) ? rawFormat : 'TCG';
+    const sort = ['played', 'drops'].includes(rawSort) || rawSort === 'compare' && fmt !== 'Genesys' ? rawSort : '';
+    return { fmt, sort, q: (params.get('q') || '').slice(0, 128) };
+  }
   // A deck-type research link contains only its displayed view and filters.
   // Page numbers in the link are one-based, bounded, and clamped to the results.
   function typeResearchLink(state) {
@@ -1000,5 +1014,5 @@
     const inDeck = new Set(ids);
     return [...inDeck].map(id => ({ id, adds: finder.canAdd(id).map(r => r.id).filter(x => x !== id && inDeck.has(x)) })).filter(r => r.adds.length);
   }
-  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, sortCardLists, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, typeResearchLink, readTypeResearchLink, keyCards, cardSets, similarDecks, compareTypes, fullTypeLists, compareTypeLink, readCompareTypeLink, topByMonth, topByFormat, cardTrends, restrictionDifferences, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readFollows, toggleFollow, newestId, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, cardTextMatcher, monsterScale, hasMonsterStat, monsterStat, compareMonsterStats, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, recordedCardCopies, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, sortCardLists, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, banlistResearchLink, readBanlistResearchLink, typeResearchLink, readTypeResearchLink, keyCards, cardSets, similarDecks, compareTypes, fullTypeLists, compareTypeLink, readCompareTypeLink, topByMonth, topByFormat, cardTrends, restrictionDifferences, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readFollows, toggleFollow, newestId, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, cardTextMatcher, monsterScale, hasMonsterStat, monsterStat, compareMonsterStats, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, recordedCardCopies, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
