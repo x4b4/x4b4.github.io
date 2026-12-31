@@ -1216,13 +1216,15 @@
   }
 
   function events() {
-    const st = S.ui.events, periods = [['all', 'All recorded'], ['30', '30 days'], ['90', '90 days']];
+    const st = S.ui.events, periods = [['all', 'All recorded'], ['30', '30 days'], ['90', '90 days'], SINCE_LIST];
     if (!periods.some(([key]) => key === st.period)) st.period = 'all';
     set(filters(st, 'Search events', 'Player, deck, event or card', true, true));
     $('#out').insertAdjacentHTML('beforebegin', `<div class="list-head type-range-head"><p class="caption" id="event-window" role="status"></p><div class="type-range-controls"><label class="sort-pick">Event<select id="event-kind"><option value="">All events</option>${L.EVENT_KINDS.map(([key, label]) => `<option value="${key}"${key === st.kind ? ' selected' : ''}>${label}</option>`).join('')}</select></label><label class="sort-pick">Period<select id="event-period">${periods.map(([key, label]) => `<option value="${key}"${key === st.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div></div>`);
     bind(st, function draw() {
-      // Use the same recorded calendar range as Deck Types; search and event kind don't shift it.
-      const sample = L.recordedPeriod(S.decks, ev, st.fmt, Number(st.period));
+      // Use the same recorded calendar and verified list date as Deck Types.
+      // Search and event kind don't shift the selected period.
+      syncListPeriod($('#event-period'), st, 'all');
+      const sample = typePeriod(st.fmt, st.period);
       const q = L.normalize(st.q), out = $('#out'), ds = (sample?.decks || []).filter(d => !st.kind || L.eventKind(ev(d).name) === st.kind);
       const list = matchingEvents(ds, st.q);
       $('#event-window').textContent = sample ? `${count(list.length, 'tournament')} · ${date(sample.start)} – ${date(sample.end)}` : 'No recorded tournaments.';

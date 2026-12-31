@@ -2543,12 +2543,13 @@ def check_event_period(page, url, mobile=False):
     box = page.get_by_label("Search events")
     tiles = page.locator("#out .tile")
     assert period.input_value() == "all"
-    assert period.locator("option").all_inner_texts() == ["All recorded", "30 days", "90 days"]
+    assert period.locator("option").all_inner_texts() == ["All recorded", "30 days", "90 days", "Since the ban list"]
 
     def check(fmt, days, card=None, number=0, ycs=False):
         dated = [d for d in decks if fmt == "All" or events[d[1]][2] == fmt]
         end = max(datetime.fromisoformat(events[d[1]][1]) for d in dated)
-        start = min(datetime.fromisoformat(events[d[1]][1]) for d in dated) if days is None else end - timedelta(days=days - 1)
+        start = (datetime.fromisoformat(FORMAT_LISTS[fmt]["effective"]) if days == "list" else
+                 min(datetime.fromisoformat(events[d[1]][1]) for d in dated) if days is None else end - timedelta(days=days - 1))
         counts = Counter(d[1] for d in dated
                          if start <= datetime.fromisoformat(events[d[1]][1]) <= end
                          and (card is None or card in ids(d))
@@ -2590,6 +2591,40 @@ def check_event_period(page, url, mobile=False):
         period.select_option("all")
         check(fmt, None)
         period.select_option("90")
+    # Current-list periods are available only for a single format with
+    # saved tournaments on or after its verified effective date.
+    list_option = period.locator('option[value="list"]')
+    for fmt in ("TCG", "OCG", "Genesys"):
+        activate(page.locator(f'[data-fmt="{fmt}"]'))
+        effective = FORMAT_LISTS[fmt].get("effective")
+        available = bool(effective and any(events[d[1]][2] == fmt and events[d[1]][1] >= effective for d in decks))
+        assert list_option.evaluate("e => e.disabled") == (not available), fmt
+        assert (list_option.get_attribute("hidden") is not None) == (not available)
+        if not available:
+            assert period.input_value() != "list"
+            continue
+        period.select_option("list")
+        current = check(fmt, "list")
+        assert current
+        if len(current) > 24:
+            activate(page.locator("#out [data-step='1']"))
+            check(fmt, "list", number=1)
+        activate(tiles.first)
+        page.locator(".event-heading").wait_for()
+        page.go_back(); period.wait_for()
+        assert period.input_value() == "list"
+        check(fmt, "list", number=int(len(current) > 24))
+        # Search uses the same calendar window; clearing it keeps the period.
+        eligible = next(d for d in decks if d[1] in current)
+        card = next(i for i in sorted(ids(eligible)) if i in CARD_BY_ID)
+        box.fill(str(card))
+        check(fmt, "list", card)
+        box.fill("")
+        check(fmt, "list")
+    activate(page.locator('[data-fmt="All"]'))
+    assert list_option.evaluate("e => e.disabled && e.hidden")
+    assert period.input_value() == "all"
+    period.select_option("90")
     # Event kind and search do not shift the date range.
     page.locator("#event-kind").select_option("ycs")
     check("All", 90, ycs=True)

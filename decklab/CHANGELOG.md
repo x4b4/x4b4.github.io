@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 31, 2026: tournaments since the ban list
+
+- The Events period can show recorded tournaments under the selected format’s current list, with exact dates and no unavailable period option.
+
 ## December 31, 2026: restore card searches
 
 - Back and Forward restore each Card Search visit’s own filters and expanded results, even after another search or a Home shortcut.
