@@ -235,6 +235,18 @@
     if (/^[1-9]\d{0,3}$/.test(page) || page === '10000') state.page = +page - 1;
     return state;
   }
+  // Market links represent the current report's band and bounded search,
+  // not a live price or a particular printing's detail view.
+  function marketResearchLink(state) {
+    const params = new URLSearchParams();
+    if (Number.isInteger(state.band) && state.band > 0 && state.band < 100) params.set('band', String(state.band));
+    if (typeof state.query === 'string' && normalize(state.query)) params.set('q', state.query.slice(0, 128));
+    return params.toString();
+  }
+  function readMarketResearchLink(text) {
+    const params = new URLSearchParams(text), band = params.get('band') || '';
+    return {band: /^[1-9]\d?$/.test(band) ? +band : 0, query: (params.get('q') || '').slice(0, 128)};
+  }
   // Share only recorded tournament research settings, never private deck data.
   function cardUsageLink(state, preferred) {
     const params = new URLSearchParams(), lists = state.lists || {};
@@ -1076,5 +1088,5 @@
     const inDeck = new Set(ids);
     return [...inDeck].map(id => ({ id, adds: finder.canAdd(id).map(r => r.id).filter(x => x !== id && inDeck.has(x)) })).filter(r => r.adds.length);
   }
-  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, sortCardLists, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, banlistResearchLink, readBanlistResearchLink, researchListLink, readResearchListLink, cardUsageLink, readCardUsageLink, typeResearchLink, readTypeResearchLink, keyCards, cardSets, similarDecks, compareTypes, fullTypeLists, compareTypeLink, readCompareTypeLink, topByMonth, topByFormat, cardTrends, restrictionDifferences, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readFollows, toggleFollow, newestId, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, cardTextMatcher, monsterScale, hasMonsterStat, monsterStat, compareMonsterStats, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, recordedCardCopies, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
+  return { CARD_KINDS, cardAdds, cardFinder, deckSearches, newTypes, newCards, recordedPlace, sortCardLists, finishOf, finishCounts, closestLists, completeRecordedDeck, priciestCards, typicalCost, closestNames, cardSearchLink, readCardSearch, eventResultLink, readEventResultLink, banlistResearchLink, readBanlistResearchLink, researchListLink, readResearchListLink, marketResearchLink, readMarketResearchLink, cardUsageLink, readCardUsageLink, typeResearchLink, readTypeResearchLink, keyCards, cardSets, similarDecks, compareTypes, fullTypeLists, compareTypeLink, readCompareTypeLink, topByMonth, topByFormat, cardTrends, restrictionDifferences, listDrops, listMoves, listSampleCounts, cardChanges, rarePicks, cardNameMatcher, deckSearchMatcher, placing, EVENT_KINDS, eventKind, wins, deckPrice, typeMix, paperList, readFollows, toggleFollow, newestId, isExtra: type => EXTRA_TYPE.test(type), cardTextIndex, cardTextMatcher, monsterScale, hasMonsterStat, monsterStat, compareMonsterStats, matchesMonsterFilters, matchesCardLimit, isOcgOnly, matchesGenesysPoints, cardSectionUsage, mostPlayed, recordedPeriod, recordedDebutPeriod, recentMostPlayed, recordedCardCopies, cardCopyCounts, deckTypesPlaying, playedWith, openingChance, shuffled, parseDeck, formatParsedDeck, deckProblems, closestDecks, deckDiff, sectionDiff, normalize, size, sectionStats, sampleDeck, cardShares, formatYdk, ydkFilename, compareDecks, deckTrends, useByMonth, listTypeRank };
 });
