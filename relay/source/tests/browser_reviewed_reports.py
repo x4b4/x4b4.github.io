@@ -89,10 +89,12 @@ def exercise(page, url):
     expect(batch).to_be_hidden()
     close_workspace()
     first = approve('HD-2401', 'batch-match fictional alpha', 'Approved fictional alpha')
+    assert b'No fix recorded. Next unchecked step:' in first
     open_workspace()
     expect(batch).to_be_hidden()  # One reviewed report has its own export.
     close_workspace()
     second = approve('HD-2402', 'batch-match fictional beta', 'Approved fictional beta')
+    assert b'No fix recorded. Hand off now.' in second
     # One unreviewed matching ticket must never be exported.
     choose('HD-2403')
     analyze()

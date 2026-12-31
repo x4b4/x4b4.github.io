@@ -630,7 +630,7 @@ def main():
             plan_reading_flow(preview)
             from browser_report import exercise as report_flow
             for report_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),390,844)):
-                for scenario in ('outcomes', 'exhausted', 'urgent', 'manual') + (('mock-model', 'mock-fallback', 'mock-safety', 'mock-ai-guide-only') if report_url.startswith('http:') else ()):
+                for scenario in ('outcomes', 'exhausted', 'urgent', 'manual', 'clarify') + (('mock-model', 'mock-fallback', 'mock-safety', 'mock-ai-guide-only') if report_url.startswith('http:') else ()):
                     with browser.new_context(viewport={"width":width,"height":height},
                             reduced_motion="reduce", accept_downloads=True) as report_context:
                         report_flow(report_context.new_page(), report_url, False, scenario)
