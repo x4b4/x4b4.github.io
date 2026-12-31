@@ -31,7 +31,7 @@ function createHarness(){
  const elements={};const body=new Element('body');
  for(const match of html.matchAll(/<([a-z0-9]+)[^>]*\sid="([^"]+)"/g)){const [,tag,id]=match;let x=new Element(tag);x.id=id;elements[id]=x;body.append(x);}
  elements.urgency.value='normal';elements.mode.value='offline';
- elements.filters.append(...['all','custom','urgent','unplanned','pending','resume','handoff','info','reviewed'].map(filter=>{const b=new Element('button');b.dataset.filter=filter;return b;}));
+ elements.filters.append(...['all','custom','urgent','unplanned','pending','resume','handoff','info','fixed','reviewed'].map(filter=>{const b=new Element('button');b.dataset.filter=filter;return b;}));
  const document={body,createElement:tag=>new Element(tag),getElementById:id=>elements[id]??descendants(body).find(n=>n.id===id)??null};
  let clipboard='',files=0,lastBlob=null;
  const context={document,TextEncoder,navigator:{clipboard:{writeText:async t=>{clipboard=t;}}},setTimeout:()=>0,Blob:class{constructor(parts,options){this.parts=parts;this.type=options.type;}},URL:{createObjectURL:blob=>{lastBlob=blob;files++;return 'blob:demo';},revokeObjectURL:()=>{}},console};
@@ -317,6 +317,8 @@ async function run(){
  assert.equal(e.ticketId.textContent,'HD-2401');
  assert.equal(e.reviewPendingCount.textContent,'0');
  assert.equal(e.handoffCount.textContent,'0');
+ assert.equal(e.fixedCount.textContent,'0');
+ assert.equal(e.filters.children.find(n=>n.dataset.filter==='fixed').hidden,true);
  // Keyboard movement never selects a different result or starts a plan.
  e.search.value='Operations';await e.search.fire('input');
  const many=e.tickets.children;
@@ -1443,6 +1445,12 @@ async function run(){
  const fix=descendants(re.result).find(n=>n.attrs['aria-label']==='Step 2 fixed it');
  await fix.click();assert.equal(re.queueCount.textContent,'0/20');assert.equal(re.resumeCount.textContent,'0');
  assert.equal(rd.getElementById('copyReply').disabled,true);
+ assert.equal(re.fixedCount.textContent,'1');
+ rc.changeFilter('fixed');assert.equal(re.queueCount.textContent,'1/20');
+ assert.equal(re.tickets.children[0].dataset.ticketId,'HD-2401');
+ re.search.value='not a match';await re.search.fire('input');assert.equal(re.queueCount.textContent,'0/20');
+ assert.equal(re.fixedCount.textContent,'1');
+ re.search.value='';await re.search.fire('input');rc.changeFilter('resume');
  await fix.click();assert.equal(re.queueCount.textContent,'1/20');assert.equal(re.resumeCount.textContent,'1');
  assert.ok(re.tickets.textContent.includes('To review · 2/4'));
  rc.changeFilter('all');
