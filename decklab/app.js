@@ -603,10 +603,13 @@
         out.innerHTML = `<p class="caption">List snapshot unavailable. ${links}</p>`; return;
       }
       const matchName = L.cardNameMatcher(st.q, S.byId, S.aliases), labels = ['Forbidden', 'Limited', 'Semi-Limited'], groups = new Map();
-      const rows = source.rows.filter(([id]) => S.byId.has(id));
-      const missing = source.rows.length - rows.length;
+      // Compare the union of explicit differences. Absence in this format
+      // is a separate group, never a catalog-inferred unlimited status.
+      const allRows = comparing ? [...differences.keys()].map(id => [id, S.formatLimits[fmt].get(id) ?? null]) : source.rows;
+      const rows = allRows.filter(([id]) => S.byId.has(id));
+      const missing = allRows.length - rows.length;
       for (const [id, val] of rows) {
-        if (!matchName(S.byId.get(id)) || (comparing && !differences.has(id))) continue;
+        if (!matchName(S.byId.get(id))) continue;
         if (!groups.has(val)) groups.set(val, []);
         groups.get(val).push(id);
       }
@@ -614,9 +617,9 @@
       const checked = fmt === 'Genesys' ? 'Provider ' + date(source.provider_date) : 'Checked ' + date(source.checked) + ' UTC';
       const typeLabels = ['Spells', 'Traps', 'Effect Monsters', 'Fusion Monsters', 'Synchro', 'Xyz', 'Link', 'Other'];
       // Main Deck normal, ritual, and pendulum monsters belong with Effect Monsters.
-      const typeOrder = [2, 3, 4, 5, 6, 0, 1, 7], limitOrder = [1, 2, 0];
-      const groupLabel = val => fmt === 'Genesys' ? count(val, 'point') : labels[val];
-      const groupId = val => 'list-group-' + val;
+      const typeOrder = [2, 3, 4, 5, 6, 0, 1, 7], limitOrder = [1, 2, 0, null];
+      const groupLabel = val => fmt === 'Genesys' ? count(val, 'point') : val == null ? 'Not listed in ' + fmt : labels[val];
+      const groupId = val => 'list-group-' + (val ?? 'unlisted');
       const typeId = (val, kind) => groupId(val) + '-type-' + kind;
       const jumpButton = (target, label) => `<button class="list-jump" data-list-jump="${target}">${label}</button>`;
       const ordered = [...groups].sort((a,b) => fmt === 'Genesys' ? b[0] - a[0] : limitOrder.indexOf(a[0]) - limitOrder.indexOf(b[0]));
@@ -628,11 +631,11 @@
       const compareOfficial = comparing && (otherFmt === 'OCG' && otherEffective ? FORMAT_SOURCES[otherFmt][0] + '?list=' + otherEffective.slice(0, 7).replace('-', '') : FORMAT_SOURCES[otherFmt][0]);
       const compareNote = comparing ? `<br><a href="${esc(compareOfficial)}" target="_blank" rel="noopener">${otherFmt} official list ↗</a> · ${esc(otherDate)}<br>Not listed means no entry in the saved list, not confirmed legal.` : '';
       const comparedIds = comparing ? [...groups.values()].flat() : [];
-      const compareSummary = comparing ? `<p class="caption list-samples" role="status">${otherFmt} · ${esc(otherDate)} · ${count(comparedIds.length, 'difference')}${comparedIds.some(id => differences.get(id) == null) ? '<br>Not listed ≠ confirmed legal.' : ''}</p>` : '';
+      const compareSummary = comparing ? `<p class="caption list-samples" role="status">${otherFmt} · ${esc(otherDate)} · ${count(comparedIds.length, 'difference')}${comparedIds.some(id => differences.get(id) == null || !S.formatLimits[fmt].has(id)) ? '<br>Not listed ≠ confirmed legal.' : ''}</p>` : '';
       const compareCard = id => {
         if (!comparing) return item(id, fmt, '');
         const n = differences.get(id);
-        return item(id, fmt, '', '', id, `<span class="list-compare-status" data-other-limit="${n ?? 'unlisted'}">${otherFmt} · ${n == null ? 'Not listed' : labels[n]}</span>`);
+        return item(id, S.formatLimits[fmt].has(id) ? fmt : otherFmt, '', '', id, `<span class="list-compare-status" data-other-limit="${n ?? 'unlisted'}">${otherFmt} · ${n == null ? 'Not listed' : labels[n]}</span>`);
       };
       const about = `<details class="list-about"><summary>${source.effective ? esc(date(source.effective)) : 'Date unverified'} · ${count(source.rows.length, 'card')} <span>Sources</span></summary><p class="caption">${esc(effective)} · ${esc(checked)}<br>${links}${compareNote}${fmt === 'Genesys' ? '<br>Positive points only; Links and Pendulums excluded.' : ''}</p></details>${missing ? '<p class="caption">Art unavailable for ' + count(missing, 'card') + '. See sources.</p>' : ''}`;
       out.innerHTML = about + compareSummary + (st.sort === 'played' ? playedOnList(fmt, [...groups.values()].flat()) : st.sort === 'drops' ? droppedOnList(fmt, source.effective, [...groups.values()].flat(), !st.q.trim()) : `${ordered.length ? groupNav + ordered.map(([val, ids]) => {
@@ -643,7 +646,7 @@
           byType.get(kind).push(id);
         }
         const kinds = typeOrder.filter(kind => byType.has(kind));
-        return `<section class="banlist-group" data-limit="${val}" aria-labelledby="${groupId(val)}"><h2 class="sub list-target" id="${groupId(val)}" tabindex="-1">${groupLabel(val)} <small>${ids.length}</small></h2><div class="list-jumps list-type-jumps" role="group" aria-label="Jump within ${groupLabel(val)}">${kinds.map(kind => jumpButton(typeId(val, kind), typeLabels[kind].replace(' Monsters', ''))).join('')}</div>${kinds.map(kind => {
+        return `<section class="banlist-group" data-limit="${val ?? 'unlisted'}" aria-labelledby="${groupId(val)}"><h2 class="sub list-target" id="${groupId(val)}" tabindex="-1">${groupLabel(val)} <small>${ids.length}</small></h2><div class="list-jumps list-type-jumps" role="group" aria-label="Jump within ${groupLabel(val)}">${kinds.map(kind => jumpButton(typeId(val, kind), typeLabels[kind].replace(' Monsters', ''))).join('')}</div>${kinds.map(kind => {
           const cards = byType.get(kind).sort((a,b) => nameOf(a).localeCompare(nameOf(b), 'en', {sensitivity:'base'}) || a-b);
           return `<section class="banlist-type" data-kind="${kind}" aria-labelledby="${typeId(val, kind)}"><h3 class="list-target" id="${typeId(val, kind)}" tabindex="-1">${typeLabels[kind]} <small>${cards.length}</small></h3><div class="ygo-grid">${cards.map(compareCard).join('')}</div></section>`;
         }).join('')}</section>`;

@@ -712,11 +712,12 @@ def check_restriction_differences(page, url, mobile=False):
     query = other.locator("#q")
 
     def verify(fmt, opposite):
-        expected = {cid: n for cid, n in FORMAT_VALUES[fmt].items()
-                    if cid in CARD_BY_ID and FORMAT_VALUES[opposite].get(cid) != n}
+        expected = {cid: FORMAT_VALUES[fmt].get(cid)
+                    for cid in FORMAT_VALUES[fmt].keys() | FORMAT_VALUES[opposite].keys()
+                    if cid in CARD_BY_ID and FORMAT_VALUES[fmt].get(cid) != FORMAT_VALUES[opposite].get(cid)}
         rows = other.locator("#out .ygo-item").evaluate_all("""els => els.map(a => {
           const note = a.querySelector('.list-compare-status'), rect = note.getBoundingClientRect();
-          return {id: Number(a.dataset.card), current: Number(a.closest('[data-limit]').dataset.limit),
+          return {id: Number(a.dataset.card), current: a.closest('[data-limit]').dataset.limit,
                   kind: Number(a.closest('[data-kind]').dataset.kind), other: note.dataset.otherLimit,
                   label: note.textContent, href: a.hash, asset: a.querySelector('img').getAttribute('src'),
                   visible: rect.height > 0 && note.scrollWidth <= note.clientWidth + 1 &&
@@ -727,14 +728,15 @@ def check_restriction_differences(page, url, mobile=False):
         for row in rows:
             cid, n = row["id"], expected[row["id"]]
             value = FORMAT_VALUES[opposite].get(cid)
-            assert row["current"] == n and row["kind"] == expected_list_type(CARD_BY_ID[cid][2])
+            assert row["current"] == ("unlisted" if n is None else str(n)) and row["kind"] == expected_list_type(CARD_BY_ID[cid][2])
             assert row["other"] == ("unlisted" if value is None else str(value))
             assert row["label"] == f"{opposite} · {'Not listed' if value is None else labels[value]}"
-            assert row["badge"] == f"{'Banned' if n == 0 else labels[n]} in {fmt}"
+            shown, shown_fmt = (value, opposite) if n is None else (n, fmt)
+            assert row["badge"] == f"{'Banned' if shown == 0 else labels[shown]} in {shown_fmt}"
             assert row["visible"] and row["href"] == f"#card/{cid}" and row["asset"].endswith(f"/cards_small/{cid}.jpg")
         counts = Counter(expected.values())
-        actual = other.locator(".banlist-group").evaluate_all("els => els.map(s => [Number(s.dataset.limit), Number(s.querySelector('h2 small').textContent)])")
-        assert actual == [[n, counts[n]] for n in (1, 2, 0) if counts[n]]
+        actual = other.locator(".banlist-group").evaluate_all("els => els.map(s => [s.dataset.limit, Number(s.querySelector('h2 small').textContent)])")
+        assert actual == [["unlisted" if n is None else str(n), counts[n]] for n in (1, 2, 0, None) if counts[n]]
         summary = other.locator(".list-samples").inner_text()
         effective = datetime.fromisoformat(FORMAT_LISTS[opposite]["effective"]).strftime("%b %d, %Y").replace(" 0", " ")
         assert f"{opposite} · {effective} · {len(expected):,} differences" in summary
@@ -754,7 +756,7 @@ def check_restriction_differences(page, url, mobile=False):
         heading = other.locator("#" + jump.get_attribute("data-list-jump"))
         activate(jump)
         assert heading.evaluate("h => h === document.activeElement")
-        explicit = next(cid for cid in expected if cid in FORMAT_VALUES["OCG"] and FORMAT_VALUES["OCG"][cid] != expected[cid])
+        explicit = next(cid for cid in expected if expected[cid] is not None and cid in FORMAT_VALUES["OCG"] and FORMAT_VALUES["OCG"][cid] != expected[cid])
         query.fill(str(explicit))
         card = other.locator(f'#out a[data-card="{explicit}"]')
         card.wait_for()
@@ -770,6 +772,22 @@ def check_restriction_differences(page, url, mobile=False):
         query.fill(str(absent))
         assert other.locator(".list-compare-status").inner_text() == "OCG · Not listed"
         assert "not confirmed legal" in other.locator(".list-about").text_content()
+        # A card listed only in the opposite format still appears, with no
+        # badge inferred for the current format from the catalog.
+        opposite_only = next(cid for cid in expected if expected[cid] is None)
+        query.fill(str(opposite_only))
+        side_only = other.locator(f'#out a[data-card="{opposite_only}"]')
+        side_only.wait_for()
+        assert other.locator("#out .ygo-item").count() == 1
+        assert other.locator('.banlist-group[data-limit="unlisted"] h2').inner_text().startswith("Not listed in TCG")
+        assert side_only.locator(".list-compare-status").inner_text() == f"OCG · {labels[FORMAT_VALUES['OCG'][opposite_only]]}"
+        assert side_only.locator(".ban-badge").get_attribute("aria-label").endswith(" in OCG")
+        activate(side_only)
+        other.locator(".card-page h1").wait_for()
+        activate(other.locator(".back"))
+        other.wait_for_url("**#banlist")
+        assert sort.input_value() == "compare" and query.input_value() == str(opposite_only)
+        assert side_only.is_visible()
         same = next(cid for cid, n in FORMAT_VALUES["TCG"].items() if FORMAT_VALUES["OCG"].get(cid) == n and cid in CARD_BY_ID)
         query.fill(str(same))
         assert other.locator("#out .ygo-item").count() == 0

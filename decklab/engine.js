@@ -488,9 +488,10 @@
     const valid = m => m instanceof Map && m.size > 0 && [...m].every(([id, n]) =>
       Number.isSafeInteger(id) && id > 0 && [0, 1, 2].includes(n));
     if (!valid(list) || !valid(other)) return null;
-    return new Map([...list].flatMap(([id, n]) => {
-      const opposite = other.has(id) ? other.get(id) : null;
-      return opposite === n ? [] : [[id, opposite]];
+    const ids = new Set([...list.keys(), ...other.keys()]);
+    return new Map([...ids].flatMap(id => {
+      const current = list.get(id) ?? null, opposite = other.get(id) ?? null;
+      return opposite === current ? [] : [[id, opposite]];
     }));
   }
   /** Deck types whose share moved by 2 points or more once a list began, biggest move first. Unnamed decks count in the total. */
