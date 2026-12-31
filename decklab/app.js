@@ -1473,16 +1473,18 @@
   }
   const marketVisits = new Map();
   async function market() {
-    const here = location.hash;
+    const prefix = '#market/filters?';
+    const linked = location.hash.startsWith(prefix) ? location.hash.slice(prefix.length) : null;
     // Each Market history entry owns its filters. New visits can inherit
     // the latest view, but editing one must never change an earlier visit.
     // Keep keystrokes in memory, not repeated History API writes on phones.
     let visit = history.state?.decklabMarketVisit;
-    if (typeof visit !== 'string' || !marketVisits.has(visit)) {
+    if (linked !== null || typeof visit !== 'string' || !marketVisits.has(visit)) {
       visit = `${visitPrefix}:${++visitSerial}`;
-      history.replaceState({ ...history.state, decklabMarketVisit: visit }, '');
+      history.replaceState({ ...history.state, decklabMarketVisit: visit }, '', linked !== null ? '#market' : location.href);
     }
-    const st = marketVisits.get(visit) || { band: S.ui.band, query: S.ui.marketQuery };
+    const here = location.hash;
+    const st = linked !== null ? L.readMarketResearchLink(linked) : marketVisits.get(visit) || { band: S.ui.band, query: S.ui.marketQuery };
     marketVisits.set(visit, st);
     const remember = () => { S.ui.band = st.band; S.ui.marketQuery = st.query; };
     remember();
@@ -1494,7 +1496,13 @@
       rendering = true;
       const byName = new Map(S.cards.map(c => [c.norm, c.id]));
       if (!m.bands[st.band]) { st.band = 0; remember(); }
-      set(`<h2 class="sub" style="margin-top:6px">Best sellers</h2><p class="caption market-snapshot">${esc(priceSnapshot().note)} · USD</p><p class="caption historical-caption">Ranked by copies sold · ${esc(m.period)}</p><label class="field market-search">Search rankings<input id="market-search" type="search" placeholder="Card, set or rarity" value="${esc(st.query)}" maxlength="128"></label><div class="bands" role="group" aria-label="Historical average sale price range"><span class="caption band-label">Report avg.</span>${m.bands.map((b, i) => `<button class="btn" data-band="${i}">${esc(b.label)}</button>`).join('')}</div><div id="out"></div>`);
+      set(`<h2 class="sub" style="margin-top:6px">Best sellers</h2><p class="caption market-snapshot">${esc(priceSnapshot().note)} · USD</p><p class="caption historical-caption">Ranked by copies sold · ${esc(m.period)}</p><label class="field market-search">Search rankings<input id="market-search" type="search" placeholder="Card, set or rarity" value="${esc(st.query)}" maxlength="128"></label><div class="bands" role="group" aria-label="Historical average sale price range"><span class="caption band-label">Report avg.</span>${m.bands.map((b, i) => `<button class="btn" data-band="${i}">${esc(b.label)}</button>`).join('')}</div><div class="list-share" hidden><button type="button" class="btn" id="market-link" aria-live="polite">Copy link</button></div><div id="out"></div>`);
+      const link = $('#market-link');
+      link.onclick = async () => {
+        try { await navigator.clipboard.writeText(`${location.href.split('#')[0]}#market/filters?${L.marketResearchLink(st)}`); link.textContent = 'Copied'; }
+        catch (_) { link.textContent = 'Copy failed'; }
+        setTimeout(() => { link.textContent = 'Copy link'; }, 2000);
+      };
       const sale = ([r, full, setName, price], i) => {
         const { print, name, id } = marketProduct(full, byName), top = i < 3, quoted = marketRows(full, setName);
         const identities = [...new Set(quoted.map(r => [r.number, priceNorm(print) === priceNorm(r.rarity) ? null : r.rarity, r.edition].filter(Boolean).join(' · ')))];
@@ -1505,6 +1513,7 @@
         hidePeek();
         const b = m.bands[st.band], words = L.normalize(st.query).split(' ').filter(Boolean), searching = words.length > 0;
         $('.bands').hidden = searching;
+        link.parentElement.hidden = !L.marketResearchLink(st);
         view.querySelectorAll('[data-band]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.band === st.band));
         const match = ([, full, setName]) => {
           const quoted = marketRows(full, setName);

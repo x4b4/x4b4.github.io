@@ -451,6 +451,64 @@ def check_market_filter_visits(page, url, mobile=False):
     print(f"Verified independent Market price bands and searches ({'phone' if mobile else 'desktop'})")
 
 
+def check_market_research_link(page, url, mobile=False):
+    """A copied Market band/search restores exact ranked rows on an independent visit."""
+    other = page.context.new_page()
+    other.add_init_script("Object.defineProperty(navigator, 'clipboard', {value:{writeText:async text=>{window.__copied=text}}})")
+    errors = []
+    other.on("pageerror", lambda error: errors.append(str(error)))
+    activate = lambda el: el.tap() if mobile else el.press("Enter")
+    query = other.locator("#market-search")
+    link = other.locator("#market-link")
+    def ready():
+        other.wait_for_url("**#market")
+        query.wait_for()
+        other.locator("a.sale[data-card]").first.wait_for()
+    def results():
+        return other.locator("a.sale[data-card]").evaluate_all("rows=>rows.map(r=>[r.dataset.saleProduct,r.dataset.saleSet])")
+    def copied():
+        activate(link)
+        other.wait_for_function("window.__copied && document.querySelector('#market-link')?.textContent==='Copied'")
+        return other.evaluate("window.__copied")
+    try:
+        other.goto(url + "#market")
+        ready()
+        assert link.is_hidden()
+        activate(other.locator('[data-band="1"]'))
+        band_rows = results()
+        band_link = copied()
+        assert band_link.endswith("#market/filters?band=1")
+        term = REPORT["bands"][0]["cards"][0][2]
+        query.fill(term)
+        other.locator(".market-band-heading").first.wait_for()
+        found = results()
+        assert found and found != band_rows
+        search_link = copied()
+        assert "band=1" in search_link and "q=" in search_link
+        other.goto(band_link)
+        ready()
+        assert query.input_value()=="" and results()==band_rows
+        other.goto(search_link)
+        ready()
+        assert query.input_value()==term and results()==found
+        activate(other.locator("a.sale[data-card]").first)
+        other.locator(".card-page h1").wait_for()
+        other.go_back()
+        ready()
+        assert query.input_value()==term and results()==found
+        query.fill("")
+        assert results()==band_rows
+        other.goto(url+"#market/filters?band=99")
+        ready()
+        assert other.locator('[data-band="0"]').get_attribute("aria-pressed")=="true"
+        assert link.is_hidden()
+        fits(other, "Market shared rankings")
+        assert not errors, errors
+    finally:
+        other.close()
+    print(f"Verified shareable Market band, search and independent visits ({'phone' if mobile else 'desktop'})")
+
+
 def check_market_scroll_visits(page, url, mobile=False):
     """Returning from a product restores each Market visit after rankings load."""
     other = page.context.new_page()
@@ -6621,6 +6679,7 @@ def main():
                 check_market_printing_context(page, url, mobile)
                 check_market_scroll_visits(page, url, mobile)
                 check_market_filter_visits(page, url, mobile)
+                check_market_research_link(page, url, mobile)
                 check_market_printing_fixtures(browser, url, mobile)
                 check_catalog_overlay(page, url)
                 check_card_badges(page, url)

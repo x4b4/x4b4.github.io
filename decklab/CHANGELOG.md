@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 31, 2026: share Market rankings
+
+- Copy a link to the current historical ranking band and product search; the default view stays uncluttered.
+
 ## December 31, 2026: share card usage
 
 - Copy a link to a card’s selected recorded tournament format, period, section and list filters. The default card view stays unchanged.

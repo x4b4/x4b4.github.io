@@ -1,0 +1,11 @@
+const assert = require('node:assert/strict');
+const L = require('../engine.js');
+assert.equal(L.marketResearchLink({band:0,query:''}), '');
+assert.equal(L.marketResearchLink({band:0,query:'  ! '}), '');
+assert.equal(L.marketResearchLink({band:1,query:''}), 'band=1');
+const state = {band:2,query:'Funny + & 50% / # rabbit'};
+assert.deepEqual(L.readMarketResearchLink(L.marketResearchLink(state)),state);
+for(const band of ['0','-1','01','1.5','100','bad']) assert.equal(L.readMarketResearchLink('band='+band).band,0);
+assert.equal(L.readMarketResearchLink('q='+'x'.repeat(500)).query.length,128);
+assert.equal(L.readMarketResearchLink('q=%253Cimg%253E').query,'%3Cimg%3E');
+console.log('Market research links: ok');
