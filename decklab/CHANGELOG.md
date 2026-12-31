@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 31, 2026: restore tournament and deck-type searches
+
+- Back and Forward restore each Events and Decks list visit’s own search, format, date range, sort or event kind and result page, even after a new Home search.
+
 ## December 31, 2026: daily news
 
 - Refresh the current YGOrganization card-news previews; catalog version and recorded tournament data are unchanged.
