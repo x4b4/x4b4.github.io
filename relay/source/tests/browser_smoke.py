@@ -645,6 +645,12 @@ def main():
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
                         has_touch=width < 500, is_mobile=width < 500) as handoff_context:
                     handoff_queue_flow(handoff_context.new_page(), handoff_url, width < 500)
+            from browser_need_info import exercise as need_info_flow
+            for info_url in (url, (ROOT.parent/"index.html").as_uri()):
+                for width, height, scheme in ((1440,1060,'light'),(320,720,'dark')):
+                    with browser.new_context(viewport={"width":width,"height":height}, color_scheme=scheme,
+                            reduced_motion="reduce", has_touch=width < 500, is_mobile=width < 500) as info_context:
+                        need_info_flow(info_context.new_page(), info_url, width < 500)
             from browser_evaluation import exercise as evaluation_flow, exercise_local_model_scope, exercise_benchmark_link
             for eval_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),390,844)):
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",

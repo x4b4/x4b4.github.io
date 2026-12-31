@@ -31,7 +31,7 @@ function createHarness(){
  const elements={};const body=new Element('body');
  for(const match of html.matchAll(/<([a-z0-9]+)[^>]*\sid="([^"]+)"/g)){const [,tag,id]=match;let x=new Element(tag);x.id=id;elements[id]=x;body.append(x);}
  elements.urgency.value='normal';elements.mode.value='offline';
- elements.filters.append(...['all','custom','urgent','unplanned','pending','resume','handoff','reviewed'].map(filter=>{const b=new Element('button');b.dataset.filter=filter;return b;}));
+ elements.filters.append(...['all','custom','urgent','unplanned','pending','resume','handoff','info','reviewed'].map(filter=>{const b=new Element('button');b.dataset.filter=filter;return b;}));
  const document={body,createElement:tag=>new Element(tag),getElementById:id=>elements[id]??descendants(body).find(n=>n.id===id)??null};
  let clipboard='',files=0,lastBlob=null;
  const context={document,TextEncoder,navigator:{clipboard:{writeText:async t=>{clipboard=t;}}},setTimeout:()=>0,Blob:class{constructor(parts,options){this.parts=parts;this.type=options.type;}},URL:{createObjectURL:blob=>{lastBlob=blob;files++;return 'blob:demo';},revokeObjectURL:()=>{}},console};
