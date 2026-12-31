@@ -719,6 +719,11 @@ def main():
                 with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
                         has_touch=width < 500, is_mobile=width < 500, accept_downloads=True) as work_context:
                     exercise_unsaved_subset(work_context.new_page(), work_url, width < 500)
+            from browser_reviewed_reports import exercise as reviewed_reports_flow
+            for reports_url, width, height in ((url,1440,1060),((ROOT.parent/"index.html").as_uri(),320,650)):
+                with browser.new_context(viewport={"width":width,"height":height}, reduced_motion="reduce",
+                        has_touch=width < 500, is_mobile=width < 500, accept_downloads=True) as reports_context:
+                    reviewed_reports_flow(reports_context.new_page(), reports_url)
             assert not errors,errors
             browser.close()
             print("PASS UI: desktop, mobile, retrieval, citations, filtering, review gate, clipboard, export, model fallback, KB modal, no JS errors")

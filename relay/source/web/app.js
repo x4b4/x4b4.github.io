@@ -1181,7 +1181,8 @@ function updateWorkspaceActions(){
   single.hidden=count<2 || !c || !WorkspaceCodec.touched(c);
   single.setAttribute('aria-label', c ? 'Download this ticket ('+c.ticket.id+')' : 'Download this ticket');
   const words = searchWords($('search').value), filtered = state.filter !== 'all' || words.length > 0;
-  const matching = filtered ? matchingQueueCases(words).filter(WorkspaceCodec.touched) : [];
+  const visible = matchingQueueCases(words);
+  const matching = filtered ? visible.filter(WorkspaceCodec.touched) : [];
   const matches = $('saveMatchingWorkspace');
   // Do not duplicate the whole-workspace or selected-ticket actions.
   matches.hidden = !matching.length || matching.length === count ||
@@ -1197,7 +1198,14 @@ function updateWorkspaceActions(){
     (!single.hidden && unsaved.length === 1 && unsaved[0] === c) || sameMatches;
   remaining.textContent = 'Download unsaved (' + unsaved.length + ')';
   if (remaining.hidden && remainingFocused) $('saveWorkspace').focus({preventScroll:true});
-  return {matching, unsaved};
+  // The batch is a report, not a portable workspace. Each visible ticket
+  // must still have a current human approval, and it never marks work saved.
+  const reports = visible.filter(c => c.analysis && !c.busy && c.reviewed && c.reviewedAt && c.reply.trim());
+  const reviewed = $('saveReviewedReports');
+  reviewed.hidden = reports.length < 2;
+  reviewed.textContent = 'Save reviewed reports (' + reports.length + ')';
+  if (reviewed.hidden && document.activeElement === reviewed) $('closeWorkspace').focus({preventScroll:true});
+  return {matching, unsaved, reports};
 }
 // A file read belongs to the Save / open visit that started it. Closing
 // the dialog cancels that import, even if File.text() resolves later.
@@ -1254,6 +1262,14 @@ function saveUnsavedWorkspace(){
   const {unsaved} = updateWorkspaceActions();
   if (!$('workspaceDialog').open || $('saveUnsavedWorkspace').hidden) return;
   downloadWorkspace(unsaved,'relay-unsaved-tickets.json','Unsaved work');
+}
+function saveReviewedReports(){
+  const {reports} = updateWorkspaceActions();
+  if (!$('workspaceDialog').open || $('saveReviewedReports').hidden) return;
+  try {
+    download(reports.map(c => reportMarkdown(reportFor(c))).join('\n\n---\n\n'), 'text/markdown', 'relay-reviewed-reports.md');
+    $('workspaceStatus').textContent = reports.length + ' reviewed reports downloaded. Workspace files are unchanged.';
+  } catch (err) { $('workspaceStatus').textContent = err.message; }
 }
 async function importWorkspace(){
   const input=$('workspaceFile');
@@ -1649,6 +1665,7 @@ $('saveWorkspace').addEventListener('click',saveWorkspace);
 $('saveTicketWorkspace').addEventListener('click',saveTicketWorkspace);
 $('saveMatchingWorkspace').addEventListener('click',saveMatchingWorkspace);
 $('saveUnsavedWorkspace').addEventListener('click',saveUnsavedWorkspace);
+$('saveReviewedReports').addEventListener('click',saveReviewedReports);
 $('importWorkspaceButton').addEventListener('click',()=>$('workspaceFile').click());
 $('workspaceFile').addEventListener('change',importWorkspace);
 $('kbButton').addEventListener('click', knowledge);
