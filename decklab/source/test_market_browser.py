@@ -386,6 +386,71 @@ def check_market_printing_context(page, url, mobile=False):
     print(f"Verified exact market printing and visit history ({'phone' if mobile else 'desktop'})")
 
 
+def check_market_filter_visits(page, url, mobile=False):
+    """Changing a later Market search must not change an earlier visit."""
+    other = page.context.new_page()
+    errors = []
+    other.on("pageerror", lambda error: errors.append(str(error)))
+    activate = lambda el: el.tap() if mobile else el.press("Enter")
+    query = other.locator("#market-search")
+
+    def market_ready():
+        other.wait_for_url("**#market")
+        query.wait_for()
+        other.locator("a.sale[data-card]").first.wait_for()
+
+    def results():
+        return other.locator("a.sale[data-card]").evaluate_all(
+            "rows => rows.map(r => [r.dataset.saleProduct, r.dataset.saleSet])"
+        )
+
+    def select_band(index):
+        activate(other.locator(f'[data-band="{index}"]'))
+
+    def open_product():
+        activate(other.locator("a.sale[data-card]").first)
+        other.locator(".card-page h1").wait_for()
+
+    try:
+        other.goto(url + "#market")
+        market_ready()
+        select_band(1)
+        first_band = results()
+        assert first_band
+        open_product()
+        activate(other.locator('nav a[href="#market"]'))
+        market_ready()
+        select_band(0)
+        assert results() != first_band
+        term = REPORT["bands"][0]["cards"][0][2]
+        query.fill(term)
+        other.locator(".market-band-heading").first.wait_for()
+        second_results = results()
+        assert second_results and second_results != first_band
+        open_product()
+        other.go_back()
+        market_ready()
+        assert query.input_value() == term and results() == second_results
+        other.go_back()
+        other.locator(".card-page h1").wait_for()
+        other.go_back()
+        market_ready()
+        assert query.input_value() == "" and results() == first_band
+        assert other.locator('[data-band="1"]').get_attribute("aria-pressed") == "true"
+        other.go_forward()
+        other.locator(".card-page h1").wait_for()
+        other.go_forward()
+        market_ready()
+        assert query.input_value() == term and results() == second_results
+        query.fill("")
+        assert other.locator('[data-band="0"]').get_attribute("aria-pressed") == "true"
+        fits(other, "market filter visits")
+        assert not errors, errors
+    finally:
+        other.close()
+    print(f"Verified independent Market price bands and searches ({'phone' if mobile else 'desktop'})")
+
+
 def check_market_scroll_visits(page, url, mobile=False):
     """Returning from a product restores each Market visit after rankings load."""
     other = page.context.new_page()
@@ -6255,6 +6320,7 @@ def main():
                 check_market_search(page, url, mobile)
                 check_market_printing_context(page, url, mobile)
                 check_market_scroll_visits(page, url, mobile)
+                check_market_filter_visits(page, url, mobile)
                 check_market_printing_fixtures(browser, url, mobile)
                 check_catalog_overlay(page, url)
                 check_card_badges(page, url)
