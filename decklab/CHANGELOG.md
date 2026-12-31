@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 31, 2026: browse more most-played cards
+
+- Show more ranked cards without changing their recorded ranks, format or deck section. Returning from a card keeps the expanded list.
+
 ## December 30, 2026: filter lists by exact copies
 
 - Tap a card’s recorded copy count to see matching tournament lists. The selected format, period and section still define the counts.
