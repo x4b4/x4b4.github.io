@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 31, 2026: daily market refresh
+
+- Refresh exact ranked TCGplayer product prices from the December 30 UTC build. Historical sales rankings remain separate.
+
 ## December 31, 2026: exact monster ATK and DEF filters
 
 - Find cards by their printed ATK or DEF alongside the existing Monster filters. Zero is distinct from an unknown stat; Link Monsters have no DEF. Filters survive Back and copied searches.
