@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 31, 2026: restore Market filters
+
+- Back and Forward restore the search and price band from each Market visit, even after another visit changes them.
+
 ## December 31, 2026: share a ban list view
 
 - Copy a link to a selected ban list format, sort or card search. Separate visits preserve their own filters when going Back and Forward.

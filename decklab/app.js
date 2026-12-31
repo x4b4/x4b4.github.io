@@ -1416,8 +1416,21 @@
     const name = print ? full.replace(/\s*\([^)]*\)\s*$/, '') : full;
     return { print, name, id: byName.get(L.normalize(name)) };
   }
+  const marketVisits = new Map();
   async function market() {
     const here = location.hash;
+    // Each Market history entry owns its filters. New visits can inherit
+    // the latest view, but editing one must never change an earlier visit.
+    // Keep keystrokes in memory, not repeated History API writes on phones.
+    let visit = history.state?.decklabMarketVisit;
+    if (typeof visit !== 'string' || !marketVisits.has(visit)) {
+      visit = `${visitPrefix}:${++visitSerial}`;
+      history.replaceState({ ...history.state, decklabMarketVisit: visit }, '');
+    }
+    const st = marketVisits.get(visit) || { band: S.ui.band, query: S.ui.marketQuery };
+    marketVisits.set(visit, st);
+    const remember = () => { S.ui.band = st.band; S.ui.marketQuery = st.query; };
+    remember();
     set('<p class="caption" role="status">Loading rankings…</p>');
     const loading = $('[role="status"]');
     let rendering = false;
@@ -1425,8 +1438,8 @@
     try { const [{ market: m }] = await Promise.all([S.home || home(), currentPrices()]); if (!active()) return;
       rendering = true;
       const byName = new Map(S.cards.map(c => [c.norm, c.id]));
-      if (!m.bands[S.ui.band]) S.ui.band = 0;
-      set(`<h2 class="sub" style="margin-top:6px">Best sellers</h2><p class="caption market-snapshot">${esc(priceSnapshot().note)} · USD</p><p class="caption historical-caption">Ranked by copies sold · ${esc(m.period)}</p><label class="field market-search">Search rankings<input id="market-search" type="search" placeholder="Card, set or rarity" value="${esc(S.ui.marketQuery)}" maxlength="128"></label><div class="bands" role="group" aria-label="Historical average sale price range"><span class="caption band-label">Report avg.</span>${m.bands.map((b, i) => `<button class="btn" data-band="${i}">${esc(b.label)}</button>`).join('')}</div><div id="out"></div>`);
+      if (!m.bands[st.band]) { st.band = 0; remember(); }
+      set(`<h2 class="sub" style="margin-top:6px">Best sellers</h2><p class="caption market-snapshot">${esc(priceSnapshot().note)} · USD</p><p class="caption historical-caption">Ranked by copies sold · ${esc(m.period)}</p><label class="field market-search">Search rankings<input id="market-search" type="search" placeholder="Card, set or rarity" value="${esc(st.query)}" maxlength="128"></label><div class="bands" role="group" aria-label="Historical average sale price range"><span class="caption band-label">Report avg.</span>${m.bands.map((b, i) => `<button class="btn" data-band="${i}">${esc(b.label)}</button>`).join('')}</div><div id="out"></div>`);
       const sale = ([r, full, setName, price], i) => {
         const { print, name, id } = marketProduct(full, byName), top = i < 3, quoted = marketRows(full, setName);
         const identities = [...new Set(quoted.map(r => [r.number, priceNorm(print) === priceNorm(r.rarity) ? null : r.rarity, r.edition].filter(Boolean).join(' · ')))];
@@ -1435,9 +1448,9 @@
       };
       const draw = () => {
         hidePeek();
-        const b = m.bands[S.ui.band], words = L.normalize(S.ui.marketQuery).split(' ').filter(Boolean), searching = words.length > 0;
+        const b = m.bands[st.band], words = L.normalize(st.query).split(' ').filter(Boolean), searching = words.length > 0;
         $('.bands').hidden = searching;
-        view.querySelectorAll('[data-band]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.band === S.ui.band));
+        view.querySelectorAll('[data-band]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.band === st.band));
         const match = ([, full, setName]) => {
           const quoted = marketRows(full, setName);
           const text = L.normalize([full, setName, ...quoted.flatMap(r => [r.number, r.rarity, r.edition])].join(' '));
@@ -1448,8 +1461,8 @@
         const results = groups.map(([band, rows]) => (searching ? `<h3 class="section-heading market-band-heading">Report avg. ${esc(band.label)}</h3>` : '') + `<ol class="sales">${rows.map(row => sale(row, band.cards.indexOf(row))).join('')}</ol>`).join('');
         $('#out').innerHTML = (results || '<p class="caption" role="status">No matching ranked products.</p>') + `<details class="data-details"><summary>About rankings &amp; prices</summary><p class="caption">TCGplayer via TCGCSV matches exact sets, printings and editions in a daily snapshot. Unavailable prices never fall back to report averages. Bands use historical average sales for ${esc(m.period)}, not market prices. Card pages have links to live product prices and separate YGOPRODeck catalog estimates. Images may show standard printings.</p><div class="links">${m.report ? `<a class="btn" href="${esc(m.report)}" target="_blank" rel="noopener">TCGplayer report ↗</a>` : ''}${!searching && b.csv ? `<a class="btn" href="${esc(b.csv)}">Download report</a>` : ''}</div></details>`;
       };
-      $('#market-search').oninput = e => { S.ui.marketQuery = e.target.value; draw(); };
-      view.querySelectorAll('[data-band]').forEach(x => x.onclick = () => { S.ui.band = +x.dataset.band; draw(); }); draw();
+      $('#market-search').oninput = e => { st.query = e.target.value; remember(); draw(); };
+      view.querySelectorAll('[data-band]').forEach(x => x.onclick = () => { st.band = +x.dataset.band; remember(); draw(); }); draw();
     } catch (_) { if (active()) set('<p class="caption" role="status">Rankings could not be loaded. Reload the page to try again.</p>'); }
   }
   function missing(title, route, label) { set(`<h2 class="sub">${title}</h2><a class="btn" href="#${route}">Go to ${label}</a>`); }
