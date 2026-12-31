@@ -562,7 +562,8 @@ function renderProgress(c) {
   };
   if (c.solvedBy) {
     box.className = 'outcome solved';
-    add(box, el('strong', '', 'Nice, you fixed it.'), el('p', '', 'Let the person know, then you can close the ticket.'), useReply('Write the closing reply', closingReply(c)));
+    const stepNumber = c.analysis.steps.findIndex(s => s.id === c.solvedBy) + 1;
+    add(box, el('strong', '', 'Fixed in step ' + stepNumber), el('p', '', 'Review the reply before closing.'), useReply('Write the closing reply', closingReply(c)));
   } else if (stuck(c)) {
     box.className = 'outcome stuck';
     if (c.analysis.decision === 'escalate') {
@@ -570,7 +571,7 @@ function renderProgress(c) {
       // plan's specific reply (or the analyst's edits) and review gate.
       add(box, el('strong', '', 'Steps recorded.'), el('p', '', "Hand off right away if you haven't already."));
     } else {
-      add(box, el('strong', '', "That's every step, so it's time to hand it off."), el('p', '', "The note below already says what you tried. That's not failing, it's how support is supposed to work."), useReply('Write handoff reply', HANDOFF_REPLY));
+      add(box, el('strong', '', 'All steps tried'), el('p', '', 'Use the note below to hand off.'), useReply('Write handoff reply', HANDOFF_REPLY));
     }
     if (panel) panel.open = true;
   }

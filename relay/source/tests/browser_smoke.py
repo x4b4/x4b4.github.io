@@ -470,7 +470,7 @@ def main():
             preview.get_by_role("button",name="Get a",exact=False).click()
             expect(preview.locator("#result")).to_contain_text("KB-106")
             preview.get_by_role("button",name="Step 3 fixed it").click()
-            expect(preview.locator("#outcome")).to_contain_text("you fixed it")
+            expect(preview.locator("#outcome strong")).to_have_text("Fixed in step 3")
             expect(preview.locator("#nextStep")).to_be_hidden()
             preview.get_by_role("button",name="Write the closing reply").click()
             expect(preview.locator("#draft")).to_have_value(re.compile("canceling a stuck print job"))

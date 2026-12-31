@@ -175,7 +175,7 @@ def exercise(page, url, touch):
     expect(pill).to_be_hidden()
     choose('HD-2401')
     expect(page.locator('#copyReply')).to_be_disabled()
-    expect(page.locator('#outcome')).to_contain_text('Nice, you fixed it.')
+    expect(page.locator('#outcome strong')).to_have_text('Fixed in step 2')
 
     # A normal-urgency title-only hazard still keeps its immediate safety
     # reply, including any analyst edit, through completion and review.

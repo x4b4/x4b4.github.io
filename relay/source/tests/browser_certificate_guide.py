@@ -54,7 +54,7 @@ def exercise(page, url, touch=False):
 
     activate(page.get_by_role('checkbox', name='Step 1 done'), 'Space')
     activate(page.get_by_role('button', name='Step 2 fixed it'))
-    expect(page.locator('#outcome')).to_contain_text('Nice, you fixed it')
+    expect(page.locator('#outcome strong')).to_have_text('Fixed in step 2')
     activate(page.get_by_role('button', name='Write the closing reply'))
     expect(page.locator('#draft')).to_have_value(re.compile('opening the intended site from its approved bookmark without a warning'))
     expect(page.locator('#copyReply')).to_be_disabled()
