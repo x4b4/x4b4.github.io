@@ -244,7 +244,7 @@
     searchWrap.className = 'card-search';
     search.before(searchWrap); searchWrap.append(search);
     searchWrap.insertAdjacentHTML('beforeend', pick('search-in', 'Search in', ['Name', 'Card text'], st.searchIn));
-    const syncSearch = () => { $('#q').placeholder = st.searchIn === 'Card text' ? 'e.g. draw 2 cards' : 'Card name or ID'; };
+    const syncSearch = () => { $('#q').placeholder = st.searchIn === 'Card text' ? 'banish + draw 2 cards' : 'Card name or ID'; };
     syncSearch();
     $('.filters').insertAdjacentHTML('afterend', `<div class="refine"><label class="field">Card type<select id="kind"><option>All cards</option>${[...new Set(L.CARD_KINDS.map(k => k[0]))].map(group => { const options = L.CARD_KINDS.filter(k => k[0] === group).map(([, k]) => `<option${k === st.kind ? ' selected' : ''}>${k}</option>`).join(''); return group ? `<optgroup label="${group}">${options}</optgroup>` : options; }).join('')}</select></label>${pick('sort', 'Sort by', Object.keys(SORTS), st.sort)}<label class="field">Played in<select id="section">${Object.entries(SECTIONS).map(([key, label]) => `<option value="${key}"${key === st.section ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div>`);
     const monsterKeys = ['attribute', 'race', 'scale', 'atk', 'def'];
@@ -292,8 +292,8 @@
         (st.sort && st.sort !== 'Most played') || st.section !== 'all' || active || st.limit !== '' || st.pointsCap !== '');
       const recent = st.sort === RECENT_PLAYED, recentPop = recent && recentPopular(st.fmt, st.section), q = L.normalize(st.q), pop = recentPop || popular(st.fmt, st.section), out = $('#out'), where = st.section === 'all' ? '' : ` ${SECTIONS[st.section]}s`, kind = KINDS[st.kind], sort = SORTS[st.sort], way = TREND[st.sort], statKey = STATS[st.sort], spread = st.sort === MOST_TYPES && typeCounts(st.fmt, st.section), fresh = st.sort === NEW_CARDS, debut = fresh && newCards(st.fmt, st.section), shown = 80 * ((st.page || 0) + 1);
       if (recent && !recentPop) { out.innerHTML = `<p class="caption" role="status">No dated ${st.fmt} decks.</p>`; return; }
-      const byText = st.searchIn === 'Card text', matchName = L.cardNameMatcher(st.q, S.byId, S.aliases);
-      if (byText && q && !effectIndex) {
+      const byText = st.searchIn === 'Card text', hasQuery = byText ? !!st.q.trim() : !!q, matchName = L.cardNameMatcher(st.q, S.byId, S.aliases), matchText = byText && L.cardTextMatcher(st.q);
+      if (byText && hasQuery && !effectIndex) {
         if (failed) {
           out.innerHTML = '<p class="caption" role="status">Card text unavailable.</p><button class="btn" id="retry-text">Retry</button>';
           $('#retry-text').onclick = () => { failed = false; draw(); };
@@ -307,7 +307,7 @@
         return;
       }
       const mark = id => { const n = pop.seen.get(id); return n ? `<span class="usage-label">${count(n, 'deck')} · ${recent && n / pop.total < .01 ? '&lt;1' : Math.max(1, Math.round(n / pop.total * 100))}%</span>` : ''; };
-      if (!q && !kind && !sort && !way && !spread && !fresh && !recent && !active && cap == null && limit == null && !onlyOcg) {
+      if (!hasQuery && !kind && !sort && !way && !spread && !fresh && !recent && !active && cap == null && limit == null && !onlyOcg) {
         const rankShown = 32 * ((st.page || 0) + 1), remaining = pop.ranked.length - rankShown;
         out.innerHTML = `<h2 class="sub" style="margin-top:0">Most played · ${st.fmt}${where}</h2><div class="ygo-grid">${pop.ranked.slice(0, rankShown).map(([id], i) => item(id, st.fmt, `<span class="ygo-rank" role="img" aria-label="Popularity rank ${i + 1}">#${i + 1}</span>`, mark(id))).join('')}</div>${remaining > 0 ? `<div class="pager"><button class="btn" id="more">Show ${Math.min(32, remaining)} more</button></div>` : ''}`;
         if ($('#more')) $('#more').onclick = () => { st.page = (st.page || 0) + 1; draw(); view.querySelectorAll('#out .ygo-item')[rankShown]?.focus({ preventScroll: true }); };
@@ -318,7 +318,7 @@
       const trends = way && cardTrends(st.fmt, st.section), moved = c => way * (trends.get(c.id)?.change || 0);
       if ((way && !trends) || (fresh && !debut)) { out.innerHTML = `<p class="caption" role="status">${fresh ? `Not enough ${st.fmt} history.${debutCaption(st.fmt)}` : `Not enough recent ${st.fmt} decks.${cardTrendCaption(st.fmt, st.section)}`}</p>`; return; }
       const fits = c => (!(where || recent) || pop.seen.has(c.id)) && (!way || moved(c) > 0) && (!spread || spread.has(c.id)) && (!debut || debut.has(c.id)) && (!statKey || c[statKey] != null) && (recent || inPool(c, st.fmt)) && (cap == null || L.matchesGenesysPoints(c, statusValue(c, st.fmt), cap)) && (limit == null || L.matchesCardLimit(statusValue(c, st.fmt), limit)) && (!onlyOcg || ocgOnly(c)) && (!kind || kind(c)) && L.matchesMonsterFilters(c, st);
-      let f = S.cards.filter(c => (!q || (byText ? effectIndex.get(c.id)?.includes(q) : matchName(c))) && fits(c)).sort((a, b) => way ? moved(b) - moved(a) || played(a, b) : spread ? spread.get(b.id) - spread.get(a.id) || played(a, b) : sort ? sort(a, b) || played(a, b) : q && !byText ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
+      let f = S.cards.filter(c => (!hasQuery || (byText ? matchText(effectIndex.get(c.id)) : matchName(c))) && fits(c)).sort((a, b) => way ? moved(b) - moved(a) || played(a, b) : spread ? spread.get(b.id) - spread.get(a.id) || played(a, b) : sort ? sort(a, b) || played(a, b) : q && !byText ? (b.norm === q) - (a.norm === q) || b.norm.startsWith(q) - a.norm.startsWith(q) || played(a, b) : played(a, b));
       // Only a name no card has gets suggestions. If the filters hid it, say so instead.
       const near = q && !byText && !f.length && !S.cards.some(matchName) ? closeCards(st.q, S.cards.filter(fits), st.fmt) : [];
       if (near.length) f = near;
