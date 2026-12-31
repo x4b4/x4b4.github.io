@@ -364,18 +364,20 @@
   const visitPrefix = Math.random().toString(36); let visitSerial = 0;
   const newCardVisit = (id, fmt, market = null) => ({ id: +id, key: `${visitPrefix}:${++visitSerial}`, fmt: FORMATS.includes(fmt) ? fmt : '', market });
   async function card(id) {
+    const linked = location.hash.match(/^#card\/(\d+)\/usage\?(.*)$/);
+    if (linked) id = linked[1];
     const c = S.byId.get(+id); if (!c) return missing('Card not found', 'cards', 'Card Search');
     const lv = /Link/.test(c.type) ? 'Link' : /XYZ/.test(c.type) ? 'Rank' : 'Level', stat = v => v == null || v < 0 ? '?' : v;
     const facts = [c.type, c.attribute, c.race, /Monster/.test(c.type) && c.level != null ? `${lv} ${c.level}` : '', /Monster/.test(c.type) ? `ATK ${stat(c.atk)}${lv === 'Link' ? '' : ` / DEF ${stat(c.def)}`}` : ''].filter(Boolean).join(' · ');
     const plays = d => d.main.has(c.id) || d.extra.has(c.id) || d.side.has(c.id), using = S.decks.filter(plays);
     const preferred = FORMATS.reduce((best, f) => (popular(f).seen.get(c.id) || 0) > (popular(best).seen.get(c.id) || 0) ? f : best);
     let visit = history.state?.decklabCardVisit;
-    if (visit?.id !== c.id || typeof visit.key !== 'string') {
+    if (linked || visit?.id !== c.id || typeof visit.key !== 'string') {
       visit = newCardVisit(c.id);
-      history.replaceState({ ...history.state, decklabCardVisit: visit }, '');
+      history.replaceState({ ...history.state, decklabCardVisit: visit }, '', linked ? '#card/' + c.id : location.href);
     }
     const previous = cardUsage.get(c.id);
-    const state = cardVisits.get(visit.key) || (() => {
+    const state = linked ? L.readCardUsageLink(linked[2], preferred) : cardVisits.get(visit.key) || (() => {
       const next = previous ? { ...previous, lists: { ...previous.lists } } : { fmt: preferred, page: 0, section: 'all', period: 'all', lists: { page: 0, open: false, sort: 'recent', q: '', qty: null } };
       if (FORMATS.includes(visit.fmt) && visit.fmt !== next.fmt) {
         next.fmt = visit.fmt; next.section = 'all'; next.page = 0; next.lists.page = 0; next.lists.qty = null;
@@ -391,15 +393,25 @@
     set(`<a class="btn back" href="${esc(knownReturn ? returnHash : '#cards')}">← ${knownReturn ? backLabels[returnRoute] : 'Cards'}</a><div class="card-page"><div><img src="${IMG}cards/${c.id}.jpg" alt="${esc(c.name)}" width="421" height="614"><div class="detail-price">${priceLabel('Catalog estimate (USD)', c.price != null ? money(c.price) : 'Unavailable')}</div></div>
       <div><h1>${esc(c.name)}</h1><p class="caption">${esc(facts)}</p><p class="card-text" id="t">Loading card text…</p>
       <div class="card-statuses">${FORMATS.map(f => `<div class="card-status">${f} ${badge(c, f, true) || 'Not available'}</div>`).join('')}</div></div></div>
-      <section id="finds" hidden></section><section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><section class="card-usage"><h2 class="sub">Tournament usage</h2>${using.length ? `<div class="seg usage-formats" role="group" aria-label="Usage format">${FORMATS.map(f => `<button data-usage-fmt="${f}" aria-pressed="${f === state.fmt}">${f}</button>`).join('')}</div><div class="list-head"><p id="usage-window" class="caption"></p><label class="sort-pick">Period<select id="usage-period">${periods.map(([key, label]) => `<option value="${key}"${key === state.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div>` : ''}<p id="usage-stat" class="caption" role="status"></p><div id="usage-sections"></div><div id="usage-copies" hidden></div><details class="data-details card-tournament-lists" id="usage-list-panel" hidden${state.lists.open ? ' open' : ''}><summary>Tournament lists</summary><div class="list-head" id="usage-list-controls" hidden><button type="button" class="btn" id="usage-clear-qty" hidden>Clear copies</button><label class="field card-list-find"><input type="search" id="usage-list-find" aria-label="Filter tournament lists" placeholder="Player, deck, event or card" value="${esc(state.lists.q || '')}" maxlength="128" autocomplete="off"></label><label class="sort-pick">Sort<select id="usage-list-sort"><option value="recent">Recent</option><option value="finish">Best finish</option></select></label></div><p class="caption" id="usage-list-matches" role="status" hidden></p><div id="usage-lists" class="list-target"></div></details><div id="partners"></div><div id="usage-trend"></div><h3 class="sub" id="usage-decks" hidden>Played in</h3><div id="out"></div></section>`);
+      <section id="finds" hidden></section><section id="market-card-current" hidden></section><section id="market-card-sales" hidden></section><section class="card-usage"><h2 class="sub">Tournament usage</h2>${using.length ? `<div class="seg usage-formats" role="group" aria-label="Usage format">${FORMATS.map(f => `<button data-usage-fmt="${f}" aria-pressed="${f === state.fmt}">${f}</button>`).join('')}</div><div class="list-head"><p id="usage-window" class="caption"></p><label class="sort-pick">Period<select id="usage-period">${periods.map(([key, label]) => `<option value="${key}"${key === state.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div>` : ''}<p id="usage-stat" class="caption" role="status"></p><div id="usage-sections"></div><div id="usage-copies" hidden></div><div class="list-share" hidden><button class="btn" id="usage-link" type="button" aria-live="polite">Copy usage link</button></div><details class="data-details card-tournament-lists" id="usage-list-panel" hidden${state.lists.open ? ' open' : ''}><summary>Tournament lists</summary><div class="list-head" id="usage-list-controls" hidden><button type="button" class="btn" id="usage-clear-qty" hidden>Clear copies</button><label class="field card-list-find"><input type="search" id="usage-list-find" aria-label="Filter tournament lists" placeholder="Player, deck, event or card" value="${esc(state.lists.q || '')}" maxlength="128" autocomplete="off"></label><label class="sort-pick">Sort<select id="usage-list-sort"><option value="recent">Recent</option><option value="finish">Best finish</option></select></label></div><p class="caption" id="usage-list-matches" role="status" hidden></p><div id="usage-lists" class="list-target"></div></details><div id="partners"></div><div id="usage-trend"></div><h3 class="sub" id="usage-decks" hidden>Played in</h3><div id="out"></div></section>`);
     const drawGroups = groups => {
       const out = $('#out');
       $('#usage-decks').hidden = !groups.length;
       out.innerHTML = groups.length ? typeTiles(groups.slice(state.page * 12, state.page * 12 + 12)) + pager(state, groups.length, 12) : '';
+      updateUsageLink();
       step(out, state, () => drawGroups(groups));
     };
     const listPanel = $('#usage-list-panel'), listBox = $('#usage-lists');
     const listSort = $('#usage-list-sort'), listControls = $('#usage-list-controls');
+    const usageLink = $('#usage-link');
+    const usageLinkQuery = () => L.cardUsageLink({ ...state, lists: { ...state.lists,
+      open: state.lists.open && !listPanel.hidden, qty: listPanel.hidden ? null : state.lists.qty } }, preferred);
+    const updateUsageLink = () => { usageLink.parentElement.hidden = !using.length || !usageLinkQuery(); };
+    usageLink.onclick = async () => {
+      try { await navigator.clipboard.writeText(`${location.href.split('#')[0]}#card/${c.id}/usage?${usageLinkQuery()}`); usageLink.textContent = 'Copied'; }
+      catch (_) { usageLink.textContent = 'Copy failed'; }
+      setTimeout(() => { usageLink.textContent = 'Copy usage link'; }, 2000);
+    };
     const listFind = $('#usage-list-find'), listMatches = $('#usage-list-matches');
     const listSummary = listPanel.querySelector('summary'), clearQty = $('#usage-clear-qty');
     listSort.value = state.lists.sort === 'finish' ? 'finish' : 'recent';
@@ -420,9 +432,10 @@
       listSort.closest('label').hidden = matchingLists.length < 2;
       listMatches.hidden = !active || !filtered;
       listMatches.textContent = filtered ? listDecks.length ? `${listDecks.length.toLocaleString('en-US')} of ${count(matchingLists.length, 'deck')}` : 'No matching decks.' : '';
-      if (!active) { listBox.innerHTML = ''; return; }
+      if (!active) { listBox.innerHTML = ''; updateUsageLink(); return; }
       const per = 8;
       st.page = Math.min(st.page, Math.max(0, Math.ceil(listDecks.length / per) - 1));
+      updateUsageLink();
       const rows = listDecks.slice(st.page * per, (st.page + 1) * per).map(d => {
         const event = ev(d);
         const quantities = ['main', 'extra', 'side'].filter(k => d[k].has(c.id)).map(k => `${sectionName(k)} ${d[k].get(c.id)}×`).join(' · ');
