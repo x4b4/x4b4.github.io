@@ -228,15 +228,23 @@
   }
   const TREND = { Rising: 1, Falling: -1 }, STATS = { 'ATK: high to low': 'atk', 'ATK: low to high': 'atk', 'DEF: high to low': 'def', 'DEF: low to high': 'def' };
   const SORTS = { 'Most played': null, [RECENT_PLAYED]: null, [MOST_TYPES]: null, Rising: null, Falling: null, [NEW_CARDS]: null, 'Name A–Z': (a, b) => a.name.localeCompare(b.name), 'Price: high to low': (a, b) => (b.price ?? -1) - (a.price ?? -1), 'Price: low to high': (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9), ...Object.fromEntries(Object.entries(STATS).map(([name, stat]) => [name, (a, b) => L.compareMonsterStats(a, b, stat, name.endsWith('low to high'))])) };
+  const cardSearchVisits = new Map();
   function cards() {
-    const st = S.ui.cards, linked = location.hash.match(/^#cards\/(.+)/)?.[1];
+    const linked = location.hash.match(/^#cards\/(.+)/)?.[1];
+    // Keep a separate search (including the expanded results) for each
+    // history entry. Ordinary new visits start with the last search.
+    let visit = history.state?.decklabCardSearchVisit;
+    if (linked || typeof visit !== 'string' || !cardSearchVisits.has(visit)) {
+      visit = `${visitPrefix}:${++visitSerial}`;
+      history.replaceState({ ...history.state, decklabCardSearchVisit: visit }, '', '#cards');
+    }
+    const st = cardSearchVisits.get(visit) || { ...S.ui.cards };
+    S.ui.cards = st; cardSearchVisits.set(visit, st);
     if (linked) {
       const values = pick => [...new Set(S.cards.filter(c => /Monster/.test(c.type)).map(pick).filter(Boolean))];
       const search = L.readCardSearch(linked, { fmt: FORMATS, searchIn: ['Name', 'Card text'], kind: Object.keys(KINDS), sort: Object.keys(SORTS), section: Object.keys(SECTIONS),
         limit: ['0', '1', '2', '3', 'ocg'], pointsCap: ['0', '5', '10', '15', '20', '25', '30', '50', '100'], attribute: values(c => c.attribute), race: values(c => c.race), scale: values(L.monsterScale), atk: values(c => L.monsterStat(c, 'atk')), def: values(c => L.monsterStat(c, 'def')) });
       if (search) Object.assign(st, search, { page: 0, monsterFiltersOpen: !!(search.attribute || search.race || search.scale || search.atk || search.def) });
-      // From here it's an ordinary search, so Back and later changes work as usual.
-      history.replaceState(history.state, '', '#cards');
     }
     set(filters(st, 'Search cards', 'Card name or ID'));
     const pick = (id, label, all, now) => `<label class="field">${label}<select id="${id}">${all.map(k => `<option${k === now ? ' selected' : ''}>${k}</option>`).join('')}</select></label>`;
@@ -1405,9 +1413,12 @@
       }
       if (e.target.closest('[data-home-all]')) {
         const name = $('[data-home-cards][aria-pressed="true"]').dataset.homeCards;
-        Object.assign(S.ui.cards, { q: '', searchIn: 'Name', kind: 'All cards', sort: 'Most played', section: 'all', attribute: '', race: '', scale: '', atk: '', def: '', monsterFiltersOpen: false, limit: '', pointsCap: '', page: 0 }, HOME_CARDS[name].search); return;
+        S.ui.cards = { ...S.ui.cards, q: '', searchIn: 'Name', kind: 'All cards', sort: 'Most played', section: 'all', attribute: '', race: '', scale: '', atk: '', def: '', monsterFiltersOpen: false, limit: '', pointsCap: '', page: 0, ...HOME_CARDS[name].search }; return;
       }
-      const a = e.target.closest('[data-find]'); if (!a) return; const st = S.ui[a.hash.slice(1)]; st.q = a.dataset.find; st.page = 0; if (a.hash === '#types') { st.fmt = 'All'; st.period = 'all'; st.sort = ''; return; } if (a.hash === '#events') st.period = 'all'; if (a.hash === '#cards') { st.section = 'all'; st.searchIn = 'Name'; st.attribute = st.race = st.scale = st.atk = st.def = ''; st.monsterFiltersOpen = false; st.pointsCap = st.limit = ''; } delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
+      const a = e.target.closest('[data-find]'); if (!a) return;
+      // A Home search starts a new Cards visit, not an edit of the last one.
+      if (a.hash === '#cards') S.ui.cards = { ...S.ui.cards };
+      const st = S.ui[a.hash.slice(1)]; st.q = a.dataset.find; st.page = 0; if (a.hash === '#types') { st.fmt = 'All'; st.period = 'all'; st.sort = ''; return; } if (a.hash === '#events') st.period = 'all'; if (a.hash === '#cards') { st.section = 'all'; st.searchIn = 'Name'; st.attribute = st.race = st.scale = st.atk = st.def = ''; st.monsterFiltersOpen = false; st.pointsCap = st.limit = ''; } delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
     draw();
   }
   // Preserve parenthesized names when they are real catalog names; otherwise resolve the printing suffix.

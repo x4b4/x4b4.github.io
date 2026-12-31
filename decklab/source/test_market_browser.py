@@ -6181,6 +6181,112 @@ def check_card_link(page, url, mobile=False):
     print(f"Verified a card search link ({'phone' if mobile else 'desktop'})")
 
 
+def check_card_search_visits(page, url, mobile=False):
+    """Each Cards history visit keeps its exact search, format and expanded results."""
+    other = page.context.new_page()
+    errors = []
+    other.on("pageerror", lambda error: errors.append(str(error)))
+    activate = lambda locator: locator.tap() if mobile else locator.press("Enter")
+
+    def ready():
+        other.wait_for_url("**#cards")
+        other.locator("#q").wait_for()
+
+    def results():
+        return other.locator("#out .ygo-item").evaluate_all("rows => rows.map(row => +row.dataset.card)")
+
+    def pick_card(index=0):
+        activate(other.locator("#out .ygo-item").nth(index))
+        other.locator(".card-page h1").wait_for()
+
+    def card_page():
+        other.locator(".card-page h1").wait_for()
+
+    def first():
+        ready()
+        assert other.locator("#q").input_value() == "dragon"
+        assert other.locator('[data-fmt="TCG"]').get_attribute("aria-pressed") == "true"
+        assert other.locator("#search-in").input_value() == "Name"
+        assert other.locator("#sort").input_value() == "Name A–Z"
+        assert other.locator("#monster-attribute").input_value() == "DARK"
+        assert other.locator(".monster-filters").get_attribute("open") is not None
+        assert results() == first_results
+
+    def second():
+        ready()
+        other.locator("#out .ygo-item").first.wait_for()
+        assert other.locator("#q").input_value() == "draw 2 cards"
+        assert other.locator('[data-fmt="OCG"]').get_attribute("aria-pressed") == "true"
+        assert other.locator("#search-in").input_value() == "Card text"
+        assert other.locator("#kind").input_value() == "Spells"
+        assert results() == second_results
+
+    try:
+        other.goto(url + "#cards")
+        ready()
+        other.locator("#q").fill("dragon")
+        other.locator("#sort").select_option("Name A–Z")
+        activate(other.locator(".monster-filters summary"))
+        other.locator("#monster-attribute").select_option("DARK")
+        assert len(results()) == 80
+        activate(other.locator("#more"))
+        first_results = results()
+        assert len(first_results) == 160
+        pick_card(85)
+        activate(other.locator('nav a[href="#cards"]'))
+        ready()
+        activate(other.locator("#card-clear"))
+        activate(other.locator('[data-fmt="OCG"]'))
+        other.locator("#search-in").select_option("Card text")
+        other.locator("#kind").select_option("Spells")
+        other.locator("#q").fill("draw 2 cards")
+        other.locator("#out .ygo-item").first.wait_for()
+        second_results = results()
+        assert second_results and second_results != first_results
+        pick_card()
+        # Home's "See all" search starts a third visit; it must not mutate
+        # the older Card text visit or its result ordering.
+        activate(other.locator('nav a[href="#home"]'))
+        other.locator("#find").fill("Ash Blossom")
+        activate(other.locator('#out a[data-find][href="#cards"]'))
+        ready()
+        assert other.locator("#q").input_value() == "Ash Blossom"
+        assert other.locator("#search-in").input_value() == "Name"
+        assert other.locator("#monster-attribute").input_value() == ""
+        third_results = results()
+        assert third_results and third_results != second_results
+        pick_card()
+        activate(other.locator(".back"))
+        ready()
+        assert results() == third_results
+        other.go_back()  # Home
+        other.locator("#find").wait_for()
+        other.go_back()  # Second card
+        card_page()
+        other.go_back()
+        second()
+        other.go_back()
+        card_page()
+        other.go_back()
+        first()
+        other.go_forward()
+        card_page()
+        other.go_forward()
+        second()
+        other.go_forward()
+        card_page()
+        other.go_forward()
+        other.locator("#find").wait_for()
+        other.go_forward()
+        ready()
+        assert other.locator("#q").input_value() == "Ash Blossom" and results() == third_results
+        fits(other, "card search visits")
+        assert not errors, errors
+    finally:
+        other.close()
+    print(f"Verified separate Card Search visits and Home shortcut ({'phone' if mobile else 'desktop'})")
+
+
 def check_card_clear(page, url, mobile=False):
     page.goto(url + "#cards")
     clear = page.locator("#card-clear")
@@ -6335,6 +6441,7 @@ def main():
                 check_card_limit(page, url, mobile)
                 check_card_clear(page, url, mobile)
                 check_card_link(page, url, mobile)
+                check_card_search_visits(page, url, mobile)
                 smoke_screens(page, url, mobile)
                 check_event_result_search(page, url, mobile)
                 check_event_result_link(page, url, mobile)
