@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 31, 2026: daily news
+
+- Refresh the current YGOrganization card-news previews; catalog version and recorded tournament data are unchanged.
+
 ## December 31, 2026: tournaments since the ban list
 
 - The Events period can show recorded tournaments under the selected format’s current list, with exact dates and no unavailable period option.
