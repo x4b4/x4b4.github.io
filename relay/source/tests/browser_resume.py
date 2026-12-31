@@ -64,20 +64,27 @@ def exercise(page, url, touch):
 
     page.goto(url)
     expect(page.locator('#queueCount')).to_have_text('20')
+    count = page.locator('#resumeCount')
+    expect(count).to_have_text('0')
+    expose_queue()
+    expect(page.get_by_role('button', name='Resume unfinished plans')).to_have_accessible_description('0')
     filter('resume')
     expect(page.get_by_role('button', name='Resume unfinished plans')).to_have_attribute('aria-pressed', 'true')
     ids([])
     expect(page.locator('#tickets')).to_contain_text('No started plans to resume.')
     analyze()
     ids([])  # A plan with no completed steps is not started.
+    expect(count).to_have_text('0')
     check(1)
     ids(['HD-2401'])
+    expect(count).to_have_text('1')
     expect(row('HD-2401')).to_contain_text('To review · 1/4')
     expose_queue()
     search.fill('Alex 1/4')
     ids(['HD-2401'])
     search.fill('Alex fixed')
     ids([])
+    expect(count).to_have_text('1')  # The filter count is workspace-wide.
     expect(page.locator('#ticketId')).to_have_text('HD-2401')
     search.fill('')
     approve()
@@ -93,6 +100,8 @@ def exercise(page, url, touch):
     check(1)
     filter('resume')
     ids(['HD-2402', 'HD-2401'])
+    expect(count).to_have_text('2')
+    expect(page.get_by_role('button', name='Resume unfinished plans')).to_have_accessible_description('2')
     search.fill('Alex')
     ids(['HD-2401'])
     search.fill('KB-103')
@@ -105,6 +114,7 @@ def exercise(page, url, touch):
     expect(page.locator('#stepProgress')).to_have_text('1 of 4 done')
     use(page.get_by_role('button', name='Step 2 fixed it'))
     ids(['HD-2402'])
+    expect(count).to_have_text('1')
     expect(page.locator('#copyReply')).to_be_disabled()
     next_unfinished = page.locator('#nextPlanTicket')
     expect(next_unfinished).to_have_text('Next unfinished')
@@ -154,6 +164,7 @@ def exercise(page, url, touch):
     ids(['HD-2401'])
     search.fill('')
     ids(['HD-2402','HD-2401'])
+    expect(count).to_have_text('2')
     expect(row('HD-2401')).to_contain_text('To review · 2/4')
     expect(page.locator('#copyReply')).to_be_disabled()
     expect(page.locator('#nextStep')).to_have_attribute('aria-label', 'Next step: step 3, See if it got an address')
@@ -161,6 +172,7 @@ def exercise(page, url, touch):
     # Exhausted steps require a handoff, not a claim that one was sent.
     check(3);check(4)
     ids(['HD-2402'])
+    expect(count).to_have_text('1')
     filter('all')
     expect(row('HD-2401')).to_contain_text('To review · Pass on')
     search.fill('pass on')
@@ -200,6 +212,7 @@ def exercise(page, url, touch):
     expect(page.locator('#analysisStatus')).to_have_text('READY')
     expose_queue()
     ids([])
+    expect(count).to_have_text('0')
     expect(page.locator('#tickets')).to_contain_text('No started plans to resume.')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert not errors, errors
@@ -223,7 +236,7 @@ def main():
                 browser = getattr(p, engine).launch(**options)
                 try:
                     for url in urls:
-                        for width, height in ((1440, 1060), (390, 844)):
+                        for width, height in ((1440, 1060), (390, 844), (320, 720)):
                             with browser.new_context(viewport={'width': width, 'height': height},
                                 reduced_motion='reduce', has_touch=width < 500, is_mobile=width < 500) as context:
                                 exercise(context.new_page(), url, width < 500)

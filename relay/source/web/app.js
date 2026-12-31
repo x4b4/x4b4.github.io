@@ -125,6 +125,7 @@ function queue(resetScroll = false) {
   $('reviewCount').textContent = all.filter(c => c.reviewed).length;
   $('unplannedCount').textContent = all.filter(needsPlan).length;
   $('reviewPendingCount').textContent = all.filter(needsReview).length;
+  $('resumeCount').textContent = all.filter(needsResume).length;
   const handoffCount = all.filter(needsHandoff).length;
   const handoffFilter = [...$('filters').querySelectorAll('button')].find(p => p.dataset.filter === 'handoff');
   $('handoffCount').textContent = handoffCount;
