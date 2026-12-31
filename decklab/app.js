@@ -307,7 +307,12 @@
         return;
       }
       const mark = id => { const n = pop.seen.get(id); return n ? `<span class="usage-label">${count(n, 'deck')} · ${recent && n / pop.total < .01 ? '&lt;1' : Math.max(1, Math.round(n / pop.total * 100))}%</span>` : ''; };
-      if (!q && !kind && !sort && !way && !spread && !fresh && !recent && !active && cap == null && limit == null && !onlyOcg) { out.innerHTML = `<h2 class="sub" style="margin-top:0">Most played · ${st.fmt}${where}</h2><div class="ygo-grid">${pop.ranked.slice(0, 32).map(([id], i) => item(id, st.fmt, `<span class="ygo-rank" role="img" aria-label="Popularity rank ${i + 1}">#${i + 1}</span>`, mark(id))).join('')}</div>`; return; }
+      if (!q && !kind && !sort && !way && !spread && !fresh && !recent && !active && cap == null && limit == null && !onlyOcg) {
+        const rankShown = 32 * ((st.page || 0) + 1), remaining = pop.ranked.length - rankShown;
+        out.innerHTML = `<h2 class="sub" style="margin-top:0">Most played · ${st.fmt}${where}</h2><div class="ygo-grid">${pop.ranked.slice(0, rankShown).map(([id], i) => item(id, st.fmt, `<span class="ygo-rank" role="img" aria-label="Popularity rank ${i + 1}">#${i + 1}</span>`, mark(id))).join('')}</div>${remaining > 0 ? `<div class="pager"><button class="btn" id="more">Show ${Math.min(32, remaining)} more</button></div>` : ''}`;
+        if ($('#more')) $('#more').onclick = () => { st.page = (st.page || 0) + 1; draw(); view.querySelectorAll('#out .ygo-item')[rankShown]?.focus({ preventScroll: true }); };
+        return;
+      }
       const recentRank = recent && new Map(pop.ranked.map(([id], i) => [id, i]));
       const played = (a, b) => recent ? recentRank.get(a.id) - recentRank.get(b.id) : (pop.seen.get(b.id) || 0) - (pop.seen.get(a.id) || 0) || a.name.localeCompare(b.name);
       const trends = way && cardTrends(st.fmt, st.section), moved = c => way * (trends.get(c.id)?.change || 0);

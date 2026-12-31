@@ -5603,6 +5603,25 @@ def check_card_section(page, url, mobile=False):
             assert page.locator("#out h2").inner_text() == f"Most played · {fmt} {label}s"
             first = page.locator("#out .usage-label").first.inner_text()
             assert first == f"{seen[ranked[0]]:,} decks · {int(seen[ranked[0]] / total * 100 + .5)}%", first
+            if part == "main" and len(ranked) > 32:
+                more = page.locator("#out #more")
+                assert more.inner_text() == f"Show {min(32, len(ranked) - 32)} more"
+                if mobile:
+                    more.tap()
+                else:
+                    more.focus()
+                    more.press("Enter")
+                assert ids() == ranked[:64], (fmt, part)
+                assert page.locator("#out .ygo-rank").nth(32).get_attribute("aria-label") == "Popularity rank 33"
+                assert page.locator("#out .ygo-item").nth(32).evaluate("(el) => el === document.activeElement")
+                newly_revealed = page.locator("#out .ygo-item").nth(32)
+                newly_revealed.click()
+                page.locator(".card-page").wait_for()
+                page.go_back()
+                section.wait_for()
+                assert section.input_value() == part and ids() == ranked[:64]
+                assert page.locator('[data-fmt="' + fmt + '"]').get_attribute("aria-pressed") == "true"
+                fits(page, "expanded popularity ranks")
     # Extra Deck combines with each subtype, change in share, and a real copied search.
     page.locator('[data-fmt="TCG"]').click()
     section.select_option("extra")
