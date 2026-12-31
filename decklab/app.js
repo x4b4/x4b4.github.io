@@ -790,8 +790,20 @@
     const period = p => dateRange(p.start, p.end) + (all ? '' : ` (${count(p.total, 'deck')})`);
     return `${all ? 'Share within each format' : 'Share of decks'} · ${period(moved.prior)} → ${period(moved.recent)}`;
   }
+  const researchListVisits = new Map();
+  function researchListState(name) {
+    let visit = history.state?.decklabResearchListVisit;
+    if (visit?.name !== name || !researchListVisits.has(visit.key)) {
+      visit = { name, key: `${visitPrefix}:${++visitSerial}` };
+      history.replaceState({ ...history.state, decklabResearchListVisit: visit }, '');
+    }
+    const st = researchListVisits.get(visit.key) || { ...S.ui[name] };
+    researchListVisits.set(visit.key, st);
+    S.ui[name] = st;
+    return st;
+  }
   function types() {
-    const st = S.ui.types, periods = [['30', '30 days'], ['90', '90 days'], SINCE_LIST, ['all', 'All recorded']];
+    const st = researchListState('types'), periods = [['30', '30 days'], ['90', '90 days'], SINCE_LIST, ['all', 'All recorded']];
     if (!periods.some(([key]) => key === st.period)) st.period = '30';
     set(filters(st, 'Archetype', 'Search decks', true));
     const months = document.createElement('div');
@@ -1216,7 +1228,7 @@
   }
 
   function events() {
-    const st = S.ui.events, periods = [['all', 'All recorded'], ['30', '30 days'], ['90', '90 days'], SINCE_LIST];
+    const st = researchListState('events'), periods = [['all', 'All recorded'], ['30', '30 days'], ['90', '90 days'], SINCE_LIST];
     if (!periods.some(([key]) => key === st.period)) st.period = 'all';
     set(filters(st, 'Search events', 'Player, deck, event or card', true, true));
     $('#out').insertAdjacentHTML('beforebegin', `<div class="list-head type-range-head"><p class="caption" id="event-window" role="status"></p><div class="type-range-controls"><label class="sort-pick">Event<select id="event-kind"><option value="">All events</option>${L.EVENT_KINDS.map(([key, label]) => `<option value="${key}"${key === st.kind ? ' selected' : ''}>${label}</option>`).join('')}</select></label><label class="sort-pick">Period<select id="event-period">${periods.map(([key, label]) => `<option value="${key}"${key === st.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div></div>`);
@@ -1418,9 +1430,10 @@
         S.ui.cards = { ...S.ui.cards, q: '', searchIn: 'Name', kind: 'All cards', sort: 'Most played', section: 'all', attribute: '', race: '', scale: '', atk: '', def: '', monsterFiltersOpen: false, limit: '', pointsCap: '', page: 0, ...HOME_CARDS[name].search }; return;
       }
       const a = e.target.closest('[data-find]'); if (!a) return;
-      // A Home search starts a new Cards visit, not an edit of the last one.
-      if (a.hash === '#cards') S.ui.cards = { ...S.ui.cards };
-      const st = S.ui[a.hash.slice(1)]; st.q = a.dataset.find; st.page = 0; if (a.hash === '#types') { st.fmt = 'All'; st.period = 'all'; st.sort = ''; return; } if (a.hash === '#events') st.period = 'all'; if (a.hash === '#cards') { st.section = 'all'; st.searchIn = 'Name'; st.attribute = st.race = st.scale = st.atk = st.def = ''; st.monsterFiltersOpen = false; st.pointsCap = st.limit = ''; } delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
+      // Home search starts a new visit, not an edit of the previous one.
+      const route = a.hash.slice(1);
+      S.ui[route] = { ...S.ui[route] };
+      const st = S.ui[route]; st.q = a.dataset.find; st.page = 0; if (a.hash === '#types') { st.fmt = 'All'; st.period = 'all'; st.sort = ''; return; } if (a.hash === '#events') st.period = 'all'; if (a.hash === '#cards') { st.section = 'all'; st.searchIn = 'Name'; st.attribute = st.race = st.scale = st.atk = st.def = ''; st.monsterFiltersOpen = false; st.pointsCap = st.limit = ''; } delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
     draw();
   }
   // Preserve parenthesized names when they are real catalog names; otherwise resolve the printing suffix.

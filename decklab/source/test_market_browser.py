@@ -6216,6 +6216,72 @@ def check_card_link(page, url, mobile=False):
     print(f"Verified a card search link ({'phone' if mobile else 'desktop'})")
 
 
+def check_research_list_visits(page, url, mobile=False):
+    """A later Home search must not overwrite an earlier list history entry."""
+    activate = lambda locator: locator.tap() if mobile else locator.press("Enter")
+    for route, period_id, selector_id, first_value, query, second_value in (
+        ("events", "event-period", "event-kind", "regional", "YCS", "ycs"),
+        ("types", "type-period", "sort", "wins", "dragon", "new"),
+    ):
+        other = page.context.new_page()
+        errors = []
+        other.on("pageerror", lambda error: errors.append(str(error)))
+        period = other.locator("#" + period_id)
+        selector = other.locator("#" + selector_id)
+        tiles = other.locator("#out a.tile")
+        def ready():
+            other.wait_for_url("**#" + route)
+            period.wait_for()
+        def snapshot():
+            return (other.locator("#q").input_value(),
+                    other.locator('[data-fmt][aria-pressed="true"]').inner_text(),
+                    period.input_value(), selector.input_value(),
+                    tiles.evaluate_all("els => els.map(a => a.getAttribute('href'))"))
+        try:
+            other.goto(url + "#" + route)
+            ready()
+            activate(other.locator('[data-fmt="TCG"]'))
+            period.select_option("all")
+            selector.select_option(first_value)
+            activate(other.locator('#out [data-step="1"]'))
+            first = snapshot()
+            assert len(first[-1]) == 24, first
+            href = first[-1][0]
+            activate(tiles.first)
+            other.wait_for_url("**" + href)
+            activate(other.locator('nav a[href="#home"]'))
+            other.locator("#find").fill(query)
+            activate(other.locator(f'#out a[data-find][href="#{route}"]'))
+            ready()
+            assert other.locator("#q").input_value() == query
+            assert period.input_value() == "all"
+            assert other.locator('[data-fmt="All"]').get_attribute("aria-pressed") == "true"
+            period.select_option("90")
+            selector.select_option(second_value)
+            second = snapshot()
+            assert second != first
+            fits(other, route + " new visit")
+            other.go_back()
+            other.locator("#find").wait_for()
+            other.go_back()
+            other.wait_for_url("**" + href)
+            other.go_back()
+            ready()
+            assert snapshot() == first
+            fits(other, route + " restored visit")
+            other.go_forward()
+            other.wait_for_url("**" + href)
+            other.go_forward()
+            other.locator("#find").wait_for()
+            other.go_forward()
+            ready()
+            assert snapshot() == second
+            assert not errors, errors
+        finally:
+            other.close()
+    print(f"Verified independent Events and Decks list history ({'phone' if mobile else 'desktop'})")
+
+
 def check_card_search_visits(page, url, mobile=False):
     """Each Cards history visit keeps its exact search, format and expanded results."""
     other = page.context.new_page()
@@ -6525,6 +6591,7 @@ def main():
                 research_page.on("pageerror", lambda e: errors.append(str(e)))
                 research_page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
                 check_event_period(research_page, url, mobile)
+                check_research_list_visits(research_page, url, mobile)
                 check_deck_type_period(research_page, url, mobile)
                 check_compare_types(research_page, url, mobile)
                 check_compare_periods(research_page, url, mobile)
