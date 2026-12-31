@@ -1995,8 +1995,8 @@ def check_text_search(page, url, mobile=False):
     def norm(s):
         return re.sub(r"[^a-z0-9]+", " ", "".join(c for c in unicodedata.normalize("NFKD", s).lower()
                       if not unicodedata.category(c).startswith("M"))).strip()
-    def expected(fmt, kind=None):
-        return {c[0] for c in CATALOG if "banish 1 dragon" in norm(CARD_TEXT.get(str(c[0]), ""))
+    def expected(fmt, kind=None, phrases=("banish 1 dragon",)):
+        return {c[0] for c in CATALOG if all(phrase in norm(CARD_TEXT.get(str(c[0]), "")) for phrase in phrases)
                 and FORMAT_VALUES[fmt].get(c[0], c[{"TCG":9,"OCG":10,"Genesys":11}[fmt]]) is not None
                 and (kind is None or kind in c[2])}
     def ids():
@@ -2013,6 +2013,36 @@ def check_text_search(page, url, mobile=False):
     page.wait_for_url("**#cards")
     assert mode.input_value() == "Card text" and query.input_value() == "BANISH 1 DRAGON"
     assert ids() == expected("OCG")
+    phrases = ("banish 1 dragon", "graveyard")
+    combined = "BANISH 1 DRAGON + graveyard"
+    both = expected("OCG", phrases=phrases)
+    assert both and both < expected("OCG")
+    query.fill(combined)
+    assert ids() == both
+    query.fill("graveyard + banish 1 dragon")
+    assert ids() == both
+    page.locator("#kind").select_option("Spells")
+    assert ids() == expected("OCG", "Spell", phrases)
+    page.locator("#kind").select_option("All cards")
+    query.fill("banish 1 dragon + + graveyard")
+    assert not ids()
+    query.fill("+")
+    assert not ids()
+    query.fill(combined)
+    page.locator("#out .ygo-item").first.click()
+    page.locator(".card-page").wait_for()
+    page.locator(".back").click()
+    page.wait_for_url("**#cards")
+    assert mode.input_value() == "Card text" and query.input_value() == combined and ids() == both
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: async text => {window.__textSearch = text;}}})")
+    page.locator("#card-link").click()
+    page.wait_for_function("window.__textSearch")
+    copied = page.evaluate("window.__textSearch")
+    assert "%2B" in copied
+    # Hash navigation preserves the existing lazily loaded catalog and matches the copied query.
+    page.goto(copied)
+    page.wait_for_function("document.querySelector('#q')?.value === 'BANISH 1 DRAGON + graveyard'")
+    assert mode.input_value() == "Card text" and ids() == both
     fits(page, "card text search")
     mode.select_option("Name")
     assert not ids()

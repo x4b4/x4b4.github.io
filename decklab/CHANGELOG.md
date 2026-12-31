@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## December 31, 2026: combine card text phrases
+
+- Join separate effect phrases with a plus sign, such as `banish + draw 2 cards`. All phrases must appear in the card text; type and format filters still apply.
+
 ## December 31, 2026: daily market refresh
 
 - Refresh exact ranked TCGplayer product prices from the December 30 UTC build. Historical sales rankings remain separate.
