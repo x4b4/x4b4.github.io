@@ -577,9 +577,24 @@
     OCG: ['https://www.yugioh-card.com/japan/event/limitregulation/', 'https://dawnbrandbots.github.io/yaml-yugi-limit-regulation/ocg/current.vector.json'],
     Genesys: ['https://www.yugioh-card.com/en/genesys/', 'https://ygoprodeck.com/']
   };
+  const banlistVisits = new Map();
   function banlist() {
-    const st = S.ui.banlist;
-    set(`<h1 class="sub banlist-title">Ban Lists</h1><div class="filters banlist-filters"><div class="seg" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}">${f}</button>`).join('')}</div><input type="search" id="q" aria-label="Search lists" placeholder="Card name or ID" value="${esc(st.q)}" maxlength="128">${sortPick(st.sort, [['', 'Card type'], ['played', 'Most played'], ['drops', 'What changed']])}</div><div id="out"></div>`);
+    const linked = location.hash.match(/^#banlist\/filters\?(.*)$/);
+    let visit = history.state?.decklabBanlistVisit;
+    if (linked || typeof visit !== 'string' || !banlistVisits.has(visit)) {
+      visit = `${visitPrefix}:${++visitSerial}`;
+      history.replaceState({ ...history.state, decklabBanlistVisit: visit }, '', '#banlist');
+    }
+    const st = linked ? { ...L.readBanlistResearchLink(linked[1]), page: 0 } :
+      banlistVisits.get(visit) || { ...S.ui.banlist, page: 0 };
+    S.ui.banlist = st; banlistVisits.set(visit, st);
+    set(`<h1 class="sub banlist-title">Ban Lists</h1><div class="filters banlist-filters"><div class="seg" role="group" aria-label="Format">${FORMATS.map(f => `<button data-fmt="${f}" aria-pressed="${f === st.fmt}">${f}</button>`).join('')}</div><input type="search" id="q" aria-label="Search lists" placeholder="Card name or ID" value="${esc(st.q)}" maxlength="128">${sortPick(st.sort, [['', 'Card type'], ['played', 'Most played'], ['drops', 'What changed']])}</div><div class="list-share" hidden><button type="button" class="btn" id="banlist-link" aria-live="polite">Copy link</button></div><div id="out"></div>`);
+    const link = $('#banlist-link'), shareRow = $('.list-share');
+    link.onclick = async () => {
+      try { await navigator.clipboard.writeText(`${location.href.split('#')[0]}#banlist/filters?${L.banlistResearchLink(st)}`); link.textContent = 'Copied'; }
+      catch (_) { link.textContent = 'Copy failed'; }
+      setTimeout(() => { link.textContent = 'Copy link'; }, 2000);
+    };
     $('#sort').onchange = e => { st.sort = e.target.value; $('#q').dispatchEvent(new Event('input')); };
     bind(st, () => {
       const out = $('#out'), fmt = st.fmt, source = S.formatLists?.formats?.[fmt];
@@ -593,6 +608,7 @@
         if (st.sort === 'compare') st.sort = '';
       }
       sort.value = st.sort;
+      shareRow.hidden = !L.banlistResearchLink(st);
       const comparing = st.sort === 'compare';
       const [official, feed] = FORMAT_SOURCES[fmt];
       const officialLink = fmt === 'Genesys' && source?.effective === '2026-12-21' ?
