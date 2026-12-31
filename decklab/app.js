@@ -9,7 +9,7 @@
   const date = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const FORMATS = ['TCG', 'OCG', 'Genesys'], IMG = 'https://images.ygoprodeck.com/images/';
   const S = { cards: [], byId: new Map(), aliases: {}, decks: [], events: [], latest: '',
-    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', section: 'all', attribute: '', race: '', scale: '', monsterFiltersOpen: false, pointsCap: '', limit: '' }, banlist: { fmt: 'TCG', q: '', page: 0, sort: '' }, types: { fmt: 'TCG', q: '', page: 0, sort: '', period: '30' }, events: { fmt: 'TCG', q: '', page: 0, period: 'all', kind: '' }, band: 0, marketQuery: '', homeCards: 'Rising' } };
+    ui: { cards: { fmt: 'TCG', q: '', searchIn: 'Name', section: 'all', attribute: '', race: '', scale: '', atk: '', def: '', monsterFiltersOpen: false, pointsCap: '', limit: '' }, banlist: { fmt: 'TCG', q: '', page: 0, sort: '' }, types: { fmt: 'TCG', q: '', page: 0, sort: '', period: '30' }, events: { fmt: 'TCG', q: '', page: 0, period: 'all', kind: '' }, band: 0, marketQuery: '', homeCards: 'Rising' } };
   const version = new URL(document.currentScript.src).search; // set by source/stamp.py
   const json = async url => { const r = await fetch(url + version); if (!r.ok) throw Error(`${r.status} from ${url}`); return r.json(); };
   let textJob; const texts = () => textJob ||= json('data/text.json').then(base => { if (!base || typeof base !== 'object' || Array.isArray(base)) throw Error('Invalid card text'); return {...base, ...(S.catalogDelta?.texts || {})}; }).catch(e => { textJob = null; throw e; });
@@ -233,8 +233,8 @@
     if (linked) {
       const values = pick => [...new Set(S.cards.filter(c => /Monster/.test(c.type)).map(pick).filter(Boolean))];
       const search = L.readCardSearch(linked, { fmt: FORMATS, searchIn: ['Name', 'Card text'], kind: Object.keys(KINDS), sort: Object.keys(SORTS), section: Object.keys(SECTIONS),
-        limit: ['0', '1', '2', '3', 'ocg'], pointsCap: ['0', '5', '10', '15', '20', '25', '30', '50', '100'], attribute: values(c => c.attribute), race: values(c => c.race), scale: values(L.monsterScale) });
-      if (search) Object.assign(st, search, { page: 0, monsterFiltersOpen: !!(search.attribute || search.race || search.scale) });
+        limit: ['0', '1', '2', '3', 'ocg'], pointsCap: ['0', '5', '10', '15', '20', '25', '30', '50', '100'], attribute: values(c => c.attribute), race: values(c => c.race), scale: values(L.monsterScale), atk: values(c => L.monsterStat(c, 'atk')), def: values(c => L.monsterStat(c, 'def')) });
+      if (search) Object.assign(st, search, { page: 0, monsterFiltersOpen: !!(search.attribute || search.race || search.scale || search.atk || search.def) });
       // From here it's an ordinary search, so Back and later changes work as usual.
       history.replaceState(history.state, '', '#cards');
     }
@@ -247,7 +247,7 @@
     const syncSearch = () => { $('#q').placeholder = st.searchIn === 'Card text' ? 'e.g. draw 2 cards' : 'Card name or ID'; };
     syncSearch();
     $('.filters').insertAdjacentHTML('afterend', `<div class="refine"><label class="field">Card type<select id="kind"><option>All cards</option>${[...new Set(L.CARD_KINDS.map(k => k[0]))].map(group => { const options = L.CARD_KINDS.filter(k => k[0] === group).map(([, k]) => `<option${k === st.kind ? ' selected' : ''}>${k}</option>`).join(''); return group ? `<optgroup label="${group}">${options}</optgroup>` : options; }).join('')}</select></label>${pick('sort', 'Sort by', Object.keys(SORTS), st.sort)}<label class="field">Played in<select id="section">${Object.entries(SECTIONS).map(([key, label]) => `<option value="${key}"${key === st.section ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div>`);
-    const monsterKeys = ['attribute', 'race', 'scale'];
+    const monsterKeys = ['attribute', 'race', 'scale', 'atk', 'def'];
     const monsters = S.cards.filter(c => /Monster/.test(c.type));
     const unique = values => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
     const monsterPick = (key, label, values) => `<label class="field">${label}<select id="monster-${key}"><option value="">Any</option>${values.map(v => `<option value="${esc(v)}"${v === st[key] ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`;
@@ -257,7 +257,7 @@
     if (!['', '0', '1', '2', '3', 'ocg'].includes(st.limit)) st.limit = '';
     const ocgOption = new Option('OCG only', 'ocg');
     $('.refine').insertAdjacentHTML('beforeend', `<label class="field format-search-filter" id="card-limit-field" hidden>Restriction<select id="card-limit"><option value="">Any</option>${limits.map((label, n) => `<option value="${n}"${st.limit === String(n) ? ' selected' : ''}>${label}</option>`).join('')}</select></label><label class="field format-search-filter" id="genesys-point-field" hidden>Max points per copy<select id="genesys-points"><option value="">Any</option>${pointsCaps.map(n => `<option value="${n}"${st.pointsCap === String(n) ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`);
-    $('.refine').insertAdjacentHTML('afterend', `<details class="data-details monster-filters"${st.monsterFiltersOpen ? ' open' : ''}><summary>Monster filters<span id="monster-filter-count"></span></summary><div class="refine monster-filter-fields">${monsterPick('attribute', 'Attribute', unique(monsters.map(c => c.attribute)))}${monsterPick('race', 'Monster type', unique(monsters.map(c => c.race)))}${monsterPick('scale', 'Level / Rank / Link', unique(monsters.map(L.monsterScale)))}<button class="btn" id="monster-clear" type="button">Reset monsters</button></div></details>`);
+    $('.refine').insertAdjacentHTML('afterend', `<details class="data-details monster-filters"${st.monsterFiltersOpen ? ' open' : ''}><summary>Monster filters<span id="monster-filter-count"></span></summary><div class="refine monster-filter-fields">${monsterPick('attribute', 'Attribute', unique(monsters.map(c => c.attribute)))}${monsterPick('race', 'Monster type', unique(monsters.map(c => c.race)))}${monsterPick('scale', 'Level / Rank / Link', unique(monsters.map(L.monsterScale)))}${monsterPick('atk', 'ATK', unique(monsters.map(c => L.monsterStat(c, 'atk'))))}${monsterPick('def', 'DEF', unique(monsters.map(c => L.monsterStat(c, 'def'))))}<button class="btn" id="monster-clear" type="button">Reset monsters</button></div></details>`);
     const monsterPanel = $('.monster-filters');
     monsterPanel.insertAdjacentHTML('afterend', '<div class="card-reset" hidden><button class="btn" id="card-link" type="button" aria-live="polite">Copy link</button><button class="btn" id="card-clear" type="button">Clear filters</button></div>');
     const clear = $('#card-clear'), resetRow = $('.card-reset');
@@ -333,7 +333,7 @@
     for (const k of monsterKeys) $('#monster-' + k).onchange = e => { st[k] = e.target.value; st.page = 0; draw(); };
     clear.onclick = () => {
       Object.assign(st, {q: '', searchIn: 'Name', kind: 'All cards', sort: 'Most played', section: 'all',
-        attribute: '', race: '', scale: '', monsterFiltersOpen: false, limit: '', pointsCap: '', page: 0});
+        attribute: '', race: '', scale: '', atk: '', def: '', monsterFiltersOpen: false, limit: '', pointsCap: '', page: 0});
       for (const [id, value] of Object.entries({q: '', 'search-in': st.searchIn, kind: st.kind, sort: st.sort,
         section: st.section, 'card-limit': '', 'genesys-points': ''})) $('#' + id).value = value;
       for (const key of monsterKeys) $('#monster-' + key).value = '';
@@ -1386,9 +1386,9 @@
       }
       if (e.target.closest('[data-home-all]')) {
         const name = $('[data-home-cards][aria-pressed="true"]').dataset.homeCards;
-        Object.assign(S.ui.cards, { q: '', searchIn: 'Name', kind: 'All cards', sort: 'Most played', section: 'all', attribute: '', race: '', scale: '', monsterFiltersOpen: false, limit: '', pointsCap: '', page: 0 }, HOME_CARDS[name].search); return;
+        Object.assign(S.ui.cards, { q: '', searchIn: 'Name', kind: 'All cards', sort: 'Most played', section: 'all', attribute: '', race: '', scale: '', atk: '', def: '', monsterFiltersOpen: false, limit: '', pointsCap: '', page: 0 }, HOME_CARDS[name].search); return;
       }
-      const a = e.target.closest('[data-find]'); if (!a) return; const st = S.ui[a.hash.slice(1)]; st.q = a.dataset.find; st.page = 0; if (a.hash === '#types') { st.fmt = 'All'; st.period = 'all'; st.sort = ''; return; } if (a.hash === '#events') st.period = 'all'; if (a.hash === '#cards') { st.section = 'all'; st.searchIn = 'Name'; st.attribute = st.race = st.scale = ''; st.monsterFiltersOpen = false; st.pointsCap = st.limit = ''; } delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
+      const a = e.target.closest('[data-find]'); if (!a) return; const st = S.ui[a.hash.slice(1)]; st.q = a.dataset.find; st.page = 0; if (a.hash === '#types') { st.fmt = 'All'; st.period = 'all'; st.sort = ''; return; } if (a.hash === '#events') st.period = 'all'; if (a.hash === '#cards') { st.section = 'all'; st.searchIn = 'Name'; st.attribute = st.race = st.scale = st.atk = st.def = ''; st.monsterFiltersOpen = false; st.pointsCap = st.limit = ''; } delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
     draw();
   }
   // Preserve parenthesized names when they are real catalog names; otherwise resolve the printing suffix.
