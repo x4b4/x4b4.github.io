@@ -28,6 +28,9 @@ const needsResume = c => Boolean(c.analysis) && !c.busy && !c.solvedBy && c.chec
 // A draft approval is not a completed handoff; Relay cannot send it.
 const needsHandoff = c => Boolean(c.analysis) && !c.busy && !c.solvedBy &&
   (c.analysis.decision === 'escalate' || stuck(c));
+// A clarification reply can be approved before the requester supplies details.
+const needsInfo = c => Boolean(c.analysis) && !c.busy && !c.solvedBy &&
+  c.analysis.decision === 'clarify' && !needsHandoff(c);
 const isUrgent = c => c.urgency === 'urgent' || c.analysis?.priority === 'urgent';
 const queuePriority = c => c.urgency === 'urgent' ? 'Urgent' : isUrgent(c) ? 'Urgent plan' : '';
 const orderedCases = () => [...state.cases.values()].sort((a,b)=>Number(b.custom)-Number(a.custom) || (a.custom&&b.custom ? b.ticket.id.localeCompare(a.ticket.id,undefined,{numeric:true}) : 0));
@@ -78,6 +81,7 @@ function ticketQueueStatus(c) {
   if (c.analysis && !c.busy) {
     if (c.solvedBy) status += ' · Fixed';
     else if (needsHandoff(c)) status += ' · Pass on';
+    else if (needsInfo(c)) status += ' · Need info' + (c.checkedSteps.size ? ' · ' + c.checkedSteps.size + '/' + c.analysis.steps.length : '');
     else if (c.checkedSteps.size) status += ' · ' + c.checkedSteps.size + '/' + c.analysis.steps.length;
   }
   return status;
@@ -90,9 +94,9 @@ function queueSearchFields(c) {
 }
 function matchingQueueCases(q, all = orderedCases()) {
   const data = all.filter(c => matchesWords(q, queueSearchFields(c))
-    && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && isUrgent(c)) || (state.filter === 'unplanned' && needsPlan(c)) || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'resume' && needsResume(c)) || (state.filter === 'handoff' && needsHandoff(c)) || (state.filter === 'reviewed' && c.reviewed)));
+    && (state.filter === 'all' || (state.filter === 'custom' && c.custom) || (state.filter === 'urgent' && isUrgent(c)) || (state.filter === 'unplanned' && needsPlan(c)) || (state.filter === 'pending' && needsReview(c)) || (state.filter === 'resume' && needsResume(c)) || (state.filter === 'handoff' && needsHandoff(c)) || (state.filter === 'info' && needsInfo(c)) || (state.filter === 'reviewed' && c.reviewed)));
   // Work queues show urgent tickets first, keeping the usual order within each priority.
-  if (state.filter === 'pending' || state.filter === 'unplanned' || state.filter === 'resume' || state.filter === 'handoff') data.sort((a,b) => Number(isUrgent(b)) - Number(isUrgent(a)));
+  if (state.filter === 'pending' || state.filter === 'unplanned' || state.filter === 'resume' || state.filter === 'handoff' || state.filter === 'info') data.sort((a,b) => Number(isUrgent(b)) - Number(isUrgent(a)));
   return data;
 }
 // Work queues use one contextual shortcut. Finishing troubleshooting or
@@ -126,12 +130,15 @@ function queue(resetScroll = false) {
   $('unplannedCount').textContent = all.filter(needsPlan).length;
   $('reviewPendingCount').textContent = all.filter(needsReview).length;
   $('resumeCount').textContent = all.filter(needsResume).length;
-  const handoffCount = all.filter(needsHandoff).length;
-  const handoffFilter = [...$('filters').querySelectorAll('button')].find(p => p.dataset.filter === 'handoff');
-  $('handoffCount').textContent = handoffCount;
-  // Keep the current filter reachable even when work drops out of it.
-  handoffFilter.hidden = !handoffCount && state.filter !== 'handoff';
-  if (handoffFilter.hidden && document.activeElement === handoffFilter) $('search').focus({preventScroll:true});
+  // Show extra work filters only when needed. Keep the selected one
+  // reachable if its last matching ticket changes.
+  for (const [filter, countId, predicate] of [['handoff', 'handoffCount', needsHandoff], ['info', 'infoCount', needsInfo]]) {
+    const count = all.filter(predicate).length;
+    const pill = [...$('filters').querySelectorAll('button')].find(p => p.dataset.filter === filter);
+    $(countId).textContent = count;
+    pill.hidden = !count && state.filter !== filter;
+    if (pill.hidden && document.activeElement === pill) $('search').focus({preventScroll:true});
+  }
   const nextReview = $('nextReview');
   if (nextReview) {
     nextReview.hidden = !current()?.reviewed || !nextPendingReview(all);
@@ -167,7 +174,7 @@ function queue(resetScroll = false) {
     button.addEventListener('keydown', event => queueRowKey(event, button));
     list.append(button);
   }
-  if (!data.length) list.append(el('span', 'placeholder', state.filter === 'pending' && !q.length ? 'No plans need review.' : state.filter === 'unplanned' && !q.length ? 'No tickets need a plan.' : state.filter === 'resume' && !q.length ? 'No started plans to resume.' : state.filter === 'handoff' && !q.length ? 'No plans to hand off.' : 'No tickets match this filter.'));
+  if (!data.length) list.append(el('span', 'placeholder', state.filter === 'pending' && !q.length ? 'No plans need review.' : state.filter === 'unplanned' && !q.length ? 'No tickets need a plan.' : state.filter === 'resume' && !q.length ? 'No started plans to resume.' : state.filter === 'handoff' && !q.length ? 'No plans to hand off.' : state.filter === 'info' && !q.length ? 'No tickets need more info.' : 'No tickets match this filter.'));
   list.scrollTop = scrollTop;
   if (focusedId) (replacement || $('search')).focus({preventScroll:true});
   // A running plan may change the filtered queue while the dialog is open.
