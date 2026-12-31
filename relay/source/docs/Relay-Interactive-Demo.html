@@ -677,8 +677,10 @@ function ticketQueueStatus(c) {
 function queueSearchFields(c) {
   // Include only the guide actually used by the current plan, not alternatives.
   const guide = c.analysis?.sources[0];
+  // Search what actually fixed a ticket, not every suggestion in its plan.
+  const fixedStep = isFixed(c) ? c.analysis.steps.find(step => step.id === c.solvedBy) : null;
   return [c.ticket.id, c.title, c.description, c.ticket.team, c.ticket.requester, c.notes,
-    guide?.id, guide?.title, c.analysis?.route, ticketQueueStatus(c), queuePriority(c)];
+    guide?.id, guide?.title, c.analysis?.route, ticketQueueStatus(c), queuePriority(c), fixedStep?.title, fixedStep?.fixed];
 }
 function matchingQueueCases(q, all = orderedCases()) {
   const data = all.filter(c => matchesWords(q, queueSearchFields(c))
@@ -693,9 +695,9 @@ function nextWorkTicket(c, matches) {
   if (!c?.analysis || c.busy || !matches.length) return null;
   if (state.filter === 'unplanned' && needsPlan(matches[0])) return matches[0];
   if (state.filter === 'resume' && (c.solvedBy || (c.checkedSteps.size > 0 && stuck(c))) && needsResume(matches[0])) return matches[0];
-  // Browse visible handoffs or clarifications once, not a cycle; opening
+  // Browse visible handoffs, clarifications or fixed tickets once, not a cycle; opening
   // another plan does not resolve or approve anything. Start at the top if outside.
-  if (state.filter === 'handoff' || state.filter === 'info') return matches[matches.indexOf(c) + 1] || null;
+  if (state.filter === 'handoff' || state.filter === 'info' || state.filter === 'fixed') return matches[matches.indexOf(c) + 1] || null;
   return null;
 }
 function queue(resetScroll = false) {
@@ -735,9 +737,9 @@ function queue(resetScroll = false) {
   const nextTicket = $('nextPlanTicket');
   if (nextTicket) {
     nextTicket.hidden = !nextWorkTicket(selected, data);
-    const resume = state.filter === 'resume', handoff = state.filter === 'handoff', info = state.filter === 'info';
-    nextTicket.textContent = handoff ? 'Next handoff' : info ? 'Next clarification' : resume ? 'Next unfinished' : 'Next ticket';
-    nextTicket.setAttribute('aria-label', handoff ? 'Next matching handoff plan' : info ? 'Next matching clarification plan' : resume ? 'Next unfinished plan' : 'Next ticket that needs a plan');
+    const resume = state.filter === 'resume', handoff = state.filter === 'handoff', info = state.filter === 'info', fixed = state.filter === 'fixed';
+    nextTicket.textContent = handoff ? 'Next handoff' : info ? 'Next clarification' : fixed ? 'Next fixed' : resume ? 'Next unfinished' : 'Next ticket';
+    nextTicket.setAttribute('aria-label', handoff ? 'Next matching handoff plan' : info ? 'Next matching clarification plan' : fixed ? 'Next matching fixed ticket' : resume ? 'Next unfinished plan' : 'Next ticket that needs a plan');
     if (nextTicket.hidden && document.activeElement === nextTicket) $('planHeading').focus({preventScroll:true});
   }
   const list = $('tickets'), focusedId = document.activeElement?.dataset.ticketId, scrollTop = resetScroll ? 0 : list.scrollTop;
@@ -1397,7 +1399,7 @@ function showResult(c) {
     if (!active(c) || c.analysis !== data) return;
     const next = nextWorkTicket(c, matchingQueueCases(searchWords($('search').value)));
     if (!next) return;
-    const heading = ['resume', 'handoff', 'info'].includes(state.filter) ? 'planHeading' : 'ticketHeading';
+    const heading = ['resume', 'handoff', 'info', 'fixed'].includes(state.filter) ? 'planHeading' : 'ticketHeading';
     choose(next); focusPanel(heading);
   });
   top.append(nextTicket);

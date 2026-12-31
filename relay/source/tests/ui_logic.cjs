@@ -125,6 +125,9 @@ async function run(){
  const fix=descendants(qe.result).find(n=>n.attrs['aria-label']==='Step 2 fixed it');
  await fix.click();assert.deepEqual(ids(),[]);assert.equal(qe.ticketId.textContent,'HD-2401');
  await query('Alex FIXED',['HD-2401']);
+ await query('Alex reconnecting',['HD-2401']);
+ await query('Alex new address',[]); // only the marked fix, not another planned step
+ await query('Alex FIXED',['HD-2401']);
  qc.changeFilter('resume');assert.deepEqual(ids(),[]);qc.changeFilter('all');assert.deepEqual(ids(),['HD-2401']);
  await query('reviewed fixed Alex',[]);
  const review=qd.getElementById('reviewCheck');review.checked=true;await review.fire('change');
@@ -132,6 +135,7 @@ async function run(){
  assert.equal(qd.getElementById('copyReply').disabled,false);
  await fix.click();assert.deepEqual(ids(),[]);assert.equal(qe.ticketId.textContent,'HD-2401');
  assert.equal(qd.getElementById('copyReply').disabled,true);
+ await query('Alex reconnecting',[]);
  await query('2/4 Alex',['HD-2401']);
  await query('',Array.from({length:20},(_,i)=>'HD-'+String(2401+i)));
  await qe.tickets.children.find(n=>n.dataset.ticketId==='HD-2402').click();await qe.analyze.click();
@@ -1472,6 +1476,28 @@ async function run(){
  assert.equal(rd.getElementById('stepProgress').textContent,'1 of 4 done');
  assert.equal(rd.getElementById('copyReply').disabled,true);
  assert.equal(rd.getElementById('nextPlanTicket').hidden,true);
+ }
+ // Fix browsing stays inside the current search without changing either plan's review.
+ {
+ const {context:fc,elements:fe,document:fd}=createHarness();await new Promise(r=>setImmediate(r));
+ await fe.analyze.click();
+ await descendants(fe.result).find(n=>n.attrs['aria-label']==='Step 2 fixed it').click();
+ await fe.newTicket.click();fe.title.value='Fictional internet connection not working';await fe.title.fire('input');await fe.analyze.click();
+ const custom=fe.ticketId.textContent;
+ await descendants(fe.result).find(n=>n.attrs['aria-label']==='Step 3 fixed it').click();
+ fc.changeFilter('fixed');assert.equal(fe.fixedCount.textContent,'2');
+ assert.equal(fd.getElementById('nextPlanTicket').textContent,'Next fixed');
+ const next=fd.getElementById('nextPlanTicket');
+ fe.search.value='no match';await fe.search.fire('input');assert.equal(next.hidden,true);
+ fe.search.value='reconnecting';await fe.search.fire('input');assert.equal(next.hidden,false);
+ await next.click();assert.equal(fe.ticketId.textContent,'HD-2401');
+ assert.equal(fe.search.value,'reconnecting');assert.equal(fd.getElementById('copyReply').disabled,true);
+ assert.equal(fe.planHeading.focused,true);assert.equal(fd.getElementById('nextPlanTicket').hidden,true);
+ fe.search.value='new address';await fe.search.fire('input');await fd.getElementById('nextPlanTicket').click();
+ assert.equal(fe.ticketId.textContent,custom);assert.equal(fd.getElementById('copyReply').disabled,true);
+ assert.equal(fd.getElementById('nextPlanTicket').hidden,true);
+ await descendants(fe.result).find(n=>n.attrs['aria-label']==='Step 3 fixed it — undo').click();
+ assert.equal(fe.fixedCount.textContent,'1');assert.equal(fe.queueCount.textContent,'0/21');
  }
  // Handoff membership is distinct from review and follows the recorded outcome.
  const handoffMatches=vm.runInContext(`(() => {
