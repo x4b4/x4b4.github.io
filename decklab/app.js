@@ -240,10 +240,21 @@
     }
     const st = cardSearchVisits.get(visit) || { ...S.ui.cards };
     S.ui.cards = st; cardSearchVisits.set(visit, st);
+    const monsters = S.cards.filter(c => /Monster/.test(c.type));
+    const unique = values => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+    const values = pick => unique(monsters.map(pick));
+    // Common inclusive thresholds live in the same dropdown as exact values,
+    // keeping the existing compact monster filter layout.
+    const bounds = [500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000];
+    const statChoices = key => [
+      ['At most', bounds.map(n => [`max:${n}`, `${n} or less`])],
+      ['At least', bounds.map(n => [`min:${n}`, `${n} or more`])],
+      ['Exact', values(c => L.monsterStat(c, key)).map(n => [n, n])]
+    ];
+    const statValues = key => statChoices(key).flatMap(([, entries]) => entries.map(([value]) => value));
     if (linked) {
-      const values = pick => [...new Set(S.cards.filter(c => /Monster/.test(c.type)).map(pick).filter(Boolean))];
       const search = L.readCardSearch(linked, { fmt: FORMATS, searchIn: ['Name', 'Card text'], kind: Object.keys(KINDS), sort: Object.keys(SORTS), section: Object.keys(SECTIONS),
-        limit: ['0', '1', '2', '3', 'ocg'], pointsCap: ['0', '5', '10', '15', '20', '25', '30', '50', '100'], attribute: values(c => c.attribute), race: values(c => c.race), scale: values(L.monsterScale), atk: values(c => L.monsterStat(c, 'atk')), def: values(c => L.monsterStat(c, 'def')) });
+        limit: ['0', '1', '2', '3', 'ocg'], pointsCap: ['0', '5', '10', '15', '20', '25', '30', '50', '100'], attribute: values(c => c.attribute), race: values(c => c.race), scale: values(L.monsterScale), atk: statValues('atk'), def: statValues('def') });
       if (search) Object.assign(st, search, { page: 0, monsterFiltersOpen: !!(search.attribute || search.race || search.scale || search.atk || search.def) });
     }
     set(filters(st, 'Search cards', 'Card name or ID'));
@@ -256,16 +267,15 @@
     syncSearch();
     $('.filters').insertAdjacentHTML('afterend', `<div class="refine"><label class="field">Card type<select id="kind"><option>All cards</option>${[...new Set(L.CARD_KINDS.map(k => k[0]))].map(group => { const options = L.CARD_KINDS.filter(k => k[0] === group).map(([, k]) => `<option${k === st.kind ? ' selected' : ''}>${k}</option>`).join(''); return group ? `<optgroup label="${group}">${options}</optgroup>` : options; }).join('')}</select></label>${pick('sort', 'Sort by', Object.keys(SORTS), st.sort)}<label class="field">Played in<select id="section">${Object.entries(SECTIONS).map(([key, label]) => `<option value="${key}"${key === st.section ? ' selected' : ''}>${label}</option>`).join('')}</select></label></div>`);
     const monsterKeys = ['attribute', 'race', 'scale', 'atk', 'def'];
-    const monsters = S.cards.filter(c => /Monster/.test(c.type));
-    const unique = values => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
     const monsterPick = (key, label, values) => `<label class="field">${label}<select id="monster-${key}"><option value="">Any</option>${values.map(v => `<option value="${esc(v)}"${v === st[key] ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`;
+    const statPick = (key, label) => `<label class="field">${label}<select id="monster-${key}"><option value="">Any</option>${statChoices(key).map(([group, entries]) => `<optgroup label="${group}">${entries.map(([value, title]) => `<option value="${esc(value)}"${value === st[key] ? ' selected' : ''}>${esc(title)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
     const pointsCaps = [0, 5, 10, 15, 20, 25, 30, 50, 100];
     if (!pointsCaps.map(String).includes(st.pointsCap)) st.pointsCap = '';
     const limits = ['Forbidden', 'Limited', 'Semi-Limited', 'Unlimited'];
     if (!['', '0', '1', '2', '3', 'ocg'].includes(st.limit)) st.limit = '';
     const ocgOption = new Option('OCG only', 'ocg');
     $('.refine').insertAdjacentHTML('beforeend', `<label class="field format-search-filter" id="card-limit-field" hidden>Restriction<select id="card-limit"><option value="">Any</option>${limits.map((label, n) => `<option value="${n}"${st.limit === String(n) ? ' selected' : ''}>${label}</option>`).join('')}</select></label><label class="field format-search-filter" id="genesys-point-field" hidden>Max points per copy<select id="genesys-points"><option value="">Any</option>${pointsCaps.map(n => `<option value="${n}"${st.pointsCap === String(n) ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`);
-    $('.refine').insertAdjacentHTML('afterend', `<details class="data-details monster-filters"${st.monsterFiltersOpen ? ' open' : ''}><summary>Monster filters<span id="monster-filter-count"></span></summary><div class="refine monster-filter-fields">${monsterPick('attribute', 'Attribute', unique(monsters.map(c => c.attribute)))}${monsterPick('race', 'Monster type', unique(monsters.map(c => c.race)))}${monsterPick('scale', 'Level / Rank / Link', unique(monsters.map(L.monsterScale)))}${monsterPick('atk', 'ATK', unique(monsters.map(c => L.monsterStat(c, 'atk'))))}${monsterPick('def', 'DEF', unique(monsters.map(c => L.monsterStat(c, 'def'))))}<button class="btn" id="monster-clear" type="button">Reset monsters</button></div></details>`);
+    $('.refine').insertAdjacentHTML('afterend', `<details class="data-details monster-filters"${st.monsterFiltersOpen ? ' open' : ''}><summary>Monster filters<span id="monster-filter-count"></span></summary><div class="refine monster-filter-fields">${monsterPick('attribute', 'Attribute', unique(monsters.map(c => c.attribute)))}${monsterPick('race', 'Monster type', unique(monsters.map(c => c.race)))}${monsterPick('scale', 'Level / Rank / Link', unique(monsters.map(L.monsterScale)))}${statPick('atk', 'ATK')}${statPick('def', 'DEF')}<button class="btn" id="monster-clear" type="button">Reset monsters</button></div></details>`);
     const monsterPanel = $('.monster-filters');
     monsterPanel.insertAdjacentHTML('afterend', '<div class="card-reset" hidden><button class="btn" id="card-link" type="button" aria-live="polite">Copy link</button><button class="btn" id="card-clear" type="button">Clear filters</button></div>');
     const clear = $('#card-clear'), resetRow = $('.card-reset');
