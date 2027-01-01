@@ -212,6 +212,8 @@ async function run(){
  assert.ok(!markdown().includes('Guide selected by:'));
  report.analysis.question={text:'Did you start the sign-in?',source:'KB-103'};
  assert.ok(markdown().includes('## Question to ask\nDid you start the sign-in? (KB-103)'));
+ assert.ok(markdown().includes('## Guides cited\n- KB-103: Sign-in guide'));
+ assert.ok(!markdown().includes('## Guides used'));
  for(const [picked_by,mode,expected] of [
   ['words','offline','Built-in matching | Plan engine: Offline'],
   ['safety','offline','Safety rule | Plan engine: Offline'],
@@ -241,6 +243,9 @@ async function run(){
  report.analysis.sources.push({id:'KB-104',title:'Fictional question guide'},{id:'KB-105',title:'Unrelated guide'});
  report.analysis.question.source='KB-104';
  assert.ok(handoff().includes('Did you start the sign-in? (KB-104)'));
+ assert.ok(markdown().includes('## Guides cited\n- KB-103: Sign-in guide\n- KB-104: Fictional question guide'));
+ assert.ok(!markdown().includes('KB-105: Unrelated guide'));
+ assert.equal(report.analysis.sources.length,3); // The JSON/underlying analysis keeps all retrieved matches.
  assert.ok(handoff().includes('Guides: KB-103: Sign-in guide; KB-104: Fictional question guide'));
  assert.ok(!handoff().includes('KB-105'));
  report.analysis.question.source='unknown';
@@ -249,6 +254,9 @@ async function run(){
  assert.ok(!handoff().includes('KB-104'));
  report.analysis.question=null;
  assert.ok(!handoff().includes('Question (if still unanswered):'));
+ assert.ok(!markdown().includes('## Question to ask'));
+ assert.ok(!markdown().includes('## Plan question'));
+ assert.ok(!markdown().includes('KB-104: Fictional question guide'));
  report.analysis.sources.splice(1);
  report.analysis.question={text:'Did you start the sign-in?',source:'KB-103'};
 
@@ -271,8 +279,11 @@ async function run(){
  assert.ok(markdown().includes('No fix recorded. Ask for more information.'));
  report.checked_step_ids=['one'];report.solved_by_step_id='one';
  assert.ok(!markdown().includes('Ask for more information.'));
+ assert.ok(markdown().includes('## Plan question\nDid you start the sign-in? (KB-103)'));
+ assert.ok(!markdown().includes('## Question to ask'));
  report.analysis.decision='escalate';
  assert.ok(markdown().includes('Marked fixed: First check. Hand off now.'));
+ assert.ok(markdown().includes('## Question to ask\nDid you start the sign-in? (KB-103)'));
  report.checked_step_ids=['one','two'];report.solved_by_step_id=null;
 
  assert.ok(markdown().includes('Relay did not send or change anything.'));

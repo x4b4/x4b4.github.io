@@ -72,10 +72,21 @@ def exercise(page, url, touch, scenario='outcomes'):
 
         expected_guides = '; '.join(f"{source['id']}: {source['title']}" for source in plan['sources'] if source['id'] in cited)
         assert handoff.splitlines()[-1] == 'Guides: ' + expected_guides
+        markdown_cited = {step['source'] for step in plan['steps']}
         if plan['question']:
             question = plan['question']
             assert question['source'] in [source['id'] for source in plan['sources']]
-            assert f"## Question to ask\n{question['text']} ({question['source']})" in md
+            heading = 'Plan question' if report['solved_by_step_id'] and plan['decision'] != 'escalate' else 'Question to ask'
+            assert f"## {heading}\n{question['text']} ({question['source']})" in md
+            assert ('## Question to ask' in md) == (heading == 'Question to ask')
+            markdown_cited.add(question['source'])
+        else:
+            assert '## Question to ask' not in md and '## Plan question' not in md
+        expected_md_guides = '\n'.join(f"- {source['id']}: {source['title']}" for source in plan['sources'] if source['id'] in markdown_cited)
+        assert '## Guides cited\n' + expected_md_guides + '\n\n## Notes' in md
+        for source in plan['sources']:
+            if source['id'] not in markdown_cited:
+                assert f"- {source['id']}: {source['title']}" not in md
         warnings = plan['flags'] + ([plan['warning']] if plan['warning'] else [])
         if warnings:
             assert '## Watch out\n' + '\n'.join('- ' + w for w in warnings) in md
