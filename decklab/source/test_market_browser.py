@@ -6307,7 +6307,34 @@ def check_card_link(page, url, mobile=False):
     if page.locator("#card-clear").is_visible():
         page.locator("#card-clear").click()
     link = page.locator("#card-link")
-    assert link.is_hidden()
+    clear = page.locator("#card-clear")
+    activate = lambda locator: locator.tap() if mobile else locator.press("Enter")
+    activate(page.locator('[data-fmt="TCG"]'))
+    assert link.is_hidden() and clear.is_hidden()
+    # A format alone is meaningful research; copying it must not add a no-op
+    # reset button or a hidden restriction from another format.
+    for fmt in ("OCG", "Genesys"):
+        activate(page.locator(f'[data-fmt="{fmt}"]'))
+        assert link.is_visible() and clear.is_hidden()
+        ranking = page.locator("#out").inner_text()
+        activate(link)
+        page.locator("#card-link", has_text="Copied").wait_for()
+        copied_format = page.evaluate("window.__copied")
+        assert copied_format.endswith("#cards/fmt=" + fmt), copied_format
+        activate(page.locator('[data-fmt="TCG"]'))
+        assert link.is_hidden() and clear.is_hidden()
+        page.goto(url + "#home")
+        page.goto(copied_format)
+        page.locator("#q").wait_for()
+        assert page.locator(f'[data-fmt="{fmt}"]').get_attribute("aria-pressed") == "true"
+        assert page.locator("#out").inner_text() == ranking
+        assert link.is_visible() and clear.is_hidden()
+        fits(page, "format-only card link")
+    page.locator("#genesys-points").select_option("10")
+    activate(page.locator('[data-fmt="TCG"]'))
+    assert link.is_hidden() and clear.is_visible()
+    activate(clear)
+    assert link.is_hidden() and clear.is_hidden()
     page.locator('[data-fmt="OCG"]').click()
     page.locator("#card-limit").select_option("ocg")
     page.locator("#sort").select_option("Name A–Z")
