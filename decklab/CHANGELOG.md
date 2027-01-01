@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## January 1, 2027: daily market refresh
+
+- Refresh exact ranked TCGplayer product prices from the December 31 UTC build. Historical sales rankings remain separate.
+
 ## January 1, 2027: ATK and DEF thresholds
 
 - Find monsters with a common maximum or minimum printed ATK or DEF using the existing filters. Unknown values and absent Link DEF stay excluded; exact values and share links still work.
