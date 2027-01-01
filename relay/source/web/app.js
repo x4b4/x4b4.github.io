@@ -666,8 +666,20 @@ function reportMarkdown(report) {
   if (warnings.length) lines.push('## Watch out', ...warnings.map(text => '- '+text), '');
   lines.push('## Plan',a.headline,'',a.reason||'','');
   for (const step of a.steps) lines.push('- ['+(report.checked_step_ids.includes(step.id)?'x':' ')+'] '+step.title+' ('+step.source+')'+(fix?.id===step.id?' **This fixed it.**':''));
-  const question = planQuestion(a)?.text || 'None.';
-  lines.push('','## Question to ask',question,'','## When to hand it off',a.escalation,'','## Guides used',...a.sources.map(s=>'- '+s.id+': '+s.title),'','## Notes',report.analyst_notes||'None.','','## Reply',report.reviewed_reply,'','Relay did not send or change anything.');
+  // A recorded fix doesn't make the original plan question the next action.
+  // Keep it as context in the reviewed report; immediate safety handoffs
+  // still take precedence over a marked fix.
+  const question = planQuestion(a);
+  if (question) lines.push('', fix && a.decision !== 'escalate' ? '## Plan question' : '## Question to ask', question.text);
+  lines.push('', '## When to hand it off', a.escalation);
+  // The full Markdown checklist includes all planned steps, even untried ones.
+  // Only cite guides supporting those steps or the shown question, not
+  // alternative retrieved matches. The JSON report keeps complete retrieval.
+  const cited = new Set(a.steps.map(step => step.source));
+  if (question?.source) cited.add(question.source);
+  const guides = a.sources.filter(source => cited.has(source.id));
+  if (guides.length) lines.push('', '## Guides cited', ...guides.map(s => '- '+s.id+': '+s.title));
+  lines.push('','## Notes',report.analyst_notes||'None.','','## Reply',report.reviewed_reply,'','Relay did not send or change anything.');
   return lines.join('\n');
 }
 
