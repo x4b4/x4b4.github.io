@@ -1,14 +1,16 @@
-# Yu-Gi-Oh! Deck Lab, web edition
+# Yu-Gi-Oh! Deck Lab
 
 [Open Deck Lab](https://x4b4.github.io/decklab/)
 
-Research recorded tournament results, deck types, card search and TCGplayer sales rankings for TCG, OCG and Genesys. This is a static version of Deck Lab, a Python and Streamlit app whose source is private.
+A standalone, read-only research site for TCG, OCG and Genesys. Explore cards, ban and point lists, recorded tournament decks, and ranked product prices. No account or personal deck builder.
 
-- `app.js` and `style.css` carry over the app's screens and theme.
-- `engine.js` contains the public research and catalog helpers.
-- Most `data/` files are snapshots exported from the app's database. The separate `market_prices.json` contains a daily TCGplayer price snapshot for exact ranked products.
+- **Tournament research:** recorded results, card usage, deck comparisons and original decklist downloads. Tournament data is a dated snapshot, not a live feed.
+- **Card research:** search names or effects, filter printed stats and restrictions, and share a filtered view.
+- **Market:** separate daily TCGplayer market-price snapshots from older sales rankings.
 
-[CHANGELOG.md](CHANGELOG.md) lists what changed and how to undo it.
+The public site is the active project: `app.js` and `style.css` build the interface, `engine.js` contains research logic, and `data/` holds generated snapshots. Card catalog, news, format lists and market prices have separate daily refresh checks and visible source dates. Missing prices are marked unavailable; unverified restrictions are not treated as legal.
+
+[CHANGELOG.md](CHANGELOG.md) records changes.
 
 ## Card Search
 
@@ -16,21 +18,23 @@ A name that matches nothing offers the closest ones. Test it with `node decklab/
 
 **Played in** ranks cards by how many recorded decks play them in the Main, Extra or Side Deck, and leaves out the rest. Test it with `node decklab/source/test_most_played.cjs`.
 
-**Card type** narrows to one kind, such as Tuners or Counter Traps. Test it with `node decklab/source/test_monster_filters.cjs`. **Monster filters** also match exact printed ATK and DEF, including 0 (Link Monsters have no DEF).
+**Card type** narrows to one kind, such as Tuners or Counter Traps. Test it with `node decklab/source/test_monster_filters.cjs`. **Monster filters** match exact, minimum or maximum printed ATK and DEF, including 0 (Link Monsters have no DEF). Unknown values stay excluded.
 
 **Most played · 30 days** ranks cards in the latest 30 calendar days of recorded decks for the chosen format, with the dates and sample size. It includes catalog cards played in that period and follows the selected deck section. Recorded use never implies a restriction status.
 
 **Most deck types** sorts cards by how many different decks play them, so staples come before cards from one popular deck.
 
-**Rising** and **Falling** sort cards by how much their share of decks moved between the last 30 days and the 30 before. The two exact ranges and their deck counts follow the selected format and stay visible when searching; section filters use the same recorded-list denominators. Test it with `node decklab/source/test_card_trends.cjs`. Choose a TCG/OCG restriction or a Genesys maximum points value to narrow card searches. **OCG only** finds cards not released in the TCG. **Copy link** shares a filtered search. Test it with `node decklab/source/test_card_search_link.cjs`. Missing values never qualify; excluded card types do not match a Genesys cap.
+**Rising** and **Falling** sort cards by how much their share of decks moved between the last 30 days and the 30 before. The two exact ranges and their deck counts follow the selected format and stay visible when searching; section filters use the same recorded-list denominators. Test it with `node decklab/source/test_card_trends.cjs`. Choose a TCG/OCG restriction or a Genesys maximum points value to narrow card searches. **OCG only** finds cards not released in the TCG. **Copy link** shares a filtered search or a non-default format, even without other filters. Test it with `node decklab/source/test_card_search_link.cjs`. Missing values never qualify; excluded card types do not match a Genesys cap.
 
-On a card page, tap a copy count to filter its recorded tournament lists without changing the usage statistics.
+On a card page, tap a copy count to filter its recorded tournament lists without changing the usage statistics. **Copy link** shares the chosen usage filters.
 
 **New in decks** lists cards first recorded in the format’s latest 30 recorded calendar days, most played first. It shows the exact dates and deck count; cards seen earlier in any section are not new. Test it with `node decklab/source/test_new_cards.cjs`. **Cards to watch** on Home shows the top eight rising, new or OCG-only cards.
 
 **Searched by** and **Can search** on a card page come from card text, including compound names like Geargiarmor and Evilswarm. **Searches** on a deck type page does the same within one deck; test it with `node decklab/source/test_deck_searches.cjs`. Wording the parser can't fully follow is left out; these are text matches, not rulings. Named cards come first, then the most played. Test it with `node decklab/source/test_card_finder.cjs`.
 
-## Refresh the data
+## Optional legacy data export
+
+Development and routine public refreshes happen here. Use these existing scripts only for an authorized, verified data export from the retired app; never publish its private source. Do not edit generated data by hand.
 
 ```sh
 python decklab/source/build_data.py /path/to/YugiohAI decklab/data
@@ -38,7 +42,7 @@ python decklab/source/parity.py /path/to/YugiohAI
 python decklab/source/stamp.py
 ```
 
-Run `stamp.py` after any change here, so browsers don't mix old and new files. The other two scripts need the app's requirements, and `parity.py` also needs Node. It checks `engine.js` against the original Python.
+Run `stamp.py` after code or data changes, so browsers don't mix old and new files. The export scripts need the legacy app's requirements; `parity.py` also needs Node. Its comparison is a diagnostic, not a requirement to undo intentional public-site improvements. Explain intentional differences in the pull request.
 
 ## Tournaments
 

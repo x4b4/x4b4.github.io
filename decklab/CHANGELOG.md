@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## January 1, 2027: public project guide
+
+- Describe Deck Lab as the standalone research site, with current filters and separate data refreshes. Clarify the limited role of legacy exports.
+
 ## January 1, 2027: share card rankings by format
 
 - Copy a link to OCG or Genesys card rankings without adding filters. Clear filters appears only when there are filters to clear.
