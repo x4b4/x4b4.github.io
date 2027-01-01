@@ -113,11 +113,20 @@
     if (!x || !y) return Number(!x) - Number(!y);
     return ascending ? Number(x) - Number(y) : Number(y) - Number(x);
   };
+  // Exact values keep their existing links. Numeric thresholds are inclusive
+  // and never turn a missing, variable or absent combat stat into zero.
+  const matchesMonsterStat = (c, key, filter) => {
+    if (!filter) return true;
+    const stat = monsterStat(c, key);
+    if (stat === '') return false;
+    const bound = /^(min|max):([0-9]{1,5})$/.exec(filter);
+    return bound ? (bound[1] === 'min' ? Number(stat) >= Number(bound[2]) : Number(stat) <= Number(bound[2])) : stat === filter;
+  };
   const matchesMonsterFilters = (c, f) => {
     if (!f.attribute && !f.race && !f.scale && !f.atk && !f.def) return true;
     return /Monster/.test(c.type) && (!f.attribute || c.attribute === f.attribute) &&
       (!f.race || c.race === f.race) && (!f.scale || monsterScale(c) === f.scale) &&
-      (!f.atk || monsterStat(c, 'atk') === f.atk) && (!f.def || monsterStat(c, 'def') === f.def);
+      matchesMonsterStat(c, 'atk', f.atk) && matchesMonsterStat(c, 'def', f.def);
   };
   /** Match only an explicit TCG/OCG restriction value, never infer Unlimited. */
   const matchesCardLimit = (value, limit) => Number.isInteger(limit) && limit >= 0 && limit <= 3 && value === limit;

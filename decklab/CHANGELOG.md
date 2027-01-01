@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## January 1, 2027: ATK and DEF thresholds
+
+- Find monsters with a common maximum or minimum printed ATK or DEF using the existing filters. Unknown values and absent Link DEF stay excluded; exact values and share links still work.
+
 ## December 31, 2026: share Market rankings
 
 - Copy a link to the current historical ranking band and product search; the default view stays uncluttered.

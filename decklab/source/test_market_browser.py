@@ -2389,6 +2389,30 @@ def check_monster_filters(page, url, mobile=False):
     panel.locator("summary").click()
     assert (attr.input_value(), race.input_value(), scale.input_value()) == ("DARK","Dragon","Level 4")
     assert atk.input_value() == "0" and defense.input_value() == "2100"
+    # Inclusive min/max thresholds use known numeric stats only. Preserve
+    # all existing monster filters, including a boundary value and zero.
+    atk.select_option("max:1500"); defense.select_option("min:1000")
+    ranged = {cid for cid in matching if isinstance(CARD_BY_ID[cid][6], int) and 0 <= CARD_BY_ID[cid][6] <= 1500
+              and isinstance(CARD_BY_ID[cid][7], int) and CARD_BY_ID[cid][7] >= 1000}
+    assert ranged and 0 < len(ranged) <= 80 and ids() == ranged
+    assert any(CARD_BY_ID[cid][6] == 0 for cid in ranged) and any(CARD_BY_ID[cid][6] == 1500 for cid in ranged)
+    assert "5 active" in panel.locator("summary").inner_text()
+    page.locator("#card-link").click()
+    page.locator("#card-link", has_text="Copied").wait_for()
+    copied = page.evaluate("window.__statSearch")
+    from urllib.parse import parse_qs, urlsplit
+    parsed = parse_qs(urlsplit(copied).fragment.split("/", 1)[1])
+    assert parsed["atk"] == ["max:1500"] and parsed["def"] == ["min:1000"]
+    page.locator("#out .ygo-item").first.click()
+    page.locator(".card-page").wait_for()
+    page.locator(".back").click()
+    page.wait_for_url("**#cards")
+    assert ids() == ranged and atk.input_value() == "max:1500" and defense.input_value() == "min:1000"
+    page.locator("#card-clear").click()
+    page.goto(url + "#home"); page.goto(copied)
+    panel.wait_for()
+    assert panel.get_attribute("open") is not None and ids() == ranged
+    assert atk.input_value() == "max:1500" and defense.input_value() == "min:1000"
     atk.select_option(""); defense.select_option("")
     assert ids() == matching
     page.locator('[data-fmt="OCG"]').click()
@@ -2414,8 +2438,10 @@ def check_monster_filters(page, url, mobile=False):
     page.locator("#kind").select_option("Link")
     atk.select_option("0")
     assert ids() and all("Link" in CARD_BY_ID[i][2] and CARD_BY_ID[i][6] == 0 for i in ids())
+    defense.select_option("max:1500")
+    assert not ids()  # Link monsters have no DEF, not zero or a low DEF.
     defense.select_option("0")
-    assert not ids()  # Link monsters have no DEF, not zero DEF.
+    assert not ids()
     page.locator("#monster-clear").click()
     page.locator("#kind").select_option("All cards")
     panel.locator("summary").click()

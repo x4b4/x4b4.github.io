@@ -36,6 +36,17 @@ assert(!matchesMonsterFilters({...zero,atk:-1}, {atk:'0'}));
 assert(!matchesMonsterFilters({...zero,type:'Link Monster',def:0}, {def:'0'}));
 assert(matchesMonsterFilters({...zero,type:'Link Monster'}, {atk:'0'}));
 assert(!matchesMonsterFilters({...spell,atk:0}, {atk:'0'}));
+// Inclusive thresholds compose with exact stats and the existing monster fields.
+assert(matchesMonsterFilters(zero, {atk:'max:1500',def:'min:2500',attribute:'DARK'}));
+assert(matchesMonsterFilters({...zero,atk:1500,def:2500}, {atk:'max:1500',def:'min:2500'}));
+assert(!matchesMonsterFilters({...zero,atk:1501}, {atk:'max:1500'}));
+assert(!matchesMonsterFilters({...zero,def:2499}, {def:'min:2500'}));
+assert(matchesMonsterFilters({...zero,atk:1500}, {atk:'min:1500',def:'2500'}));
+assert(!matchesMonsterFilters({...zero,atk:-1}, {atk:'max:1500'}));
+assert(!matchesMonsterFilters({...zero,atk:null}, {atk:'max:1500'}));
+assert(!matchesMonsterFilters({...zero,type:'Link Monster',def:0}, {def:'max:1500'}));
+assert(!matchesMonsterFilters({...spell,atk:0}, {atk:'max:1500'}));
+for (const bad of ['min:-1','max:?', 'max:', 'min:100000', 'min:1500abc']) assert(!matchesMonsterFilters(zero, {atk:bad}), bad);
 // Low or high sort never treats ? as zero, and absent/Link DEF don't participate.
 const statRows = [1000, -1, 0, 500, -1].map((atk, id) => ({...effect, atk, id}));
 assert.deepEqual([...statRows].sort((a,b) => compareMonsterStats(a,b,'atk',true)).map(c=>c.id), [2,3,0,1,4]);
