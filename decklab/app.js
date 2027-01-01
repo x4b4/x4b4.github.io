@@ -306,8 +306,13 @@
       const onlyOcg = st.limit === 'ocg', limit = !genesys && st.limit !== '' && !onlyOcg ? Number(st.limit) : null;
 
       // Include remembered filters from the other format so a reset cannot leave a hidden restriction.
-      resetRow.hidden = !(st.q || st.searchIn !== 'Name' || (st.kind && st.kind !== 'All cards') ||
+      const hasFilters = !!(st.q || st.searchIn !== 'Name' || (st.kind && st.kind !== 'All cards') ||
         (st.sort && st.sort !== 'Most played') || st.section !== 'all' || active || st.limit !== '' || st.pointsCap !== '');
+      clear.hidden = !hasFilters;
+      // A non-default format has a shareable ranking even without extra filters.
+      // Only show Copy link when the URL represents the visible research.
+      $('#card-link').hidden = !L.cardSearchLink(st);
+      resetRow.hidden = clear.hidden && $('#card-link').hidden;
       const recent = st.sort === RECENT_PLAYED, recentPop = recent && recentPopular(st.fmt, st.section), q = L.normalize(st.q), pop = recentPop || popular(st.fmt, st.section), out = $('#out'), where = st.section === 'all' ? '' : ` ${SECTIONS[st.section]}s`, kind = KINDS[st.kind], sort = SORTS[st.sort], way = TREND[st.sort], statKey = STATS[st.sort], spread = st.sort === MOST_TYPES && typeCounts(st.fmt, st.section), fresh = st.sort === NEW_CARDS, debut = fresh && newCards(st.fmt, st.section), shown = 80 * ((st.page || 0) + 1);
       if (recent && !recentPop) { out.innerHTML = `<p class="caption" role="status">No dated ${st.fmt} decks.</p>`; return; }
       const byText = st.searchIn === 'Card text', hasQuery = byText ? !!st.q.trim() : !!q, matchName = L.cardNameMatcher(st.q, S.byId, S.aliases), matchText = byText && L.cardTextMatcher(st.q);

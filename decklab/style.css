@@ -342,7 +342,7 @@ ul.selected-printings{border-left:2px solid #87bfff;padding-left:8px}
 
 /* A single reset appears only while card-search controls differ from defaults. */
 .card-reset{display:flex;justify-content:flex-end;gap:8px;margin:-8px 0 14px}
-.card-reset[hidden]{display:none}
+.card-reset[hidden],.card-reset .btn[hidden]{display:none}
 .card-reset .btn{min-height:44px;padding:8px 12px}
 
 /* Keep the optional text search mode beside the search box. */

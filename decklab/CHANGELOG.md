@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## January 1, 2027: share card rankings by format
+
+- Copy a link to OCG or Genesys card rankings without adding filters. Clear filters appears only when there are filters to clear.
+
 ## January 1, 2027: daily market refresh
 
 - Refresh exact ranked TCGplayer product prices from the December 31 UTC build. Historical sales rankings remain separate.
