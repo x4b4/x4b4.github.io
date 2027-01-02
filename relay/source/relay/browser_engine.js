@@ -132,9 +132,12 @@ function createBrowserEngine(config) {
       : "This guide matched the most words in the ticket. That makes it the best place to start, but it isn't a guarantee.";
     const related_note=decision==='triage'&&!promptClarify&&hits.length>1&&hits[0].score!==null&&hits[1].score!==null&&hits[1].score>=hits[0].score*.70?"Another guide was close too. If these steps don't fit, look at the other guides below.":null;
     const steps = primary.steps.map(pair => ({ id: primary.id + ':' + pair[0], text: pair[1], source: primary.id, title: primary.guide.steps[pair[0]].title, how: primary.guide.steps[pair[0]].how, means: primary.guide.steps[pair[0]].means, fixed: primary.guide.steps[pair[0]].fixed ?? null }));
+    const mixedHazard = hazard && primary.id !== 'KB-119';
+    const warning = mixedHazard ? config.combined_hazard_notice : null;
+    const reply = (warning ? warning + ' ' : '') + replyFor(primary.id, decision, security, hazard);
     return { ticket_text: safe, headline: primary.guide.summary, route, priority, decision, summary: primary.summary, reason, related_note, question:questionFor(primary.id,safe,promptClarify), steps, escalation: primary.escalate,
-      reply: replyFor(primary.id, decision, security, hazard), sources: hits.map(h => ({ id: h.doc.id, title: h.doc.title, area: h.doc.area, summary: h.doc.summary, score: h.score, matches: h.matches })),
-      flags, redactions, mode: 'offline', picked_by: picked, warning: null, focus_ids: [], requires_review: true };
+      reply, sources: hits.map(h => ({ id: h.doc.id, title: h.doc.title, area: h.doc.area, summary: h.doc.summary, score: h.score, matches: h.matches })),
+      flags, redactions, mode: 'offline', picked_by: picked, warning, focus_ids: [], requires_review: true };
   }
   function evaluate(cases) {
     const rows = cases.map(c => {

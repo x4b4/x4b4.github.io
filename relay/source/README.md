@@ -36,7 +36,7 @@ python -m relay.evaluate
 node tests/browser_parity.cjs
 ```
 
-The tests cover 70 Python cases and 445 matching plans across Python and JavaScript. The [52 fictional benchmark tickets](docs/evaluation.json) check expected guide selection and next moves; the public Test results screen shows the individual cases and scope. See the [full test commands](docs/USER-GUIDE.md#tests) and [historical local-model evaluation](docs/USER-GUIDE.md#use-a-local-ai-model-optional).
+The tests cover 71 Python cases and 447 matching plans across Python and JavaScript. The [52 fictional benchmark tickets](docs/evaluation.json) check expected guide selection and next moves; the public Test results screen shows the individual cases and scope. See the [full test commands](docs/USER-GUIDE.md#tests) and [historical local-model evaluation](docs/USER-GUIDE.md#use-a-local-ai-model-optional).
 
 ## Limits
 

@@ -132,6 +132,8 @@ REPLIES = {
     "KB-120":"Thanks for reporting this. I'm going to check where the sound is going first, since it often gets sent to the wrong device.",
     "KB-121":"Thanks for reporting this. Please don't continue past the browser warning or enter a password. I'll check the known site address, date and time, and the error with you.",
 }
+COMBINED_HAZARD_NOTICE = "Stop using the affected device. Contact support from another safe device."
+
 def reply_for(doc_id, decision, security, hazard=False):
     if hazard and doc_id=="KB-119":
         return "Thanks for reporting this. Please stop using the computer. Unplug it only if it's safe to touch, don't press on it, and keep it away from anything that can burn. I'm sending this to someone right away."
@@ -255,7 +257,13 @@ def generate(text: str, *, urgency: str="normal", model=None, picker=None, guide
         warning="Local model skipped while checking whether the sign-ins were requested."
     elif model and picked!="ai":
         warning="Local model skipped, because this ticket needs a person."
-    reply = reply_for(primary["id"],decision,security,"Possible safety hazard" in flags)
+    hazard = "Possible safety hazard" in flags
+    reply = reply_for(primary["id"],decision,security,hazard)
+    # Security/manual review may take precedence in routing, but the person
+    # must not keep using the affected device to carry out those checks.
+    if hazard and primary["id"] != "KB-119":
+        warning = COMBINED_HAZARD_NOTICE + (" " + warning if warning else "")
+        reply = COMBINED_HAZARD_NOTICE + " " + reply
     reason = ("This ticket has text that tries to give the software orders, so Relay didn't make a plan. A person should read it." if "Instruction-like content detected in ticket" in flags
               else "This looks like a security problem, so that comes before any normal fixes." if security
               else "This could be dangerous, so safety comes before fixing it." if "Possible safety hazard" in flags
