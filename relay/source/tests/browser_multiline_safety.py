@@ -62,6 +62,36 @@ def exercise(page, url, touch=False):
         assert title + "\n" + details in markdown
         assert "## Watch out\n- " + flag in markdown
 
+    # A line break alone must not promote an ordinary problem.
+    activate(page.locator("#newTicket"))
+    page.locator("#title").fill("Printer")
+    page.locator("#description").fill("Paper jam")
+    activate(page.locator("#analyze"))
+    expect(page.locator("#analysisStatus")).to_have_text("REVIEW NEEDED")
+    expect(page.locator(".result-top")).to_contain_text(re.compile("try these steps", re.I))
+    expect(page.locator(".warning")).to_have_count(0)
+    expect(page.locator("#copyReply")).to_be_disabled()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert not errors, errors
+    assert not outgoing, outgoing
+
+
+def exercise_mixed(page, url, touch=False):
+    """Combined incidents are independent of the multiline regression session."""
+    errors, outgoing = [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("request", lambda req: outgoing.append(req.url)
+            if req.url.startswith(("http://", "https://")) and not req.url.startswith(url + "/") else None)
+
+    def activate(node, key="Enter"):
+        if touch:
+            node.tap()
+        else:
+            node.focus()
+            page.keyboard.press(key)
+
+    page.goto(url)
+    expect(page.locator("#queueCount")).to_have_text("20")
     # Multiple incident types keep the primary routing and the physical
     # stop-use warning on-screen and in the actual reviewed downloads.
     notice = "Stop using the affected device. Contact support from another safe device."
@@ -85,6 +115,10 @@ def exercise(page, url, touch=False):
         expect(page.locator("#exportMd")).to_be_disabled()
         activate(page.locator("#reviewCheck"), "Space")
         activate(page.locator("#markReview"))
+        expect(page.locator("#analysisStatus")).to_have_text("REVIEWED")
+        expect(page.locator("#copyReply")).to_be_enabled()
+        expect(page.locator("#exportJson")).to_be_enabled()
+        expect(page.locator("#exportMd")).to_be_enabled()
         with page.expect_download() as result:
             activate(page.locator("#exportJson"))
         report = json.loads(result.value.path().read_text())
@@ -100,15 +134,6 @@ def exercise(page, url, touch=False):
         markdown = result.value.path().read_text()
         assert "- " + notice in markdown
         assert "## Reply\n" + notice in markdown
-    # A line break alone must not promote an ordinary problem.
-    activate(page.locator("#newTicket"))
-    page.locator("#title").fill("Printer")
-    page.locator("#description").fill("Paper jam")
-    activate(page.locator("#analyze"))
-    expect(page.locator("#analysisStatus")).to_have_text("REVIEW NEEDED")
-    expect(page.locator(".result-top")).to_contain_text(re.compile("try these steps", re.I))
-    expect(page.locator(".warning")).to_have_count(0)
-    expect(page.locator("#copyReply")).to_be_disabled()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errors, errors
     assert not outgoing, outgoing
