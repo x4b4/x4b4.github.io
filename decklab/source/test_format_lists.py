@@ -40,6 +40,33 @@ class FormatListsTests(unittest.TestCase):
         self.assertIsNone(changed["formats"]["Genesys"]["effective"])
         self.assertFalse(same_list_content(snapshot, changed))
 
+    def test_verified_releases_are_explicit_and_survive_until_restricted(self):
+        today, bundle, provider, public = fixture()
+        previous = build(bundle, provider, public, today)
+        new_vector = {"date": today, "regulation": dict(bundle["formats"]["OCG"]["regulation"])}
+        del new_vector["regulation"]["1"]
+        del new_vector["regulation"]["2"]
+        changed = {"checked": today, "formats": {**bundle["formats"], "OCG": new_vector}}
+        ordinary = build(changed, provider, public, today, previous)
+        self.assertNotIn("released", ordinary["formats"]["OCG"])
+        explicit = build(changed, provider, public, today, previous,
+                         verified_releases={"OCG": [1001]}, release_effective=today)
+        self.assertEqual(explicit["formats"]["OCG"]["released"], [[1001, today]])
+        self.assertNotIn(1002, dict(explicit["formats"]["OCG"]["released"]))
+        self.assertFalse(same_list_content(ordinary, explicit))
+        self.assertTrue(same_list_content(explicit, build(changed, provider, public, today, explicit)))
+        for invalid in (1003, 9999):
+            with self.assertRaisesRegex(ValueError, "formerly restricted"):
+                build(changed, provider, public, today, previous,
+                      verified_releases={"OCG": [invalid]}, release_effective=today)
+        with self.assertRaisesRegex(ValueError, "new effective list"):
+            build(changed, provider, public, today, previous,
+                  verified_releases={"OCG": [1001]}, release_effective="2026-12-02")
+        new_vector["regulation"]["1"] = 2
+        restricted = build(changed, provider, public, today, explicit)
+        self.assertNotIn("released", restricted["formats"]["OCG"])
+        self.assertIn([1001, 2], restricted["formats"]["OCG"]["rows"])
+
     def test_future_and_invalid_vectors(self):
         today, bundle, provider, public = fixture()
         bad = {"date": "2027-01-01", "regulation": bundle["formats"]["OCG"]["regulation"]}
@@ -125,6 +152,16 @@ class FormatListsTests(unittest.TestCase):
                 self.assertEqual(Counter(v for _, v in rows), {0: 156, 1: 93, 2: 7})
             if info.get("effective") == "2026-10-01" and fmt == "OCG":
                 self.assertEqual(Counter(v for _, v in rows), {0: 94, 1: 95, 2: 13})
+            if info.get("effective") == "2027-01-01" and fmt == "OCG":
+                self.assertEqual(Counter(v for _, v in rows), {0: 93, 1: 99, 2: 12})
+                self.assertEqual(dict(info.get("released", [])), {
+                    49238328: "2027-01-01", 77103950: "2027-01-01",
+                    90241276: "2027-01-01", 90361010: "2027-01-01"})
+            for cid, released in info.get("released", []):
+                self.assertIn(fmt, ("TCG", "OCG"))
+                self.assertIn(cid, catalog)
+                self.assertNotIn(cid, dict(rows))
+                self.assertLessEqual(released, info["effective"])
             if info.get("effective") == "2026-12-21" and fmt == "Genesys":
                 self.assertEqual(len(rows), 803)
 

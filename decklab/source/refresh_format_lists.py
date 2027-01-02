@@ -157,7 +157,8 @@ def provider_cache(cache):
     return ver, provider_date, checked, cards, genesys, hashes
 
 
-def build(bundle, provider, catalog, today, previous=None, genesys_effective=None, verified_on=None):
+def build(bundle, provider, catalog, today, previous=None, genesys_effective=None, verified_on=None,
+          verified_releases=None, release_effective=None):
     ver, provider_date, provider_checked, cards, genesys_cards, hashes = provider
     valid_date(provider_date, today)
     valid_date(provider_checked, today)
@@ -170,6 +171,11 @@ def build(bundle, provider, catalog, today, previous=None, genesys_effective=Non
             raise ValueError(f"Duplicate Konami ID {cid}")
         official_ids[cid] = card
     formats = {}
+    verified_releases = verified_releases or {}
+    if set(verified_releases) - set(FORMATS):
+        raise ValueError("Invalid release format")
+    if verified_releases and not release_effective:
+        raise ValueError("Verified releases require an official effective date")
     for f in FORMATS:
         effective, regulation = validate_vector(bundle["formats"][f], today)
         rows = []
@@ -180,6 +186,26 @@ def build(bundle, provider, catalog, today, previous=None, genesys_effective=Non
         if len({r[0] for r in rows}) != len(rows):
             raise ValueError(f"Duplicate public ID in {f}")
         formats[f] = {"effective": effective, "checked": bundle["checked"], "vector_sha256": digest(bundle["formats"][f]), "rows": sorted(rows)}
+        # An omitted ID alone is not proof of unlimited status. Remember only
+        # explicitly verified releases, and drop them if restricted again.
+        previous_format = (previous or {}).get("formats", {}).get(f, {})
+        restricted = {cid for cid, _ in rows}
+        releases = {}
+        for cid, released in previous_format.get("released", []):
+            if type(cid) is not int or cid not in catalog or valid_date(released, today) > effective:
+                raise ValueError("Invalid prior verified release")
+            if cid not in restricted:
+                releases[cid] = released
+        new_releases = verified_releases.get(f, [])
+        if new_releases:
+            if valid_date(release_effective, today) != effective or not previous_format or previous_format["effective"] >= effective:
+                raise ValueError("Verified releases must match a new effective list")
+            old_restricted = {cid for cid, _ in previous_format["rows"]}
+            if any(type(cid) is not int or cid not in old_restricted or cid not in catalog or cid in restricted for cid in new_releases):
+                raise ValueError("Verified release must be a formerly restricted public ID absent from the new vector")
+            releases.update({cid: effective for cid in new_releases})
+        if releases:
+            formats[f]["released"] = sorted([[cid, released] for cid, released in releases.items()])
     points = []
     for card in genesys_cards:
         n = misc(card).get("genesys_points")
@@ -219,7 +245,8 @@ def same_list_content(previous, result):
         return False
     a, b = previous.get("formats", {}), result["formats"]
     return set(a) == set(b) and all(
-        all(a[f].get(key) == b[f].get(key) for key in ("rows", "effective", "verified")) for f in b
+        all(a[f].get(key) == b[f].get(key) for key in ("rows", "effective", "verified"))
+        and a[f].get("released", []) == b[f].get("released", []) for f in b
     )
 
 
@@ -231,13 +258,22 @@ def main():
     parser.add_argument("--refresh", action="store_true", help="Check YAML Yugi once per 24 hours")
     parser.add_argument("--genesys-effective", help="Only set after independent official effective-date verification")
     parser.add_argument("--verified-on", help="Date of that verification")
+    parser.add_argument("--verified-release", action="append", default=[], help="Independently verified release FORMAT:PUBLIC_ID, repeatable")
+    parser.add_argument("--release-effective", help="Official effective date for explicitly verified releases")
     args = parser.parse_args()
+    verified_releases = {}
+    for item in args.verified_release:
+        fmt, _, cid = item.partition(":")
+        if fmt not in FORMATS or not re.fullmatch(r"[1-9]\d*", cid):
+            parser.error("Verified release must be TCG:PUBLIC_ID or OCG:PUBLIC_ID")
+        verified_releases.setdefault(fmt, []).append(int(cid))
     now = datetime.now(timezone.utc)
     bundle = vectors(args.cache_dir, args.refresh, now)
     output = args.data_dir / "format_lists.json"
     previous = read(output) if output.exists() else None
     result = build(bundle, provider_cache(args.provider_cache), public_catalog(args.data_dir),
-                   now.date().isoformat(), previous, args.genesys_effective, args.verified_on)
+                   now.date().isoformat(), previous, args.genesys_effective, args.verified_on,
+                   verified_releases, args.release_effective)
     if same_list_content(previous, result):
         print("Restriction and point content unchanged; keeping published snapshot dates")
     else:

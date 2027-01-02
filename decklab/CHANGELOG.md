@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## January 2, 2027: January OCG restrictions
+
+- Update all 20 OCG list changes effective January 1; the four explicitly released cards show as Unlimited, including in Card Search. TCG and Genesys stay unchanged.
+
 ## January 2, 2027: card news refresh
 
 - Refresh the six card-news previews; the catalog source version is unchanged.
