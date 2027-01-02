@@ -4935,6 +4935,20 @@ def check_card_tournament_lists(page, url, mobile=False):
     page.wait_for_url("**" + recent_href)
     page.locator(".deck-header").wait_for()
     assert page.locator(".back").inner_text() == "← Card"
+    # Browsing from page two must keep the whole selected card cohort,
+    # crossing the page boundary in the selected ordering rather than
+    # jumping to unrelated decks from the same event.
+    cohort = expected("OCG", "side")
+    steps = page.get_by_role("group", name="Matching tournament lists")
+    assert steps.locator("span").inner_text() == f"9 of {len(cohort)} matches"
+    history_length = page.evaluate("history.length")
+    activate(steps.locator('[data-step="-1"]'))
+    page.wait_for_url(f"**#deck/{cohort[7][0][0]}")
+    assert steps.locator("span").inner_text() == f"8 of {len(cohort)} matches"
+    activate(steps.locator('[data-step="1"]'))
+    page.wait_for_url("**" + recent_href)
+    assert page.evaluate("history.length") == history_length
+    fits(page, "matching tournament list navigation")
     page.locator(".back").click()
     page.wait_for_url(f"**#card/{cid}")
     panel.locator("summary").wait_for()
@@ -4942,6 +4956,23 @@ def check_card_tournament_lists(page, url, mobile=False):
     assert page.locator('[data-usage-fmt="OCG"]').get_attribute("aria-pressed") == "true"
     assert page.locator('[data-usage-section="side"]').get_attribute("aria-pressed") == "true"
     assert sort_control.input_value() == "recent"
+    check_page("OCG", "side", 1)
+    # Forward restores the same ordered scope. A fresh direct deck link
+    # still uses event navigation, not the card's previous list search.
+    page.go_forward()
+    page.wait_for_url("**" + recent_href)
+    assert steps.locator("span").inner_text() == f"9 of {len(cohort)} matches"
+    direct = page.context.new_page()
+    try:
+        direct.goto(url + recent_href)
+        direct.locator(".deck-header").wait_for()
+        assert direct.get_by_role("group", name="Matching tournament lists").count() == 0
+        assert direct.locator(".back").inner_text() == "← Tournament"
+    finally:
+        direct.close()
+    page.go_back()
+    page.wait_for_url(f"**#card/{cid}")
+    panel.locator("summary").wait_for()
     check_page("OCG", "side", 1)
     sort_control.select_option("finish")
     check_page("OCG", "side", 0, sort="finish")
@@ -4965,6 +4996,10 @@ def check_card_tournament_lists(page, url, mobile=False):
     page.wait_for_url("**" + href)
     page.locator(".deck-header").wait_for()
     assert page.locator(".back").inner_text() == "← Card"
+    finish_cohort = expected("OCG", "side", sort="finish")
+    assert steps.locator("span").inner_text() == f"9 of {len(finish_cohort)} matches"
+    activate(steps.locator('[data-step="1"]'))
+    page.wait_for_url(f"**#deck/{finish_cohort[9][0][0]}")
     page.locator(".back").click()
     page.wait_for_url(f"**#card/{cid}")
     panel.locator("summary").wait_for()
@@ -5131,11 +5166,19 @@ def check_card_tournament_search(page, url, mobile=False):
         assert len(check("TCG", predicate=lambda d: copies_in(d) == qty)) == dist[qty]
         assert usage() == unchanged
         search.fill("Droll & Lock Bird")
-        assert len(check("TCG", predicate=lambda d: copies_in(d) == qty and droll in ids(d))) > 0
+        matches = check("TCG", predicate=lambda d: copies_in(d) == qty and droll in ids(d))
+        assert len(matches) > 1
         href = rows.first.get_attribute("href")
         activate(rows.first)
         fresh.wait_for_url("**" + href)
         fresh.locator(".deck-header").wait_for()
+        steps = fresh.get_by_role("group", name="Matching tournament lists")
+        assert steps.locator("span").inner_text() == f"1 of {len(matches)} matches"
+        assert steps.locator('[data-step="-1"]').is_disabled()
+        activate(steps.locator('[data-step="1"]'))
+        fresh.wait_for_url(f"**#deck/{matches[1][0]}")
+        assert steps.locator("span").inner_text() == f"2 of {len(matches)} matches"
+        fits(fresh, "filtered tournament list navigation")
         activate(fresh.locator(".back"))
         search.wait_for()
         assert choice.get_attribute("aria-pressed") == "true"

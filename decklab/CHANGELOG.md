@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## January 2, 2027: browse matching card tournament lists
+
+- Previous and Next follow a card’s selected tournament lists, including search, copies, format, period and ordering. Back returns to the original list.
+
 ## January 1, 2027: public project guide
 
 - Describe Deck Lab as the standalone research site, with current filters and separate data refreshes. Clarify the limited role of legacy exports.

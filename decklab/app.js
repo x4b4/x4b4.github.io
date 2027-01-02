@@ -373,7 +373,7 @@
     };
     bind(st, draw);
   }
-  const cardUsage = new Map(), cardVisits = new Map();
+  const cardUsage = new Map(), cardVisits = new Map(), cardListContexts = new WeakMap();
   // Different visits to the same card can come from different formats. A
   // history entry keeps its own view, while ordinary links keep the last view.
   const visitPrefix = Math.random().toString(36); let visitSerial = 0;
@@ -447,7 +447,8 @@
       listSort.closest('label').hidden = matchingLists.length < 2;
       listMatches.hidden = !active || !filtered;
       listMatches.textContent = filtered ? listDecks.length ? `${listDecks.length.toLocaleString('en-US')} of ${count(matchingLists.length, 'deck')}` : 'No matching decks.' : '';
-      if (!active) { listBox.innerHTML = ''; updateUsageLink(); return; }
+      if (!active) { listBox.innerHTML = ''; cardListContexts.delete(listBox); updateUsageLink(); return; }
+      cardListContexts.set(listBox, { version, ids: listDecks.map(d => d.id) });
       const per = 8;
       st.page = Math.min(st.page, Math.max(0, Math.ceil(listDecks.length / per) - 1));
       updateUsageLink();
@@ -1126,9 +1127,19 @@
     const matching = tournament.filter(x => selectedIds.has(x.id));
     // Only the visible result cohort from this history entry can narrow the arrows.
     const filtered = matching.length < tournament.length && matching.length === selectedIds.size && matching.includes(d);
-    const field = filtered ? matching : tournament, at = field.indexOf(d);
+    // A card's list search may span many events. Keep its exact ordered
+    // result set on this deck visit, not on unrelated event/direct visits.
+    const cardOrder = history.state?.decklabCardListOrder;
+    const byDeckId = cardOrder?.version === version && Array.isArray(cardOrder.ids)
+      ? new Map(S.decks.map(x => [x.id, x])) : null;
+    const cardField = byDeckId && cardOrder.ids.map(id => byDeckId.get(id));
+    const fromCard = !!(cardField && cardField.includes(d) && cardField.every(Boolean) &&
+      new Set(cardField).size === cardField.length);
+    const field = fromCard ? cardField : filtered ? matching : tournament, at = field.indexOf(d);
+    const scoped = fromCard || filtered;
+    const stepLabel = fromCard ? 'Matching tournament lists' : filtered ? 'Matching decks at this event' : 'Decks at this event';
     const step = (way, sign, label) => { const x = field[at + way]; return `<button class="btn" data-step="${way}" aria-label="${label} deck${x ? `: ${esc([x.placement, x.player || 'Unknown player', x.archetype].filter(Boolean).join(', '))}` : ''}"${x ? '' : ' disabled'}>${sign}</button>`; };
-    set(`<div class="type-top"><a class="btn back" href="${esc(knownReturn ? returnHash : '#event/' + d.event)}">← ${knownReturn ? backLabels[returnRoute] : 'Tournament'}</a>${field.length > 1 ? `<div class="deck-steps" role="group" aria-label="${filtered ? 'Matching decks at this event' : 'Decks at this event'}">${step(-1, '←', 'Previous')}<span>${at + 1} of ${field.length}${filtered ? ' matches' : '<i> at this event</i>'}</span>${step(1, '→', 'Next')}</div>` : filtered ? '<span class="caption">1 match</span>' : ''}</div><div class="deck-header"${art(d.headArt)}><h2>${esc(d.player || 'Unknown player')} — ${esc(d.archetype)} · ${e.format}</h2>
+    set(`<div class="type-top"><a class="btn back" href="${esc(knownReturn ? returnHash : '#event/' + d.event)}">← ${knownReturn ? backLabels[returnRoute] : 'Tournament'}</a>${field.length > 1 ? `<div class="deck-steps" role="group" aria-label="${stepLabel}">${step(-1, '←', 'Previous')}<span>${at + 1} of ${field.length}${scoped ? ' matches' : '<i> at this event</i>'}</span>${step(1, '→', 'Next')}</div>` : scoped ? '<span class="caption">1 match</span>' : ''}</div><div class="deck-header"${art(d.headArt)}><h2>${esc(d.player || 'Unknown player')} — ${esc(d.archetype)} · ${e.format}</h2>
       <div class="deck-meta">${pill('Event', e.name)}${pill('Date', date(e.date))}${pill('Placement', d.placement)}${e.format === 'Genesys' ? pill('Genesys points', points + (partial ? ' (partial)' : '')) : ''}${pill('Catalog estimate (USD)', priced ? money(total) + (priced < copies ? ' (partial)' : '') : 'Unavailable')}</div>${legalLine(d)}${jumps}
       <div class="links"><a class="btn" href="${typeHref(d.archetype, e.format)}">Similar decks</a>${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">YGOPRODeck ↗</a>` : ''}<button class="btn" id="copy">Copy decklist</button><button class="btn" id="ydk"${ydk.text ? '' : ' disabled aria-describedby="ydk-note"'}>Download .ydk</button><button class="btn" id="print">Print list</button></div>${ydk.text ? '' : '<p class="caption" id="ydk-note">Download unavailable: ' + esc(ydk.reason) + '.</p>'}</div>${sections.map(([key, cards]) => sec(key, cards)).join('')}`);
     // These are in-page jumps, not route or history changes. Focus the heading
@@ -1584,14 +1595,15 @@
     if (view.dataset.route !== 'market' || !view.contains(a) || !a?.matches('a.sale[data-sale-product][data-sale-set]')) return null;
     return { product: a.dataset.saleProduct, set: a.dataset.saleSet };
   }
-  let clicked = false, clickedHash = '', clickedScroll = 0, clickedCardFormat = '', clickedPrinting = null;
-  const clearClick = () => { clicked = false; clickedHash = clickedCardFormat = ''; clickedPrinting = null; };
+  let clicked = false, clickedHash = '', clickedScroll = 0, clickedCardFormat = '', clickedPrinting = null, clickedCardList = null;
+  const clearClick = () => { clicked = false; clickedHash = clickedCardFormat = ''; clickedPrinting = clickedCardList = null; };
   document.addEventListener('click', e => {
     const a = e.target.closest?.('a[href^="#"]');
     clicked = !!a && !a.matches('.back') && !e.defaultPrevented && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && (!a.target || a.target === '_self') && a.hash !== location.hash;
     clickedHash = clicked ? a.hash : '';
     clickedCardFormat = clicked ? sourceCardFormat(a) : '';
     clickedPrinting = clicked ? sourceMarketPrinting(a) : null;
+    clickedCardList = clicked && a.hash.startsWith('#deck/') ? cardListContexts.get(a.closest('#usage-lists')) || null : null;
     if (clicked) clickedScroll = scrollY;
   });
   let restoreController = null;
@@ -1617,6 +1629,7 @@
         const ids = [...view.querySelectorAll('#event-results a[href^="#deck/"]')].map(a => +a.hash.slice(6));
         if (ids.includes(+arg)) next.decklabEventDeckIds = ids;
       }
+      if (name === 'deck' && clickedCardList?.ids.includes(+arg)) next.decklabCardListOrder = clickedCardList;
       history.replaceState(next, '');
     }
     current = currentScrollVisit = paper = null; view.dataset.route = name; const rendered = routes[name](arg);
