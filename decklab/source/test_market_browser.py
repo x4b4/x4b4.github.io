@@ -2331,6 +2331,68 @@ def check_card_id_search(page, url, mobile=False):
     print(f"Verified passcode search, aliases, filters, Home handoff, Back and restriction lists ({'phone' if mobile else 'desktop'})")
 
 
+def check_home_card_search_format(page, url, mobile=False):
+    """A catalog hit with no TCG format field must not lead to an empty TCG search."""
+    def value(c, fmt):
+        return FORMAT_VALUES[fmt].get(c[0], c[{"TCG": 9, "OCG": 10, "Genesys": 11}[fmt]])
+
+    def activate(control):
+        if mobile:
+            control.tap()
+        else:
+            control.focus()
+            control.press("Enter")
+
+    def ids():
+        return page.locator("#out .ygo-item").evaluate_all("els => els.map(e => Number(e.dataset.card))")
+
+    home_link = page.locator('#out a[data-find][href="#cards"]')
+    for fmt in ("OCG", "Genesys"):
+        c = next(c for c in CATALOG if value(c, "TCG") is None and value(c, fmt) is not None
+                 and (fmt == "OCG" or value(c, "OCG") is None))
+        open_screen(page, url, "#home", "#find")
+        page.locator("#find").fill(str(c[0]))
+        assert ids() == [c[0]]
+        assert home_link.inner_text() == f"All {fmt} matches →"
+        activate(home_link)
+        page.locator("#q").wait_for()
+        assert page.locator("#q").input_value() == str(c[0])
+        assert page.locator(f'[data-fmt="{fmt}"]').get_attribute("aria-pressed") == "true"
+        assert ids() == [c[0]], (fmt, ids())
+        activate(page.locator("#out .ygo-item"))
+        page.locator(".card-page").wait_for()
+        activate(page.locator(".back"))
+        page.locator("#q").wait_for()
+        assert ids() == [c[0]]
+        assert page.locator(f'[data-fmt="{fmt}"]').get_attribute("aria-pressed") == "true"
+        page.go_back()
+        page.locator("#find").wait_for()
+        assert page.locator("#find").input_value() == str(c[0])
+        assert ids() == [c[0]]
+        fits(page, f"Home {fmt} search")
+
+    # Cards without any verified format field are still directly browsable.
+    unknown = next(c for c in CATALOG if all(value(c, f) is None for f in ("TCG", "OCG", "Genesys")))
+    page.locator("#find").fill(str(unknown[0]))
+    assert ids() == [unknown[0]]
+    assert home_link.count() == 0
+    activate(page.locator("#out .ygo-item"))
+    page.locator(".card-page").wait_for()
+    activate(page.locator(".back"))
+    page.locator("#find").wait_for()
+    assert ids() == [unknown[0]]
+    # Mixed-format results accurately label the TCG subset rather than
+    # claiming that every catalog hit will be in the destination.
+    page.locator("#find").fill("Dragon")
+    assert home_link.inner_text() == "TCG matches →"
+    activate(home_link)
+    page.locator("#q").wait_for()
+    assert page.locator('[data-fmt="TCG"]').get_attribute("aria-pressed") == "true"
+    assert ids() and page.locator("#q").input_value() == "Dragon"
+    fits(page, "mixed Home search")
+    print(f"Verified Home card search format handoff ({'phone' if mobile else 'desktop'})")
+
+
 def check_monster_filters(page, url, mobile=False):
     page.goto(url + "#cards")
     panel = page.locator(".monster-filters")
@@ -6908,6 +6970,7 @@ def main():
                 check_home_cards(research_page, url, mobile)
                 check_new_windows(research_page, url, mobile)
                 check_quick_search(research_page, url, mobile)
+                check_home_card_search_format(research_page, url, mobile)
                 check_did_you_mean(research_page, url, mobile)
                 check_card_sets(research_page, url, mobile)
                 check_deck_costs(research_page, url, mobile)
