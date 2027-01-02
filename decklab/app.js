@@ -64,7 +64,7 @@
   /* ---- cards ---- */
   const forbiddenSymbol = '<svg class="ban-symbol" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M3.75 12.25 12.25 3.75" stroke-linecap="round"/></svg>';
   const statusBadge = (kind, label, value) => `<span class="ban-badge ${kind}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${value === '⊘' ? forbiddenSymbol : esc(value)}</span>`;
-  const statusValue = (c, fmt) => c ? S.formatLimits?.[fmt]?.get(c.id) ?? (fmt === 'Genesys' ? c.points : fmt === 'OCG' ? c.ocg : c.tcg) : null;
+  const statusValue = (c, fmt) => c ? S.formatLimits?.[fmt]?.get(c.id) ?? (S.formatReleased?.[fmt]?.has(c.id) ? 3 : fmt === 'Genesys' ? c.points : fmt === 'OCG' ? c.ocg : c.tcg) : null;
   function badge(c, fmt, all) {
     if (!c) return '';
     if (fmt === 'Genesys') {
@@ -1745,9 +1745,9 @@
       S.cards = [...catalog.values()].sort((a,b) => a[0]-b[0]).map(([id, name, type, race, attribute, level, atk, def, price, tcg, ocg, points]) => ({ id, name, type, race, attribute, level, atk, def, price: price || null, tcg, ocg, points, norm: L.normalize(name) }));
       for (const x of S.cards) S.byId.set(x.id, x);
       S.aliases = c.aliases;
-      // Only override explicit verified restricted/pointed rows; never infer unlisted status.
+      // Only override explicitly verified restrictions, points or releases. Never infer unlisted status.
       if (formatLists?.version === 1 && formatLists.formats) {
-        S.formatLists = formatLists; S.formatLimits = {};
+        S.formatLists = formatLists; S.formatLimits = {}; S.formatReleased = {};
         for (const fmt of FORMATS) {
           const source = formatLists.formats[fmt], rows = source?.rows;
           if (!Array.isArray(rows) || !rows.length || !rows.every(r => Array.isArray(r) && r.length === 2 &&
@@ -1755,6 +1755,13 @@
             (fmt === 'Genesys' ? r[1] > 0 : r[1] >= 0 && r[1] <= 2)) ||
             new Set(rows.map(r => r[0])).size !== rows.length) continue;
           S.formatLimits[fmt] = new Map(rows);
+          const released = source.released;
+          if (fmt !== 'Genesys' && Array.isArray(released) && released.every(r => Array.isArray(r) && r.length === 2 &&
+              Number.isSafeInteger(r[0]) && S.byId.has(r[0]) && !S.formatLimits[fmt].has(r[0]) &&
+              typeof r[1] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r[1]) && r[1] <= source.effective) &&
+              new Set(released.map(r => r[0])).size === released.length) {
+            S.formatReleased[fmt] = new Set(released.map(r => r[0]));
+          }
         }
       }
       S.events = k.events.map(([name, date, format]) => ({ name, date, format }));

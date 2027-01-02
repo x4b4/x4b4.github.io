@@ -33,6 +33,12 @@ SNAPSHOT = json.loads((ROOT / "decklab/data/market_prices.json").read_text())
 CARD_BY_ID = {row[0]: row for row in CATALOG}
 FORMAT_LISTS = json.loads((ROOT / "decklab/data/format_lists.json").read_text())["formats"]
 FORMAT_VALUES = {fmt: dict(info["rows"]) for fmt, info in FORMAT_LISTS.items()}
+FORMAT_RELEASES = {fmt: set(dict(info.get("released", []))) for fmt, info in FORMAT_LISTS.items()}
+
+
+def format_value(fmt, cid, fallback=None):
+    return FORMAT_VALUES[fmt].get(cid, 3 if cid in FORMAT_RELEASES[fmt] else fallback)
+
 FAKE_ART = '<svg xmlns="http://www.w3.org/2000/svg" width="168" height="246"><rect width="168" height="246" fill="#293a50"/></svg>'
 
 
@@ -647,14 +653,42 @@ def badge_expected(card, fmt, all_statuses=False):
     if fmt == "Genesys":
         if any(word in card[2] for word in ("Link", "Pendulum", "Token")):
             return "Not allowed in Genesys", "⊘"
-        points = FORMAT_VALUES["Genesys"].get(card[0], card[11])
+        points = format_value("Genesys", card[0], card[11])
         if points is not None and (points > 0 or all_statuses):
             return f"{points} Genesys points per copy", str(points)
         return None
-    n = FORMAT_VALUES[fmt].get(card[0], card[9 if fmt == "TCG" else 10])
+    n = format_value(fmt, card[0], card[9 if fmt == "TCG" else 10])
     if n is None or (n == 3 and not all_statuses):
         return None
     return f"{('Banned', 'Limited', 'Semi-Limited', 'Unlimited')[n]} in {fmt}", str(n or "⊘")
+
+
+def check_verified_releases(page, url, mobile=False):
+    for fmt in ("TCG", "OCG"):
+        for cid in FORMAT_RELEASES[fmt]:
+            page.goto(url + "#cards")
+            q = page.locator("#q")
+            q.wait_for()
+            page.locator(f'[data-fmt="{fmt}"]').click()
+            if page.locator("#card-clear").is_visible():
+                page.locator("#card-clear").click()
+            q.fill(str(cid))
+            limit = page.locator("#card-limit")
+            limit.select_option("2")
+            assert page.locator(f'#out [data-card="{cid}"]').count() == 0
+            limit.select_option("3")
+            tile = page.locator(f'#out [data-card="{cid}"]')
+            tile.wait_for()
+            assert tile.locator(".ban-badge").count() == 0
+            if mobile:
+                tile.tap()
+            else:
+                tile.focus()
+                tile.press("Enter")
+            page.locator(".card-statuses").wait_for()
+            assert page.locator(f'.card-statuses [aria-label="Unlimited in {fmt}"]').count() == 1
+            assert cid not in FORMAT_VALUES[fmt]
+    print(f"Verified explicit releases in card search and detail, never inferred from absence ({'phone' if mobile else 'desktop'})")
 
 
 def check_card_badges(page, url):
@@ -1303,11 +1337,11 @@ def check_banlists(page, url, mobile=False):
                     quantities[cid] = quantities.get(cid, 0) + qty
                 else:
                     raw = CARD_BY_ID.get(cid, [None]*12)[9]
-                    assert qty > 0 and FORMAT_VALUES["TCG"].get(cid, raw if raw is not None else 3) > 0
+                    assert qty > 0 and format_value("TCG", cid, raw if raw is not None else 3) > 0
         assert quantities, "the sample deck has cards"
         for cid, qty in quantities.items():
             raw = CARD_BY_ID.get(cid, [None]*12)[9]
-            assert qty <= FORMAT_VALUES["TCG"].get(cid, raw if raw is not None else 3)
+            assert qty <= format_value("TCG", cid, raw if raw is not None else 3)
     gen = FORMAT_VALUES["Genesys"]
     candidate = next((d for d in DECK_DATA["decks"] if DECK_DATA["events"][d[1]][2] == "Genesys"
                       and any(i in gen and CARD_BY_ID[i][11] != gen[i] for i,_ in pairs(d))), None)
@@ -2206,7 +2240,7 @@ def check_text_search(page, url, mobile=False):
                       if not unicodedata.category(c).startswith("M"))).strip()
     def expected(fmt, kind=None, phrases=("banish 1 dragon",)):
         return {c[0] for c in CATALOG if all(phrase in norm(CARD_TEXT.get(str(c[0]), "")) for phrase in phrases)
-                and FORMAT_VALUES[fmt].get(c[0], c[{"TCG":9,"OCG":10,"Genesys":11}[fmt]]) is not None
+                and format_value(fmt, c[0], c[{"TCG":9,"OCG":10,"Genesys":11}[fmt]]) is not None
                 and (kind is None or kind in c[2])}
     def ids():
         return set(page.locator("#out .ygo-item").evaluate_all("els => els.map(e => Number(e.dataset.card))"))
@@ -2270,7 +2304,7 @@ def check_card_id_search(page, url, mobile=False):
                             and FORMAT_VALUES["TCG"].get(c) in (1, 2)
                             and not any(t in CARD_BY_ID[c][2] for t in ("Skill", "Token")))
     small = next(c for c in CATALOG if 0 < c[0] < 10_000_000
-                 and FORMAT_VALUES["TCG"].get(c[0], c[9]) is not None)
+                 and format_value("TCG", c[0], c[9]) is not None)
     def ids(selector="#out .ygo-item"):
         return [int(i) for i in page.locator(selector).evaluate_all("els => els.map(e => e.dataset.card)")]
 
@@ -2334,7 +2368,7 @@ def check_card_id_search(page, url, mobile=False):
 def check_home_card_search_format(page, url, mobile=False):
     """A catalog hit with no TCG format field must not lead to an empty TCG search."""
     def value(c, fmt):
-        return FORMAT_VALUES[fmt].get(c[0], c[{"TCG": 9, "OCG": 10, "Genesys": 11}[fmt]])
+        return format_value(fmt, c[0], c[{"TCG": 9, "OCG": 10, "Genesys": 11}[fmt]])
 
     def activate(control):
         if mobile:
@@ -2418,7 +2452,7 @@ def check_monster_filters(page, url, mobile=False):
             actual = "Link" if "Link" in c[2] else "Rank" if "XYZ" in c[2] else "Level"
             return ("Monster" in c[2] and c[4] == "DARK" and c[3] == "Dragon" and c[5] == int(amount)
                     and actual == kind and query.lower() in c[1].lower()
-                    and FORMAT_VALUES[fmt].get(c[0], c[{"TCG":9,"OCG":10,"Genesys":11}[fmt]]) is not None)
+                    and format_value(fmt, c[0], c[{"TCG":9,"OCG":10,"Genesys":11}[fmt]]) is not None)
         return {c[0] for c in CATALOG if matches(c)}
 
     def ids():
@@ -2532,7 +2566,7 @@ def check_genesys_points(page, url, mobile=False):
         return {c[0] for c in CATALOG
                 if "blue-eyes" in c[1].lower()
                 and not re.search(r"Link|Pendulum|Token", c[2], re.I)
-                and (p := FORMAT_VALUES["Genesys"].get(c[0], c[11])) is not None
+                and (p := format_value("Genesys", c[0], c[11])) is not None
                 and 0 <= p <= cap}
     def ids():
         return set(page.locator("#out .ygo-item").evaluate_all("els => els.map(e => Number(e.dataset.card))"))
@@ -2556,7 +2590,7 @@ def check_genesys_points(page, url, mobile=False):
     page.locator('[data-fmt="TCG"]').click()
     assert point.is_hidden()
     tcg = {c[0] for c in CATALOG if "blue-eyes" in c[1].lower() and
-           FORMAT_VALUES["TCG"].get(c[0], c[9]) is not None}
+           format_value("TCG", c[0], c[9]) is not None}
     assert ids() == tcg
     page.locator('[data-fmt="Genesys"]').click()
     assert point.input_value() == "5" and ids() == expected(5)
@@ -2593,7 +2627,7 @@ def check_card_limit(page, url, mobile=False):
     def expected(fmt, value, word="dragon", kind=None):
         i = 9 if fmt == "TCG" else 10
         return {c[0] for c in CATALOG if word in c[1].lower()
-                and FORMAT_VALUES[fmt].get(c[0], c[i]) == value
+                and format_value(fmt, c[0], c[i]) == value
                 and (kind is None or kind in c[2])}
 
     if mobile:
@@ -2652,7 +2686,7 @@ def check_card_limit(page, url, mobile=False):
     limit.wait_for()
     assert limit.input_value() == "" and q.input_value() == "Blue-Eyes"
     assert ids() == {c[0] for c in CATALOG if "blue-eyes" in c[1].lower()
-                     and FORMAT_VALUES["TCG"].get(c[0], c[9]) is not None}
+                     and format_value("TCG", c[0], c[9]) is not None}
     page.locator("#sort").select_option("Name A–Z")
     limit.select_option("1")
     # Empty results, then clear returns to the default most played grid.
@@ -2995,8 +3029,14 @@ def check_deck_type_period(page, url, mobile=False):
     period.select_option("list")
     check_window("TCG", "list", by_wins=True)
     activate(page.locator('[data-fmt="OCG"]'))
-    assert period.input_value() == "list"
-    check_window("OCG", "list", by_wins=True)
+    ocg_available = any(events[d[1]][2] == "OCG" and events[d[1]][1] >= FORMAT_LISTS["OCG"]["effective"] for d in decks)
+    if ocg_available:
+        assert period.input_value() == "list"
+        check_window("OCG", "list", by_wins=True)
+    else:
+        # A newly effective list may not have any recorded tournaments yet.
+        assert period.input_value() == "30" and period.locator('[value="list"]').evaluate("e => e.disabled && e.hidden")
+        check_window("OCG", 30, by_wins=True)
     activate(page.locator('[data-fmt="All"]'))
     assert period.input_value() == "30" and period.locator('[value="list"]').evaluate("e => e.disabled && e.hidden")
     check_window("All", 30, by_wins=True)
@@ -3658,7 +3698,7 @@ def check_legal_today(page, url, mobile=False):
                 total[i] = total.get(i, 0) + n
         found = {}
         for i, n in total.items():
-            cap = FORMAT_VALUES["TCG"].get(i, CARD_BY_ID[i][9] if i in CARD_BY_ID else None)
+            cap = format_value("TCG", i, CARD_BY_ID[i][9] if i in CARD_BY_ID else None)
             if n > (3 if cap is None else cap):
                 found[i] = cap
         return found
@@ -3714,7 +3754,7 @@ def check_saved_legality_date(page, url, mobile=False):
         ids = {aliases.get(str(i), i) for part in deck[8:11] for i in part[::2]}
         return len([i for i in ids
                     if not re.search(r"Token|Skill|Link|Pendulum", CARD_BY_ID[i][2])
-                    and FORMAT_VALUES["Genesys"].get(i, CARD_BY_ID[i][11]) is None])
+                    and format_value("Genesys", i, CARD_BY_ID[i][11]) is None])
 
     try:
         labels = {"yes": "Passes saved checks", "no": "Fails saved checks", "maybe": "Incomplete check"}
@@ -3770,7 +3810,7 @@ def check_closest_legal(page, url, mobile=False):
         for section in deck[8:]:
             for i, n in part(section).items():
                 total[i] = total.get(i, 0) + n
-        caps = {i: FORMAT_VALUES["TCG"].get(i, CARD_BY_ID[i][9]) for i in total}
+        caps = {i: format_value("TCG", i, CARD_BY_ID[i][9]) for i in total}
         return all(n <= (3 if caps[i] is None else caps[i]) for i, n in total.items())
 
     kind = "Sky Striker"
@@ -3789,7 +3829,7 @@ def check_closest_legal(page, url, mobile=False):
     assert legal(target)
     assert target[0] != deck[0] and target[3] == deck[3] and events[target[1]][2] == events[deck[1]][2]
     assert 40 <= sum(part(target[8]).values()) <= 60 and all(sum(part(row).values()) <= 15 for row in target[9:11])
-    assert all(FORMAT_VALUES["TCG"].get(i, CARD_BY_ID[i][9]) is not None for row in target[8:11] for i in part(row)), "Unknown limits in recorded alternative"
+    assert all(format_value("TCG", i, CARD_BY_ID[i][9]) is not None for row in target[8:11] for i in part(row)), "Unknown limits in recorded alternative"
     provenance = panel.locator("p.caption").first.inner_text()
     assert (target[2] or "Unknown player") in provenance and events[target[1]][0] in provenance
     result = {name: part(deck[8 + at]) for at, name in enumerate(("Main", "Extra", "Side"))}
@@ -5435,9 +5475,9 @@ def check_card_finds(page, url, mobile=False):
             if fmt == "Genesys":
                 if any(kind in row[2] for kind in ("Link", "Pendulum", "Token")):
                     return "Not allowed in Genesys"
-                points = FORMAT_VALUES[fmt].get(cid, row[11])
+                points = format_value(fmt, cid, row[11])
                 return f"{points} Genesys points per copy" if points is not None and points > 0 else None
-            limit = FORMAT_VALUES[fmt].get(cid, row[10] if fmt == "OCG" else row[9])
+            limit = format_value(fmt, cid, row[10] if fmt == "OCG" else row[9])
             return f"{['Banned', 'Limited', 'Semi-Limited'][limit]} in {fmt}" if limit in (0, 1, 2) else None
         for fmt in ("Genesys", "OCG", "TCG"):
             button = other.locator(f'[data-usage-fmt="{fmt}"]')
@@ -5875,7 +5915,7 @@ def check_new_windows(page, url, mobile=False):
         page.locator('#sort').select_option('New in decks')
         for section in ('all', 'extra'):
             expected = Counter(cid for r in recent for cid in ids(r, section) if cid not in known and cid in CARD_BY_ID
-                               and FORMAT_VALUES[fmt].get(cid, CARD_BY_ID[cid][status_index]) is not None)
+                               and format_value(fmt, cid, CARD_BY_ID[cid][status_index]) is not None)
             page.locator('#section').select_option(section)
             assert caption in page.locator('#out .caption').first.inner_text()
             while page.locator('#more').is_visible(): page.locator('#more').click()
@@ -6245,7 +6285,7 @@ def check_card_section(page, url, mobile=False):
     # would otherwise hide the exact Home preview result.
     ranked, _, _ = expected("TCG", "main")
     cid = next(i for i in ranked if i not in seen and i in CARD_BY_ID
-               and FORMAT_VALUES["TCG"].get(i, CARD_BY_ID[i][9]) is not None)
+               and format_value("TCG", i, CARD_BY_ID[i][9]) is not None)
     page.locator("#q").fill(str(cid))
     assert not ids()
     page.goto(url + "#home")
@@ -6287,8 +6327,7 @@ def check_card_trend_ranges(page, url, mobile=False):
     def eligible(i, fmt):
         if i not in CARD_BY_ID:
             return False
-        value = FORMAT_VALUES[fmt].get(i)
-        return (CARD_BY_ID[i][{"TCG": 9, "OCG": 10, "Genesys": 11}[fmt]] if value is None else value) is not None
+        return format_value(fmt, i, CARD_BY_ID[i][{"TCG": 9, "OCG": 10, "Genesys": 11}[fmt]]) is not None
     def expected(fmt, part):
         rows = [d for d in decks if events[d[1]][2] == fmt and events[d[1]][1]]
         end = max(datetime.fromisoformat(events[d[1]][1]) for d in rows)
@@ -6382,7 +6421,7 @@ def check_recent_card_popularity(page, url, mobile=False):
             seen.update(pairs.keys()); copies.update(pairs)
         ranked = [i for i in seen if i in CARD_BY_ID and (
             kind is None or kind.lower() in CARD_BY_ID[i][2].lower()) and (
-            limit is None or FORMAT_VALUES[fmt].get(i, CARD_BY_ID[i][{"TCG":9,"OCG":10,"Genesys":11}[fmt]]) == limit)]
+            limit is None or format_value(fmt, i, CARD_BY_ID[i][{"TCG":9,"OCG":10,"Genesys":11}[fmt]]) == limit)]
         ranked.sort(key=lambda i: (-seen[i], -copies[i], i))
         return ranked, seen, len(decks), start, end
 
@@ -6414,7 +6453,7 @@ def check_recent_card_popularity(page, url, mobile=False):
     page.locator('[data-fmt="OCG"]').click()
     section.select_option("all")
     ranked, seen, _, _, _ = expected("OCG", "all")
-    unknown = next(i for i in ranked if FORMAT_VALUES["OCG"].get(i, CARD_BY_ID[i][10]) is None)
+    unknown = next(i for i in ranked if format_value("OCG", i, CARD_BY_ID[i][10]) is None)
     page.locator("#q").fill(str(unknown))
     assert ids() == [unknown] and seen[unknown] > 0
     page.locator("#card-limit").select_option("3")
@@ -6900,6 +6939,15 @@ def main():
                 check_catalog_overlay(page, url)
                 check_card_badges(page, url)
                 check_banlists(page, url, mobile)
+                # The release test makes independent Card Search visits. Keep
+                # the rest of the navigation suite's established state intact.
+                release_page = context.new_page()
+                release_page.on("pageerror", lambda e: errors.append(str(e)))
+                release_page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+                try:
+                    check_verified_releases(release_page, url, mobile)
+                finally:
+                    release_page.close()
                 check_restriction_differences(page, url, mobile)
                 check_banlist_research_link(page, url, mobile)
                 check_monster_filters(page, url, mobile)
