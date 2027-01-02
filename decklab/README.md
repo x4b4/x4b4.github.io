@@ -14,7 +14,7 @@ The public site is the active project: `app.js` and `style.css` build the interf
 
 ## Card Search
 
-A name that matches nothing offers the closest ones. Test it with `node decklab/source/test_closest_names.cjs`.
+Home links to a format with matching catalog cards; mixed results label the format subset. Cards without a known format can still be opened directly. A name that matches nothing offers the closest ones. Test it with `node decklab/source/test_closest_names.cjs`.
 
 **Played in** ranks cards by how many recorded decks play them in the Main, Extra or Side Deck, and leaves out the rest. Test it with `node decklab/source/test_most_played.cjs`.
 

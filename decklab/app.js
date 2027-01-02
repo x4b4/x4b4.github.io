@@ -1419,7 +1419,7 @@
 
   /* ---- home and market ---- */
   const newsTiles = list => `<div class="news-grid">${list.map(([title, url, summary, image, day]) => `<a class="news-tile" href="${esc(url)}" target="_blank" rel="noopener"><div class="news-art">${image ? `<img src="${esc(image)}" alt="" loading="lazy" decoding="async">` : ''}</div><div class="news-copy"><span class="news-meta">YGOrganization${day ? ' · ' + date(day) : ''}</span><h3>${esc(title)}</h3><p>${esc(summary)}</p><span class="news-read">Read ↗</span></div></a>`).join('')}</div>`;
-  const heading = (title, route, more, q) => `<div class="home-head"><h2>${title}</h2><a href="#${route}"${q == null ? '' : ` data-find="${esc(q)}"`}>${more} →</a></div>`;
+  const heading = (title, route, more, q, fmt) => `<div class="home-head"><h2>${title}</h2><a href="#${route}"${q == null ? '' : ` data-find="${esc(q)}"`}${fmt ? ` data-card-format="${esc(fmt)}"` : ''}>${more} →</a></div>`;
   const byEvent = ds => { const m = new Map(); for (const d of ds) { if (!m.has(d.event)) m.set(d.event, []); m.get(d.event).push(d); } return [...m].sort((a, b) => S.events[b[0]].date.localeCompare(S.events[a[0]].date) || b[1].length - a[1].length || S.events[b[0]].name.localeCompare(S.events[a[0]].name)); };
   /** Cards and deck types with names close to a search that found nothing. */
   function didYouMean(text) {
@@ -1433,7 +1433,12 @@
   }
   function findAll(text) {
     const { cs, ts } = findNamed(text), es = matchingEvents(S.decks, text);
-    return (cs.length ? heading('Cards', 'cards', 'All matches', text) + `<div class="ygo-grid">${cs.slice(0, 8).map(c => item(c.id, 'TCG', '')).join('')}</div>` : '')
+    // Home searches the whole catalog. Send the user to a format with real
+    // matches, and don't call a subset "all" when some cards are outside it.
+    const fmt = FORMATS.find(f => cs.some(c => inPool(c, f)));
+    const cardsHeading = fmt ? heading('Cards', 'cards', `${cs.every(c => inPool(c, fmt)) ? 'All ' : ''}${fmt} matches`, text, fmt)
+      : '<div class="home-head"><h2>Cards</h2></div>';
+    return (cs.length ? cardsHeading + `<div class="ygo-grid">${cs.slice(0, 8).map(c => item(c.id, 'TCG', '')).join('')}</div>` : '')
       + (ts.length ? (ts.length > 4 ? heading('Deck types', 'types', `See ${count(ts.length, 'deck type')}`, text) : '<div class="home-head"><h2>Deck types</h2></div>') + typeTiles(ts.slice(0, 4)) : '')
       + (es.length ? heading('Tournaments', 'events', `See ${count(es.length, 'tournament')}`, text) + `<div class="tiles">${es.slice(0, 4).map(([i, ds, n]) => eventTile(i, ds, n, text)).join('')}</div>` : '')
       || didYouMean(text) || '<p class="caption">No matches. Try another search.</p>';
@@ -1494,7 +1499,16 @@
       // Home search starts a new visit, not an edit of the previous one.
       const route = a.hash.slice(1);
       S.ui[route] = { ...S.ui[route] };
-      const st = S.ui[route]; st.q = a.dataset.find; st.page = 0; if (a.hash === '#types') { st.fmt = 'All'; st.period = 'all'; st.sort = ''; return; } if (a.hash === '#events') st.period = 'all'; if (a.hash === '#cards') { st.section = 'all'; st.searchIn = 'Name'; st.attribute = st.race = st.scale = st.atk = st.def = ''; st.monsterFiltersOpen = false; st.pointsCap = st.limit = ''; } delete st.kind; delete st.sort; if (st.fmt !== 'TCG' || a.hash === '#events') st.fmt = a.hash === '#events' ? 'All' : 'TCG'; };
+      const st = S.ui[route]; st.q = a.dataset.find; st.page = 0;
+      if (a.hash === '#types') { st.fmt = 'All'; st.period = 'all'; st.sort = ''; return; }
+      if (a.hash === '#events') { st.period = 'all'; st.fmt = 'All'; }
+      if (a.hash === '#cards') {
+        st.fmt = FORMATS.includes(a.dataset.cardFormat) ? a.dataset.cardFormat : 'TCG';
+        st.section = 'all'; st.searchIn = 'Name'; st.attribute = st.race = st.scale = st.atk = st.def = '';
+        st.monsterFiltersOpen = false; st.pointsCap = st.limit = '';
+      }
+      delete st.kind; delete st.sort;
+    };
     draw();
   }
   // Preserve parenthesized names when they are real catalog names; otherwise resolve the printing suffix.
