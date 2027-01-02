@@ -3585,7 +3585,7 @@ def check_finishes(page, url, mobile=False):
 
 
 def check_legal_today(page, url, mobile=False):
-    """Work out TCG legality here, without the site's engine, and compare."""
+    """Work out TCG saved-list violations here, without the site's engine, and compare."""
     aliases, events = CARD_DATA["aliases"], DECK_DATA["events"]
 
     def over(deck):
@@ -3611,14 +3611,20 @@ def check_legal_today(page, url, mobile=False):
         box.wait_for()
         found = over(deck)
         assert {int(x) for x in box.locator("a").evaluate_all("els => els.map(e => e.dataset.card)")} == set(found)
-        assert box.locator("b").inner_text().startswith("Not legal today" if found else ("Legal today", "No problems found"))
+        label = box.locator("b").inner_text()
+        assert label == "Fails saved checks" if found else label in ("Passes saved checks", "Incomplete check")
+        effective = datetime.fromisoformat(FORMAT_LISTS["TCG"]["effective"])
+        date_label = f"{effective:%b} {effective.day}, {effective.year}"
+        assert box.locator("small").inner_text().startswith("Saved TCG list · " + date_label)
         assert box.locator("li").filter(has_text="Forbidden").count() == sum(cap == 0 for cap in found.values())
         fits(page, "legal line")
     page.goto(url + "#type/TCG/" + quote(kind, safe=""))
     window = page.locator("#type-result-window")
     window.wait_for()
     assert window.inner_text().startswith(f"{len(decks)} decks")
-    box = page.get_by_label("Hide decks illegal today")
+    box = page.get_by_label("Hide known violations", exact=True)
+    assert "Saved TCG list · " + date_label in page.locator("#type-legal-snapshot").inner_text()
+    assert box.get_attribute("aria-describedby") == "type-legal-snapshot"
     box.focus()
     page.keyboard.press("Space")
     assert window.inner_text().startswith(f"{len(decks) - len(bad)} decks")
@@ -3631,7 +3637,59 @@ def check_legal_today(page, url, mobile=False):
     assert box.is_checked(), "Back keeps the choice"
     box.uncheck()
     assert window.inner_text().startswith(f"{len(decks)} decks")
-    print(f"Verified which recorded decks are legal today, and hiding the rest ({'phone' if mobile else 'desktop'})")
+    print(f"Verified saved-list violations and hiding known failures ({'phone' if mobile else 'desktop'})")
+
+
+def check_saved_legality_date(page, url, mobile=False):
+    """An unverified effective date never implies legality today or displays Invalid Date."""
+    other = page.context.new_page()
+    errors = []
+    other.on("pageerror", lambda e: errors.append(str(e)))
+    aliases = CARD_DATA["aliases"]
+    decks = {d[0]: d for d in DECK_DATA["decks"]}
+
+    def unchecked(deck):
+        ids = {aliases.get(str(i), i) for part in deck[8:11] for i in part[::2]}
+        return len([i for i in ids
+                    if not re.search(r"Token|Skill|Link|Pendulum", CARD_BY_ID[i][2])
+                    and FORMAT_VALUES["Genesys"].get(i, CARD_BY_ID[i][11]) is None])
+
+    try:
+        labels = {"yes": "Passes saved checks", "no": "Fails saved checks", "maybe": "Incomplete check"}
+        fixtures = (2113, 2150, 2153)  # a pass, an incomplete check and known violations in the saved example data
+        original = {}
+        for deck_id in fixtures:
+            other.goto(url + f"#deck/{deck_id}")
+            box = other.locator(".deck-legal")
+            box.wait_for()
+            state = box.get_attribute("class").split()[-1]
+            assert box.locator("b").inner_text() == labels[state]
+            n = unchecked(decks[deck_id])
+            suffix = f" · {n} card{'s' if n != 1 else ''} unchecked" if n else ""
+            note = box.locator("small").inner_text()
+            assert note.startswith("Saved Genesys list · ") and (not n or note.endswith(suffix))
+            original[deck_id] = (state, box.locator("li").all_inner_texts(), suffix)
+        # Test-only response: keep every saved row and provider date; remove just
+        # the independently verified effective date. No generated data is edited.
+        body = {"version": 1, "formats": {**FORMAT_LISTS,
+                "Genesys": {**FORMAT_LISTS["Genesys"], "effective": None}}}
+        other.route("**/data/format_lists.json?*", lambda r: r.fulfill(json=body))
+        for deck_id in fixtures:
+            other.goto(url + f"#deck/{deck_id}")
+            other.reload()
+            box = other.locator(".deck-legal")
+            box.wait_for()
+            state, violations, suffix = original[deck_id]
+            assert box.get_attribute("class").split()[-1] == state
+            assert box.locator("b").inner_text() == labels[state]
+            assert box.locator("small").inner_text() == "Saved Genesys list · Date unverified" + suffix
+            assert box.locator("li").all_inner_texts() == violations
+            assert "Invalid Date" not in box.inner_text() and "legal today" not in box.inner_text().lower()
+            fits(other, "saved check provenance")
+        assert not errors, errors
+        print(f"Verified saved check state, unchecked counts and unverified effective date ({'phone' if mobile else 'desktop'})")
+    finally:
+        other.close()
 
 
 def check_closest_legal(page, url, mobile=False):
@@ -3659,7 +3717,7 @@ def check_closest_legal(page, url, mobile=False):
     page.goto(url + f"#deck/{deck[0]}")
     panel = page.locator(".legal-list")
     summary = panel.locator("summary")
-    assert summary.inner_text() == "Closest legal recorded list"
+    assert summary.inner_text() == "Closest list passing saved checks"
     summary.click()
     assert panel.locator(".compare-group h3").all_inner_texts() == ["Only in this list", "Only in recorded alternative"]
     assert not re.search(r"\b(take out|put in|replace|add card|remove card|fix deck)\b", panel.inner_text(), re.I)
@@ -6813,6 +6871,7 @@ def main():
                 check_type_research_link(page, url, mobile)
                 check_finishes(page, url, mobile)
                 check_legal_today(page, url, mobile)
+                check_saved_legality_date(page, url, mobile)
                 check_closest_legal(page, url, mobile)
                 check_peer_compare(page, url, mobile)
                 check_ydk(page, url, mobile)

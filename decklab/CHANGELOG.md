@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## January 2, 2027: clarify saved deck checks
+
+- Show the saved list’s date (or unverified date), distinguish passing, failing and incomplete checks, and keep unchecked card counts visible even when another card fails. Recorded results and comparison logic are unchanged.
+
 ## January 2, 2027: browse matching card tournament lists
 
 - Previous and Next follow a card’s selected tournament lists, including search, copies, format, period and ordering. Back returns to the original list.
