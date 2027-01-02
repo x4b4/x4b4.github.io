@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## January 2, 2027: daily market refresh
+
+- Refresh exact ranked TCGplayer product prices from the January 1 UTC build. Historical sales rankings remain separate.
+
 ## January 2, 2027: clarify saved deck checks
 
 - Show the saved list’s date (or unverified date), distinguish passing, failing and incomplete checks, and keep unchecked card counts visible even when another card fails. Recorded results and comparison logic are unchanged.
