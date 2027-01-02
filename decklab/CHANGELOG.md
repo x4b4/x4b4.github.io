@@ -1,5 +1,9 @@
 # Deck Lab and portfolio changes
 
+## January 2, 2027: card news refresh
+
+- Refresh the six card-news previews; the catalog source version is unchanged.
+
 ## January 2, 2027: Home card search handoff
 
 - OCG and Genesys catalog matches open the matching format instead of an empty TCG search. Mixed results label the format subset; unknown-format cards stay directly browsable.
