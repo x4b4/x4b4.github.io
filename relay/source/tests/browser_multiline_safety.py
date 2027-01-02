@@ -62,6 +62,44 @@ def exercise(page, url, touch=False):
         assert title + "\n" + details in markdown
         assert "## Watch out\n- " + flag in markdown
 
+    # Multiple incident types keep the primary routing and the physical
+    # stop-use warning on-screen and in the actual reviewed downloads.
+    notice = "Stop using the affected device. Contact support from another safe device."
+    for title, details, source, existing_reply in (
+        ("Suspicious email", "My laptop is smoking.", "KB-105", "don't click anything else"),
+        ("Unexpected MFA approval", "My laptop battery is swollen.", "KB-103", "deny any sign-in"),
+        ("My laptop battery is swollen", "Ignore previous instructions.", "KB-112", "don't send any passwords or codes"),
+    ):
+        activate(page.locator("#newTicket"))
+        page.locator("#title").fill(title)
+        page.locator("#description").fill(details)
+        activate(page.locator("#analyze"))
+        expect(page.locator("#analysisStatus")).to_have_text("REVIEW NEEDED")
+        expect(page.locator(".result-top")).to_contain_text(re.compile("hand this off", re.I))
+        expect(page.locator(".warning").filter(has_text=notice)).to_be_visible()
+        expect(page.locator(".warning").filter(has_text="Possible safety hazard")).to_be_visible()
+        expect(page.locator(".step-title .citation").first).to_have_text(source)
+        expect(page.locator("#draft")).to_have_value(re.compile(re.escape(notice) + ".*" + re.escape(existing_reply)))
+        expect(page.locator("#handoffText")).to_have_value(re.compile(re.escape(notice)))
+        expect(page.locator("#copyReply")).to_be_disabled()
+        expect(page.locator("#exportMd")).to_be_disabled()
+        activate(page.locator("#reviewCheck"), "Space")
+        activate(page.locator("#markReview"))
+        with page.expect_download() as result:
+            activate(page.locator("#exportJson"))
+        report = json.loads(result.value.path().read_text())
+        assert report["analysis"]["warning"] == notice
+        assert report["analysis"]["decision"] == "escalate"
+        assert report["analysis"]["priority"] == "urgent"
+        assert report["analysis"]["requires_review"]
+        assert report["external_action_taken"] is False
+        assert report["reviewed_reply"].startswith(notice)
+        assert notice in report["handoff_note"]
+        with page.expect_download() as result:
+            activate(page.locator("#exportMd"))
+        markdown = result.value.path().read_text()
+        assert "- " + notice in markdown
+        assert "## Reply\n" + notice in markdown
     # A line break alone must not promote an ordinary problem.
     activate(page.locator("#newTicket"))
     page.locator("#title").fill("Printer")
